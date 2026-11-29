@@ -1,14 +1,19 @@
+// lib/sa/screens/sa_doc_number_branch_setup_screen.dart — เลขที่เอกสารของสาขา แบบ B ของ IM (user 2026-11-29)
+//   ซ้าย: การ์ดสาขา (แยกเลขกี่ประเภท / เลขซ้ำ) + ตัวกรอง
+//   ขวา: ตารางทุกประเภทเอกสารเลขอัตโนมัติของสาขา (ใช้เลขบริษัท/แยกเลข รูปแบบ เลขถัดไป สถานะเลขซ้ำ)
+//   กดแถว → หน้าต่างตั้งเลขของสาขา (ช่องว่าง = ใช้ของบริษัท) พร้อมตัวอย่างสี · ใช้เลขว่างถัดไปเมื่อเลขซ้ำ
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../im/widgets/im_master_kit.dart';
+import '../models/sa_master_summary.dart';
+import '../services/sa_doc_number_branch_service.dart';
 import '../services/sa_language_provider.dart';
+import '../services/sa_module_document_service.dart';
 import '../utils/sa_app_l10n.dart';
 import '../utils/sa_menu_scope.dart';
-import '../models/sa_doc_number_branch.dart';
-import '../models/sa_module_document.dart';
-import '../services/sa_doc_number_branch_service.dart';
-import '../../cd/models/cd_branch.dart';
-import '../../cd/services/cd_branch_service.dart';
+import '../widgets/sa_user_master_detail_widget.dart' show saModuleName;
+import 'sa_module_document_screen.dart' show saColoredDocNo, saDocDateSuffixes;
 
 class DocNumberBranchSetupScreen extends StatefulWidget {
   const DocNumberBranchSetupScreen({super.key});
@@ -17,781 +22,399 @@ class DocNumberBranchSetupScreen extends StatefulWidget {
   State<DocNumberBranchSetupScreen> createState() => _DocNumberBranchSetupScreenState();
 }
 
-class _DocNumberBranchSetupScreenState extends State<DocNumberBranchSetupScreen> {
-  final _service      = DocNumberBranchService();
-  final _branchService = BranchService();
+enum _BFlag { own, collision, inactive }
 
-  // ---- Branch ----
-  List<Branch> _branches = [];
-  Branch? _selectedBranch;
+class _DocNumberBranchSetupScreenState extends State<DocNumberBranchSetupScreen> with AutomaticKeepAliveClientMixin {
+  final _search = TextEditingController();
+  SaDocNoOverview? _data;
+  bool _loading = false;
+  int? _branchId;
+  _BFlag? _flag;
+  bool _isEnglish = false;
 
-  // ---- Tree data ----
-  List<ModuleDocument> _treeRoots = [];
-  Map<int, List<ModuleDocument>> _children = {};
-  Map<int, DocNumberBranchConfig> _configMap = {};
-  bool _loadingTree = false;
-
-  // ---- Right panel ----
-  ModuleDocument? _activeDoc;
-  DocNumberBranchConfig? _activeCfg;
-  bool _isEnabled    = false;
-  bool _savingConfig = false;
-
-  // Form controllers (right panel)
-  final _prefixCtrl    = TextEditingController();
-  final _separatorCtrl = TextEditingController();
-  final _nextCtrl      = TextEditingController(text: '1');
-  final _previewCtrl   = TextEditingController();
-  String _suffixDate   = '';
-  int    _runningLen   = 4;
-
-  // ---- Layout ----
-  bool   _isLeftPanelExpanded = true;
-  double _leftPanelWidth      = 360.0;
-  bool   _isDraggingDivider   = false;
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
     super.initState();
-    _prefixCtrl.addListener(_updatePreview);
-    _separatorCtrl.addListener(_updatePreview);
-    _nextCtrl.addListener(_updatePreview);
-    _loadBranches();
+    _load();
   }
 
   @override
   void dispose() {
-    _prefixCtrl.dispose();
-    _separatorCtrl.dispose();
-    _nextCtrl.dispose();
-    _previewCtrl.dispose();
+    _search.dispose();
     super.dispose();
   }
 
-  // ─────────────────────────── Data loading ───────────────────────────
-
-  Future<void> _loadBranches() async {
+  Future<void> _load() async {
+    setState(() => _loading = true);
     try {
-      final list = await _branchService.fetchRows();
-      setState(() {
-        _branches = list.where((b) => b.isActive).toList()
-          ..sort((a, b) => a.branchCode.compareTo(b.branchCode));
-      });
-    } catch (e) {
-      final isEnglish = mounted
-          ? Provider.of<LanguageProvider>(context, listen: false).isEnglish
-          : false;
-      _snack(isEnglish ? 'Cannot load branches: $e' : 'โหลดสาขาล้มเหลว: $e', error: true);
+      final d = await ModuleDocumentService().fetchBranchOverview();
+      if (mounted) setState(() => _data = d);
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
     }
+    if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _loadTree(Branch branch) async {
-    setState(() { _loadingTree = true; _treeRoots = []; _children = {}; _configMap = {}; _activeDoc = null; _activeCfg = null; });
-    try {
-      final docs    = await _service.fetchAllDocTypes();
-      final configs = await _service.fetchByBranch(branch.id!);
+  List<SaDocNoOverviewRow> _rowsOf(int branchId) => _data?.rows.where((r) => r.branchId == branchId).toList() ?? const [];
 
-      final cfgMap = <int, DocNumberBranchConfig>{
-        for (final c in configs.where((c) => c.hasConfig)) c.docId: c,
-      };
-
-      final childrenMap = <int, List<ModuleDocument>>{};
-      final roots = <ModuleDocument>[];
-      for (final d in docs) {
-        if (d.parentId == null) {
-          roots.add(d);
-        } else {
-          childrenMap.putIfAbsent(d.parentId!, () => []).add(d);
-        }
-      }
-      roots.sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
-      for (final list in childrenMap.values) {
-        list.sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
-      }
-
-      setState(() {
-        _treeRoots  = roots;
-        _children   = childrenMap;
-        _configMap  = cfgMap;
-        _loadingTree = false;
-      });
-    } catch (e) {
-      final isEnglish = mounted
-          ? Provider.of<LanguageProvider>(context, listen: false).isEnglish
-          : false;
-      if (mounted) _snack(isEnglish ? 'Cannot load data: $e' : 'โหลดข้อมูลล้มเหลว: $e', error: true);
-      if (mounted) setState(() => _loadingTree = false);
-    }
+  bool _ok(SaModDocBranch b, _BFlag? f) {
+    final rows = _rowsOf(b.branchId);
+    return switch (f) {
+      null => true,
+      _BFlag.own => rows.any((r) => r.separate),
+      _BFlag.collision => rows.any((r) => r.collision),
+      _BFlag.inactive => !b.isActive,
+    };
   }
 
-  Future<void> _reloadConfigs() async {
-    if (_selectedBranch == null) return;
-    try {
-      final configs = await _service.fetchByBranch(_selectedBranch!.id!);
-      setState(() {
-        _configMap = { for (final c in configs.where((c) => c.hasConfig)) c.docId: c };
-      });
-    } catch (_) {}
-  }
-
-  // ─────────────────────────── Branch picker dialog ───────────────────────────
-
-  Future<void> _showBranchDialog() async {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    final searchCtrl = TextEditingController();
-    List<Branch> filtered = List.from(_branches);
-
-    final result = await showDialog<Branch>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, setDlg) {
-        void doFilter(String q) {
-          setDlg(() {
-            if (q.isEmpty) {
-              filtered = List.from(_branches);
-            } else {
-              final lq = q.toLowerCase();
-              filtered = _branches.where((b) =>
-                b.branchCode.toLowerCase().contains(lq) ||
-                b.branchNameThai.toLowerCase().contains(lq) ||
-                b.branchNameEng.toLowerCase().contains(lq)).toList();
-            }
-          });
-        }
-        return AlertDialog(
-          title: Row(children: [
-            const Icon(Icons.business, size: 20, color: Colors.deepOrange),
-            const SizedBox(width: 8),
-            Text(isEnglish ? 'Select Branch' : 'เลือกสาขา'),
-          ]),
-          content: SizedBox(
-            width: 440, height: 380,
-            child: Column(children: [
-              TextField(
-                controller: searchCtrl,
-                autofocus: true,
-                decoration: InputDecoration(
-                  hintText: isEnglish ? 'Search code / name' : 'ค้นหา รหัส / ชื่อ',
-                  prefixIcon: const Icon(Icons.search),
-                  border: const OutlineInputBorder(),
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                ),
-                onChanged: doFilter,
-              ),
-              const SizedBox(height: 8),
-              Expanded(
-                child: filtered.isEmpty
-                    ? Center(child: Text(isEnglish ? 'No data found' : 'ไม่พบข้อมูล',
-                        style: const TextStyle(color: Colors.grey)))
-                    : ListView.builder(
-                        itemCount: filtered.length,
-                        itemBuilder: (_, i) {
-                          final b = filtered[i];
-                          final sel = _selectedBranch?.id == b.id;
-                          final displayName = isEnglish && b.branchNameEng.isNotEmpty
-                              ? b.branchNameEng
-                              : b.branchNameThai;
-                          return ListTile(
-                            dense: true,
-                            selected: sel,
-                            selectedTileColor: Colors.deepOrange.shade50,
-                            leading: sel
-                                ? const Icon(Icons.check_circle, color: Colors.deepOrange, size: 18)
-                                : const SizedBox(width: 18),
-                            title: Text('${b.branchCode}  $displayName',
-                                style: const TextStyle(fontSize: 14)),
-                            onTap: () => Navigator.of(ctx).pop(b),
-                          );
-                        },
-                      ),
-              ),
-            ]),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: Text(isEnglish ? 'Close' : 'ปิด'),
-            ),
-          ],
-        );
-      }),
-    );
-    searchCtrl.dispose();
-    if (result != null && mounted) {
-      setState(() => _selectedBranch = result);
-      _loadTree(result);
-    }
-  }
-
-  // ─────────────────────────── Right panel logic ───────────────────────────
-
-  void _openConfig(ModuleDocument doc, {bool isNew = false}) {
-    final cfg = _configMap[doc.id];
-    setState(() {
-      _activeDoc  = doc;
-      _activeCfg  = cfg;
-      _isEnabled  = cfg != null;
-      _prefixCtrl.text    = cfg?.formatPrefix    ?? '';
-      _separatorCtrl.text = cfg?.formatSeparator ?? '';
-      _suffixDate  = cfg?.formatSuffixDate ?? '';
-      _runningLen  = cfg?.runningLength    ?? doc.runningLength;
-      _nextCtrl.text = cfg?.nextRunningNumber.toString() ?? '1';
-    });
-    _updatePreview();
-  }
-
-  void _updatePreview() {
-    if (_activeDoc == null || !_isEnabled) {
-      _previewCtrl.text = '';
-      return;
-    }
-    final prefix = _prefixCtrl.text.isEmpty
-        ? (_activeCfg?.globalPrefix ?? _activeDoc!.formatPrefix)
-        : _prefixCtrl.text;
-    final sep = _separatorCtrl.text.isEmpty
-        ? (_activeCfg?.globalSeparator ?? _activeDoc!.formatSeparator)
-        : _separatorCtrl.text;
-    final eff = _suffixDate.isEmpty
-        ? (_activeCfg?.globalSuffixDate ?? _activeDoc!.formatSuffixDate)
-        : _suffixDate;
-    final now = DateTime.now();
-    final y4  = now.year.toString();
-    final y2  = y4.substring(2);
-    final mm  = now.month.toString().padLeft(2, '0');
-    final dd  = now.day.toString().padLeft(2, '0');
-    String datePart = '';
-    switch (eff) {
-      case 'YY':       datePart = y2; break;
-      case 'YYYY':     datePart = y4; break;
-      case 'YYMM':     datePart = '$y2$mm'; break;
-      case 'YYYYMM':   datePart = '$y4$mm'; break;
-      case 'YYMMDD':   datePart = '$y2$mm$dd'; break;
-    }
-    final next = int.tryParse(_nextCtrl.text) ?? 1;
-    _previewCtrl.text = '$prefix$datePart$sep${next.toString().padLeft(_runningLen, '0')}';
-  }
-
-  Future<void> _saveConfig() async {
-    if (_activeDoc == null || _selectedBranch == null) return;
-    setState(() => _savingConfig = true);
-    final isEnglish = mounted
-        ? Provider.of<LanguageProvider>(context, listen: false).isEnglish
-        : false;
-    try {
-      if (!_isEnabled) {
-        if (_activeCfg != null) {
-          await _service.deleteSingle(
-              branchId: _selectedBranch!.id!, docId: _activeDoc!.id);
-        }
-      } else {
-        await _service.upsertSingle(
-          branchId: _selectedBranch!.id!,
-          docId: _activeDoc!.id,
-          formatPrefix:      _prefixCtrl.text.isEmpty    ? null : _prefixCtrl.text,
-          formatSeparator:   _separatorCtrl.text.isEmpty ? null : _separatorCtrl.text,
-          formatSuffixDate:  _suffixDate.isEmpty         ? null : _suffixDate,
-          runningLength:     _runningLen,
-          nextRunningNumber: int.tryParse(_nextCtrl.text) ?? 1,
-        );
-      }
-      await _reloadConfigs();
-      if (_activeDoc != null) _openConfig(_activeDoc!);
-      _snack(isEnglish ? 'Saved successfully' : 'บันทึกสำเร็จ');
-    } catch (e) {
-      _snack(isEnglish ? 'Save failed: $e' : 'บันทึกล้มเหลว: $e', error: true);
-    } finally {
-      if (mounted) setState(() => _savingConfig = false);
-    }
-  }
-
-  Future<void> _deleteConfig(ModuleDocument doc) async {
-    final isEnglish = mounted
-        ? Provider.of<LanguageProvider>(context, listen: false).isEnglish
-        : false;
-    final l = AppL10n(isEnglish);
-    if (_selectedBranch == null) return;
-    final docName = isEnglish && doc.docNameEng.isNotEmpty ? doc.docNameEng : doc.docNameThai;
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(isEnglish ? 'Confirm Delete' : 'ยืนยันการลบ'),
-        content: Text(
-          isEnglish
-              ? 'Delete branch config for "$docName"?\nThe system will revert to using the global counter.'
-              : 'ลบการตั้งค่าสาขาสำหรับ "$docName" ?\nระบบจะกลับไปใช้ counter ทั้งระบบแทน',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(l.cancel)),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(l.delete, style: const TextStyle(color: Colors.white)),
-          ),
+  Widget _list(bool e) {
+    final q = _search.text.trim().toLowerCase();
+    final all = _data?.branches ?? const <SaModDocBranch>[];
+    final base = all.where((b) => q.isEmpty || b.branchCode.toLowerCase().contains(q) || b.branchNameThai.toLowerCase().contains(q) || (b.branchNameEng ?? '').toLowerCase().contains(q)).toList();
+    final shown = base.where((b) => _ok(b, _flag)).toList();
+    int n(_BFlag f) => base.where((b) => _ok(b, f)).length;
+    void flag(_BFlag f) => setState(() => _flag = _flag == f ? null : f);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ImMasterListHeader(
+        searchCtrl: _search,
+        hint: e ? 'Search branch' : 'ค้นหา สาขา',
+        onSearch: (_) => setState(() {}),
+        countText: _loading ? (e ? 'Loading...' : 'กำลังโหลด...') : (e ? '${shown.length} branch(es)' : 'สาขา ${shown.length} สาขา'),
+        filters: [
+          ImMasterFilterChip(label: e ? 'All' : 'ทั้งหมด', on: _flag == null, onTap: () => setState(() => _flag = null)),
+          ImMasterFilterChip(label: '${e ? 'Own numbering' : 'แยกเลข'} ${n(_BFlag.own)}', on: _flag == _BFlag.own, onTap: () => flag(_BFlag.own)),
+          ImMasterFilterChip(label: '${e ? 'Used numbers' : 'มีเลขซ้ำ'} ${n(_BFlag.collision)}', on: _flag == _BFlag.collision, onTap: () => flag(_BFlag.collision)),
+          ImMasterFilterChip(label: '${e ? 'Inactive' : 'หยุดใช้'} ${n(_BFlag.inactive)}', on: _flag == _BFlag.inactive, onTap: () => flag(_BFlag.inactive)),
         ],
       ),
-    );
-    if (confirm != true) return;
-    try {
-      await _service.deleteSingle(branchId: _selectedBranch!.id!, docId: doc.id);
-      await _reloadConfigs();
-      if (_activeDoc?.id == doc.id) setState(() { _activeDoc = null; _activeCfg = null; });
-      _snack(isEnglish ? 'Deleted successfully' : 'ลบสำเร็จ');
-    } catch (e) {
-      _snack(isEnglish ? 'Delete failed: $e' : 'ลบล้มเหลว: $e', error: true);
-    }
+      Expanded(
+        child: _loading && _data == null
+            ? const Center(child: CircularProgressIndicator())
+            : shown.isEmpty
+                ? Center(child: Text(e ? 'No branches found' : 'ไม่พบสาขา', style: const TextStyle(color: ImKit.ink2)))
+                : ListView.builder(
+                    padding: const EdgeInsets.only(top: 2, bottom: 12),
+                    itemCount: shown.length,
+                    itemBuilder: (_, i) {
+                      final b = shown[i];
+                      final rows = _rowsOf(b.branchId);
+                      final own = rows.where((r) => r.separate).length;
+                      final col = rows.where((r) => r.collision).length;
+                      return ImMasterListCard(
+                        code: b.branchCode,
+                        chips: [
+                          if (own > 0) ImKit.chip(e ? 'Own $own' : 'แยกเลข $own', ImKit.blueSoft, ImKit.blue),
+                          if (col > 0) ImKit.chip(e ? 'Used $col' : 'เลขซ้ำ $col', ImKit.redSoft, ImKit.red),
+                          if (!b.isActive) ImKit.chip(e ? 'Inactive' : 'หยุดใช้', ImKit.ro, ImKit.ink2),
+                        ],
+                        name: b.name(e),
+                        meta: TextSpan(text: own == 0 ? (e ? 'all types use company numbering' : 'ทุกประเภทใช้เลขของบริษัท') : (e ? '${rows.length - own} use company numbering' : 'ใช้เลขบริษัท ${rows.length - own} ประเภท')),
+                        selected: _branchId == b.branchId,
+                        active: b.isActive,
+                        onTap: () => setState(() => _branchId = b.branchId),
+                      );
+                    },
+                  ),
+      ),
+    ]);
   }
-
-  void _snack(String msg, {bool error = false}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg),
-      backgroundColor: error ? Colors.red : Colors.green,
-    ));
-  }
-
-  // ─────────────────────────── Build ───────────────────────────
 
   @override
   Widget build(BuildContext context) {
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    final l = AppL10n(isEnglish);
-    return Scaffold(
-      appBar: AppBar(
-        title: const MenuTitle(),
-        backgroundColor: Colors.deepOrange[900],
-        foregroundColor: Colors.white,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: isEnglish ? 'Refresh' : 'รีเฟรช',
-            onPressed: _selectedBranch == null ? null : () => _loadTree(_selectedBranch!),
-          ),
-          const SizedBox(width: 8),
-        ],
+    super.build(context);
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final branch = _data?.branches.where((b) => b.branchId == _branchId).firstOrNull;
+    return ImMasterShell(
+      isEnglish: e,
+      initialListWidth: 300,
+      barActions: [
+        IconButton(icon: const Icon(Icons.refresh), tooltip: e ? 'Refresh' : 'รีเฟรชรายการ', onPressed: _load),
+      ],
+      list: _list(e),
+      detail: _BranchNumbers(
+        key: ValueKey(branch?.branchId),
+        branch: branch,
+        docs: _data?.docs ?? const [],
+        rows: branch == null ? const [] : _rowsOf(branch.branchId),
+        canEdit: MenuScope.of(context)?.canEdit ?? true,
+        isEnglish: _isEnglish,
+        onChanged: _load,
       ),
-      body: Column(children: [
-        _buildBranchSelector(isEnglish),
-        const Divider(height: 1),
-        Expanded(child: _buildMainPanels(isEnglish, l)),
-      ]),
     );
   }
+}
 
-  Widget _buildBranchSelector(bool isEnglish) {
-    final branchDisplayName = _selectedBranch == null
-        ? null
-        : (isEnglish && _selectedBranch!.branchNameEng.isNotEmpty
-            ? _selectedBranch!.branchNameEng
-            : _selectedBranch!.branchNameThai);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Row(children: [
-        const Icon(Icons.business, size: 18, color: Colors.deepOrange),
-        const SizedBox(width: 8),
-        Text(
-          isEnglish ? 'Branch:' : 'สาขา:',
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-        ),
-        const SizedBox(width: 12),
-        InkWell(
-          onTap: _showBranchDialog,
-          child: InputDecorator(
-            decoration: const InputDecoration(
-              border: OutlineInputBorder(),
-              isDense: true,
-              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              suffixIcon: Icon(Icons.search, size: 18),
-            ),
-            child: SizedBox(
-              width: 320,
-              child: Text(
-                branchDisplayName != null
-                    ? '${_selectedBranch!.branchCode}  $branchDisplayName'
-                    : (isEnglish ? '— Click to select branch —' : '— คลิกเพื่อเลือกสาขา —'),
-                style: TextStyle(
-                  fontSize: 14,
-                  color: _selectedBranch == null ? Colors.grey[500] : null,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ]),
-    );
+class _BranchNumbers extends StatefulWidget {
+  final SaModDocBranch? branch;
+  final List<SaDocNoOverviewDoc> docs;
+  final List<SaDocNoOverviewRow> rows;
+  final bool canEdit;
+  final bool isEnglish;
+  final Future<void> Function() onChanged;
+  const _BranchNumbers({super.key, this.branch, required this.docs, required this.rows, required this.canEdit, required this.isEnglish, required this.onChanged});
+
+  @override
+  State<_BranchNumbers> createState() => _BranchNumbersState();
+}
+
+class _BranchNumbersState extends State<_BranchNumbers> with ImMasterKit {
+  @override
+  bool get kitEnglish => widget.isEnglish;
+  @override
+  bool get kitReadOnly => true;
+  String? _module;
+
+  Future<void> _edit(SaDocNoOverviewDoc d, SaDocNoOverviewRow r) async {
+    final e = widget.isEnglish;
+    final b = widget.branch!;
+    final res = await showDialog<bool>(context: context, builder: (_) => _BranchNumberDialog(branch: b, doc: d, row: r, isEnglish: e, canEdit: widget.canEdit));
+    if (res == true) await widget.onChanged();
   }
 
-  Widget _buildMainPanels(bool isEnglish, AppL10n l) {
-    if (_selectedBranch == null) {
-      return Center(
-        child: Text(
-          isEnglish ? 'Select a branch to view settings' : 'เลือกสาขาเพื่อดูการตั้งค่า',
-          style: const TextStyle(color: Colors.grey),
-        ),
-      );
-    }
-    if (_loadingTree) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    return LayoutBuilder(builder: (context, constraints) {
-      final maxLeft = (constraints.maxWidth - 36 - 5 - 280).clamp(100.0, double.infinity);
-      return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        // Toggle button
-        Container(
-          width: 36,
-          color: Colors.deepOrange[900],
-          child: IconButton(
-            icon: Icon(
-              _isLeftPanelExpanded ? Icons.filter_list_off : Icons.filter_list,
-              color: Colors.white, size: 20,
+  @override
+  Widget build(BuildContext context) {
+    final e = widget.isEnglish;
+    final b = widget.branch;
+    if (b == null) return kPlaceholder(Icons.account_tree_outlined, e ? 'Select a branch on the left' : 'เลือกสาขาจากรายการด้านซ้าย');
+    final byId = {for (final r in widget.rows) r.docId: r};
+    final modules = {for (final d in widget.docs) d.sysModule}.toList()..sort();
+    final docs = widget.docs.where((d) => _module == null || d.sysModule == _module).toList();
+    final own = widget.rows.where((r) => r.separate).length;
+    final col = widget.rows.where((r) => r.collision).length;
+    return kPage(
+      header: kHeaderBar(
+        code: b.branchCode,
+        title: b.name(e),
+        badges: [
+          ImKit.activeChip(b.isActive, e),
+          if (col > 0) ImKit.chip(e ? '$col with used numbers' : 'เลขซ้ำ $col ประเภท', ImKit.redSoft, ImKit.red),
+        ],
+        acts: const [],
+      ),
+      top: kKpis([
+        ImKpi(e ? 'Auto-numbered types' : 'ประเภทเลขอัตโนมัติ', '${widget.rows.length}', e ? 'active document types' : 'ประเภทเอกสารที่ใช้งาน'),
+        ImKpi(e ? 'Own numbering' : 'แยกเลขของสาขา', '$own', e ? '${widget.rows.length - own} use company numbering' : 'ใช้เลขบริษัท ${widget.rows.length - own}'),
+        ImKpi(e ? 'Used next numbers' : 'เลขถัดไปที่ใช้แล้ว', '$col', col == 0 ? (e ? 'none' : 'ไม่มี') : (e ? 'skipped automatically' : 'ระบบข้ามให้อัตโนมัติ'), warn: col > 0),
+      ]),
+      sections: [
+        (
+          0,
+          e ? 'Numbers' : 'เลขที่',
+          kCard(
+            title: e ? 'Document numbers of this branch' : 'เลขที่เอกสารของสาขานี้',
+            count: e ? 'Tap a row to set the branch numbering' : 'กดที่แถวเพื่อตั้งเลขของสาขา',
+            trailing: PopupMenuButton<String?>(
+              tooltip: e ? 'Module' : 'โมดูล',
+              onSelected: (v) => setState(() => _module = v == '' ? null : v),
+              itemBuilder: (_) => [
+                PopupMenuItem(value: '', child: Text(e ? 'All modules' : 'ทุกโมดูล')),
+                for (final m in modules) PopupMenuItem(value: m, child: Text(saModuleName(m))),
+              ],
+              child: ImKit.chip('${e ? 'Module' : 'โมดูล'}: ${_module == null ? (e ? 'all' : 'ทั้งหมด') : saModuleName(_module!)}  ▾', ImKit.blueSoft, ImKit.blue),
             ),
             padding: EdgeInsets.zero,
-            onPressed: () => setState(() => _isLeftPanelExpanded = !_isLeftPanelExpanded),
-            tooltip: _isLeftPanelExpanded
-                ? (isEnglish ? 'Collapse list' : 'ย่อรายการ')
-                : (isEnglish ? 'Expand list' : 'ขยายรายการ'),
-          ),
-        ),
-        // Left panel
-        AnimatedContainer(
-          duration: _isDraggingDivider ? Duration.zero : const Duration(milliseconds: 200),
-          width: _isLeftPanelExpanded ? _leftPanelWidth : 0.0,
-          child: ClipRect(
-            child: OverflowBox(
-              maxWidth: _leftPanelWidth, minWidth: _leftPanelWidth,
-              alignment: Alignment.topLeft,
-              child: Container(
-                color: Colors.blueGrey[50],
-                child: _buildTree(isEnglish),
-              ),
+            child: kTable(
+              [KCol(e ? 'Module' : 'โมดูล', 2), KCol(e ? 'Document type' : 'ประเภทเอกสาร', 7), KCol(e ? 'Numbering' : 'การออกเลข', 3), KCol(e ? 'Format' : 'รูปแบบ', 4), KCol(e ? 'Next number' : 'เลขถัดไป', 4), KCol(e ? 'Status' : 'สถานะ', 3)],
+              [
+                for (final d in docs)
+                  () {
+                    final r = byId[d.id];
+                    final f = r?.format;
+                    return [
+                      kCell(saModuleName(d.sysModule)),
+                      kCell('${d.docCode}  ${d.name(e)}'),
+                      r?.separate ?? false ? ImKit.chip(e ? 'Own' : 'แยกเลข', ImKit.blueSoft, ImKit.blue) : kCell(e ? 'Company' : 'เลขบริษัท', color: ImKit.ink2),
+                      kCell(f == null ? '' : '${f.prefix}${f.suffixDate.isEmpty ? '' : '[${f.suffixDate}]'}${f.separator}${'#' * (f.runningLength <= 0 ? 4 : f.runningLength)}', mono: true),
+                      kCell(r?.nextDocNo ?? '', mono: true),
+                      r?.collision ?? false ? ImKit.chip(e ? 'Used' : 'เลขซ้ำ', ImKit.redSoft, ImKit.red) : ImKit.chip(e ? 'OK' : 'ปกติ', ImKit.okSoft, ImKit.ok),
+                    ];
+                  }(),
+              ],
+              onTap: [
+                for (final d in docs)
+                  () {
+                    final r = byId[d.id];
+                    if (r != null) _edit(d, r);
+                  }
+              ],
+              minWidth: 860,
+              empty: e ? 'No auto-numbered document types' : 'ไม่มีประเภทเอกสารที่ใช้เลขอัตโนมัติ',
             ),
           ),
         ),
-        // Draggable divider
-        if (_isLeftPanelExpanded)
-          MouseRegion(
-            cursor: SystemMouseCursors.resizeColumn,
-            child: GestureDetector(
-              onHorizontalDragStart: (_) => setState(() => _isDraggingDivider = true),
-              onHorizontalDragUpdate: (d) => setState(() {
-                _leftPanelWidth = (_leftPanelWidth + d.delta.dx).clamp(200.0, maxLeft);
-              }),
-              onHorizontalDragEnd: (_) => setState(() => _isDraggingDivider = false),
-              child: Container(width: 5, color: Colors.grey[400]),
-            ),
-          ),
-        // Right panel
-        Expanded(child: _buildRightPanel(isEnglish, l)),
-      ]);
-    });
-  }
-
-  // ─────────────────────────── Tree ───────────────────────────
-
-  Widget _buildTree(bool isEnglish) {
-    if (_treeRoots.isEmpty) {
-      return Center(
-        child: Text(
-          isEnglish ? 'No data found' : 'ไม่พบข้อมูล',
-          style: const TextStyle(color: Colors.grey),
-        ),
-      );
-    }
-    return ListView.builder(
-      itemCount: _treeRoots.length,
-      itemBuilder: (_, i) => _buildRootNode(_treeRoots[i], isEnglish),
+      ],
     );
   }
+}
 
-  Widget _buildRootNode(ModuleDocument root, bool isEnglish) {
-    final kids = _children[root.id] ?? [];
-    final displayName = isEnglish && root.docNameEng.isNotEmpty ? root.docNameEng : root.docNameThai;
-    return ExpansionTile(
-      initiallyExpanded: true,
-      leading: const Icon(Icons.folder, color: Colors.deepOrange, size: 20),
-      title: Text(
-        '${root.docCode}  $displayName',
-        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-      ),
-      childrenPadding: const EdgeInsets.only(left: 16),
-      children: kids.map((child) => _buildChildNode(child, isEnglish)).toList(),
-    );
+class _BranchNumberDialog extends StatefulWidget {
+  final SaModDocBranch branch;
+  final SaDocNoOverviewDoc doc;
+  final SaDocNoOverviewRow row;
+  final bool isEnglish;
+  final bool canEdit;
+  const _BranchNumberDialog({required this.branch, required this.doc, required this.row, required this.isEnglish, required this.canEdit});
+
+  @override
+  State<_BranchNumberDialog> createState() => _BranchNumberDialogState();
+}
+
+class _BranchNumberDialogState extends State<_BranchNumberDialog> {
+  late bool _own = widget.row.separate;
+  late final _prefix = TextEditingController(text: widget.row.format?.prefix ?? '');
+  late final _sep = TextEditingController(text: widget.row.format?.separator ?? '');
+  late final _next = TextEditingController(text: '${widget.row.separate ? (widget.row.next ?? 1) : 1}');
+  late String _suffix = saDocDateSuffixes.contains(widget.row.format?.suffixDate) ? widget.row.format!.suffixDate : '';
+  late int _len = (widget.row.format?.runningLength ?? 4) <= 0 ? 4 : widget.row.format!.runningLength;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _prefix.dispose();
+    _sep.dispose();
+    _next.dispose();
+    super.dispose();
   }
 
-  Widget _buildChildNode(ModuleDocument doc, bool isEnglish) {
-    final kids = _children[doc.id] ?? [];
-    final displayName = isEnglish && doc.docNameEng.isNotEmpty ? doc.docNameEng : doc.docNameThai;
-
-    if (kids.isNotEmpty) {
-      return ExpansionTile(
-        initiallyExpanded: true,
-        leading: const Icon(Icons.folder_open, color: Colors.blueGrey, size: 18),
-        title: Text(
-          '${doc.docCode}  $displayName',
-          style: const TextStyle(fontSize: 16),
-        ),
-        childrenPadding: const EdgeInsets.only(left: 16),
-        children: kids.map((c) => _buildChildNode(c, isEnglish)).toList(),
-      );
+  Future<void> _save() async {
+    final e = widget.isEnglish;
+    setState(() => _busy = true);
+    try {
+      final svc = DocNumberBranchService();
+      if (_own) {
+        await svc.upsertSingle(
+          branchId: widget.branch.branchId,
+          docId: widget.doc.id,
+          formatPrefix: _prefix.text,
+          formatSeparator: _sep.text,
+          formatSuffixDate: _suffix,
+          runningLength: _len,
+          nextRunningNumber: (int.tryParse(_next.text) ?? 1).clamp(1, 1 << 30),
+        );
+      } else if (widget.row.separate) {
+        await svc.deleteSingle(branchId: widget.branch.branchId, docId: widget.doc.id);
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e ? 'Saved successfully' : 'บันทึกสำเร็จ')));
+        Navigator.pop(context, true);
+      }
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
-
-    final isDocType       = doc.isDocType;
-    final isAutoNumbering = doc.isAutoNumbering;
-    final hasCfg    = _configMap.containsKey(doc.id);
-    final isSelected = _activeDoc?.id == doc.id;
-
-    if (!isDocType || !isAutoNumbering) {
-      return ListTile(
-        dense: true,
-        selected: false,
-        leading: Icon(
-          isDocType ? Icons.description_outlined : Icons.label_outline,
-          size: 16,
-          color: Colors.grey[400],
-        ),
-        title: Text(
-          '${doc.docCode}  $displayName',
-          style: TextStyle(fontSize: 16, color: Colors.grey[400]),
-        ),
-        subtitle: isDocType && !isAutoNumbering
-            ? Text(
-                isEnglish ? 'Not using auto numbering' : 'ไม่ใช้เลขอัตโนมัติ',
-                style: TextStyle(fontSize: 12, color: Colors.grey[400]),
-              )
-            : null,
-      );
-    }
-
-    // Configurable leaf
-    return Container(
-      color: isSelected ? Colors.deepOrange.shade50 : null,
-      child: ListTile(
-        dense: true,
-        selected: isSelected,
-        leading: Icon(
-          Icons.description,
-          size: 16,
-          color: hasCfg ? Colors.deepOrange : Colors.teal,
-        ),
-        title: Text(
-          '${doc.docCode}  $displayName',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-            color: hasCfg ? Colors.deepOrange[800] : Colors.teal[800],
-          ),
-        ),
-        subtitle: hasCfg
-            ? Text(
-                '${_configMap[doc.id]!.effectivePrefix}… counter: ${_configMap[doc.id]!.nextRunningNumber}',
-                style: TextStyle(fontSize: 12, color: Colors.deepOrange[400]),
-              )
-            : Text(
-                isEnglish ? 'Using global counter' : 'ใช้ counter ทั้งระบบ',
-                style: TextStyle(fontSize: 12, color: Colors.grey[500]),
-              ),
-        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (!hasCfg)
-            IconButton(
-              icon: const Icon(Icons.add_circle_outline, size: 18, color: Colors.teal),
-              tooltip: isEnglish ? 'Add branch config' : 'เพิ่มการตั้งค่าสาขา',
-              onPressed: () => _openConfig(doc, isNew: true),
-              padding: EdgeInsets.zero, constraints: const BoxConstraints(),
-            )
-          else ...[
-            IconButton(
-              icon: const Icon(Icons.edit_outlined, size: 16, color: Colors.blue),
-              tooltip: isEnglish ? 'Edit config' : 'แก้ไขการตั้งค่า',
-              onPressed: () => _openConfig(doc),
-              padding: EdgeInsets.zero, constraints: const BoxConstraints(),
-            ),
-            const SizedBox(width: 4),
-            IconButton(
-              icon: const Icon(Icons.delete_outline, size: 16, color: Colors.red),
-              tooltip: isEnglish ? 'Delete branch config' : 'ลบการตั้งค่าสาขา',
-              onPressed: () => _deleteConfig(doc),
-              padding: EdgeInsets.zero, constraints: const BoxConstraints(),
-            ),
-          ],
-        ]),
-        onTap: () => _openConfig(doc),
-      ),
-    );
   }
 
-  // ─────────────────────────── Right panel ───────────────────────────
-
-  Widget _buildRightPanel(bool isEnglish, AppL10n l) {
-    if (_activeDoc == null) {
-      return Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.format_list_numbered, size: 48, color: Colors.grey[300]),
-          const SizedBox(height: 12),
-          Text(
-            isEnglish
-                ? 'Click + or the edit icon\non a document type on the left'
-                : 'คลิก + หรือ ไอคอนแก้ไข\nบนประเภทเอกสารทางซ้าย',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.grey[500]),
-          ),
-        ]),
-      );
+  Future<void> _nextFree() async {
+    final e = widget.isEnglish;
+    setState(() => _busy = true);
+    try {
+      final n = await ModuleDocumentService().useNextFree(widget.doc.id, branchId: widget.row.separate ? widget.branch.branchId : null);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e ? 'Next number is now $n' : 'ตั้งเลขที่ถัดไปเป็น $n แล้ว')));
+        Navigator.pop(context, true);
+      }
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
+  }
 
-    final doc = _activeDoc!;
-    final cfg = _configMap[doc.id];
-    final docDisplayName  = isEnglish && doc.docNameEng.isNotEmpty ? doc.docNameEng : doc.docNameThai;
-    final branchDisplayName = isEnglish && _selectedBranch!.branchNameEng.isNotEmpty
-        ? _selectedBranch!.branchNameEng
-        : _selectedBranch!.branchNameThai;
+  InputDecoration _dec(String l) => InputDecoration(labelText: l, isDense: true, border: const OutlineInputBorder());
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        // Title
-        Text(
-          '${doc.docCode}  $docDisplayName',
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          '${isEnglish ? 'Branch' : 'สาขา'}: ${_selectedBranch!.branchCode} $branchDisplayName',
-          style: TextStyle(fontSize: 13, color: Colors.grey[600]),
-        ),
-        const Divider(height: 24),
-
-        // Switch: เลขที่เอกสารอัตโนมัติสาขา?
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(4),
-            side: BorderSide(color: Colors.grey.shade400),
-          ),
-          title: Text(
-            isEnglish
-                ? 'Branch auto document no.: ${_isEnabled ? 'Yes (separate branch counter)' : 'No (use global counter)'}'
-                : 'เลขที่เอกสารอัตโนมัติสาขา: ${_isEnabled ? 'ใช่ (แยก counter ของสาขา)' : 'ไม่ (ใช้ counter ทั้งระบบ)'}',
-          ),
-          trailing: Switch(
-            value: _isEnabled,
-            activeColor: Colors.deepOrange[700],
-            onChanged: (v) {
-              setState(() {
-                _isEnabled = v;
-                if (v && cfg == null) {
-                  _prefixCtrl.text    = doc.formatPrefix;
-                  _separatorCtrl.text = doc.formatSeparator;
-                  _suffixDate  = doc.formatSuffixDate;
-                  _runningLen  = doc.runningLength;
-                  _nextCtrl.text = '1';
-                }
-              });
-              _updatePreview();
-            },
-          ),
-        ),
-
-        if (_isEnabled) ...[
-          const SizedBox(height: 20),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: TextFormField(
-              controller: _prefixCtrl,
-              decoration: InputDecoration(
-                labelText: isEnglish ? 'Prefix' : 'คำนำหน้า',
-                hintText: '(global: ${doc.formatPrefix})',
-                border: const OutlineInputBorder(),
-              ),
-            )),
-            const SizedBox(width: 8),
-            Expanded(child: DropdownButtonFormField<String>(
-              isExpanded: true,
-              value: _suffixDate,
-              decoration: InputDecoration(
-                labelText: isEnglish ? 'Date suffix (YYYYMMDD)' : 'คำต่อ(ปีเดือนวัน)',
-                border: const OutlineInputBorder(),
-              ),
-              items: ['', 'YY', 'YYYY', 'YYMM', 'YYYYMM', 'YYMMDD']
-                  .map((v) => DropdownMenuItem(
-                      value: v,
-                      child: Text(v.isEmpty ? (isEnglish ? '— None —' : '— ไม่ระบุ —') : v)))
-                  .toList(),
-              onChanged: (v) {
-                setState(() => _suffixDate = v ?? '');
-                _updatePreview();
-              },
-            )),
-            const SizedBox(width: 8),
-            Expanded(child: TextFormField(
-              controller: _separatorCtrl,
-              decoration: InputDecoration(
-                labelText: isEnglish ? 'Separator' : 'อักษรคั่น',
-                hintText: '(global: ${doc.formatSeparator})',
-                border: const OutlineInputBorder(),
-              ),
-            )),
-            const SizedBox(width: 8),
-            Expanded(child: DropdownButtonFormField<int>(
-              isExpanded: true,
-              value: _runningLen,
-              decoration: InputDecoration(
-                labelText: isEnglish ? 'Number length' : 'ความยาวเลขที่',
-                border: const OutlineInputBorder(),
-              ),
-              items: [3, 4, 5, 6, 7, 8, 9]
-                  .map((v) => DropdownMenuItem(value: v, child: Text(v.toString())))
-                  .toList(),
-              onChanged: (v) {
-                if (v != null) {
-                  setState(() => _runningLen = v);
-                  _updatePreview();
-                }
-              },
-            )),
-            const SizedBox(width: 8),
-            Expanded(child: TextFormField(
-              controller: _nextCtrl,
-              decoration: InputDecoration(
-                labelText: isEnglish ? 'Next number' : 'เลขที่ถัดไป',
-                border: const OutlineInputBorder(),
-              ),
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              textAlign: TextAlign.right,
-            )),
+  @override
+  Widget build(BuildContext context) {
+    final e = widget.isEnglish;
+    final l = AppL10n(e);
+    final ro = !widget.canEdit;
+    final n = int.tryParse(_next.text) ?? 1;
+    final r = widget.row;
+    return AlertDialog(
+      title: Text('${widget.doc.docCode}  ${widget.doc.name(e)} · ${widget.branch.branchCode}'),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _own,
+              onChanged: ro ? null : (v) => setState(() => _own = v),
+              title: Text(e ? 'Own numbering for this branch' : 'แยกเลขของสาขานี้'),
+              subtitle: Text(_own
+                  ? (e ? 'This branch runs its own counter' : 'สาขานี้มีตัวนับของตัวเอง')
+                  : (e ? 'Uses the company counter (shared with other branches)' : 'ใช้ตัวนับของบริษัท (ร่วมกับสาขาอื่น)')),
+            ),
+            if (_own) ...[
+              const SizedBox(height: 6),
+              Row(children: [
+                Expanded(child: TextField(controller: _prefix, enabled: !ro, decoration: _dec(e ? 'Prefix' : 'คำนำหน้า'), onChanged: (_) => setState(() {}))),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    value: _suffix,
+                    isDense: true,
+                    decoration: _dec(e ? 'Date part' : 'ส่วนวันที่'),
+                    items: [for (final s in saDocDateSuffixes) DropdownMenuItem(value: s, child: Text(s.isEmpty ? (e ? '(none)' : '(ไม่มี)') : s))],
+                    onChanged: ro ? null : (v) => setState(() => _suffix = v ?? ''),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(width: 80, child: TextField(controller: _sep, enabled: !ro, decoration: _dec(e ? 'Separator' : 'อักษรคั่น'), onChanged: (_) => setState(() {}))),
+              ]),
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(
+                  child: DropdownButtonFormField<int>(
+                    value: _len,
+                    isDense: true,
+                    decoration: _dec(e ? 'Number length' : 'ความยาวเลขลำดับ'),
+                    items: [for (var i = 1; i <= 10; i++) DropdownMenuItem(value: i, child: Text('$i'))],
+                    onChanged: ro ? null : (v) => setState(() => _len = v ?? 4),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _next,
+                    enabled: !ro,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: _dec(e ? 'Next number' : 'เลขลำดับถัดไป'),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 14),
+              Text(e ? 'Preview' : 'ตัวอย่าง', style: const TextStyle(fontSize: 12, color: ImKit.ink3)),
+              const SizedBox(height: 4),
+              saColoredDocNo(_prefix.text, _suffix, _sep.text, _len, n, size: 22),
+            ] else ...[
+              const SizedBox(height: 6),
+              Text(e ? 'Next company number' : 'เลขถัดไปของบริษัท', style: const TextStyle(fontSize: 12, color: ImKit.ink3)),
+              const SizedBox(height: 4),
+              Text(r.separate ? '—' : (r.nextDocNo ?? ''), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, fontFamily: 'monospace')),
+            ],
+            if (r.collision) ...[
+              const SizedBox(height: 12),
+              Text(
+                  e
+                      ? 'The saved next number is already used. New documents skip it automatically${r.nextFree != null ? ' (next free: ${r.nextFree})' : ''}.'
+                      : 'เลขถัดไปที่บันทึกไว้ถูกใช้แล้ว ระบบจะข้ามให้อัตโนมัติ${r.nextFree != null ? ' (เลขว่างถัดไป ${r.nextFree})' : ''}',
+                  style: const TextStyle(fontSize: 12.5, color: ImKit.red)),
+            ],
           ]),
-          const SizedBox(height: 16),
-          // Preview
-          TextFormField(
-            controller: _previewCtrl,
-            enabled: false,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-            decoration: InputDecoration(
-              labelText: isEnglish ? 'Sample auto document no.' : 'ตัวอย่างเลขที่เอกสารอัตโนมัติ',
-              border: const OutlineInputBorder(),
-            ),
-          ),
-        ],
-
-        const SizedBox(height: 24),
-        // Action buttons
-        Row(children: [
-          ElevatedButton.icon(
-            onPressed: _savingConfig ? null : _saveConfig,
-            icon: _savingConfig
-                ? const SizedBox(width: 16, height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : const Icon(Icons.save, size: 18),
-            label: Text(_savingConfig ? (isEnglish ? 'Saving...' : 'กำลังบันทึก...') : l.save),
-            style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.deepOrange[700], foregroundColor: Colors.white),
-          ),
-          const SizedBox(width: 12),
-          OutlinedButton(
-            onPressed: () => setState(() { _activeDoc = null; _activeCfg = null; }),
-            child: Text(l.cancel),
-          ),
-        ]),
-      ]),
+        ),
+      ),
+      actions: [
+        if (r.collision && widget.canEdit) TextButton.icon(onPressed: _busy ? null : _nextFree, icon: const Icon(Icons.skip_next), label: Text(e ? 'Use next free' : 'ใช้เลขว่างถัดไป')),
+        TextButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: Text(ro ? l.close : l.cancel)),
+        if (!ro) FilledButton(onPressed: _busy ? null : _save, child: Text(e ? 'Save' : 'บันทึก')),
+      ],
     );
   }
 }

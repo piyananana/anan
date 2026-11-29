@@ -1,770 +1,456 @@
-﻿// screens/sa_company_profile_screen.dart
-
+﻿// screens/sa_company_profile_screen.dart — องค์กร/บริษัท แบบ B ของ IM (user 2026-11-29)
+//   หน้าเดียวไม่มีรายการซ้าย: โหมดดูก่อน → แก้ไข / ตัวเลขสรุป (สาขา ผู้ใช้ สกุลเงินหลัก สัญญาบำรุงรักษา)
+//   ช่องสำคัญที่ยังว่างแสดงเป็นสีแดง · ที่อยู่เลือกจากรหัสไปรษณีย์ · โลโก้และฟอนต์ของระบบเหมือนเดิม
+import 'dart:convert';
+import 'dart:io' show File;
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
-import '../utils/sa_menu_scope.dart';
-import 'dart:io';
-import 'package:flutter/foundation.dart' show Uint8List;
-import 'package:intl/intl.dart';
-import '../models/sa_company.dart';
-import '../services/sa_company_service.dart';
-import '../services/sa_language_provider.dart';
-import '../services/sa_font_provider.dart';
-import '../utils/sa_platform_file_picker.dart';
 import '../../cd/models/cd_zipcode.dart';
 import '../../cd/widgets/cd_zipcode_list_widget.dart';
+import '../../im/widgets/im_master_kit.dart';
+import '../models/sa_company.dart';
+import '../services/sa_company_service.dart';
+import '../services/sa_font_provider.dart';
+import '../services/sa_language_provider.dart';
+import '../utils/sa_menu_scope.dart';
+import '../utils/sa_menu_theme.dart';
+import '../utils/sa_platform_file_picker.dart';
+import '../widgets/sa_doc_appbar_actions.dart';
 
 class CompanyProfileScreen extends StatefulWidget {
   final VoidCallback? onExit;
-
-  const CompanyProfileScreen({
-    super.key,
-    this.onExit,
-  });
+  const CompanyProfileScreen({super.key, this.onExit});
 
   @override
   State<CompanyProfileScreen> createState() => _CompanyProfileScreenState();
 }
 
-class _CompanyProfileScreenState extends State<CompanyProfileScreen>
-    with AutomaticKeepAliveClientMixin {
-  final _formKey = GlobalKey<FormState>();
-  final CompanyService _companyService = CompanyService();
-
+class _CompanyProfileScreenState extends State<CompanyProfileScreen> with AutomaticKeepAliveClientMixin, ImMasterKit {
+  final _svc = CompanyService();
+  bool _isEnglish = false;
+  bool _editing = false;
+  bool _loading = false;
+  bool _saving = false;
   Company? _company;
-  PickedPlatformFile? _pickedLogoFile;
-  bool _isLoading = true;
-  bool _isSaving = false;
-  String _uiFont = FontProvider.defaultFont;
-
-  final TextEditingController _thaiNameController = TextEditingController();
-  final TextEditingController _englishNameController = TextEditingController();
-  final TextEditingController _addressNoController = TextEditingController();
-  final TextEditingController _addressBuildingVillageController = TextEditingController();
-  final TextEditingController _addressAlleyController = TextEditingController();
-  final TextEditingController _addressRoadController = TextEditingController();
-  final TextEditingController _addressSubDistrictController = TextEditingController();
-  final TextEditingController _addressDistrictController = TextEditingController();
-  final TextEditingController _addressProvinceController = TextEditingController();
-  final TextEditingController _addressCountryController = TextEditingController();
-  final TextEditingController _addressZipcodeController = TextEditingController();
-  final TextEditingController _taxIdNumberController = TextEditingController();
-  final TextEditingController _startDateController = TextEditingController();
-  final TextEditingController _maintenanceDateController = TextEditingController();
-  final TextEditingController _serialNumberController = TextEditingController();
-  final TextEditingController _phoneNumberController = TextEditingController();
-  final TextEditingController _faxNumberController = TextEditingController();
-  final TextEditingController _emailController = TextEditingController();
-  final TextEditingController _websiteController = TextEditingController();
-  final TextEditingController _primaryContactPersonController = TextEditingController();
+  Map<String, dynamic>? _summary;
+  PickedPlatformFile? _logo;
+  Uint8List? _logoBytes;
+  String _snapshot = '';
 
   @override
   bool get wantKeepAlive => true;
+  @override
+  bool get kitEnglish => _isEnglish;
+  @override
+  bool get kitReadOnly => !_editing;
+
+  final _thai = TextEditingController();
+  final _eng = TextEditingController();
+  final _taxId = TextEditingController();
+  final _no = TextEditingController();
+  final _building = TextEditingController();
+  final _alley = TextEditingController();
+  final _road = TextEditingController();
+  final _subDistrict = TextEditingController();
+  final _district = TextEditingController();
+  final _province = TextEditingController();
+  final _country = TextEditingController();
+  final _zip = TextEditingController();
+  final _phone = TextEditingController();
+  final _fax = TextEditingController();
+  final _email = TextEditingController();
+  final _website = TextEditingController();
+  final _contact = TextEditingController();
+  final _serial = TextEditingController();
+  DateTime? _startDate;
+  DateTime? _maintDate;
+  String _uiFont = FontProvider.defaultFont;
+
+  List<TextEditingController> get _ctrls =>
+      [_thai, _eng, _taxId, _no, _building, _alley, _road, _subDistrict, _district, _province, _country, _zip, _phone, _fax, _email, _website, _contact, _serial];
+
+  bool get isDirty => _editing && (_fp() != _snapshot || _logo != null);
+  bool get _isNew => _company?.id == null;
 
   @override
   void initState() {
     super.initState();
-    _fetchCompanyInfo();
+    _load();
   }
 
   @override
   void dispose() {
-    _thaiNameController.dispose();
-    _englishNameController.dispose();
-    _addressNoController.dispose();
-    _addressBuildingVillageController.dispose();
-    _addressAlleyController.dispose();
-    _addressRoadController.dispose();
-    _addressSubDistrictController.dispose();
-    _addressDistrictController.dispose();
-    _addressProvinceController.dispose();
-    _addressCountryController.dispose();
-    _addressZipcodeController.dispose();
-    _taxIdNumberController.dispose();
-    _startDateController.dispose();
-    _maintenanceDateController.dispose();
-    _serialNumberController.dispose();
-    _phoneNumberController.dispose();
-    _faxNumberController.dispose();
-    _emailController.dispose();
-    _websiteController.dispose();
-    _primaryContactPersonController.dispose();
+    for (final c in _ctrls) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  Future<void> _fetchCompanyInfo() async {
-    setState(() => _isLoading = true);
+  String _fp() => jsonEncode([for (final c in _ctrls) c.text.trim(), _startDate?.toIso8601String(), _maintDate?.toIso8601String(), _uiFont]);
+
+  void _apply(Company? c) {
+    _thai.text = c?.thaiName ?? '';
+    _eng.text = c?.englishName ?? '';
+    _taxId.text = c?.taxIdNumber ?? '';
+    _no.text = c?.addressNo ?? '';
+    _building.text = c?.addressBuildingVillage ?? '';
+    _alley.text = c?.addressAlley ?? '';
+    _road.text = c?.addressRoad ?? '';
+    _subDistrict.text = c?.addressSubDistrict ?? '';
+    _district.text = c?.addressDistrict ?? '';
+    _province.text = c?.addressProvince ?? '';
+    _country.text = c?.addressCountry ?? '';
+    _zip.text = c?.addressZipCode ?? '';
+    _phone.text = c?.phoneNumber ?? '';
+    _fax.text = c?.faxNumber ?? '';
+    _email.text = c?.email ?? '';
+    _website.text = c?.website ?? '';
+    _contact.text = c?.primaryContactPerson ?? '';
+    _serial.text = c?.serialNumber ?? '';
+    _startDate = c?.startDate;
+    _maintDate = c?.maintenanceContractDate;
+    _uiFont = FontProvider.normalize(c?.uiFont ?? FontProvider.defaultFont);
+    _logo = null;
+    _logoBytes = null;
+    _snapshot = _fp();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
     try {
-      final company = await _companyService.fetchCompany();
-      setState(() {
-        _company = company;
-        if (_company != null) {
-          _thaiNameController.text                = _company!.thaiName;
-          _englishNameController.text             = _company!.englishName ?? '';
-          _addressNoController.text               = _company!.addressNo ?? '';
-          _addressBuildingVillageController.text  = _company!.addressBuildingVillage ?? '';
-          _addressAlleyController.text            = _company!.addressAlley ?? '';
-          _addressRoadController.text             = _company!.addressRoad ?? '';
-          _addressSubDistrictController.text      = _company!.addressSubDistrict ?? '';
-          _addressDistrictController.text         = _company!.addressDistrict ?? '';
-          _addressProvinceController.text         = _company!.addressProvince ?? '';
-          _addressCountryController.text          = _company!.addressCountry ?? '';
-          _addressZipcodeController.text          = _company!.addressZipCode ?? '';
-          _taxIdNumberController.text             = _company!.taxIdNumber ?? '';
-          _startDateController.text               = _company!.startDate != null
-              ? DateFormat('yyyy-MM-dd').format(_company!.startDate!) : '';
-          _maintenanceDateController.text         = _company!.maintenanceContractDate != null
-              ? DateFormat('yyyy-MM-dd').format(_company!.maintenanceContractDate!) : '';
-          _serialNumberController.text            = _company!.serialNumber ?? '';
-          _phoneNumberController.text             = _company!.phoneNumber ?? '';
-          _faxNumberController.text               = _company!.faxNumber ?? '';
-          _emailController.text                   = _company!.email ?? '';
-          _websiteController.text                 = _company!.website ?? '';
-          _primaryContactPersonController.text    = _company!.primaryContactPerson ?? '';
-          _uiFont = FontProvider.normalize(_company!.uiFont);
-        }
-      });
-    } catch (e) {
+      final c = await _svc.fetchCompany();
       if (mounted) {
-        final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-        _showSnackBar(
-            isEnglish ? 'Error loading company info: $e' : 'เกิดข้อผิดพลาดในการโหลดข้อมูล: $e',
-            Colors.red);
+        setState(() {
+          _company = c;
+          _apply(c);
+          _editing = c == null; // ยังไม่มีข้อมูลบริษัท → เปิดแก้ไขเลย
+        });
       }
-    } finally {
-      setState(() => _isLoading = false);
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
     }
-  }
-
-  Future<void> _pickImage() async {
-    final pickedFile = await PlatformImagePicker.pickImage();
-    if (pickedFile != null) {
-      setState(() => _pickedLogoFile = pickedFile);
-    }
-  }
-
-  Future<void> _selectDate(TextEditingController controller) async {
-    final DateTime? picked = await showDatePicker(
-      context: context,
-      initialDate: DateTime.now(),
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2101),
-    );
-    if (picked != null) {
-      setState(() {
-        controller.text = DateFormat('yyyy-MM-dd').format(picked);
-      });
-    }
-  }
-
-  void _showSnackBar(String message, Color color) {
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message), backgroundColor: color),
-      );
-    }
-  }
-
-  Future<void> _saveCompanyInfo() async {
-    if (!_formKey.currentState!.validate()) return;
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    setState(() => _isSaving = true);
-
     try {
-      final companyToSave = Company(
-        id:                     _company?.id,
-        thaiName:               _thaiNameController.text,
-        englishName:            _englishNameController.text.isEmpty ? null : _englishNameController.text,
-        addressNo:              _addressNoController.text.isEmpty ? null : _addressNoController.text,
-        addressBuildingVillage: _addressBuildingVillageController.text.isEmpty ? null : _addressBuildingVillageController.text,
-        addressAlley:           _addressAlleyController.text.isEmpty ? null : _addressAlleyController.text,
-        addressRoad:            _addressRoadController.text.isEmpty ? null : _addressRoadController.text,
-        addressSubDistrict:     _addressSubDistrictController.text.isEmpty ? null : _addressSubDistrictController.text,
-        addressDistrict:        _addressDistrictController.text.isEmpty ? null : _addressDistrictController.text,
-        addressProvince:        _addressProvinceController.text.isEmpty ? null : _addressProvinceController.text,
-        addressCountry:         _addressCountryController.text.isEmpty ? null : _addressCountryController.text,
-        addressZipCode:         _addressZipcodeController.text.isEmpty ? null : _addressZipcodeController.text,
-        taxIdNumber:            _taxIdNumberController.text.isEmpty ? null : _taxIdNumberController.text,
-        startDate:              _startDateController.text.isNotEmpty ? DateTime.parse(_startDateController.text) : null,
-        maintenanceContractDate: _maintenanceDateController.text.isNotEmpty ? DateTime.parse(_maintenanceDateController.text) : null,
-        serialNumber:           _serialNumberController.text.isEmpty ? null : _serialNumberController.text,
-        phoneNumber:            _phoneNumberController.text.isEmpty ? null : _phoneNumberController.text,
-        faxNumber:              _faxNumberController.text.isEmpty ? null : _faxNumberController.text,
-        email:                  _emailController.text.isEmpty ? null : _emailController.text,
-        website:                _websiteController.text.isEmpty ? null : _websiteController.text,
-        primaryContactPerson:   _primaryContactPersonController.text.isEmpty ? null : _primaryContactPersonController.text,
-        uiFont:                 _uiFont,
-      );
+      final s = await _svc.fetchSummary();
+      if (mounted) setState(() => _summary = s);
+    } catch (_) {}
+    if (mounted) setState(() => _loading = false);
+  }
 
-      if (_company == null || _company!.id == null) {
-        await _companyService.createCompany(companyToSave, logoFile: _pickedLogoFile);
-        _showSnackBar(
-            isEnglish ? 'Company saved successfully' : 'บันทึกข้อมูลบริษัทสำเร็จ',
-            Colors.green);
+  Future<void> _pickLogo() async {
+    final f = await PlatformImagePicker.pickImage();
+    if (f == null) return;
+    Uint8List? b = f.bytes;
+    if (b == null && f.path != null) {
+      try {
+        b = await File(f.path!).readAsBytes();
+      } catch (_) {}
+    }
+    setState(() {
+      _logo = f;
+      _logoBytes = b;
+    });
+  }
+
+  String? _nz(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
+
+  Future<void> _save() async {
+    final e = _isEnglish;
+    String? err;
+    if (_thai.text.trim().isEmpty) {
+      err = e ? 'Please enter the Thai name' : 'กรุณาป้อนชื่อภาษาไทย';
+    } else if (_taxId.text.trim().isEmpty) {
+      err = e ? 'Please enter the tax ID' : 'กรุณาป้อนเลขประจำตัวผู้เสียภาษี';
+    } else if (_email.text.trim().isNotEmpty && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(_email.text.trim())) {
+      err = e ? 'Invalid email' : 'รูปแบบอีเมลไม่ถูกต้อง';
+    }
+    if (err != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: Colors.red));
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final c = Company(
+        id: _company?.id,
+        thaiName: _thai.text.trim(),
+        englishName: _nz(_eng),
+        addressNo: _nz(_no),
+        addressBuildingVillage: _nz(_building),
+        addressAlley: _nz(_alley),
+        addressRoad: _nz(_road),
+        addressSubDistrict: _nz(_subDistrict),
+        addressDistrict: _nz(_district),
+        addressProvince: _nz(_province),
+        addressCountry: _nz(_country),
+        addressZipCode: _nz(_zip),
+        taxIdNumber: _nz(_taxId),
+        logoUrl: _company?.logoUrl,
+        startDate: _startDate,
+        maintenanceContractDate: _maintDate,
+        serialNumber: _nz(_serial),
+        phoneNumber: _nz(_phone),
+        faxNumber: _nz(_fax),
+        email: _nz(_email),
+        website: _nz(_website),
+        primaryContactPerson: _nz(_contact),
+        isActive: _company?.isActive ?? true,
+        uiFont: _uiFont,
+      );
+      if (_isNew) {
+        await _svc.createCompany(c, logoFile: _logo);
       } else {
-        await _companyService.updateCompany(companyToSave, logoFile: _pickedLogoFile);
-        _showSnackBar(
-            isEnglish ? 'Company updated successfully' : 'อัปเดตข้อมูลบริษัทสำเร็จ',
-            Colors.green);
+        await _svc.updateCompany(c, logoFile: _logo);
       }
       // ใช้ฟอนต์ใหม่ทันทีในเครื่องนี้ (เครื่องอื่นเปลี่ยนตามเมื่อเปิดแอป/login ใหม่)
       await FontProvider().apply(_uiFont);
-      await _fetchCompanyInfo();
-    } catch (e) {
-      _showSnackBar(
-          isEnglish ? 'Error saving company info: $e' : 'เกิดข้อผิดพลาดในการบันทึกข้อมูล: $e',
-          Colors.red);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e ? 'Saved successfully' : 'บันทึกสำเร็จ')));
+      _editing = false;
+      await _load();
+    } catch (ex) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('${e ? 'Save failed' : 'บันทึกไม่สำเร็จ'}: ${ex.toString().replaceFirst('Exception: ', '')}'), backgroundColor: Colors.red));
+      }
     } finally {
-      setState(() => _isSaving = false);
+      if (mounted) setState(() => _saving = false);
     }
   }
 
-  // ฟอนต์หลักของระบบ — แต่ละตัวเลือกแสดงตัวอย่างด้วยฟอนต์นั้นเอง
-  Widget _buildFontPicker(bool isEnglish) {
-    const sample = 'ข้อมูลเอกสาร 1,234,567.89  ABC abc';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final e in FontProvider.fonts.entries)
-          RadioListTile<String>(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            value: e.key,
-            groupValue: _uiFont,
-            onChanged: (v) => setState(() => _uiFont = v ?? FontProvider.defaultFont),
-            title: Text(e.value, style: TextStyle(fontFamily: e.key, fontWeight: FontWeight.w600)),
-            subtitle: Text(sample, style: TextStyle(fontFamily: e.key, fontSize: 14, color: Colors.black87)),
-          ),
-        Text(
-          isEnglish
-              ? 'Applies to every screen for all users (PDF reports keep their own font). Other users see the change after reopening the app or logging in again.'
-              : 'ใช้กับทุกหน้าจอของผู้ใช้ทุกคน (รายงาน PDF ใช้ฟอนต์ของตัวเองเหมือนเดิม) ผู้ใช้อื่นจะเห็นฟอนต์ใหม่เมื่อเปิดแอปหรือ login ใหม่',
-          style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
-        ),
-      ],
+  Future<void> _cancel() async {
+    if (isDirty && !await confirmDiscardChanges(context, _isEnglish)) return;
+    if (_isNew) {
+      setState(() => _apply(null));
+      return;
+    }
+    setState(() {
+      _apply(_company);
+      _editing = false;
+    });
+  }
+
+  void _pickZip() {
+    ZipcodeListWidget.search(context, onSelected: (Zipcode z) {
+      setState(() {
+        _subDistrict.text = z.subDistrict;
+        _district.text = z.district;
+        _province.text = z.province;
+        _zip.text = z.zipcode;
+      });
+    });
+  }
+
+  // ช่องสำคัญที่ยังว่าง (แสดงสีแดง)
+  List<(TextEditingController, String, String)> get _important => [
+        (_eng, 'ชื่อภาษาอังกฤษ', 'English name'),
+        (_taxId, 'เลขประจำตัวผู้เสียภาษี', 'Tax ID'),
+        (_no, 'เลขที่', 'Address no.'),
+        (_province, 'จังหวัด', 'Province'),
+        (_zip, 'รหัสไปรษณีย์', 'Zip code'),
+        (_phone, 'โทรศัพท์', 'Phone'),
+        (_email, 'อีเมล', 'Email'),
+      ];
+  List<String> _missing(bool e) => [
+        for (final m in _important)
+          if (m.$1.text.trim().isEmpty) e ? m.$3 : m.$2,
+        if ((_company?.logoUrl ?? '').isEmpty && _logo == null) e ? 'Logo' : 'โลโก้',
+      ];
+
+  Widget _req(String label, TextEditingController c, {bool digits = false}) {
+    final empty = c.text.trim().isEmpty;
+    final f = kTxt(label, c, digitsOnly: digits);
+    if (!empty) return f;
+    return Container(
+      decoration: BoxDecoration(border: Border.all(color: ImKit.red, width: 1.2), borderRadius: BorderRadius.circular(6)),
+      child: f,
     );
   }
 
-  void _showZipcodeSearchCard(bool isEnglish) {
-    ZipcodeListWidget.search(
-      context,
-      onSelected: (Zipcode selected) {
-        setState(() {
-          _addressSubDistrictController.text = selected.subDistrict;
-          _addressDistrictController.text    = selected.district;
-          _addressProvinceController.text    = selected.province;
-          _addressZipcodeController.text     = selected.zipcode;
-          _showSnackBar(
-              isEnglish
-                  ? 'Selected: ${selected.subDistrict}, ${selected.district}, ${selected.province}, ${selected.zipcode}'
-                  : 'เลือก: ${selected.subDistrict}, ${selected.district}, ${selected.province}, ${selected.zipcode}',
-              Colors.green);
-        });
-      },
-    );
-  }
-
-  Widget _buildAddressFields(bool isEnglish) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: _buildTextFormField(
-              controller: _addressNoController,
-              labelText: isEnglish ? 'No./Room' : 'บ้านเลขที่ / ห้อง',
-              isEnglish: isEnglish,
-            )),
-            const SizedBox(width: 8),
-            Expanded(child: _buildTextFormField(
-              controller: _addressBuildingVillageController,
-              labelText: isEnglish ? 'Building/Village' : 'อาคาร / หมู่บ้าน',
-              isEnglish: isEnglish,
-            )),
-          ],
-        ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: _buildTextFormField(
-              controller: _addressAlleyController,
-              labelText: isEnglish ? 'Alley' : 'ซอย',
-              isEnglish: isEnglish,
-            )),
-            const SizedBox(width: 8),
-            Expanded(child: _buildTextFormField(
-              controller: _addressRoadController,
-              labelText: isEnglish ? 'Road' : 'ถนน',
-              isEnglish: isEnglish,
-            )),
-          ],
-        ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            IconButton(
-              icon: const Icon(Icons.search, color: Colors.blue),
-              tooltip: isEnglish
-                  ? 'Search Sub-District, District, Province, Zipcode'
-                  : 'ค้นหา ตำบล/แขวง, อำเภอ/เขต, จังหวัด, รหัสไปรษณีย์',
-              onPressed: () => _showZipcodeSearchCard(isEnglish),
-            ),
-            Expanded(
-              child: Column(
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: _buildTextFormField(
-                        controller: _addressSubDistrictController,
-                        labelText: isEnglish ? 'Sub-District' : 'แขวง / ตำบล',
-                        isEnglish: isEnglish,
-                      )),
-                      const SizedBox(width: 8),
-                      Expanded(child: _buildTextFormField(
-                        controller: _addressDistrictController,
-                        labelText: isEnglish ? 'District' : 'เขต / อำเภอ',
-                        isEnglish: isEnglish,
-                      )),
-                    ],
-                  ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: _buildTextFormField(
-                        controller: _addressProvinceController,
-                        labelText: isEnglish ? 'Province' : 'จังหวัด',
-                        isEnglish: isEnglish,
-                      )),
-                      const SizedBox(width: 8),
-                      Expanded(child: _buildTextFormField(
-                        controller: _addressZipcodeController,
-                        labelText: isEnglish ? 'Zipcode' : 'รหัสไปรษณีย์',
-                        keyboardType: TextInputType.number,
-                        isEnglish: isEnglish,
-                      )),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        _buildTextFormField(
-          controller: _addressCountryController,
-          labelText: isEnglish ? 'Country' : 'ประเทศ',
-          isEnglish: isEnglish,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTextFormField({
-    required TextEditingController controller,
-    required String labelText,
-    required bool isEnglish,
-    String? hintText,
-    bool readOnly = false,
-    bool required = false,
-    int maxLines = 1,
-    TextInputType keyboardType = TextInputType.text,
-    String? Function(String?)? validator,
-    VoidCallback? onTap,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8.0),
-      child: TextFormField(
-        controller: controller,
-        readOnly: readOnly,
-        maxLines: maxLines,
-        keyboardType: keyboardType,
-        onTap: onTap,
-        decoration: InputDecoration(
-          isDense: true,
-          labelText: required ? '$labelText *' : labelText,
-          hintText: hintText,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-          border: const OutlineInputBorder(
-            borderRadius: BorderRadius.all(Radius.circular(8.0)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: const BorderRadius.all(Radius.circular(8.0)),
-            borderSide: BorderSide(color: Theme.of(context).primaryColor, width: 2.0),
-          ),
-          enabledBorder: const OutlineInputBorder(
-            borderRadius: BorderRadius.all(Radius.circular(8.0)),
-            borderSide: BorderSide(color: Colors.grey, width: 1.0),
-          ),
-          suffixIcon: required
-              ? const Padding(
-                  padding: EdgeInsets.only(right: 12.0),
-                  child: Text('*', style: TextStyle(color: Colors.red, fontSize: 20)),
-                )
-              : null,
-          suffixIconConstraints:
-              required ? const BoxConstraints(minWidth: 0, minHeight: 0) : null,
-        ),
-        validator: (value) {
-          if (required && (value == null || value.isEmpty)) {
-            return isEnglish ? 'Please enter $labelText' : 'กรุณากรอก $labelText';
-          }
-          if (validator != null) return validator(value);
-          return null;
-        },
+  Widget _logoBox() {
+    final e = _isEnglish;
+    final url = _company?.logoUrl;
+    Widget img;
+    if (_logoBytes != null) {
+      img = Image.memory(_logoBytes!, fit: BoxFit.contain);
+    } else if (_logo != null) {
+      img = const Icon(Icons.image, size: 40, color: ImKit.ink3);
+    } else if ((url ?? '').isNotEmpty) {
+      img = Image.network(url!, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, color: ImKit.ink3));
+    } else {
+      img = const Icon(Icons.business, size: 40, color: ImKit.ink3);
+    }
+    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+      Container(
+        width: 96,
+        height: 96,
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(color: Colors.white, border: Border.all(color: (url ?? '').isEmpty && _logo == null ? ImKit.red : const Color(0xFFD5DCE3)), borderRadius: BorderRadius.circular(8)),
+        child: img,
       ),
+      const SizedBox(width: 14),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(e ? 'Used on printed forms and report headers' : 'ใช้บนแบบฟอร์มพิมพ์และหัวรายงาน', style: const TextStyle(fontSize: 12.5, color: ImKit.ink2)),
+          if (_logo != null) Text(e ? 'New logo is uploaded on save' : 'โลโก้ใหม่จะอัปโหลดเมื่อบันทึก', style: const TextStyle(fontSize: 12, color: ImKit.blue)),
+          if (!kitReadOnly) ...[const SizedBox(height: 6), kGhost(e ? 'Choose logo' : 'เลือกโลโก้', Icons.image_outlined, _pickLogo)],
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _mainCard() {
+    final e = _isEnglish;
+    return kCard(
+      title: e ? 'Company details' : 'ข้อมูลบริษัท',
+      trailing: kLegend(withAuto: false),
+      child: kGroups([
+        kGroup(1, e ? 'Name and tax' : 'ชื่อและภาษี', ImKit.gDoc, [
+          kRow([kTxt(e ? 'Thai name *' : 'ชื่อภาษาไทย *', _thai), _req(e ? 'English name' : 'ชื่อภาษาอังกฤษ', _eng)]),
+          kRow([_req(e ? 'Tax ID *' : 'เลขประจำตัวผู้เสียภาษี *', _taxId, digits: true), kTxt(e ? 'Contact person' : 'ผู้ติดต่อหลัก', _contact)]),
+        ]),
+        kGroup(2, e ? 'Logo' : 'โลโก้', ImKit.gMore, [_logoBox()]),
+      ]),
     );
+  }
+
+  Widget _addressCard() {
+    final e = _isEnglish;
+    return kCard(
+      title: e ? 'Address and contact' : 'ที่อยู่และการติดต่อ',
+      trailing: kitReadOnly ? null : kGhost(e ? 'Pick from zip code' : 'เลือกจากรหัสไปรษณีย์', Icons.search, _pickZip),
+      child: kGroups([
+        kGroup(1, e ? 'Address' : 'ที่อยู่', ImKit.gDoc, [
+          kRow([_req(e ? 'No.' : 'เลขที่', _no), kTxt(e ? 'Building / village' : 'อาคาร / หมู่บ้าน', _building)]),
+          kRow([kTxt(e ? 'Alley' : 'ซอย', _alley), kTxt(e ? 'Road' : 'ถนน', _road)]),
+          kRow([kTxt(e ? 'Sub-district' : 'แขวง / ตำบล', _subDistrict), kTxt(e ? 'District' : 'เขต / อำเภอ', _district)]),
+          kRow([_req(e ? 'Province' : 'จังหวัด', _province), _req(e ? 'Zip code' : 'รหัสไปรษณีย์', _zip, digits: true)]),
+          kTxt(e ? 'Country' : 'ประเทศ', _country),
+        ]),
+        kGroup(2, e ? 'Contact' : 'การติดต่อ', ImKit.gMore, [
+          kRow([_req(e ? 'Phone' : 'โทรศัพท์', _phone), kTxt(e ? 'Fax' : 'แฟกซ์', _fax)]),
+          kRow([_req(e ? 'Email' : 'อีเมล', _email), kTxt(e ? 'Website' : 'เว็บไซต์', _website)]),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _systemCard() {
+    final e = _isEnglish;
+    final ro = kitReadOnly;
+    const sample = 'ข้อมูลเอกสาร 1,234,567.89  ABC abc';
+    return kCard(
+      title: e ? 'System and license' : 'ระบบและสัญญา',
+      child: kGroups([
+        kGroup(1, e ? 'License' : 'สัญญา', ImKit.gDoc, [
+          kRow([
+            kDate(e ? 'Start date' : 'วันที่เริ่มใช้งาน', _startDate, ro ? null : (d) => setState(() => _startDate = d)),
+            kDate(e ? 'Maintenance contract until' : 'สัญญาบำรุงรักษาถึง', _maintDate, ro ? null : (d) => setState(() => _maintDate = d)),
+          ]),
+          kTxt(e ? 'Serial number' : 'หมายเลขเครื่อง (Serial)', _serial),
+        ]),
+        kGroup(2, e ? 'System font' : 'ฟอนต์ของระบบ', ImKit.gMore, [
+          for (final f in FontProvider.fonts.entries)
+            RadioListTile<String>(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              value: f.key,
+              groupValue: _uiFont,
+              onChanged: ro ? null : (v) => setState(() => _uiFont = v ?? FontProvider.defaultFont),
+              title: Text(f.value, style: TextStyle(fontFamily: f.key, fontWeight: FontWeight.w600)),
+              subtitle: Text(sample, style: TextStyle(fontFamily: f.key, fontSize: 14, color: Colors.black87)),
+            ),
+          kNote(e
+              ? 'Applies to every screen for all users (PDF reports keep their own font). Other users see it after reopening the app or logging in again.'
+              : 'ใช้กับทุกหน้าจอของผู้ใช้ทุกคน (รายงาน PDF ใช้ฟอนต์ของตัวเอง) ผู้ใช้อื่นเห็นฟอนต์ใหม่เมื่อเปิดแอปหรือ login ใหม่'),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _kpis() {
+    final e = _isEnglish;
+    final s = _summary;
+    int n(String k) => (s?[k] as num?)?.toInt() ?? 0;
+    final maint = _company?.maintenanceContractDate;
+    final days = maint == null ? null : maint.difference(DateTime.now()).inDays;
+    final miss = _missing(e);
+    return kKpis([
+      ImKpi(e ? 'Branches' : 'สาขา', '${n('branch_count')}', e ? '${n('active_branch_count')} active' : 'ใช้งาน ${n('active_branch_count')}',
+          onTap: () => ImKit.openMenu(context, 'BranchScreen', 'สาขา', 'Branch', e)),
+      ImKpi(e ? 'Users' : 'ผู้ใช้', '${n('active_user_count')}', e ? '${n('login_30d_user_count')} logged in within 30 days' : 'เข้าใช้ใน 30 วัน ${n('login_30d_user_count')} คน',
+          onTap: () => ImKit.openMenu(context, 'UserScreen', 'ผู้ใช้', 'User', e)),
+      ImKpi(e ? 'Base currency' : 'สกุลเงินหลัก', (s?['base_currency'] as String?) ?? '—', e ? 'from currency setup' : 'ตามที่ตั้งในสกุลเงิน', warn: s != null && s['base_currency'] == null),
+      ImKpi(
+        e ? 'Maintenance contract' : 'สัญญาบำรุงรักษา',
+        maint == null ? '—' : DateFormat('dd/MM/yyyy').format(maint),
+        days == null ? (e ? 'not set' : 'ยังไม่ได้ระบุ') : (days < 0 ? (e ? 'expired' : 'หมดอายุแล้ว') : (e ? '$days days left' : 'เหลือ $days วัน')),
+        warn: days == null || days <= 30,
+      ),
+      ImKpi(e ? 'Missing fields' : 'ข้อมูลที่ยังไม่ครบ', '${miss.length}', miss.isEmpty ? (e ? 'complete' : 'ครบแล้ว') : miss.take(3).join(' · '), warn: miss.isNotEmpty),
+    ]);
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final canEdit = MenuScope.of(context)?.canEdit ?? true;
+    final ink = ScreenTheme.of(context).ink;
+    Widget body;
+    if (_loading && _company == null && !_editing) {
+      body = const Center(child: CircularProgressIndicator());
+    } else {
+      final miss = _missing(e);
+      final acts = _editing
+          ? [
+              DocBarAction(e ? 'Cancel' : 'ยกเลิก', _saving ? null : _cancel, fg: ink),
+              DocBarAction(_saving ? (e ? 'Saving...' : 'กำลังบันทึก...') : (e ? 'Save' : 'บันทึก'), _saving ? null : _save,
+                  fg: const Color(0xFF0B3A2A), bg: ImKit.gold, primary: true),
+            ]
+          : [if (canEdit) DocBarAction(e ? 'Edit' : 'แก้ไข', () => setState(() => _editing = true), fg: Colors.white, bg: ink, primary: true)];
+      body = kPage(
+        header: kHeaderBar(
+          title: _thai.text.isEmpty ? (e ? 'New company' : 'บริษัทใหม่') : (_company?.displayName(e) ?? _thai.text),
+          badges: [
+            if (_taxId.text.isNotEmpty) Text('${e ? 'Tax ID' : 'เลขภาษี'} ${_taxId.text}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            miss.isEmpty
+                ? ImKit.chip(e ? 'Complete' : 'ข้อมูลครบ', ImKit.okSoft, ImKit.ok)
+                : ImKit.chip(e ? '${miss.length} missing' : 'ยังไม่ครบ ${miss.length} ช่อง', ImKit.redSoft, ImKit.red),
+            if (_editing) kEditingBadge(),
+          ],
+          acts: acts,
+          busy: _saving,
+        ),
+        top: _isNew ? null : _kpis(),
+        sections: [
+          (0, e ? 'Company' : 'บริษัท', _mainCard()),
+          (1, e ? 'Address' : 'ที่อยู่', _addressCard()),
+          (2, e ? 'System' : 'ระบบ', _systemCard()),
+        ],
+      );
+    }
     return Scaffold(
-      backgroundColor: Colors.blueGrey[50],
       appBar: AppBar(
         title: const MenuTitle(),
-        backgroundColor: Colors.deepOrange[900],
+        backgroundColor: ScreenTheme.of(context).bar,
         foregroundColor: Colors.white,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
-            tooltip: isEnglish ? 'Refresh' : 'รีเฟรชรายการ',
-            onPressed: _fetchCompanyInfo,
+            tooltip: e ? 'Refresh' : 'รีเฟรช',
+            onPressed: _saving
+                ? null
+                : () async {
+                    if (isDirty && !await confirmDiscardChanges(context, e)) return;
+                    _editing = false;
+                    _load();
+                  },
           ),
+          const SizedBox(width: 4),
         ],
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(20.0),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // ── Logo ─────────────────────────────────────────────
-                    Center(
-                      child: Column(
-                        children: [
-                          if (_pickedLogoFile != null)
-                            FutureBuilder<Uint8List?>(
-                              future: _pickedLogoFile!.isWeb
-                                  ? Future.value(_pickedLogoFile!.bytes)
-                                  : (File(_pickedLogoFile!.path!).readAsBytes()),
-                              builder: (context, snapshot) {
-                                if (snapshot.connectionState == ConnectionState.done &&
-                                    snapshot.hasData) {
-                                  return CircleAvatar(
-                                      radius: 60,
-                                      backgroundImage: MemoryImage(snapshot.data!));
-                                } else if (snapshot.hasError) {
-                                  return const CircleAvatar(
-                                      radius: 60,
-                                      backgroundColor: Colors.red,
-                                      child: Icon(Icons.error, size: 50, color: Colors.white));
-                                }
-                                return const CircularProgressIndicator();
-                              },
-                            )
-                          else if (_company?.logoUrl != null && _company!.logoUrl!.isNotEmpty)
-                            CircleAvatar(
-                              radius: 60,
-                              backgroundImage: NetworkImage(_company!.logoUrl!),
-                            )
-                          else
-                            const CircleAvatar(
-                              radius: 60,
-                              backgroundColor: Colors.grey,
-                              child: Icon(Icons.business, size: 50, color: Colors.white),
-                            ),
-                          const SizedBox(height: 10),
-                          ElevatedButton.icon(
-                            onPressed: _pickImage,
-                            icon: const Icon(Icons.camera_alt),
-                            label: Text(isEnglish ? 'Select Logo' : 'เลือกโลโก้'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.orange,
-                              foregroundColor: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-
-                    // ── Basic Info ────────────────────────────────────────
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _thaiNameController,
-                            decoration: InputDecoration(
-                              isDense: true,
-                              labelText: isEnglish ? 'Thai Name *' : 'ชื่อภาษาไทย *',
-                              border: const OutlineInputBorder(),
-                              prefixIcon: const Icon(Icons.language),
-                            ),
-                            validator: (value) {
-                              if (value == null || value.isEmpty) {
-                                return isEnglish
-                                    ? 'Please enter Thai name'
-                                    : 'กรุณาป้อนชื่อภาษาไทย';
-                              }
-                              return null;
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _englishNameController,
-                            decoration: InputDecoration(
-                              isDense: true,
-                              labelText: isEnglish ? 'English Name' : 'ชื่อภาษาอังกฤษ',
-                              border: const OutlineInputBorder(),
-                              prefixIcon: const Icon(Icons.language),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 15),
-                    TextFormField(
-                      controller: _taxIdNumberController,
-                      decoration: InputDecoration(
-                        isDense: true,
-                        labelText: isEnglish ? 'Tax ID *' : 'เลขประจำตัวผู้เสียภาษี *',
-                        border: const OutlineInputBorder(),
-                        prefixIcon: const Icon(Icons.numbers),
-                      ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return isEnglish
-                              ? 'Please enter Tax ID'
-                              : 'กรุณาป้อนเลขประจำตัวผู้เสียภาษี';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 20),
-
-                    // ── Address ───────────────────────────────────────────
-                    Text(isEnglish ? 'Address' : 'ที่อยู่',
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    const Divider(),
-                    _buildAddressFields(isEnglish),
-                    const SizedBox(height: 20),
-
-                    // ── Contact Info ──────────────────────────────────────
-                    Text(isEnglish ? 'Contact Info' : 'ข้อมูลติดต่อ',
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    const Divider(),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _phoneNumberController,
-                            decoration: InputDecoration(
-                              isDense: true,
-                              labelText: isEnglish ? 'Phone' : 'เบอร์โทรศัพท์',
-                              border: const OutlineInputBorder(),
-                              prefixIcon: const Icon(Icons.phone),
-                            ),
-                            keyboardType: TextInputType.phone,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _faxNumberController,
-                            decoration: InputDecoration(
-                              isDense: true,
-                              labelText: isEnglish ? 'Fax' : 'เบอร์แฟกซ์',
-                              border: const OutlineInputBorder(),
-                              prefixIcon: const Icon(Icons.fax),
-                            ),
-                            keyboardType: TextInputType.phone,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 15),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _emailController,
-                            decoration: InputDecoration(
-                              isDense: true,
-                              labelText: isEnglish ? 'Email' : 'อีเมล',
-                              border: const OutlineInputBorder(),
-                              prefixIcon: const Icon(Icons.email),
-                            ),
-                            keyboardType: TextInputType.emailAddress,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _websiteController,
-                            decoration: InputDecoration(
-                              isDense: true,
-                              labelText: isEnglish ? 'Website' : 'เว็บไซต์',
-                              border: const OutlineInputBorder(),
-                              prefixIcon: const Icon(Icons.link),
-                            ),
-                            keyboardType: TextInputType.url,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 15),
-                    TextFormField(
-                      controller: _primaryContactPersonController,
-                      decoration: InputDecoration(
-                        isDense: true,
-                        labelText: isEnglish ? 'Primary Contact' : 'ผู้ติดต่อหลัก',
-                        border: const OutlineInputBorder(),
-                        prefixIcon: const Icon(Icons.person),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-
-                    // ── Contract & Serial ─────────────────────────────────
-                    Text(isEnglish ? 'Contract & Serial Info' : 'ข้อมูลสัญญาและอนุกรม',
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    const Divider(),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _startDateController,
-                            decoration: InputDecoration(
-                              isDense: true,
-                              labelText: isEnglish ? 'Start Date' : 'วันที่เริ่มใช้',
-                              border: const OutlineInputBorder(),
-                              prefixIcon: const Icon(Icons.calendar_today),
-                            ),
-                            readOnly: true,
-                            onTap: () => _selectDate(_startDateController),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _maintenanceDateController,
-                            decoration: InputDecoration(
-                              isDense: true,
-                              labelText: isEnglish
-                                  ? 'Maintenance Contract Date'
-                                  : 'วันที่เริ่มสัญญาบำรุงรักษาล่าสุด',
-                              border: const OutlineInputBorder(),
-                              prefixIcon: const Icon(Icons.calendar_month),
-                            ),
-                            readOnly: true,
-                            onTap: () => _selectDate(_maintenanceDateController),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 15),
-                    TextFormField(
-                      controller: _serialNumberController,
-                      decoration: InputDecoration(
-                        isDense: true,
-                        labelText: isEnglish ? 'Serial Number' : 'หมายเลขอนุกรม',
-                        border: const OutlineInputBorder(),
-                        prefixIcon: const Icon(Icons.qr_code),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-
-                    // ── Display ───────────────────────────────────────────
-                    Text(isEnglish ? 'Display' : 'การแสดงผล',
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    const Divider(),
-                    _buildFontPicker(isEnglish),
-                    const SizedBox(height: 30),
-
-                    // ── Buttons ───────────────────────────────────────────
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: _isSaving ? null : _saveCompanyInfo,
-                            icon: _isSaving
-                                ? const SizedBox(
-                                    height: 20, width: 20,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2, color: Colors.white))
-                                : const Icon(Icons.save),
-                            label: Text(_isSaving
-                                ? (isEnglish ? 'Saving...' : 'กำลังบันทึก...')
-                                : (isEnglish ? 'Save' : 'บันทึกข้อมูล')),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.blue.shade700,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 15),
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: () {
-                              _formKey.currentState?.reset();
-                              _thaiNameController.clear();
-                              _englishNameController.clear();
-                              _addressNoController.clear();
-                              _addressBuildingVillageController.clear();
-                              _addressAlleyController.clear();
-                              _addressRoadController.clear();
-                              _addressSubDistrictController.clear();
-                              _addressDistrictController.clear();
-                              _addressProvinceController.clear();
-                              _addressCountryController.clear();
-                              _addressZipcodeController.clear();
-                              _taxIdNumberController.clear();
-                              _startDateController.clear();
-                              _maintenanceDateController.clear();
-                              _serialNumberController.clear();
-                              _phoneNumberController.clear();
-                              _faxNumberController.clear();
-                              _emailController.clear();
-                              _websiteController.clear();
-                              _primaryContactPersonController.clear();
-                              setState(() {
-                                _pickedLogoFile  = null;
-                                _company?.logoUrl = null;
-                              });
-                              final isEn = Provider.of<LanguageProvider>(
-                                  context, listen: false).isEnglish;
-                              _showSnackBar(
-                                  isEn ? 'Form cleared' : 'ล้างข้อมูลในฟอร์มแล้ว',
-                                  Colors.orange);
-                            },
-                            icon: const Icon(Icons.clear),
-                            label: Text(isEnglish ? 'Clear' : 'ล้างข้อมูล'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.grey.shade600,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
+      body: body,
     );
   }
 }

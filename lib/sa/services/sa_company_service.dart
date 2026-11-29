@@ -96,4 +96,12 @@ class CompanyService {
       throw Exception('Failed to update company: $responseBody');
     }
   }
+
+  /// สาขา ผู้ใช้ สกุลเงินหลัก (หน้าองค์กรแบบ B, user 2026-11-29)
+  Future<Map<String, dynamic>> fetchSummary() async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.get(Uri.parse('$baseUrl/sa_company/summary'), headers: headers);
+    if (res.statusCode == 200) return Map<String, dynamic>.from(jsonDecode(res.body) as Map);
+    throw Exception('Failed to load summary: ${res.statusCode}');
+  }
 }

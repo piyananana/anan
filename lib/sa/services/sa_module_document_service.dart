@@ -9,6 +9,7 @@ import 'package:file_picker/file_picker.dart'; // Import FilePicker for Platform
 import 'dart:html' as html;
 
 import '../models/sa_module_document.dart';
+import '../models/sa_master_summary.dart';
 import '../../sa/services/sa_auth_service.dart';
 
 class ModuleDocumentService {
@@ -278,5 +279,79 @@ class ModuleDocumentService {
       throw Exception(
           'Failed to fetch account details for edit: ${response.body}');
     }
+  }
+
+  // ── หน้าประเภทเอกสารและเลขที่แบบ B (user 2026-11-29) — ไม่ logout เมื่อ 403 ─────────
+  Map<String, dynamic> _body(ModuleDocument d) => {
+        'doc_code': d.docCode,
+        'doc_name_thai': d.docNameThai,
+        'doc_name_eng': d.docNameEng,
+        'parent_id': d.parentId,
+        'sort_order': d.sortOrder,
+        'is_doc_type': d.isDocType,
+        'is_auto_numbering': d.isAutoNumbering,
+        'format_prefix': d.formatPrefix,
+        'format_separator': d.formatSeparator,
+        'format_suffix_date': d.formatSuffixDate,
+        'next_running_number': d.nextRunningNumber,
+        'running_length': d.runningLength,
+        'is_active': d.isActive,
+        'sys_module': d.sysModule,
+        'sys_doc_type': d.sysDocType,
+      };
+
+  Future<ModuleDocument?> saveChecked(ModuleDocument d, {required bool isNew}) async {
+    final headers = await authService.getAuthHeader();
+    final body = jsonEncode(_body(d));
+    final res = isNew
+        ? await http.post(Uri.parse('$baseUrl/sa_module_document'), headers: headers, body: body)
+        : await http.put(Uri.parse('$baseUrl/sa_module_document/${d.id}'), headers: headers, body: body);
+    if (res.statusCode == 200 || res.statusCode == 201) {
+      try {
+        final j = json.decode(res.body);
+        final m = j is Map && j['rowResult'] != null ? j['rowResult'] : j;
+        return ModuleDocument.fromJson(Map<String, dynamic>.from(m));
+      } catch (_) {
+        return null;
+      }
+    }
+    throw Exception(saErrorText(res.body));
+  }
+
+  Future<void> deleteChecked(int id) async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.delete(Uri.parse('$baseUrl/sa_module_document/$id'), headers: headers);
+    if (res.statusCode == 200 || res.statusCode == 204) return;
+    throw Exception(saErrorText(res.body));
+  }
+
+  Future<Map<int, SaModDocUsage>> fetchUsage() async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.get(Uri.parse('$baseUrl/sa_module_document/usage'), headers: headers);
+    if (res.statusCode == 200) {
+      return {for (final e in json.decode(res.body) as List) (e['id'] as num).toInt(): SaModDocUsage.fromJson(Map<String, dynamic>.from(e))};
+    }
+    throw Exception(saErrorText(res.body));
+  }
+
+  Future<SaModDocSummary> fetchSummary(int id) async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.get(Uri.parse('$baseUrl/sa_module_document/$id/summary'), headers: headers);
+    if (res.statusCode == 200) return SaModDocSummary.fromJson(Map<String, dynamic>.from(json.decode(res.body)));
+    throw Exception(saErrorText(res.body));
+  }
+
+  Future<int> useNextFree(int id, {int? branchId}) async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.post(Uri.parse('$baseUrl/sa_module_document/$id/use_next_free'), headers: headers, body: jsonEncode({'branch_id': branchId}));
+    if (res.statusCode == 200) return (json.decode(res.body)['next_running_number'] as num).toInt();
+    throw Exception(saErrorText(res.body));
+  }
+
+  Future<SaDocNoOverview> fetchBranchOverview() async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.get(Uri.parse('$baseUrl/sa_doc_number_branch/overview'), headers: headers);
+    if (res.statusCode == 200) return SaDocNoOverview.fromJson(Map<String, dynamic>.from(json.decode(res.body)));
+    throw Exception(saErrorText(res.body));
   }
 }

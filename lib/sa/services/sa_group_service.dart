@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'sa_auth_service.dart';
 import '../models/sa_group.dart';
+import '../models/sa_master_summary.dart';
 
 class GroupService {
   // final String baseUrl = 'http://localhost:3000/api/sa'; // เปลี่ยนตาม IP ของ Node.js backend
@@ -91,4 +92,41 @@ class GroupService {
     }
   }
 
+
+  // ── หน้ากลุ่มแบบ B (user 2026-11-29) ───────────────────────────────────────────
+  Future<Group> saveGroup(Group g, {required bool isNew}) async {
+    final headers = await authService.getAuthHeader();
+    final body = jsonEncode(g.toJson());
+    final res = isNew
+        ? await http.post(Uri.parse('$baseUrl/sa_group'), headers: headers, body: body)
+        : await http.put(Uri.parse('$baseUrl/sa_group/${g.id}'), headers: headers, body: body);
+    if (res.statusCode == 200 || res.statusCode == 201) {
+      final j = jsonDecode(res.body);
+      return Group.fromJson(Map<String, dynamic>.from((j is Map && j['rowResult'] != null) ? j['rowResult'] : j));
+    }
+    throw Exception(saErrorText(res.body));
+  }
+
+  Future<void> deleteChecked(String id) async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.delete(Uri.parse('$baseUrl/sa_group/$id'), headers: headers);
+    if (res.statusCode == 200 || res.statusCode == 204) return;
+    throw Exception(saErrorText(res.body));
+  }
+
+  Future<Map<String, SaGroupUsage>> fetchUsage() async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.get(Uri.parse('$baseUrl/sa_group/usage'), headers: headers);
+    if (res.statusCode == 200) {
+      return {for (final e in json.decode(res.body) as List) e['id'].toString(): SaGroupUsage.fromJson(Map<String, dynamic>.from(e))};
+    }
+    throw Exception(saErrorText(res.body));
+  }
+
+  Future<SaGroupSummary> fetchSummary(String id) async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.get(Uri.parse('$baseUrl/sa_group/$id/summary'), headers: headers);
+    if (res.statusCode == 200) return SaGroupSummary.fromJson(Map<String, dynamic>.from(json.decode(res.body)));
+    throw Exception(saErrorText(res.body));
+  }
 }

@@ -1,632 +1,633 @@
-﻿// screens/menu_management_screen.dart
+﻿// lib/sa/screens/sa_group_management_screen.dart — กลุ่ม แบบ B ของ IM (user 2026-11-29)
+//   ซ้าย: ต้นไม้กลุ่ม (＋ ที่โหนด = กลุ่มย่อย) + ตัวกรอง / ขวา: โหมดดู → แก้ไข / ลบ / ＋ กลุ่มย่อย ที่แถบหัว
+//   สมาชิกและสิทธิ์เมนูของกลุ่มแสดงอ่านอย่างเดียว แก้ที่หน้าจัดกลุ่มผู้ใช้และหน้าสิทธิ์ของกลุ่ม
+import 'dart:convert';
 import 'package:flutter/material.dart';
-
 import 'package:provider/provider.dart';
+import '../../im/widgets/im_master_kit.dart';
+import '../models/sa_anan_module.dart';
+import '../models/sa_group.dart';
+import '../models/sa_master_summary.dart';
+import '../services/sa_group_service.dart';
 import '../services/sa_language_provider.dart';
 import '../utils/sa_app_l10n.dart';
 import '../utils/sa_menu_scope.dart';
-
-import '../models/sa_group.dart';
-import '../services/sa_group_service.dart';
-
-// Enum เพื่อบอกสถานะของ Form
-enum NodeMode {
-  addRoot,
-  addChild,
-  edit,
-  none,
-}
+import '../utils/sa_menu_theme.dart';
+import '../widgets/sa_doc_appbar_actions.dart';
+import '../widgets/sa_user_master_detail_widget.dart' show saUserTypeLabel, saDateTime;
 
 class GroupManagementScreen extends StatefulWidget {
-  // final List<Group> initialMenus; // รับเมนูเริ่มต้นมา
-  // final VoidCallback onChanged; // Callback เมื่อมีการเปลี่ยนแปลงเมนู
-  final VoidCallback? onExit; // <-- เพิ่ม Callback นี้
-
-  const GroupManagementScreen({
-    super.key,
-    // required this.initialMenus,
-    // required this.onChanged,
-    this.onExit, // <-- รับเข้ามา
-  });
+  const GroupManagementScreen({super.key});
 
   @override
   State<GroupManagementScreen> createState() => _GroupManagementScreenState();
 }
 
 class _GroupManagementScreenState extends State<GroupManagementScreen> with AutomaticKeepAliveClientMixin {
-  // late List<Group> _currentList;
-  List<Group> _currentList = []; // กำหนดค่าเริ่มต้นเป็น List ว่างเปล่า
-  bool _isLoading = true; // เพิ่มสถานะการโหลดเมนู
-  String _errorLoading = ''; // เพิ่มข้อความ error
-  final Map<String?, bool> _expandedState = {};
-  Group? _selectedNode; // เมนูที่ถูกเลือกใน TreeView
-  NodeMode _formMode = NodeMode.none; // โหมดของ Form
-  String? _parentIdForNew; // สำหรับโหมด addChild
-  String? _parentNameForNew; // สำหรับโหมด addChild
-
-  final _formKey = GlobalKey<FormState>();
-  final TextEditingController _nameController = TextEditingController();
-  bool _isActive = true;
-  bool _haveSubGroup = true;
-  bool _canClosePeriod = false;
-  final TextEditingController _descriptionController = TextEditingController();
-
-  bool _isLeftPanelExpanded = true;
-  double _leftPanelWidth = 360.0;
-  bool _isDraggingDivider = false;
-  // final TextEditingController _contactPersonController = TextEditingController();
-  // final TextEditingController _phoneNumberController = TextEditingController();
-  // final TextEditingController _emailController = TextEditingController();
+  final GlobalKey<_GroupTreeState> _treeKey = GlobalKey();
+  final GlobalKey<_GroupDetailState> _detailKey = GlobalKey();
+  final _svc = GroupService();
+  Mode _mode = Mode.none;
+  Group? _selected;
+  String? _parentForAdd;
+  int _requestSeq = 0;
+  bool _isEnglish = false;
 
   @override
-  void initState() {
-    super.initState();
-    // _currentList = List.from(widget.initialMenus); // ทำสำเนา
-    _fetchData(); // <-- เรียกเมธอด fetch เพื่อโหลดเมนูเมื่อ Widget ถูกสร้าง
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _descriptionController.dispose();
-    // _contactPersonController.dispose();
-    // _phoneNumberController.dispose();
-    // _emailController.dispose();
-    super.dispose();
-  }
-
-  @override
-  // TODO: implement wantKeepAlive
   bool get wantKeepAlive => true;
 
-  // *** NEW: Method สำหรับ Fetch เมนูทั้งหมด ***
-  Future<void> _fetchData() async {
+  Future<bool> _confirmLeave() async {
+    final d = _detailKey.currentState;
+    if (d != null && d.isDirty) return confirmDiscardChanges(context, _isEnglish);
+    return true;
+  }
+
+  Future<void> _onAdd({String? parentId}) async {
+    if (!await _confirmLeave()) return;
     setState(() {
-      _isLoading = true;
-      _errorLoading = '';
+      _mode = Mode.add;
+      _selected = null;
+      _parentForAdd = parentId;
+      _requestSeq++;
     });
-    try {
-      final service = Provider.of<GroupService>(context, listen: false);
-      final fetchedData = await service.fetchData();
-      setState(() {
-        _currentList = fetchedData;
-        _isLoading = false;
+  }
+
+  void _onEdit() => setState(() {
+        _mode = Mode.edit;
+        _requestSeq++;
       });
-    } catch (e) {
-      final isEnglish = mounted
-          ? Provider.of<LanguageProvider>(context, listen: false).isEnglish
-          : false;
-      setState(() {
-        _errorLoading = isEnglish
-            ? 'Cannot load data: ${e.toString()}'
-            : 'ไม่สามารถโหลดข้อมูลได้: ${e.toString()}';
-        _isLoading = false;
+
+  Future<void> _onView(Group g) async {
+    if (_mode == Mode.view && _selected?.id == g.id) return;
+    if (!await _confirmLeave()) return;
+    _show(g);
+  }
+
+  void _show(Group g) => setState(() {
+        _mode = Mode.view;
+        _selected = g;
+        _requestSeq++;
       });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_errorLoading)),
-        );
-      }
+
+  void _close() => setState(() {
+        _mode = Mode.none;
+        _selected = null;
+        _requestSeq++;
+      });
+
+  Future<void> _onCancel() async {
+    if (!await _confirmLeave()) return;
+    if (_mode == Mode.edit && _selected != null) {
+      _show(_selected!);
+    } else {
+      _close();
     }
   }
 
-  // --- Utility Methods ---
-  List<Group> _buildTree(List<Group> dataList, String? parentId) {
-    return dataList
-        .where((data) => data.parentId == parentId)
-        .toList()
-        ..sort((a, b) => a.name.compareTo(b.name));
+  Future<void> _onSubmit(Group g) async {
+    final add = _mode == Mode.add;
+    final saved = await _svc.saveGroup(g, isNew: add);
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(add ? (_isEnglish ? 'Group added' : 'เพิ่มกลุ่มสำเร็จ') : (_isEnglish ? 'Saved successfully' : 'บันทึกสำเร็จ'))));
+    final rows = await _treeKey.currentState?.refresh();
+    final fresh = rows?.where((r) => r.id == saved.id).firstOrNull ?? saved;
+    if (mounted) _show(fresh);
   }
 
-  void _clearForm() {
-    _nameController.clear();
-    _descriptionController.clear();
-    // _contactPersonController.clear();
-    // _phoneNumberController.clear();
-    // _emailController.clear();
-    setState(() {
-      _isActive = true;
-      _haveSubGroup = true;
-      _canClosePeriod = false;
-      _selectedNode = null;
-      _formMode = NodeMode.none;
-      _parentIdForNew = null;
-      _parentNameForNew = null;
-    });
-  }
-
-  // --- Form Logic ---
-  void _setAddRootMode() {
-    _clearForm();
-    setState(() {
-      _formMode = NodeMode.addRoot;
-      _selectedNode = null;
-      _parentIdForNew = null; // Clear parent ID
-      _nameController.text = '';
-      _descriptionController.text = '';
-      _isActive = true;
-      _haveSubGroup = true;
-      _canClosePeriod = false;
-    });
-  }
-
-  void _setAddChildMode(Group parentRowData) {
-    _clearForm();
-    setState(() {
-      _formMode = NodeMode.addChild;
-      _selectedNode = parentRowData;
-      _parentIdForNew = parentRowData.id;
-      _parentNameForNew = parentRowData.name;
-      _nameController.text = '';
-      _descriptionController.text = '';
-      _isActive = true;
-      _haveSubGroup = true;
-      _canClosePeriod = false;
-    });
-  }
-
-  void _setEditMode(Group rowData) {
-    _clearForm();
-    setState(() {
-      _formMode = NodeMode.edit;
-      _selectedNode = rowData;
-      _nameController.text = rowData.name;
-      _descriptionController.text = rowData.description ?? '';
-      _isActive = rowData.isActive;
-      _haveSubGroup = rowData.haveSubGroup;
-      _canClosePeriod = rowData.canClosePeriod;
-    });
-  }
-
-  Future<void> _submitData() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    final service = Provider.of<GroupService>(context, listen: false);
-    String? message;
-
-    try {
-      final data = Group(
-        id: _selectedNode?.id,
-        name: _nameController.text,
-        parentId: _formMode == NodeMode.addRoot ? null
-            : _formMode == NodeMode.addChild ? _parentIdForNew
-            : _selectedNode?.parentId,
-        isActive: _isActive,
-        haveSubGroup: _haveSubGroup,
-        description: _descriptionController.text.isEmpty ? null : _descriptionController.text,
-        canClosePeriod: _canClosePeriod,
-      );
-      if (_formMode == NodeMode.addRoot || _formMode == NodeMode.addChild) {
-        final newData = await service.createData(data);
-        message = isEnglish
-            ? 'Added "${newData.name}" successfully'
-            : 'เพิ่มข้อมูล "${newData.name}" สำเร็จ';
-      } else if (_formMode == NodeMode.edit && _selectedNode != null) {
-        final updatedData = await service.updateData(data);
-        message = isEnglish
-            ? 'Updated "${updatedData.name}" successfully'
-            : 'แก้ไขข้อมูล "${updatedData.name}" สำเร็จ';
-      }
-      _clearForm();
-      await _refreshAllData();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message!)));
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isEnglish
-            ? 'Error: ${e.toString()}'
-            : 'เกิดข้อผิดพลาด: ${e.toString()}')));
-      }
-    }
-  }
-
-  Future<void> _confirmDeleteData(Group rowData) async {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    final l = AppL10n(isEnglish);
-    if (_buildTree(_currentList, rowData.id).isNotEmpty && rowData.haveSubGroup) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(isEnglish
-            ? 'Cannot delete an item with sub-items. Please delete sub-items first.'
-            : 'ไม่สามารถลบรายการที่มีรายการย่อยได้ กรุณาลบรายการย่อยออกก่อน')),
-      );
-      return;
-    }
-
-    final confirmed = await showDialog<bool>(
+  Future<void> _onDelete() async {
+    final g = _selected;
+    if (g?.id == null) return;
+    final e = _isEnglish;
+    final l = AppL10n(e);
+    final ok = await showDialog<bool>(
       context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: Text(isEnglish ? 'Confirm Delete' : 'ยืนยันการลบข้อมูล'),
-          content: Text(isEnglish
-              ? 'Are you sure you want to delete "${rowData.name}"?'
-              : 'คุณแน่ใจหรือไม่ว่าต้องการลบข้อมูล "${rowData.name}"?'),
-          actions: [
-            TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l.cancel)),
-            ElevatedButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-              child: Text(l.delete, style: const TextStyle(color: Colors.white)),
-            ),
-          ],
-        );
-      },
+      builder: (ctx) => AlertDialog(
+        title: Text(l.confirmDelete),
+        content: Text(e ? 'Delete group "${g!.name}"? Its menu permissions are removed too.' : 'ลบกลุ่ม "${g!.name}" ? สิทธิ์เมนูของกลุ่มจะถูกลบด้วย'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.cancel)),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l.delete, style: const TextStyle(color: Colors.red))),
+        ],
+      ),
     );
-
-    if (confirmed == true) {
-      try {
-        await Provider.of<GroupService>(context, listen: false).deleteData(rowData.id);
-        _clearForm();
-        await _refreshAllData();
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isEnglish
-              ? 'Deleted "${rowData.name}" successfully'
-              : 'ลบข้อมูล "${rowData.name}" สำเร็จ')));
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isEnglish
-              ? 'Error deleting: ${e.toString()}'
-              : 'เกิดข้อผิดพลาดในการลบ: ${e.toString()}')));
-        }
-      }
+    if (ok != true) return;
+    try {
+      await _svc.deleteChecked(g!.id ?? "");
+      _treeKey.currentState?.refresh();
+      _close();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e ? 'Deleted successfully' : 'ลบสำเร็จ')));
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
     }
-  }
-
-  // ปรับปรุง _refreshAllData ให้เรียก _fetchData ของตัวเอง
-  // และแจ้ง Home Screen ด้วย
-  Future<void> _refreshAllData() async {
-    await _fetchData(); // โหลดเมนูใหม่สำหรับหน้าจอนี้
-    // widget.onChanged(); // แจ้ง Home Screen ด้วย
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
     final isEnglish = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = isEnglish;
+    final perm = MenuScope.of(context);
+    final canCreate = perm?.canCreate ?? true;
+    final view = _mode == Mode.view;
+    final all = _treeKey.currentState?.rows ?? const <Group>[];
+    return ImMasterShell(
+      isEnglish: isEnglish,
+      initialListWidth: 300,
+      barActions: [
+        if (canCreate) ImKit.barButton(context, isEnglish ? 'Add group' : 'เพิ่มกลุ่มหลัก', Icons.add, () => _onAdd(), primary: true),
+        IconButton(
+          icon: const Icon(Icons.refresh),
+          tooltip: isEnglish ? 'Refresh' : 'รีเฟรชรายการ',
+          onPressed: () async {
+            if (!await _confirmLeave()) return;
+            final rows = await _treeKey.currentState?.refresh();
+            final cur = _selected;
+            if (cur != null && _mode != Mode.add) {
+              final fresh = rows?.where((r) => r.id == cur.id).firstOrNull;
+              fresh == null ? _close() : _show(fresh);
+            } else {
+              _close();
+            }
+          },
+        ),
+      ],
+      list: _GroupTree(
+        key: _treeKey,
+        selectedId: _mode == Mode.view || _mode == Mode.edit ? _selected?.id : null,
+        onTap: _onView,
+        onAddChild: canCreate ? (g) => _onAdd(parentId: g.id) : null,
+        onLoaded: () => setState(() {}),
+      ),
+      detail: _GroupDetail(
+        key: _detailKey,
+        mode: _mode,
+        selected: _mode == Mode.add ? null : _selected,
+        parentForAdd: _mode == Mode.add ? _parentForAdd : null,
+        allRows: all,
+        requestSeq: _requestSeq,
+        onSubmit: _onSubmit,
+        onCancel: view ? _close : _onCancel,
+        onEdit: view && (perm?.canEdit ?? true) ? _onEdit : null,
+        onDelete: view && (perm?.canDelete ?? true) ? _onDelete : null,
+        onAddChild: view && canCreate && (_selected?.haveSubGroup ?? false) ? () => _onAdd(parentId: _selected!.id) : null,
+      ),
+    );
+  }
+}
 
-    // ต้องตรวจสอบสถานะการโหลดก่อนสร้าง UI
-    if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
+// ---------------------------------------------------------------------------
+// ต้นไม้กลุ่ม (แผงซ้าย)
+// ---------------------------------------------------------------------------
+class _GroupTree extends StatefulWidget {
+  final String? selectedId;
+  final ValueChanged<Group> onTap;
+  final ValueChanged<Group>? onAddChild;
+  final VoidCallback onLoaded;
+  const _GroupTree({super.key, required this.selectedId, required this.onTap, this.onAddChild, required this.onLoaded});
+
+  @override
+  State<_GroupTree> createState() => _GroupTreeState();
+}
+
+enum _GFlag { noMember, canClose, inactive }
+
+class _GroupTreeState extends State<_GroupTree> {
+  final _search = TextEditingController();
+  List<Group> rows = [];
+  Map<String, SaGroupUsage> _usage = {};
+  final Set<String> _collapsed = {};
+  _GFlag? _flag;
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    refresh();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<List<Group>?> refresh() async {
+    setState(() => _loading = true);
+    List<Group>? out;
+    final svc = GroupService();
+    try {
+      out = await svc.fetchData();
+      if (mounted) setState(() => rows = out!);
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$ex')));
+    }
+    try {
+      final u = await svc.fetchUsage();
+      if (mounted) setState(() => _usage = u);
+    } catch (_) {}
+    if (mounted) setState(() => _loading = false);
+    widget.onLoaded();
+    return out;
+  }
+
+  bool _ok(Group g, _GFlag? f) => switch (f) {
+        null => true,
+        _GFlag.noMember => (_usage[g.id]?.memberCount ?? 0) == 0,
+        _GFlag.canClose => g.canClosePeriod,
+        _GFlag.inactive => !g.isActive,
+      };
+
+  List<(Group, int)> _flatten(bool Function(Group) keep, bool filtering) {
+    final ids = {for (final r in rows) r.id};
+    final kids = <String?, List<Group>>{};
+    for (final r in rows) {
+      kids.putIfAbsent(ids.contains(r.parentId) ? r.parentId : null, () => []).add(r);
+    }
+    for (final l in kids.values) {
+      l.sort((a, b) => a.name.compareTo(b.name));
+    }
+    final out = <(Group, int)>[];
+    void walk(String? parent, int level) {
+      for (final g in kids[parent] ?? const <Group>[]) {
+        if (!filtering || keep(g)) out.add((g, filtering ? 0 : level));
+        if (filtering || !_collapsed.contains(g.id)) walk(g.id, level + 1);
+      }
     }
 
-    if (_errorLoading.isNotEmpty) {
-      return Center(child: Text(_errorLoading));
-    }
+    walk(null, 0);
+    return out;
+  }
 
-    final List<Group> topLevelData = _buildTree(_currentList, null);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const MenuTitle(),
-        // leading: IconButton(
-        //   icon: const Icon(Icons.arrow_back),
-        //   onPressed: () {
-        //     // // เรียก callback เมื่อต้องการ "ออกจาก" หน้าจัดการเมนู
-        //     // // แทนการใช้ Navigator.pop()
-        //     if (widget.onExit != null) {
-        //       widget.onExit!();
-        //     }
-        //   },
-        // ),
-        backgroundColor: Colors.deepOrange.shade900,
-        foregroundColor: Colors.white,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: isEnglish ? 'Refresh list' : 'รีเฟรชรายการ',
-            onPressed: _refreshAllData,
-          ),
+  @override
+  Widget build(BuildContext context) {
+    final e = context.watch<LanguageProvider>().isEnglish;
+    final q = _search.text.trim().toLowerCase();
+    final filtering = q.isNotEmpty || _flag != null;
+    final shown = _flatten((g) => (q.isEmpty || g.name.toLowerCase().contains(q) || (g.description ?? '').toLowerCase().contains(q)) && _ok(g, _flag), filtering);
+    final hasKids = {for (final r in rows) r.parentId};
+    int n(_GFlag f) => rows.where((g) => _ok(g, f)).length;
+    void flag(_GFlag f) => setState(() => _flag = _flag == f ? null : f);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ImMasterListHeader(
+        searchCtrl: _search,
+        hint: e ? 'Search group name' : 'ค้นหา ชื่อกลุ่ม',
+        onSearch: (_) => setState(() {}),
+        countText: _loading ? (e ? 'Loading...' : 'กำลังโหลด...') : (e ? '${rows.length} group(s)' : 'ทั้งหมด ${rows.length} กลุ่ม'),
+        filters: [
+          ImMasterFilterChip(label: e ? 'All' : 'ทั้งหมด', on: _flag == null, onTap: () => setState(() => _flag = null)),
+          ImMasterFilterChip(label: '${e ? 'No members' : 'ไม่มีสมาชิก'} ${n(_GFlag.noMember)}', on: _flag == _GFlag.noMember, onTap: () => flag(_GFlag.noMember)),
+          ImMasterFilterChip(label: '${e ? 'Can close periods' : 'ปิดงวดได้'} ${n(_GFlag.canClose)}', on: _flag == _GFlag.canClose, onTap: () => flag(_GFlag.canClose)),
+          ImMasterFilterChip(label: '${e ? 'Inactive' : 'หยุดใช้'} ${n(_GFlag.inactive)}', on: _flag == _GFlag.inactive, onTap: () => flag(_GFlag.inactive)),
         ],
       ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final double maxLeftWidth =
-              (constraints.maxWidth - 36 - 5 - 300).clamp(100.0, double.infinity);
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                width: 36,
-                color: Colors.deepOrange[900],
-                child: IconButton(
-                  icon: Icon(
-                    _isLeftPanelExpanded ? Icons.filter_list_off : Icons.filter_list,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                  padding: EdgeInsets.zero,
-                  onPressed: () =>
-                      setState(() => _isLeftPanelExpanded = !_isLeftPanelExpanded),
-                  tooltip: _isLeftPanelExpanded
-                      ? (isEnglish ? 'Collapse list' : 'ย่อรายการ')
-                      : (isEnglish ? 'Expand list' : 'ขยายรายการ'),
-                ),
-              ),
-              AnimatedContainer(
-                duration: _isDraggingDivider
-                    ? Duration.zero
-                    : const Duration(milliseconds: 200),
-                width: _isLeftPanelExpanded ? _leftPanelWidth : 0.0,
-                child: ClipRect(
-                  child: OverflowBox(
-                    maxWidth: _leftPanelWidth,
-                    minWidth: _leftPanelWidth,
-                    alignment: Alignment.topLeft,
-                    child: Container(
-                      color: Colors.blueGrey[100],
-                      child: Column(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.all(8.0),
-                            child: SizedBox(
-                              width: double.infinity,
-                              child: ElevatedButton.icon(
-                                onPressed: _setAddRootMode,
-                                icon: const Icon(Icons.add),
-                                label: Text(isEnglish ? 'Add Main Group' : 'เพิ่มรายการหลัก'),
-                              ),
+      Expanded(
+        child: _loading && rows.isEmpty
+            ? const Center(child: CircularProgressIndicator())
+            : shown.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Center(
+                        child: Text(rows.isEmpty ? (e ? 'No groups yet — users get permissions individually' : 'ยังไม่มีกลุ่ม — ผู้ใช้ได้สิทธิ์รายคน') : (e ? 'No groups found' : 'ไม่พบกลุ่ม'),
+                            textAlign: TextAlign.center, style: const TextStyle(color: ImKit.ink2))))
+                : ListView.builder(
+                    padding: const EdgeInsets.only(top: 2, bottom: 12),
+                    itemCount: shown.length,
+                    itemBuilder: (_, i) {
+                      final (g, level) = shown[i];
+                      final sel = widget.selectedId != null && widget.selectedId == g.id;
+                      final kids = hasKids.contains(g.id);
+                      final u = _usage[g.id];
+                      return Padding(
+                        padding: EdgeInsets.fromLTRB(8 + level * 18.0, 0, 8, 4),
+                        child: Material(
+                          color: sel ? ImKit.goldSoft : Colors.white,
+                          borderRadius: BorderRadius.circular(6),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(6),
+                            onTap: () => widget.onTap(g),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+                              child: Row(children: [
+                                SizedBox(
+                                  width: 22,
+                                  child: kids && !filtering
+                                      ? InkWell(
+                                          onTap: () => setState(() => _collapsed.contains(g.id) ? _collapsed.remove(g.id) : _collapsed.add(g.id!)),
+                                          child: Icon(_collapsed.contains(g.id) ? Icons.chevron_right : Icons.expand_more, size: 18, color: ImKit.ink2),
+                                        )
+                                      : const Icon(Icons.circle, size: 6, color: ImKit.ink3),
+                                ),
+                                Expanded(
+                                  child: Text(g.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: g.isActive ? ScreenTheme.of(context).ink : ImKit.ink3,
+                                          decoration: g.isActive ? null : TextDecoration.lineThrough)),
+                                ),
+                                if (g.canClosePeriod) ...[ImKit.chip(e ? 'close' : 'ปิดงวด', ImKit.goldSoft, ImKit.amber), const SizedBox(width: 4)],
+                                Tooltip(
+                                  message: e ? 'members' : 'สมาชิก',
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7),
+                                    decoration: BoxDecoration(color: const Color(0xFFEEF1F4), borderRadius: BorderRadius.circular(999)),
+                                    child: Text('${u?.memberCount ?? 0}', style: const TextStyle(fontSize: 11, color: ImKit.ink2)),
+                                  ),
+                                ),
+                                if (widget.onAddChild != null && sel && g.haveSubGroup)
+                                  IconButton(
+                                    tooltip: e ? 'Add sub-group' : 'เพิ่มกลุ่มย่อย',
+                                    icon: const Icon(Icons.add, size: 16),
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                                    onPressed: () => widget.onAddChild!(g),
+                                  ),
+                              ]),
                             ),
                           ),
-                          Expanded(
-                            child: ListView.builder(
-                              itemCount: topLevelData.length,
-                              itemBuilder: (context, index) {
-                                return _buildNode(topLevelData[index], 0);
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              if (_isLeftPanelExpanded)
-                MouseRegion(
-                  cursor: SystemMouseCursors.resizeColumn,
-                  child: GestureDetector(
-                    onHorizontalDragStart: (_) =>
-                        setState(() => _isDraggingDivider = true),
-                    onHorizontalDragUpdate: (details) {
-                      setState(() {
-                        _leftPanelWidth = (_leftPanelWidth + details.delta.dx)
-                            .clamp(200.0, maxLeftWidth);
-                      });
+                        ),
+                      );
                     },
-                    onHorizontalDragEnd: (_) =>
-                        setState(() => _isDraggingDivider = false),
-                    child: Container(width: 5, color: Colors.grey[400]),
                   ),
-                ),
-              Expanded(
-                child: _selectedNode == null && _formMode == NodeMode.none
-                    ? Center(
-                        child: Text(isEnglish
-                            ? 'Please select a group or use the buttons on the left'
-                            : 'กรุณาเลือกกลุ่ม หรือ ปุ่มการทำงานจากด้านซ้าย'))
-                    : _buildDetailForm(),
-              ),
+      ),
+    ]);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// รายละเอียดกลุ่ม (แผงขวา)
+// ---------------------------------------------------------------------------
+class _GroupDetail extends StatefulWidget {
+  final Mode mode;
+  final Group? selected;
+  final String? parentForAdd;
+  final List<Group> allRows;
+  final int requestSeq;
+  final Future<void> Function(Group) onSubmit;
+  final VoidCallback onCancel;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+  final VoidCallback? onAddChild;
+  const _GroupDetail({
+    super.key,
+    required this.mode,
+    this.selected,
+    this.parentForAdd,
+    this.allRows = const [],
+    required this.requestSeq,
+    required this.onSubmit,
+    required this.onCancel,
+    this.onEdit,
+    this.onDelete,
+    this.onAddChild,
+  });
+
+  @override
+  State<_GroupDetail> createState() => _GroupDetailState();
+}
+
+class _GroupDetailState extends State<_GroupDetail> with ImMasterKit {
+  bool _isEnglish = false;
+
+  @override
+  bool get kitEnglish => _isEnglish;
+  @override
+  bool get kitReadOnly => widget.mode == Mode.view;
+
+  final _name = TextEditingController();
+  final _desc = TextEditingController();
+  String? _parentId;
+  bool _isActive = true;
+  bool _haveSub = true;
+  bool _canClose = false;
+  bool _saving = false;
+  String _snapshot = '';
+  SaGroupSummary? _summary;
+  bool _summaryLoading = false;
+  String? _summaryFor;
+
+  bool get isDirty => (widget.mode == Mode.add || widget.mode == Mode.edit) && _fp() != _snapshot;
+
+  @override
+  void initState() {
+    super.initState();
+    _apply();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _GroupDetail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selected == oldWidget.selected && widget.mode == oldWidget.mode && widget.requestSeq == oldWidget.requestSeq) return;
+    final same = widget.selected?.id != null && widget.selected?.id == oldWidget.selected?.id;
+    _apply();
+    if (!same) _summaryFor = null;
+    _load(force: same && widget.mode == Mode.view);
+    kScrollTop();
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _desc.dispose();
+    super.dispose();
+  }
+
+  void _apply() {
+    final d = widget.mode == Mode.add ? null : widget.selected;
+    _name.text = d?.name ?? '';
+    _desc.text = d?.description ?? '';
+    _parentId = widget.mode == Mode.add ? widget.parentForAdd : d?.parentId;
+    _isActive = d?.isActive ?? true;
+    _haveSub = d?.haveSubGroup ?? true;
+    _canClose = d?.canClosePeriod ?? false;
+    _snapshot = widget.mode == Mode.add ? '' : _fp();
+  }
+
+  Future<void> _load({bool force = false}) async {
+    final id = widget.mode == Mode.add ? null : widget.selected?.id;
+    if (id == null) {
+      _summary = null;
+      _summaryFor = null;
+      return;
+    }
+    if (!force && _summaryFor == id && _summary != null) return;
+    _summaryFor = id;
+    _summaryLoading = true;
+    try {
+      final s = await GroupService().fetchSummary(id);
+      if (mounted && _summaryFor == id) setState(() => _summary = s);
+    } catch (_) {
+      if (mounted && _summaryFor == id) setState(() => _summary = null);
+    }
+    if (mounted && _summaryFor == id) setState(() => _summaryLoading = false);
+  }
+
+  Group _build() => Group(
+        id: widget.mode == Mode.add ? null : widget.selected?.id,
+        name: _name.text.trim(),
+        parentId: _parentId,
+        isActive: _isActive,
+        haveSubGroup: _haveSub,
+        description: _desc.text.trim().isEmpty ? null : _desc.text.trim(),
+        canClosePeriod: _canClose,
+      );
+
+  String _fp() => jsonEncode([_name.text.trim(), _desc.text.trim(), _parentId, _isActive, _haveSub, _canClose]);
+
+  Set<String> _descendants(String id) {
+    final out = <String>{id};
+    var grew = true;
+    while (grew) {
+      grew = false;
+      for (final g in widget.allRows) {
+        if (g.id != null && g.parentId != null && out.contains(g.parentId) && out.add(g.id!)) grew = true;
+      }
+    }
+    return out;
+  }
+
+  Future<void> _submit() async {
+    final e = _isEnglish;
+    if (_name.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e ? 'Please enter the group name' : 'โปรดระบุชื่อกลุ่ม'), backgroundColor: Colors.red));
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await widget.onSubmit(_build());
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${e ? 'Save failed' : 'บันทึกไม่สำเร็จ'}: ${ex.toString().replaceFirst('Exception: ', '')}'), backgroundColor: Colors.red));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _mainCard() {
+    final e = _isEnglish;
+    final ro = kitReadOnly;
+    final blocked = widget.selected?.id == null || widget.mode == Mode.add ? <String>{} : _descendants(widget.selected!.id!);
+    final parents = widget.allRows.where((g) => g.id != null && !blocked.contains(g.id) && g.haveSubGroup).toList()..sort((a, b) => a.name.compareTo(b.name));
+    return kCard(
+      title: e ? 'Group details' : 'ข้อมูลกลุ่ม',
+      trailing: kLegend(withAuto: false),
+      child: kGroups([
+        kGroup(1, e ? 'Main' : 'ข้อมูลหลัก', ImKit.gDoc, [
+          kTxt(e ? 'Group name *' : 'ชื่อกลุ่ม *', _name),
+          kDd<String?>(
+              e ? 'Parent group' : 'กลุ่มแม่',
+              _parentId,
+              [
+                DropdownMenuItem<String?>(value: null, child: Text(e ? '— Top level —' : '— กลุ่มหลัก —')),
+                for (final g in parents) DropdownMenuItem<String?>(value: g.id, child: Text(g.name, overflow: TextOverflow.ellipsis)),
+              ],
+              ro ? null : (v) => setState(() => _parentId = v),
+              auto: false),
+          kTxt(e ? 'Description' : 'คำอธิบาย', _desc),
+          kChecks([
+            kCk(e ? 'Can close accounting periods' : 'ปิดงวดบัญชีได้', _canClose, ro ? null : (v) => setState(() => _canClose = v)),
+            kCk(e ? 'Allows sub-groups' : 'มีกลุ่มย่อยได้', _haveSub, ro ? null : (v) => setState(() => _haveSub = v)),
+            kCk(e ? 'Active' : 'ใช้งาน', _isActive, ro ? null : (v) => setState(() => _isActive = v)),
+          ]),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _membersCard() {
+    final e = _isEnglish;
+    final s = _summary;
+    final list = s?.members ?? const <SaGroupMember>[];
+    return kCard(
+      title: e ? 'Members (${list.length})' : 'สมาชิก (${list.length})',
+      count: e ? 'Read-only' : 'อ่านอย่างเดียว',
+      trailing: kGhost(e ? 'Group users' : 'จัดกลุ่มผู้ใช้', Icons.open_in_new, () => ImKit.openMenu(context, 'GroupUserManagementScreen', 'จัดกลุ่มผู้ใช้', 'Group Users', e)),
+      padding: EdgeInsets.zero,
+      child: kTable(
+        [KCol(e ? 'User' : 'ผู้ใช้', 3), KCol(e ? 'Name' : 'ชื่อ', 6), KCol(e ? 'Type' : 'ประเภท', 3), KCol(e ? 'Last login' : 'เข้าใช้ล่าสุด', 4)],
+        [
+          for (final m in list)
+            [
+              kCell(m.userName, mono: true, color: m.status == 'active' ? null : ImKit.ink3),
+              kCell(m.fullName),
+              kCell(saUserTypeLabel(m.userType, e)),
+              kCell(saDateTime(m.lastLoginAt), mono: true),
             ],
-          );
-        },
+        ],
+        minWidth: 560,
+        empty: _summaryLoading ? (e ? 'Loading...' : 'กำลังโหลด...') : (e ? 'No members yet' : 'ยังไม่มีสมาชิก'),
       ),
     );
   }
 
-  // --- Build Methods ---
-  Widget _buildNode(Group rowData, int level) {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    final bool isFolder = rowData.haveSubGroup;
-    final List<Group> children = _buildTree(_currentList, rowData.id);
-    final bool hasChildren = children.isNotEmpty;
-    final bool isExpanded = _expandedState[rowData.id] ?? false;
+  Widget _menusCard() {
+    final e = _isEnglish;
+    final s = _summary;
+    final list = s?.menus ?? const <SaGroupModuleMenus>[];
+    return kCard(
+      title: e ? 'Menu permissions (${s?.menuCount ?? 0})' : 'สิทธิ์เมนูของกลุ่ม (${s?.menuCount ?? 0})',
+      count: e ? 'Read-only · by module' : 'อ่านอย่างเดียว · ตามโมดูล',
+      trailing: kGhost(e ? 'Group permissions' : 'สิทธิ์ของกลุ่ม', Icons.open_in_new, () => ImKit.openMenu(context, 'GroupMenuManagementScreen', 'สิทธิ์ของกลุ่ม', 'Group Permissions', e)),
+      padding: EdgeInsets.zero,
+      child: kTable(
+        [KCol(e ? 'Module' : 'โมดูล', 5), KCol(e ? 'Menus' : 'เมนู', 2, num: true), KCol(e ? 'Examples' : 'ตัวอย่าง', 10)],
+        [for (final m in list) [kCell(m.module(e)), kCell('${m.count}', mono: true), kCell(m.sample(e))]],
+        minWidth: 600,
+        empty: _summaryLoading ? (e ? 'Loading...' : 'กำลังโหลด...') : (e ? 'No menu permissions yet' : 'ยังไม่มีสิทธิ์เมนู'),
+      ),
+    );
+  }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Stack(
-          children: [
-            GestureDetector(
-              onTap: () {
-                if (isFolder && hasChildren) {
-                  setState(() {
-                    _expandedState[rowData.id] = !isExpanded;
-                  });
-                } else {
-                  _setEditMode(rowData); // คลิกเมนูเพื่อแก้ไขรายละเอียด
-                }
-              },
-              child: Padding(
-                padding: EdgeInsets.only(left: level * 16.0),
-                child: Row(
-                  children: [
-                    if (isFolder && hasChildren)
-                      Icon(isExpanded ? Icons.arrow_drop_down : Icons.arrow_right),
-                    if (!isFolder || !hasChildren)
-                      const SizedBox(width: 24),
-                    Icon(isFolder ? Icons.group_work
-                      : Icons.groups_3),
-                    const SizedBox(width: 8),
-                    // Icon(Icons.groups_3),
-                    Expanded(
-                      child: Text(
-                        rowData.name,
-                        style: const TextStyle(fontSize: 16),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (isFolder)
-                      IconButton(
-                        icon: const Icon(Icons.add_circle_outline, size: 20),
-                        tooltip: isEnglish ? 'Add Sub-item' : 'เพิ่มรายการย่อย',
-                        onPressed: () => _setAddChildMode(rowData),
-                      ),
-                    IconButton(
-                      icon: const Icon(Icons.edit, color: Colors.blue, size: 20),
-                      tooltip: isEnglish ? 'Edit' : 'แก้ไข',
-                      onPressed: () => _setEditMode(rowData),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete, size: 20, color: Colors.red),
-                      tooltip: isEnglish ? 'Delete' : 'ลบ',
-                      onPressed: () => _confirmDeleteData(rowData),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (!rowData.isActive)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: Center(
-                    child: Icon(Icons.block, size: 48,
-                        color: Colors.red.withOpacity(0.12)),
-                  ),
-                ),
-              ),
-          ],
+  Widget _kpis() {
+    final e = _isEnglish;
+    final s = _summary;
+    if (s == null) return kKpis(const [], loading: _summaryLoading);
+    return kKpis([
+      ImKpi(e ? 'Members' : 'สมาชิก', '${s.members.length}', e ? '${s.memberCountAll} incl. sub-groups' : 'รวมกลุ่มย่อย ${s.memberCountAll}'),
+      ImKpi(e ? 'Menu permissions' : 'สิทธิ์เมนู', '${s.menuCount}', e ? 'of this group' : 'ของกลุ่มนี้'),
+      ImKpi(e ? 'Sub-groups' : 'กลุ่มย่อย', '${s.subCount}', e ? 'all levels' : 'ทุกชั้น'),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEnglish = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = isEnglish;
+    final e = isEnglish;
+    if (widget.mode == Mode.none) {
+      return kPlaceholder(Icons.groups_outlined, e ? 'Select a group on the left, or press "Add group"' : 'เลือกกลุ่มจากรายการด้านซ้าย หรือกด "เพิ่มกลุ่มหลัก"');
+    }
+    final ro = kitReadOnly;
+    final isAdd = widget.mode == Mode.add;
+    final saved = !isAdd && widget.selected?.id != null;
+    final parent = widget.allRows.where((g) => g.id == _parentId).firstOrNull;
+    return kPage(
+      header: kHeaderBar(
+        title: isAdd ? (parent == null ? (e ? 'New group' : 'กลุ่มใหม่') : (e ? 'New sub-group of ${parent.name}' : 'กลุ่มย่อยใหม่ของ ${parent.name}')) : _name.text,
+        badges: [
+          if (!isAdd) ImKit.activeChip(_isActive, e),
+          if (_canClose) ImKit.chip(e ? 'Can close periods' : 'ปิดงวดได้', ImKit.goldSoft, ImKit.amber),
+          Text(parent == null ? (e ? 'top level' : 'กลุ่มหลัก') : '${e ? 'under' : 'อยู่ใต้'} ${parent.name}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+          if (!ro) kEditingBadge(),
+        ],
+        busy: _saving,
+        acts: kStdActs(
+          saving: _saving,
+          onEdit: widget.onEdit,
+          onDelete: widget.onDelete,
+          onClose: widget.onCancel,
+          onCancel: widget.onCancel,
+          onSave: _submit,
+          extra: [if (widget.onAddChild != null) DocBarAction(e ? '+ Sub-group' : '＋ กลุ่มย่อย', widget.onAddChild, fg: kInk)],
         ),
-        if (isExpanded && hasChildren)
-          Column(
-            children: children
-                .map((child) => _buildNode(child, level + 1))
-                .toList(),
-          ),
+      ),
+      top: saved ? _kpis() : null,
+      sections: [
+        (0, e ? 'Main' : 'ข้อมูลหลัก', _mainCard()),
+        if (saved) (1, e ? 'Members' : 'สมาชิก', _membersCard()),
+        if (saved) (2, e ? 'Menus' : 'สิทธิ์เมนู', _menusCard()),
       ],
     );
   }
-
-  Widget _buildDetailForm() {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    final l = AppL10n(isEnglish);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16.0),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _formMode == NodeMode.addRoot
-                  ? (isEnglish ? 'Add Main Group' : 'เพิ่มรายการหลัก')
-                  : _formMode == NodeMode.addChild
-                      ? (isEnglish
-                          ? 'Add Sub-group: ${_parentNameForNew ?? ''}'
-                          : 'เพิ่มรายการย่อย: ${_parentNameForNew ?? ''}')
-                      : _formMode == NodeMode.edit
-                          ? (isEnglish
-                              ? 'Edit: ${_selectedNode?.name ?? ''}'
-                              : 'แก้ไข: ${_selectedNode?.name ?? ''}')
-                          : (isEnglish
-                              ? 'Select or add a main group'
-                              : 'เลือกรายการหรือเพิ่มรายการหลักใหม่'),
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 20),
-            TextFormField(
-              controller: _nameController,
-              decoration: InputDecoration(
-                labelText: isEnglish ? 'Name' : 'ชื่อ',
-                border: const OutlineInputBorder(),
-              ),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return isEnglish ? 'Please enter a name' : 'กรุณาป้อนชื่อ';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-            SwitchListTile(
-              title: Text(isEnglish
-                  ? 'Status: ${_isActive ? 'Active' : 'Inactive'}'
-                  : 'สถานะ: ${_isActive ? 'ใช้งาน' : 'หยุดใช้'}'),
-              value: _isActive,
-              onChanged: (bool value) => setState(() => _isActive = value),
-            ),
-            SwitchListTile(
-              title: Text(isEnglish
-                  ? (_haveSubGroup ? 'Has sub-groups' : 'No sub-groups')
-                  : (_haveSubGroup ? 'มีใต้สังกัด' : 'ไม่มีใต้สังกัด')),
-              value: _haveSubGroup,
-              onChanged: (bool value) => setState(() => _haveSubGroup = value),
-            ),
-            SwitchListTile(
-              title: Text(isEnglish
-                  ? 'Period closing approval permission'
-                  : 'สิทธิ์อนุมัติการปิดงวดบัญชี'),
-              subtitle: Text(
-                isEnglish
-                    ? 'This group can approve changing the accounting period status to CLOSED'
-                    : 'กลุ่มนี้สามารถอนุมัติการเปลี่ยนสถานะงวดบัญชีเป็น CLOSED ได้',
-                style: const TextStyle(fontSize: 12),
-              ),
-              secondary: Icon(
-                Icons.lock,
-                color: _canClosePeriod ? Colors.red : Colors.grey,
-              ),
-              value: _canClosePeriod,
-              onChanged: (bool value) => setState(() => _canClosePeriod = value),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _descriptionController,
-              decoration: InputDecoration(
-                labelText: isEnglish ? 'Description' : 'คำอธิบาย',
-                border: const OutlineInputBorder(),
-              ),
-              maxLines: 3,
-            ),
-            // const SizedBox(height: 16),
-            // TextFormField(
-            //   controller: _contactPersonController,
-            //   decoration: const InputDecoration(
-            //     labelText: 'ผู้ประสานงานหลัก',
-            //     border: OutlineInputBorder(),
-            //   ),
-            // ),
-            // const SizedBox(height: 16),
-            // TextFormField(
-            //   controller: _phoneNumberController,
-            //   decoration: const InputDecoration(
-            //     labelText: 'เบอร์โทรศัพท์',
-            //     border: OutlineInputBorder(),
-            //   ),
-            //   keyboardType: TextInputType.phone,
-            // ),
-            // const SizedBox(height: 16),
-            // TextFormField(
-            //   controller: _emailController,
-            //   decoration: const InputDecoration(
-            //     labelText: 'อีเมล',
-            //     border: OutlineInputBorder(),
-            //   ),
-            //   keyboardType: TextInputType.emailAddress,
-            // ),
-            const SizedBox(height: 30),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                if (_formMode != NodeMode.none)
-                  TextButton(
-                    onPressed: _clearForm,
-                    child: Text(l.cancel),
-                  ),
-                const SizedBox(width: 10),
-                ElevatedButton(
-                  onPressed: _formMode == NodeMode.none ? null : _submitData,
-                  child: Text(_formMode == NodeMode.edit
-                      ? (isEnglish ? 'Save Changes' : 'บันทึกการแก้ไข')
-                      : (isEnglish ? 'Save New' : 'บันทึกข้อมูลใหม่')),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-  
 }
