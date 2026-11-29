@@ -1,672 +1,556 @@
-﻿// screens/sa_user_document_screen.dart
-
+﻿// lib/sa/screens/sa_user_document_screen.dart — สิทธิ์ประเภทเอกสารของผู้ใช้ แบบ B ของ IM (user 2026-11-29)
+//   ซ้าย: การ์ดผู้ใช้ (จำนวนประเภทเอกสารตามโมดูล) + ตัวกรอง
+//   ขวา: ประเภทเอกสารแยกตามโมดูล ติ๊กทั้งโมดูลได้ เปิดมาเป็นโหมดดู → แก้ไขสิทธิ์ / คัดลอกจากผู้ใช้อื่น / ลบสิทธิ์ทั้งหมด
+//   เตือนเมื่อให้สิทธิ์เอกสารของโมดูลแต่ผู้ใช้ไม่มีสิทธิ์เมนูธุรกรรมของโมดูลนั้น
 import 'package:flutter/material.dart';
-
 import 'package:provider/provider.dart';
-import '../services/sa_language_provider.dart';
-import '../utils/sa_app_l10n.dart';
-import '../utils/sa_menu_scope.dart';
-import 'dart:collection'; // สำหรับ HashSet
-
-import '../models/sa_anan_module.dart';
+import '../../im/widgets/im_master_kit.dart';
 import '../models/sa_module_document.dart';
 import '../models/sa_user.dart';
+import '../services/sa_auth_service.dart';
+import '../services/sa_language_provider.dart';
+import '../services/sa_module_document_service.dart';
+import '../services/sa_user_document_service.dart';
 import '../services/sa_user_service.dart';
-import '../services/sa_module_document_service.dart'; 
-import '../services/sa_user_document_service.dart'; 
-import '../widgets/sa_user_list_widget.dart'; // ใช้ UserListPanel เดิมแต่เปลี่ยน callback
-import '../widgets/sa_user_document_detail_tree_widget.dart';
+import '../utils/sa_app_l10n.dart';
+import '../utils/sa_menu_scope.dart';
+import '../widgets/sa_doc_appbar_actions.dart';
+import '../widgets/sa_perm_kit.dart';
+import '../widgets/sa_user_master_detail_widget.dart' show saModuleName;
+import 'sa_module_document_screen.dart' show saSysDocTypes;
+
+class SaUserDocOverview {
+  final int totalDocs;
+  final Map<String, List<String>> moduleMenus; // sys_module → ชื่อเมนูธุรกรรม
+  final Map<int, (int, Map<String, int>, List<String>)> users; // id → (จำนวน, ตามโมดูล, โมดูลที่ไม่มีเมนู)
+  const SaUserDocOverview({this.totalDocs = 0, this.moduleMenus = const {}, this.users = const {}});
+}
 
 class UserDocumentScreen extends StatefulWidget {
   final VoidCallback? onExit;
-
-  const UserDocumentScreen({
-    super.key,
-    this.onExit,
-  });
+  const UserDocumentScreen({super.key, this.onExit});
 
   @override
   State<UserDocumentScreen> createState() => _UserDocumentScreenState();
 }
 
 class _UserDocumentScreenState extends State<UserDocumentScreen> with AutomaticKeepAliveClientMixin {
-  List<User> _headers = [];
-  bool _isLoading = true;
-  String _error = '';
-
-  List<ModuleDocument> _lists = []; // <-- เก็บเมนูทั้งหมดในระบบ
-
-  Mode _mode = Mode.none;
-  User? _selected; // ผู้ใช้ที่เลือกใน Panel ซ้าย
-
-  // ชุดของ ModuleDocument ID ที่ผู้ใช้ที่เลือกมีสิทธิ์ (สำหรับการแสดงผล/แก้ไข)
-  Set<int> _currentGrantedIds = HashSet();
-
-  // ชุดของ ModuleDocument ID ที่ถูกเลือกในโหมด Edit (ยังไม่บันทึก)
-  Set<int> _stagedGrantedIds = HashSet();
-
-  bool _isLeftPanelExpanded = true;
-  double _leftPanelWidth = 360.0;
-  bool _isDraggingDivider = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _fetchLists();
-  }
+  final GlobalKey<SaUserPickListState> _listKey = GlobalKey();
+  final GlobalKey<_DocPermDetailState> _detailKey = GlobalKey();
+  List<ModuleDocument> _docs = [];
+  SaUserDocOverview _ov = const SaUserDocOverview();
+  User? _selected;
+  bool _isEnglish = false;
 
   @override
   bool get wantKeepAlive => true;
 
-  Future<void> _fetchLists() async {
-    setState(() {
-      _isLoading = true;
-      _error = '';
-    });
+  String get _currentUserType => AuthService().currentUser?.userType ?? 'guest';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDocs();
+    _loadOverview();
+  }
+
+  Future<void> _loadDocs() async {
     try {
-      final headerService = Provider.of<UserService>(context, listen: false);
-      // final detailService = Provider.of<UserDocumentService>(context,
-      //     listen: false); // <-- ใช้ UserDocumentService
-      // final fetchedHeader = await headerService.fetchUsers();
-      // _lists = await detailService
-      //     .getAllMenus(); // ดึงเมนูทั้งหมดจาก UserDocumentService
-      final detailService = Provider.of<ModuleDocumentService>(context,
-          listen: false); // <-- ใช้ UserDocumentService
-      final fetchedHeader = await headerService.fetchUsers();
-      _lists = await detailService
-          .fetchRows(); // ดึงเมนูทั้งหมดจาก UserDocumentService
-      setState(() {
-        _headers = fetchedHeader;
-        _isLoading = false;
+      final d = await ModuleDocumentService().fetchRows();
+      if (mounted) setState(() => _docs = d);
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$ex'), backgroundColor: Colors.red));
+    }
+  }
+
+  Future<void> _loadOverview() async {
+    try {
+      final j = await UserDocumentService().fetchOverview();
+      final mm = <String, List<String>>{};
+      (j['module_menus'] as Map? ?? {}).forEach((k, v) {
+        mm['$k'] = [for (final m in (v as List)) _isEnglish && '${m['name_en'] ?? ''}'.isNotEmpty ? '${m['name_en']}' : '${m['name'] ?? ''}'];
       });
-    } catch (e) {
-      final isEnglish = mounted
-          ? Provider.of<LanguageProvider>(context, listen: false).isEnglish
-          : false;
-      setState(() {
-        _error = isEnglish
-            ? 'Cannot load data: ${e.toString()}'
-            : 'ไม่สามารถโหลดข้อมูลได้: ${e.toString()}';
-        _isLoading = false;
-      });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_error)),
+      final users = <int, (int, Map<String, int>, List<String>)>{};
+      for (final u in (j['users'] as List? ?? [])) {
+        users[(u['id'] as num).toInt()] = (
+          (u['docs'] as num?)?.toInt() ?? 0,
+          {for (final e in ((u['by_module'] as Map?) ?? {}).entries) '${e.key}': (e.value as num).toInt()},
+          [for (final m in (u['missing_menu_modules'] as List? ?? [])) '$m'],
         );
       }
-    }
+      if (mounted) setState(() => _ov = SaUserDocOverview(totalDocs: (j['total_docs'] as num?)?.toInt() ?? 0, moduleMenus: mm, users: users));
+    } catch (_) {}
   }
 
-  Future<void> _onView(User row) async {
-    setState(() {
-      _mode = Mode.none; // เคลียร์ก่อนโหลดใหม่
-      _selected = row;
-      _currentGrantedIds.clear();
-      _stagedGrantedIds.clear(); // Clear staged as well
-    });
-    try {
-      // final detailService =
-      //     Provider.of<UserDocumentService>(context, listen: false);
-      // final grantedIds = await detailService.fetchUserMenu(user.id);
-      final detailService =
-          Provider.of<ModuleDocumentService>(context, listen: false);
-      final grantedIds = await detailService.fetchRowsByUserId(row.id);
-      setState(() {
-        _currentGrantedIds = grantedIds.map((item) => item.id).toSet();
-        _mode = Mode.view;
-      });
-    } catch (e) {
-      if (mounted) {
-        final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(isEnglish
-              ? 'Cannot load user permissions: ${e.toString()}'
-              : 'ไม่สามารถโหลดสิทธิ์ผู้ใช้: ${e.toString()}')),
-        );
-      }
-      setState(() {
-        _mode = Mode.none;
-        _selected = null;
-      });
-    }
-  }
-
-  Future<void> _onEdit(User row) async {
-    setState(() {
-      _mode = Mode.none; // เคลียร์ก่อนโหลดใหม่
-      _selected = row;
-      _currentGrantedIds.clear();
-      _stagedGrantedIds.clear(); // Clear staged before loading
-    });
-    try {
-      final detailService =
-          Provider.of<ModuleDocumentService>(context, listen: false);
-      final grantedIds = await detailService.fetchRowsByUserId(row.id);
-      setState(() {
-        _currentGrantedIds = grantedIds.map((item) => item.id).toSet();
-        _stagedGrantedIds = HashSet.from(
-            grantedIds.map((item) => item.id)); // คัดลอกไปที่ staged เพื่อแก้ไข
-        _mode = Mode.edit;
-      });
-    } catch (e) {
-      if (mounted) {
-        final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(isEnglish
-              ? 'Cannot load user permissions: ${e.toString()}'
-              : 'ไม่สามารถโหลดสิทธิ์ผู้ใช้: ${e.toString()}')),
-        );
-      }
-      setState(() {
-        _mode = Mode.none;
-        _selected = null;
-      });
-    }
-  }
-
-  Future<void> _onDelete(User row) async {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    final l = AppL10n(isEnglish);
-    final bool? confirm = await showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(isEnglish ? 'Confirm Delete Permissions' : 'ยืนยันการลบสิทธิ์'),
-        content: Text(isEnglish
-            ? 'Are you sure you want to delete all document permissions for user "${row.firstName} ${row.lastName}"?'
-            : 'คุณแน่ใจหรือไม่ที่จะลบสิทธิ์เมนูทั้งหมดของผู้ใช้ "${row.firstName} ${row.lastName}" ?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l.delete),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm == true) {
-      try {
-        final detailService =
-            Provider.of<UserDocumentService>(context, listen: false);
-        await detailService.deleteRowsByUserId(row.id);
-        _onClearRightPanel();
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(isEnglish
-                ? 'User permissions deleted successfully'
-                : 'ลบสิทธิ์ผู้ใช้สำเร็จ')),
-          );
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(isEnglish
-                ? 'Error deleting user permissions: ${e.toString()}'
-                : 'เกิดข้อผิดพลาดในการลบสิทธิ์ผู้ใช้: ${e.toString()}')),
-          );
-        }
-      }
-    }
-  }
-
-  Future<void> _onSave() async {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    final l = AppL10n(isEnglish);
-    if (_selected == null || _mode != Mode.edit) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(isEnglish
-            ? 'No user selected or not in edit mode'
-            : 'ไม่มีผู้ใช้ที่เลือกหรือไม่ได้อยู่ในโหมดแก้ไข')),
-      );
-      return;
-    }
-
-    if (_stagedGrantedIds.isEmpty) {
-      final bool? confirmDelete = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(isEnglish ? 'Confirm Remove All Permissions' : 'ยืนยันการลบสิทธิ์ทั้งหมด'),
-          content: Text(isEnglish
-              ? 'Do you want to remove all menu access permissions for ${_selected!.userName}?'
-              : 'คุณต้องการลบสิทธิ์เข้าถึงเมนูทั้งหมดของ ${_selected!.userName} ใช่หรือไม่?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text(l.cancel),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-              child: Text(l.delete, style: const TextStyle(color: Colors.white)),
-            ),
-          ],
-        ),
-      );
-
-      if (confirmDelete != true) {
-        return;
-      }
-    }
-
-    setState(() {
-      _isLoading = true;
-    });
-
-    try {
-      final detailService =
-          Provider.of<UserDocumentService>(context, listen: false);
-      if (_stagedGrantedIds.isEmpty) {
-        await detailService.deleteRowsByUserId(_selected!.id);
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(isEnglish
-                ? 'All permissions for user ${_selected!.userName} removed'
-                : 'ลบสิทธิ์ทั้งหมดของผู้ใช้ ${_selected!.userName} สำเร็จ')),
-          );
-        }
-      } else {
-        await detailService.updateRowsByUserId(_selected!.id, _stagedGrantedIds);
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(isEnglish
-                ? 'Permissions saved for user ${_selected!.userName}'
-                : 'บันทึกสิทธิ์สำหรับผู้ใช้ ${_selected!.userName} สำเร็จ')),
-          );
-        }
-      }
-
-      _onView(_selected!);
-
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(isEnglish
-              ? 'Error saving permissions: ${e.toString()}'
-              : 'เกิดข้อผิดพลาดในการบันทึกสิทธิ์: ${e.toString()}')),
-        );
-      }
-    } finally {
-      setState(() {
-        _isLoading = false;
-      });
-    }
-  }
-
-  void _onClearRightPanel() {
-    setState(() {
-      _mode = Mode.none;
-      _selected = null;
-      _currentGrantedIds.clear();
-      _stagedGrantedIds.clear();
-    });
-  }
-
-  Future<void> _showCopyDialog() async {
-    final moduleDocumentService = Provider.of<ModuleDocumentService>(context, listen: false);
-    final userDocumentService   = Provider.of<UserDocumentService>(context, listen: false);
-
-    final targetUserId = await showDialog<int>(
-      context: context,
-      builder: (_) => _CopyDocumentPermissionsDialog(
-        users: _headers,
-        preselectedUser: _selected,
-        moduleDocumentService: moduleDocumentService,
-        userDocumentService: userDocumentService,
-      ),
-    );
-
-    // ถ้า dialog คัดลอกไปยัง user ที่กำลัง view/edit อยู่ → refresh
-    if (targetUserId != null && mounted && _selected?.id == targetUserId) {
-      _onView(_selected!);
-    }
+  Future<bool> _confirmLeave() async {
+    final d = _detailKey.currentState;
+    if (d != null && d.isDirty) return confirmDiscardChanges(context, _isEnglish);
+    return true;
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const MenuTitle(),
-        backgroundColor: Colors.deepOrange[900],
-        foregroundColor: Colors.white,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: isEnglish ? 'Refresh list' : 'รีเฟรชรายการ',
-            onPressed: _fetchLists,
-          ),
-          IconButton(
-            icon: const Icon(Icons.cleaning_services_outlined, color: Colors.white),
-            onPressed: _onClearRightPanel,
-            tooltip: isEnglish ? 'Clear right panel' : 'เคลียร์ Panel ขวา',
-          ),
-          IconButton(
-            icon: const Icon(Icons.copy_all, color: Colors.white),
-            onPressed: _showCopyDialog,
-            tooltip: isEnglish ? 'Copy Permissions from Another User' : 'คัดลอกสิทธิ์จากผู้ใช้อื่น',
-          ),
-          _selected != null ?
-          IconButton(
-            icon: const Icon(Icons.save_outlined, color: Colors.white),
-            onPressed: _mode == Mode.edit ? _onSave : null,
-            tooltip: isEnglish ? 'Save permissions' : 'บันทึกสิทธิ์',
-          )
-          : const SizedBox.shrink(),
-          const SizedBox(width: 8),
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final perm = MenuScope.of(context);
+    final u = _selected;
+    return ImMasterShell(
+      isEnglish: e,
+      initialListWidth: 330,
+      barActions: [
+        IconButton(
+          icon: const Icon(Icons.refresh),
+          tooltip: e ? 'Refresh' : 'รีเฟรช',
+          onPressed: () async {
+            if (!await _confirmLeave()) return;
+            await _loadDocs();
+            await _loadOverview();
+            await _listKey.currentState?.refresh();
+            await _detailKey.currentState?.reload();
+          },
+        ),
+      ],
+      list: SaUserPickList(
+        key: _listKey,
+        currentUserType: _currentUserType,
+        selectedId: u?.id,
+        onTap: (x) async {
+          if (_selected?.id == x.id) return;
+          if (!await _confirmLeave()) return;
+          setState(() => _selected = x);
+        },
+        chipsOf: (x, e) {
+          final s = _ov.users[x.id];
+          return [
+            if ((s?.$1 ?? 0) == 0) ImKit.chip(e ? 'No document types' : 'ไม่มีสิทธิ์เอกสาร', ImKit.redSoft, ImKit.red),
+            if ((s?.$3 ?? const []).isNotEmpty) ImKit.chip(e ? 'No menu ${s!.$3.length}' : 'ไม่มีเมนู ${s!.$3.length}', ImKit.goldSoft, ImKit.amber),
+          ];
+        },
+        metaOf: (x, e) {
+          final s = _ov.users[x.id];
+          final mods = (s?.$2.entries.toList() ?? [])..sort((a, b) => a.key.compareTo(b.key));
+          return ['${s?.$1 ?? 0} ${e ? 'type(s)' : 'ประเภท'}', for (final m in mods) '${saModuleName(m.key)} ${m.value}'].join(' · ');
+        },
+        flags: [
+          SaPickFlag('ไม่มีสิทธิ์เอกสาร', 'No document types', (x) => (_ov.users[x.id]?.$1 ?? 0) == 0),
+          SaPickFlag('ไม่มีสิทธิ์เมนูของโมดูล', 'Missing module menu', (x) => (_ov.users[x.id]?.$3 ?? const []).isNotEmpty),
         ],
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _error.isNotEmpty
-              ? Center(child: Text(_error))
-              : LayoutBuilder(
-                  builder: (context, constraints) {
-                    final double maxLeftWidth =
-                        (constraints.maxWidth - 36 - 5 - 300).clamp(100.0, double.infinity);
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Container(
-                          width: 36,
-                          color: Colors.deepOrange[900],
-                          child: IconButton(
-                            icon: Icon(
-                              _isLeftPanelExpanded
-                                  ? Icons.filter_list_off
-                                  : Icons.filter_list,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                            padding: EdgeInsets.zero,
-                            onPressed: () => setState(
-                                () => _isLeftPanelExpanded = !_isLeftPanelExpanded),
-                            tooltip: _isLeftPanelExpanded
-                                ? (isEnglish ? 'Collapse list' : 'ย่อรายการ')
-                                : (isEnglish ? 'Expand list' : 'ขยายรายการ'),
-                          ),
-                        ),
-                        AnimatedContainer(
-                          duration: _isDraggingDivider
-                              ? Duration.zero
-                              : const Duration(milliseconds: 200),
-                          width: _isLeftPanelExpanded ? _leftPanelWidth : 0.0,
-                          child: ClipRect(
-                            child: OverflowBox(
-                              maxWidth: _leftPanelWidth,
-                              minWidth: _leftPanelWidth,
-                              alignment: Alignment.topLeft,
-                              child: ColoredBox(
-                                color: Colors.blueGrey.shade100,
-                                child: UserListPanel(
-                                  users: _headers,
-                                  enableAddButton: false,
-                                  enableSortButton: true,
-                                  onAdd: () {},
-                                  onEdit: _onEdit,
-                                  onView: _onView,
-                                  onDelete: _onDelete,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (_isLeftPanelExpanded)
-                          MouseRegion(
-                            cursor: SystemMouseCursors.resizeColumn,
-                            child: GestureDetector(
-                              onHorizontalDragStart: (_) =>
-                                  setState(() => _isDraggingDivider = true),
-                              onHorizontalDragUpdate: (details) {
-                                setState(() {
-                                  _leftPanelWidth =
-                                      (_leftPanelWidth + details.delta.dx)
-                                          .clamp(200.0, maxLeftWidth);
-                                });
-                              },
-                              onHorizontalDragEnd: (_) =>
-                                  setState(() => _isDraggingDivider = false),
-                              child: Container(width: 5, color: Colors.grey[400]),
-                            ),
-                          ),
-                        Expanded(child: _buildDetailRightPanel()),
-                      ],
-                    );
-                  },
-                ),
+      detail: u == null || _docs.isEmpty
+          ? ImListToggle.placeholder(context, Icons.description_outlined, e ? 'Select a user to see document type permissions' : 'เลือกผู้ใช้เพื่อดูสิทธิ์ประเภทเอกสาร')
+          : _DocPermDetail(
+              key: _detailKey,
+              user: u,
+              docs: _docs,
+              missingMenuModules: _ov.users[u.id]?.$3 ?? const [],
+              moduleMenus: _ov.moduleMenus,
+              canEdit: perm?.canEdit ?? true,
+              canDelete: perm?.canDelete ?? true,
+              onClose: () async {
+                if (!await _confirmLeave()) return;
+                setState(() => _selected = null);
+              },
+              onSaved: _loadOverview,
+            ),
     );
   }
+}
 
-  Widget _buildDetailRightPanel() {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
+class _DocPermDetail extends StatefulWidget {
+  final User user;
+  final List<ModuleDocument> docs;
+  final List<String> missingMenuModules;
+  final Map<String, List<String>> moduleMenus;
+  final bool canEdit;
+  final bool canDelete;
+  final VoidCallback onClose;
+  final Future<void> Function() onSaved;
+  const _DocPermDetail(
+      {super.key,
+      required this.user,
+      required this.docs,
+      required this.missingMenuModules,
+      required this.moduleMenus,
+      required this.canEdit,
+      required this.canDelete,
+      required this.onClose,
+      required this.onSaved});
 
-    if (_selected == null || _mode == Mode.none) {
-      return Center(child: Text(isEnglish
-          ? 'Select a user to manage permissions'
-          : 'เลือกผู้ใช้เพื่อจัดการสิทธิ์'));
+  @override
+  State<_DocPermDetail> createState() => _DocPermDetailState();
+}
+
+class _DocPermDetailState extends State<_DocPermDetail> with ImMasterKit {
+  Set<int> _saved = {};
+  Set<int> _staged = {};
+  bool _editing = false;
+  bool _loading = true;
+  bool _saving = false;
+  bool _onlyGranted = true;
+  bool _isEnglish = false;
+  int _seq = 0;
+  final Set<int> _collapsed = {};
+
+  @override
+  bool get kitEnglish => _isEnglish;
+  @override
+  bool get kitReadOnly => !_editing;
+
+  Map<int, ModuleDocument> get _byId => {for (final d in widget.docs) d.id: d};
+  bool _isLeaf(ModuleDocument d) => d.sysDocType.isNotEmpty;
+  Set<int> _leaves(Set<int> ids) => ids.where((id) => _byId[id] != null && _isLeaf(_byId[id]!)).toSet();
+
+  bool get isDirty {
+    if (!_editing) return false;
+    final a = _leaves(_saved), b = _leaves(_staged);
+    return a.length != b.length || !a.containsAll(b);
+  }
+
+  /// โมดูล = หัวข้อที่มีประเภทเอกสารอยู่ใต้ (ไม่ใช่ราก)
+  List<(ModuleDocument, List<ModuleDocument>)> get _modules {
+    final kids = <int?, List<ModuleDocument>>{};
+    for (final d in widget.docs) {
+      kids.putIfAbsent(d.parentId, () => []).add(d);
+    }
+    for (final l in kids.values) {
+      l.sort((a, b) => a.sortOrder != b.sortOrder ? a.sortOrder.compareTo(b.sortOrder) : a.docCode.compareTo(b.docCode));
+    }
+    final out = <(ModuleDocument, List<ModuleDocument>)>[];
+    void walk(int? parent) {
+      for (final d in kids[parent] ?? const <ModuleDocument>[]) {
+        if (_isLeaf(d)) continue;
+        final leaves = (kids[d.id] ?? const <ModuleDocument>[]).where(_isLeaf).toList();
+        if (leaves.isNotEmpty) out.add((d, leaves));
+        walk(d.id);
+      }
     }
 
-    if (_lists.isEmpty) {
-      return Center(child: Text(isEnglish
-          ? 'No document types found in the system'
-          : 'ไม่พบรายการประเภทเอกสารในระบบ'));
-    }
+    walk(null);
+    return out;
+  }
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: Text(
-            isEnglish
-                ? 'Document Permissions for: ${_selected!.userName}'
-                : 'สิทธิ์ประเภทเอกสารสำหรับ: ${_selected!.userName}',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-        ),
-        const Divider(),
-        Expanded(
-          child: UserDocumentDetailTreeWidget(
-            lists: _lists,
-            initialGrantedIds: _mode == Mode.view
-                ? _currentGrantedIds
-                : _stagedGrantedIds,
-            isEditing: _mode == Mode.edit,
-            onPermissionsChanged: (updatedGrantedIds) {
-              // อัปเดต stagedGrantedMenuIds เมื่อมีการเปลี่ยนแปลงใน PermissionMenuTreeview
+  @override
+  void initState() {
+    super.initState();
+    reload();
+  }
+
+  @override
+  void didUpdateWidget(covariant _DocPermDetail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.user.id != widget.user.id) {
+      _editing = false;
+      reload();
+      kScrollTop();
+    }
+  }
+
+  Future<void> reload() async {
+    final seq = ++_seq;
+    setState(() => _loading = true);
+    try {
+      final rows = await ModuleDocumentService().fetchRowsByUserId(widget.user.id);
+      if (!mounted || seq != _seq) return;
+      final ids = rows.map((r) => r.id).toSet();
+      setState(() {
+        _saved = ids;
+        _staged = ids;
+        _loading = false;
+        _onlyGranted = true;
+        _collapsed.clear();
+      });
+    } catch (ex) {
+      if (!mounted || seq != _seq) return;
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$ex'), backgroundColor: Colors.red));
+    }
+  }
+
+  /// เติมหัวข้อแม่ของประเภทเอกสารที่ได้สิทธิ์ (แบบเดิมของต้นไม้)
+  Set<int> _withParents(Set<int> leaves) {
+    final out = {...leaves};
+    for (final id in leaves) {
+      var p = _byId[id]?.parentId;
+      while (p != null && _byId.containsKey(p)) {
+        out.add(p);
+        p = _byId[p]?.parentId;
+      }
+    }
+    return out;
+  }
+
+  void _set(Iterable<ModuleDocument> docs, bool v) => setState(() {
+        final l = _leaves(_staged);
+        for (final d in docs) {
+          v ? l.add(d.id) : l.remove(d.id);
+        }
+        _staged = _withParents(l);
+      });
+
+  Future<void> _save() async {
+    final e = _isEnglish;
+    setState(() => _saving = true);
+    try {
+      final l = _leaves(_staged);
+      if (l.isEmpty) {
+        await UserDocumentService().deleteRowsByUserId(widget.user.id);
+      } else {
+        await UserDocumentService().updateRowsByUserId(widget.user.id, _withParents(l));
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e ? 'Permissions saved' : 'บันทึกสิทธิ์สำเร็จ')));
+      setState(() {
+        _saving = false;
+        _editing = false;
+      });
+      await reload();
+      await widget.onSaved();
+    } catch (ex) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
+    }
+  }
+
+  Future<void> _deleteAll() async {
+    final e = _isEnglish;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(e ? 'Remove all document type permissions' : 'ลบสิทธิ์ประเภทเอกสารทั้งหมด'),
+        content: Text(e ? 'Remove every document type permission of ${widget.user.userName}?' : 'ลบสิทธิ์ประเภทเอกสารทั้งหมดของ ${widget.user.userName} ?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(AppL10n(e).cancel)),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(AppL10n(e).delete, style: const TextStyle(color: Colors.red))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await UserDocumentService().deleteRowsByUserId(widget.user.id);
+      await reload();
+      await widget.onSaved();
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
+    }
+  }
+
+  Future<void> _copy() async {
+    final e = _isEnglish;
+    final users = await showDialog<(int, bool)>(context: context, builder: (_) => _CopyFromUserDialog(selfId: widget.user.id));
+    if (users == null) return;
+    try {
+      final src = (await ModuleDocumentService().fetchRowsByUserId(users.$1)).map((r) => r.id).toSet();
+      if (!mounted) return;
+      setState(() {
+        _editing = true;
+        _onlyGranted = false;
+        _staged = _withParents(_leaves(users.$2 ? src : {..._staged, ...src}));
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e ? 'Copied — press Save to keep' : 'คัดลอกแล้ว — กดบันทึกเพื่อยืนยัน')));
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$ex'), backgroundColor: Colors.red));
+    }
+  }
+
+  Widget _box(bool? v, VoidCallback? onTap) {
+    final icon = Icon(v == true ? Icons.check_box : (v == null ? Icons.indeterminate_check_box : Icons.check_box_outline_blank),
+        size: 19, color: v == false ? const Color(0xFFB9C2BD) : kInk);
+    return onTap == null ? icon : InkWell(onTap: onTap, borderRadius: BorderRadius.circular(4), child: Padding(padding: const EdgeInsets.all(3), child: icon));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    if (_loading && _saved.isEmpty) return const Center(child: CircularProgressIndicator());
+    final mods = _modules;
+    final granted = _leaves(_staged);
+    final total = mods.fold<int>(0, (s, m) => s + m.$2.length);
+    final modsWithDocs = mods.where((m) => m.$2.any((d) => granted.contains(d.id))).length;
+    final missing = widget.missingMenuModules;
+    final acts = _editing
+        ? kStdActs(
+            saving: _saving,
+            onClose: widget.onClose,
+            onCancel: () async {
+              if (isDirty && !await confirmDiscardChanges(context, e)) return;
               setState(() {
-                _stagedGrantedIds = updatedGrantedIds;
+                _editing = false;
+                _staged = _saved;
+                _onlyGranted = true;
               });
             },
+            onSave: _save)
+        : <DocBarAction>[
+            if (widget.canEdit) DocBarAction(e ? 'Copy from another user' : 'คัดลอกจากผู้ใช้อื่น', _copy, fg: kInk),
+            if (widget.canDelete && granted.isNotEmpty) DocBarAction(e ? 'Remove all' : 'ลบสิทธิ์ทั้งหมด', _deleteAll, fg: ImKit.red),
+            DocBarAction(e ? 'Close' : 'ปิด', widget.onClose, fg: kInk),
+            if (widget.canEdit)
+              DocBarAction(e ? 'Edit permissions' : 'แก้ไขสิทธิ์', () => setState(() {
+                    _editing = true;
+                    _onlyGranted = false;
+                  }), fg: Colors.white, bg: kInk, primary: true),
+          ];
+    final rows = <Widget>[];
+    for (final (m, leaves) in mods) {
+      final shown = leaves.where((d) => !_onlyGranted || granted.contains(d.id)).toList();
+      if (shown.isEmpty) continue;
+      final n = leaves.where((d) => granted.contains(d.id)).length;
+      final tri = n == 0 ? false : (n == leaves.length ? true : null);
+      final col = _collapsed.contains(m.id);
+      final noMenu = missing.contains(m.sysModule) && n > 0;
+      rows.add(InkWell(
+        onTap: () => setState(() => col ? _collapsed.remove(m.id) : _collapsed.add(m.id)),
+        child: Container(
+          decoration: const BoxDecoration(color: Color(0xFFFAFBFA), border: Border(bottom: BorderSide(color: ImKit.line))),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+          child: Row(children: [
+            Icon(col ? Icons.chevron_right : Icons.expand_more, size: 18, color: ImKit.ink2),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Text('${e && m.docNameEng.isNotEmpty ? m.docNameEng : m.docNameThai} (${saModuleName(m.sysModule)})', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                Text('$n ${e ? 'of' : 'จาก'} ${leaves.length}', style: const TextStyle(fontSize: 12, color: ImKit.ink3)),
+                if (noMenu)
+                  Tooltip(
+                    message: e
+                        ? 'The user has no access to ${(widget.moduleMenus[m.sysModule] ?? const []).join(', ')} — grant it on the user menu permission screen'
+                        : 'ผู้ใช้ไม่มีสิทธิ์เมนู ${(widget.moduleMenus[m.sysModule] ?? const []).join(', ')} — ให้สิทธิ์ที่หน้าสิทธิ์เมนูของผู้ใช้',
+                    child: ImKit.chip(e ? 'No transaction menu access' : 'ไม่มีสิทธิ์เมนูธุรกรรมของโมดูลนี้', ImKit.goldSoft, ImKit.amber),
+                  ),
+              ]),
+            ),
+            SizedBox(width: 60, child: Center(child: _box(tri, _editing ? () => _set(leaves, tri != true) : null))),
+          ]),
+        ),
+      ));
+      if (col) continue;
+      final sdt = saSysDocTypes(m.sysModule);
+      for (final d in shown) {
+        rows.add(Container(
+          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFEEF1F4)))),
+          padding: const EdgeInsets.fromLTRB(40, 3, 14, 3),
+          constraints: const BoxConstraints(minHeight: 32),
+          child: Row(children: [
+            SizedBox(width: 70, child: kCell(d.docCode, bold: true, mono: true)),
+            Expanded(flex: 3, child: kCell(e && d.docNameEng.isNotEmpty ? d.docNameEng : d.docNameThai)),
+            Expanded(flex: 2, child: kCell('${d.sysDocType} ${sdt[d.sysDocType] ?? ''}'.trim(), color: ImKit.ink2)),
+            Expanded(flex: 1, child: d.isActive ? const SizedBox.shrink() : ImKit.chip(e ? 'Inactive' : 'หยุดใช้', ImKit.ro, ImKit.ink2)),
+            SizedBox(width: 60, child: Center(child: _box(granted.contains(d.id), _editing ? () => _set([d], !granted.contains(d.id)) : null))),
+          ]),
+        ));
+      }
+    }
+    Widget seg(String label, bool on, VoidCallback tap) => Padding(
+          padding: const EdgeInsets.only(left: 6),
+          child: InkWell(
+            onTap: tap,
+            borderRadius: BorderRadius.circular(999),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(color: on ? kTheme.soft : null, border: Border.all(color: ImKit.line), borderRadius: BorderRadius.circular(999)),
+              child: Text(label, style: TextStyle(fontSize: 12, color: on ? kInk : ImKit.ink2, fontWeight: on ? FontWeight.w600 : null)),
+            ),
+          ),
+        );
+    final full = '${widget.user.firstName ?? ''} ${widget.user.lastName ?? ''}'.trim();
+    return kPage(
+      header: kHeaderBar(code: widget.user.userName, title: full.isEmpty ? widget.user.userName : full, badges: [if (_editing) kEditingBadge()], acts: acts, busy: _saving),
+      top: kKpis([
+        ImKpi(e ? 'Document types' : 'ประเภทเอกสารที่ใช้ได้', '${granted.length}', e ? 'of $total types' : 'จาก $total ประเภท'),
+        ImKpi(e ? 'Modules' : 'โมดูล', '$modsWithDocs', e ? 'with at least one type' : 'ที่มีสิทธิ์อย่างน้อย 1 ประเภท'),
+        ImKpi(e ? 'No transaction menu' : 'ไม่มีสิทธิ์เมนูธุรกรรม', '${missing.length}',
+            missing.isEmpty ? (e ? 'menus match' : 'สิทธิ์เมนูครบ') : missing.map(saModuleName).join(', '),
+            warn: missing.isNotEmpty),
+      ]),
+      sections: [
+        (
+          0,
+          e ? 'Document types' : 'ประเภทเอกสาร',
+          kCard(
+            title: '${e ? 'Document types allowed' : 'ประเภทเอกสารที่ใช้ได้'} (${granted.length})',
+            count: e ? 'by module' : 'ตามโมดูล',
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              seg(e ? 'Granted only' : 'เฉพาะที่มีสิทธิ์', _onlyGranted, () => setState(() => _onlyGranted = true)),
+              seg(e ? 'All types' : 'ทุกประเภท', !_onlyGranted, () => setState(() => _onlyGranted = false)),
+            ]),
+            padding: EdgeInsets.zero,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Container(
+                color: const Color(0xFFF6F8FA),
+                padding: const EdgeInsets.fromLTRB(40, 8, 14, 8),
+                child: Row(children: [
+                  SizedBox(width: 70, child: Text(e ? 'Code' : 'รหัส', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ImKit.ink2))),
+                  Expanded(flex: 3, child: Text(e ? 'Document type' : 'ประเภทเอกสาร', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ImKit.ink2))),
+                  Expanded(flex: 2, child: Text(e ? 'System type' : 'ประเภทของระบบ', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ImKit.ink2))),
+                  Expanded(flex: 1, child: Text(e ? 'Note' : 'หมายเหตุ', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ImKit.ink2))),
+                  SizedBox(width: 60, child: Center(child: Text(e ? 'Allowed' : 'ใช้ได้', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ImKit.ink2)))),
+                ]),
+              ),
+              if (rows.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(e ? 'No document type permissions yet — press Edit permissions' : 'ยังไม่มีสิทธิ์ประเภทเอกสาร — กด "แก้ไขสิทธิ์" เพื่อเพิ่ม',
+                      style: const TextStyle(color: ImKit.ink3, fontSize: 12.5)),
+                ),
+              ...rows,
+            ]),
           ),
         ),
       ],
     );
   }
-
 }
 
-// คัดลอกสิทธิ์ประเภทเอกสารจากผู้ใช้หนึ่งไปอีกผู้ใช้ — มิเรอร์ _CopyPermissionsDialog ใน sa_user_menu_screen.dart
-// (สิทธิ์ประเภทเอกสารเป็นชุด id อย่างเดียว การ "รวม" จึงเป็น union ของสองชุด)
-class _CopyDocumentPermissionsDialog extends StatefulWidget {
-  final List<User> users;
-  final User? preselectedUser;       // user ที่กำลัง view/edit อยู่ (เป็น "ปลายทาง" default)
-  final ModuleDocumentService moduleDocumentService;
-  final UserDocumentService userDocumentService;
-
-  const _CopyDocumentPermissionsDialog({
-    required this.users,
-    required this.preselectedUser,
-    required this.moduleDocumentService,
-    required this.userDocumentService,
-  });
+class _CopyFromUserDialog extends StatefulWidget {
+  final int selfId;
+  const _CopyFromUserDialog({required this.selfId});
 
   @override
-  State<_CopyDocumentPermissionsDialog> createState() => _CopyDocumentPermissionsDialogState();
+  State<_CopyFromUserDialog> createState() => _CopyFromUserDialogState();
 }
 
-class _CopyDocumentPermissionsDialogState extends State<_CopyDocumentPermissionsDialog> {
-  User? _fromUser;
-  User? _toUser;
-  bool _replaceExisting = true;   // true = ลบก่อนแล้วคัดลอก, false = รวมสิทธิ์
-  bool _isCopying = false;
-  String? _errorMsg;
+class _CopyFromUserDialogState extends State<_CopyFromUserDialog> {
+  List<User> _users = [];
+  int? _src;
+  bool _replace = true;
 
   @override
   void initState() {
     super.initState();
-    _toUser = widget.preselectedUser;
-  }
-
-  List<User> get _fromCandidates =>
-      widget.users.where((u) => u.id != _toUser?.id).toList();
-
-  List<User> get _toCandidates =>
-      widget.users.where((u) => u.id != _fromUser?.id).toList();
-
-  Future<void> _doCopy() async {
-    if (_fromUser == null || _toUser == null) return;
-    setState(() { _isCopying = true; _errorMsg = null; });
-
-    try {
-      // โหลดสิทธิ์ต้นทาง
-      final srcDocs = await widget.moduleDocumentService.fetchRowsByUserId(_fromUser!.id);
-      final finalIds = srcDocs.map((d) => d.id).toSet();
-
-      if (!_replaceExisting) {
-        // โหลดสิทธิ์ปลายทาง แล้วรวมกัน
-        final dstDocs = await widget.moduleDocumentService.fetchRowsByUserId(_toUser!.id);
-        finalIds.addAll(dstDocs.map((d) => d.id));
-      }
-
-      if (finalIds.isEmpty) {
-        await widget.userDocumentService.deleteRowsByUserId(_toUser!.id);
-      } else {
-        await widget.userDocumentService.updateRowsByUserId(_toUser!.id, finalIds);
-      }
-
-      if (mounted) Navigator.pop(context, _toUser!.id);
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isCopying = false;
-          _errorMsg = e.toString().replaceFirst('Exception: ', '');
-        });
-      }
-    }
+    () async {
+      try {
+        final allowed = User.allowedTypesFor(AuthService().currentUser?.userType ?? 'guest').toSet();
+        final u = await UserService().fetchUsers();
+        if (mounted) setState(() => _users = u.where((x) => x.id != widget.selfId && allowed.contains(x.userType)).toList()..sort((a, b) => a.userName.compareTo(b.userName)));
+      } catch (_) {}
+    }();
   }
 
   @override
   Widget build(BuildContext context) {
-    final l = AppL10n(context.watch<LanguageProvider>().isEnglish);
-    final canCopy = _fromUser != null && _toUser != null && !_isCopying;
-
+    final e = context.watch<LanguageProvider>().isEnglish;
     return AlertDialog(
-      title: Row(children: [
-        const Icon(Icons.copy_all, color: Colors.deepOrange),
-        const SizedBox(width: 8),
-        Text(l.isEnglish ? 'Copy Document Permissions' : 'คัดลอกสิทธิ์ประเภทเอกสาร'),
-      ]),
+      title: Text(e ? 'Copy document type permissions' : 'คัดลอกสิทธิ์ประเภทเอกสาร'),
       content: SizedBox(
         width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // FROM
-            DropdownButtonFormField<User>(
-              isExpanded: true,
-              value: _fromUser,
-              decoration: InputDecoration(
-                labelText: l.isEnglish ? 'Copy From (Source)' : 'คัดลอกจาก (ต้นทาง)',
-                border: const OutlineInputBorder(),
-                isDense: true,
-              ),
-              items: _fromCandidates
-                  .map((u) => DropdownMenuItem(
-                        value: u,
-                        child: Text('${u.userName}  (${u.firstName} ${u.lastName})',
-                            overflow: TextOverflow.ellipsis),
-                      ))
-                  .toList(),
-              onChanged: _isCopying ? null : (u) => setState(() => _fromUser = u),
-            ),
-            const SizedBox(height: 14),
-
-            // TO
-            DropdownButtonFormField<User>(
-              isExpanded: true,
-              value: _toUser,
-              decoration: InputDecoration(
-                labelText: l.isEnglish ? 'Copy To (Destination)' : 'คัดลอกไปยัง (ปลายทาง)',
-                border: const OutlineInputBorder(),
-                isDense: true,
-              ),
-              items: _toCandidates
-                  .map((u) => DropdownMenuItem(
-                        value: u,
-                        child: Text('${u.userName}  (${u.firstName} ${u.lastName})',
-                            overflow: TextOverflow.ellipsis),
-                      ))
-                  .toList(),
-              onChanged: _isCopying ? null : (u) => setState(() => _toUser = u),
-            ),
-            const SizedBox(height: 16),
-
-            // Mode
-            Text(l.isEnglish ? 'Copy Mode' : 'วิธีการคัดลอก',
-                style: const TextStyle(fontWeight: FontWeight.w600)),
-            RadioListTile<bool>(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: Text(l.isEnglish
-                  ? 'Replace existing (keep only copied permissions)'
-                  : 'แทนที่สิทธิ์เดิม (ได้รับเฉพาะสิทธิ์ที่คัดลอก)'),
-              value: true,
-              groupValue: _replaceExisting,
-              onChanged: _isCopying ? null : (v) => setState(() => _replaceExisting = v!),
-            ),
-            RadioListTile<bool>(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: Text(l.isEnglish
-                  ? 'Merge with existing (original + copied permissions)'
-                  : 'รวมกับสิทธิ์เดิม (ได้รับสิทธิ์เดิม + สิทธิ์ที่คัดลอก)'),
-              value: false,
-              groupValue: _replaceExisting,
-              onChanged: _isCopying ? null : (v) => setState(() => _replaceExisting = v!),
-            ),
-
-            if (_errorMsg != null) ...[
-              const SizedBox(height: 8),
-              Text(_errorMsg!, style: const TextStyle(color: Colors.red, fontSize: 13)),
-            ],
-          ],
-        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          DropdownButtonFormField<int>(
+            isExpanded: true,
+            value: _src,
+            decoration: InputDecoration(labelText: e ? 'Copy from user' : 'คัดลอกจากผู้ใช้', border: const OutlineInputBorder(), isDense: true),
+            items: [for (final u in _users) DropdownMenuItem(value: u.id, child: Text('${u.userName}  ${('${u.firstName ?? ''} ${u.lastName ?? ''}').trim()}', overflow: TextOverflow.ellipsis))],
+            onChanged: (v) => setState(() => _src = v),
+          ),
+          RadioListTile<bool>(dense: true, contentPadding: EdgeInsets.zero, value: true, groupValue: _replace, title: Text(e ? 'Replace current permissions' : 'แทนที่สิทธิ์เดิม'), onChanged: (v) => setState(() => _replace = v!)),
+          RadioListTile<bool>(dense: true, contentPadding: EdgeInsets.zero, value: false, groupValue: _replace, title: Text(e ? 'Merge with current permissions' : 'รวมกับสิทธิ์เดิม'), onChanged: (v) => setState(() => _replace = v!)),
+        ]),
       ),
       actions: [
-        TextButton(
-          onPressed: _isCopying ? null : () => Navigator.pop(context),
-          child: Text(l.cancel),
-        ),
-        ElevatedButton.icon(
-          icon: _isCopying
-              ? const SizedBox(
-                  width: 16, height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : const Icon(Icons.copy_all, size: 18),
-          label: Text(_isCopying
-              ? (l.isEnglish ? 'Copying...' : 'กำลังคัดลอก...')
-              : (l.isEnglish ? 'Copy' : 'คัดลอก')),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.deepOrange[700],
-            foregroundColor: Colors.white,
-          ),
-          onPressed: canCopy ? _doCopy : null,
-        ),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(AppL10n(e).cancel)),
+        FilledButton(onPressed: _src == null ? null : () => Navigator.pop(context, (_src!, _replace)), child: Text(e ? 'Copy' : 'คัดลอก')),
       ],
     );
   }

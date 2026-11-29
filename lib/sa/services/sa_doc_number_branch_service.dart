@@ -113,4 +113,28 @@ class DocNumberBranchService {
       throw Exception(body['error'] ?? 'Failed to reset counter');
     }
   }
+
+  // ── เริ่มเลขที่เอกสารใหม่หลายตัวนับพร้อมกัน (user 2026-11-29) ──
+  Future<List<Map<String, dynamic>>> resetList() async {
+    final headers = await _auth.getAuthHeader();
+    final r = await http.get(Uri.parse('$_baseUrl/sa_doc_number_branch/reset_list'), headers: headers);
+    if (r.statusCode != 200) throw Exception((json.decode(r.body) as Map)['message'] ?? (json.decode(r.body) as Map)['error'] ?? r.statusCode);
+    return List<Map<String, dynamic>>.from(json.decode(r.body));
+  }
+
+  Future<List<Map<String, dynamic>>> resetPreview(List<Map<String, dynamic>> items, int start) async {
+    final headers = await _auth.getAuthHeader();
+    final r = await http.post(Uri.parse('$_baseUrl/sa_doc_number_branch/reset_preview'),
+        headers: {...headers, 'Content-Type': 'application/json'}, body: json.encode({'items': items, 'start': start}));
+    if (r.statusCode != 200) throw Exception((json.decode(r.body) as Map)['message'] ?? (json.decode(r.body) as Map)['error'] ?? r.statusCode);
+    return List<Map<String, dynamic>>.from(json.decode(r.body));
+  }
+
+  Future<int> resetMany(List<Map<String, dynamic>> items, int newValue) async {
+    final headers = await _auth.getAuthHeader();
+    final r = await http.post(Uri.parse('$_baseUrl/sa_doc_number_branch/reset_many'),
+        headers: {...headers, 'Content-Type': 'application/json'}, body: json.encode({'items': items, 'new_value': newValue}));
+    if (r.statusCode != 200) throw Exception((json.decode(r.body) as Map)['message'] ?? (json.decode(r.body) as Map)['error'] ?? r.statusCode);
+    return ((json.decode(r.body) as Map)['updated'] as num?)?.toInt() ?? 0;
+  }
 }

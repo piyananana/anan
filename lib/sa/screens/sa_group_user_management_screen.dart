@@ -1,640 +1,370 @@
-﻿// screens/menu_management_screen.dart
-
+﻿// lib/sa/screens/sa_group_user_management_screen.dart — จัดกลุ่มผู้ใช้ แบบ B ของ IM (user 2026-11-29)
+//   ซ้าย: ต้นไม้กลุ่ม (จำนวนสมาชิก สมาชิกที่ยังไม่ได้รับสิทธิ์ครบ)
+//   ขวา: ตารางสมาชิก (เพิ่ม/เอาออก) + "ส่งสิทธิ์กลุ่มให้สมาชิกทุกคน"
+//   เพิ่มสมาชิก = ผู้ใช้ได้รับสิทธิ์เมนูของกลุ่มรวมกับสิทธิ์เดิม (รวม เพิ่ม/แก้ไข/ลบ/อนุมัติ/พิมพ์/ส่งออก)
+//   เอาออก = สิทธิ์เมนูของผู้ใช้ยังอยู่ (แบบเดิม)
 import 'package:flutter/material.dart';
-
 import 'package:provider/provider.dart';
+import '../../im/widgets/im_master_kit.dart';
+import '../models/sa_group.dart';
+import '../models/sa_master_summary.dart';
+import '../models/sa_user.dart';
+import '../services/sa_auth_service.dart';
+import '../services/sa_group_menu_service.dart';
+import '../services/sa_group_user_service.dart';
 import '../services/sa_language_provider.dart';
 import '../utils/sa_app_l10n.dart';
 import '../utils/sa_menu_scope.dart';
-
-import '../models/sa_group.dart';
-import '../models/sa_user.dart';
-import '../services/sa_auth_service.dart';
-import '../services/sa_user_service.dart';
-import '../services/sa_group_service.dart';
-import '../services/sa_group_user_service.dart';
-import '../services/sa_user_menu_service.dart';
-
-// Enum สำหรับโหมดการแสดงผลของ Panel ขวา
-enum NodeMode {
-  view, // ดูรายชื่อผู้ใช้ที่สังกัดอยู่
-  edit, // แก้ไข (เลือก/ไม่เลือก) รายชื่อผู้ใช้ทั้งหมด
-  empty, // ไม่มีกลุ่มถูกเลือก
-}
-
-// Enum สำหรับตัวเลือกการจัดเรียง
-enum SortOption {
-  userName,
-  firstName,
-  lastName,
-}
+import '../widgets/sa_doc_appbar_actions.dart';
+import '../widgets/sa_perm_kit.dart';
+import '../widgets/sa_user_master_detail_widget.dart' show saUserTypeLabel;
 
 class GroupUserManagementScreen extends StatefulWidget {
-  // final List<Group> initialMenus; // รับเมนูเริ่มต้นมา
-  // final VoidCallback onChanged; // Callback เมื่อมีการเปลี่ยนแปลงเมนู
-  final VoidCallback? onExit; // <-- เพิ่ม Callback นี้
-
-  const GroupUserManagementScreen({
-    super.key,
-    this.onExit, // <-- รับเข้ามา
-  });
+  final VoidCallback? onExit;
+  const GroupUserManagementScreen({super.key, this.onExit});
 
   @override
-  State<GroupUserManagementScreen> createState() =>
-      _GroupUserManagementScreenState();
+  State<GroupUserManagementScreen> createState() => _GroupUserManagementScreenState();
 }
 
 class _GroupUserManagementScreenState extends State<GroupUserManagementScreen> with AutomaticKeepAliveClientMixin {
-  final GroupUserService _groupUserService = GroupUserService();
-  final UserMenuService _userMenuService = UserMenuService();
-  // late List<Group> _currentList;
-  List<Group> _currentList = []; // กำหนดค่าเริ่มต้นเป็น List ว่างเปล่า
-  List<User> _allUsers = []; // <-- เก็บผู้ใช้ทั้งหมดในระบบ
+  final GlobalKey<SaGroupPickTreeState> _listKey = GlobalKey();
+  Map<String, SaGroupPerm> _ov = {};
+  Group? _selected;
+  int _seq = 0;
 
-  bool _isLoading = true; // เพิ่มสถานะการโหลดกลุ่ม
-
-  bool _isLeftPanelExpanded = true;
-  double _leftPanelWidth = 360.0;
-  bool _isDraggingDivider = false;
-  String _errorLoading = ''; // เพิ่มข้อความ error
-  final Map<String?, bool> _expandedState = {};
-  Group? _selectedNode; // กลุ่มที่ถูกเลือกใน TreeView
-  NodeMode _nodeMode = NodeMode.empty; // โหมดของ Form
-  List<User?> _detailInPanel =
-      []; // ผู้ใช้ที่แสดงใน Panel ขวา (อาจเป็นสมาชิกหรือทั้งหมด)
-  bool _isLoadingDetail = false; // สถานะโหลดข้อมูลใน Panel ขวา
-  SortOption _currentSortOption =
-      SortOption.userName; // ตัวเลือกการจัดเรียงปัจจุบัน
-
-  String get _currentUserType => AuthService().currentUser?.userType ?? 'guest';
-  Set<String> get _allowedTypes => User.allowedTypesFor(_currentUserType).toSet();
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
     super.initState();
-    _fetchData();
+    _loadOverview();
   }
 
-  @override
-  void dispose() {
-    super.dispose();
-  }
-
-  @override
-  // TODO: implement wantKeepAlive
-  bool get wantKeepAlive => true;
-
-  // *** NEW: Method สำหรับ Fetch เมนูทั้งหมด ***
-  Future<void> _fetchData() async {
-    setState(() {
-      _isLoading = true;
-      _errorLoading = '';
-    });
+  Future<void> _loadOverview() async {
     try {
-      final service = Provider.of<GroupService>(context, listen: false);
-      final fetchedData = await service.fetchData();
-      final userService = Provider.of<UserService>(context,
-          listen: false); // <-- ใช้ UserMenuService
-      final fetched = await userService.fetchUsers();
-      _allUsers = fetched.where((u) => _allowedTypes.contains(u.userType)).toList();
-      setState(() {
-        _currentList = fetchedData;
-        _isLoading = false;
-      });
-    } catch (e) {
-      final isEnglish = mounted
-          ? Provider.of<LanguageProvider>(context, listen: false).isEnglish
-          : false;
-      setState(() {
-        _errorLoading = isEnglish
-            ? 'Cannot load data: ${e.toString()}'
-            : 'ไม่สามารถโหลดข้อมูลได้: ${e.toString()}';
-        _isLoading = false;
-      });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_errorLoading)),
-        );
-      }
-    }
-  }
-
-  // --- Utility Methods ---
-  List<Group> _buildTree(List<Group> dataList, String? parentId) {
-    return dataList.where((data) => data.parentId == parentId).toList()
-      ..sort((a, b) => a.name.compareTo(b.name));
-  }
-
-  void _showSnackBar(String message, Color color) {
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: color,
-        ),
-      );
-    }
-  }
-
-  // --- Form Logic ---
-
-  // ดึงข้อมูลผู้ใช้สำหรับ Panel ขวา ตามโหมดที่เลือก
-  Future<void> _fetchDataForDetail() async {
-    if (_selectedNode == null) {
-      setState(() {
-        _nodeMode = NodeMode.empty;
-        _detailInPanel = [];
-      });
-      return;
-    }
-
-    setState(() {
-      _isLoadingDetail = true;
-      _detailInPanel = []; // Clear current list while loading
-    });
-
-    try {
-      List<User> fetchedUser;
-      if (_nodeMode == NodeMode.edit) {
-        fetchedUser = await _groupUserService.getGroupUser(_selectedNode!.id!);
-      } else {
-        fetchedUser = await _groupUserService.getGroupOnlyUsers(_selectedNode!.id!);
-      }
-      // กรองเฉพาะ type ที่ผู้ login มีสิทธิ์มองเห็น
-      _detailInPanel = fetchedUser.where((u) => _allowedTypes.contains(u.userType)).toList();
-      _sortUser(); // จัดเรียงทันทีหลังจากโหลด
-    } catch (e) {
-      _showSnackBar('Failed to load users: $e', Colors.red);
-      _detailInPanel = [];
-    } finally {
-      setState(() {
-        _isLoadingDetail = false;
-      });
-    }
-  }
-
-  // เมื่อกด "ดู" ที่ TreeView
-  void _onView(Group rowData) {
-    setState(() {
-      _selectedNode = rowData;
-      _nodeMode = NodeMode.view;
-    });
-    _fetchDataForDetail();
-  }
-
-  // เมื่อกด "แก้ไข" ที่ TreeView
-  void _onEdit(Group rowData) {
-    setState(() {
-      _selectedNode = rowData;
-      _nodeMode = NodeMode.edit;
-    });
-    _fetchDataForDetail();
-  }
-
-  // เมื่อเปลี่ยนสถานะ CheckBox ของผู้ใช้
-  Future<void> _toggleUserMembership(User user, bool? newValue) async {
-    if (_selectedNode == null || newValue == null) return;
-
-    setState(() {
-      user.isMember = newValue;
-    });
-    // // รวบรวม user IDs ที่ถูกเลือกทั้งหมด
-    // List<int> selectedUserIds = _detailInPanel
-    //     .where((u) => u!.isMember)
-    //     .map((u) => u!.id)
-    //     .toList();
-    final isEnglish = mounted
-        ? Provider.of<LanguageProvider>(context, listen: false).isEnglish
-        : false;
-    try {
-      if (user.isMember) {
-        await _groupUserService.createGroupUserByUserId(
-            _selectedNode!.id!, user.id);
-        _showSnackBar(isEnglish
-            ? 'Added "${user.userName}" to group (group menus added to existing permissions)'
-            : 'เพิ่ม "${user.userName}" เข้ากลุ่มแล้ว (เมนูกลุ่มถูกเพิ่มเข้าสิทธิ์ที่มีอยู่)',
-            Colors.green);
-      } else {
-        await _groupUserService.deleteGroupUserByUserId(
-            _selectedNode!.id!, user.id);
-        _showSnackBar(isEnglish
-            ? 'Removed "${user.userName}" from group (menu permissions remain)'
-            : 'ลบผู้ใช้ "${user.userName}" ออกจากกลุ่มแล้ว (สิทธิ์เมนูยังคงอยู่)',
-            Colors.green);
-      }
-      // // ถ้าผู้ใช้ถูกยกเลิกการเลือก ให้ลบสิทธิ์เมนูด้วย
-      // if (!newValue) {
-      //   await _groupUserService.copyGroupMenuToUser(_selectedNode!.id!, user.id); // คัดลอกสิทธิ์ (ซึ่งในกรณีนี้คือการลบสิทธิ์เฉพาะผู้ใช้นั้นออก)
-      //    _showSnackBar('สิทธิ์ผู้ใช้ ${user.userName} ถูกอัปเดต (ลบสิทธิ์ถ้าไม่เป็นสมาชิกแล้ว)', Colors.blue);
-      // } else {
-      //   // หากเลือกผู้ใช้เป็นสมาชิกใหม่ หรือเลือกผู้ใช้เดิมอีกครั้ง
-      //   // ให้คัดลอกสิทธิ์จาก organization_menu ไปทับสิทธิ์ผู้ใช้
-      //   await _groupUserService.copyGroupMenuToUser(_selectedNode!.id!, user.id);
-      //   _showSnackBar('สิทธิ์ผู้ใช้ ${user.userName} ถูกคัดลอกจากกลุ่มแล้ว', Colors.blue);
-      // }
-    } catch (e) {
-      // Rollback UI change if API fails
-      setState(() {
-        user.isMember = !newValue;
-      });
-      _showSnackBar('Failed to update membership: $e', Colors.red);
-    }
-  }
-
-  // ลบผู้ใช้ทั้งหมดจากกลุ่ม
-  Future<void> _onDelete(Group rowData) async {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    final l = AppL10n(isEnglish);
-    final bool? confirm = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: Text(isEnglish ? 'Confirm Remove All Users' : 'ยืนยันการลบผู้ใช้ทั้งหมด'),
-          content: Text(isEnglish
-              ? 'Are you sure you want to remove all users from group "${rowData.name}"?'
-              : 'คุณแน่ใจหรือไม่ที่ต้องการลบผู้ใช้ทั้งหมดออกจากกลุ่ม "${rowData.name}"?'),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text(l.cancel),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.red, foregroundColor: Colors.white),
-              child: Text(isEnglish ? 'Remove All' : 'ลบทั้งหมด'),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (confirm == true) {
-      try {
-        await _groupUserService.deleteGroupUsers(rowData.id!);
-        _showSnackBar(isEnglish
-            ? 'All users removed from group ${rowData.name}'
-            : 'ลบผู้ใช้ทั้งหมดจากกลุ่ม ${rowData.name} เรียบร้อยแล้ว',
-            Colors.green);
-        if (_selectedNode?.id == rowData.id) {
-          _fetchDataForDetail();
-        }
-      } catch (e) {
-        _showSnackBar(isEnglish
-            ? 'Failed to delete all users from group: $e'
-            : 'เกิดข้อผิดพลาดในการลบผู้ใช้ทั้งหมดจากกลุ่ม: $e',
-            Colors.red);
-      }
-    }
-  }
-
-  // คัดลอกสิทธิ์เมนูจากกลุ่มไปยังผู้ใช้ (ปุ่ม "คัดลอกสิทธิ์")
-  Future<void> _onCopyGroupMenuToUser(User user) async {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    final l = AppL10n(isEnglish);
-    if (_selectedNode == null) {
-      _showSnackBar(isEnglish ? 'Please select a group first' : 'กรุณาเลือกกลุ่มก่อน', Colors.orange);
-      return;
-    }
-    final bool? confirm = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: Text(isEnglish ? 'Copy Menu Permissions' : 'คัดลอกสิทธิ์เมนู'),
-          content: Text(isEnglish
-              ? 'Do you want to copy menu permissions from group "${_selectedNode!.name}" to overwrite the current permissions of "${user.userName}"?'
-              : 'คุณต้องการคัดลอกสิทธิ์เมนูของกลุ่ม "${_selectedNode!.name}" ไปทับสิทธิ์ปัจจุบันของ "${user.userName}" หรือไม่?'),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text(l.cancel),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text(isEnglish ? 'Copy' : 'คัดลอก'),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (confirm == true) {
-      try {
-        await _groupUserService.copyGroupMenuToUser(
-            _selectedNode!.id!, user.id);
-        _showSnackBar(isEnglish
-            ? 'Menu permissions copied to user ${user.userName} successfully'
-            : 'สิทธิ์เมนูถูกคัดลอกไปยังผู้ใช้ ${user.userName} เรียบร้อยแล้ว',
-            Colors.green);
-      } catch (e) {
-        _showSnackBar(isEnglish
-            ? 'Failed to copy group menu to user: $e'
-            : 'เกิดข้อผิดพลาดในการคัดลอกสิทธิ์: $e',
-            Colors.red);
-      }
-    }
-  }
-
-  // จัดเรียงผู้ใช้
-  void _sortUser() {
-    _detailInPanel.sort((a, b) {
-      switch (_currentSortOption) {
-        case SortOption.userName:
-          return a!.userName.compareTo(b!.userName);
-        case SortOption.firstName:
-          return a!.firstName!.compareTo(b!.firstName!);
-        case SortOption.lastName:
-          return a!.lastName!.compareTo(b!.lastName!);
-      }
-    });
-    setState(() {}); // บังคับให้ UI อัปเดต
+      final o = await GroupMenuService().fetchOverview();
+      if (mounted) setState(() => _ov = o);
+    } catch (_) {}
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-
-    // ต้องตรวจสอบสถานะการโหลดก่อนสร้าง UI
-    if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    if (_errorLoading.isNotEmpty) {
-      return Center(child: Text(_errorLoading));
-    }
-
-    final List<Group> topLevelData = _buildTree(_currentList, null);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const MenuTitle(),
-        backgroundColor: Colors.deepOrange.shade900,
-        foregroundColor: Colors.white,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: isEnglish ? 'Refresh list' : 'รีเฟรชรายการ',
-            onPressed: _fetchData,
-          ),
+    final e = context.watch<LanguageProvider>().isEnglish;
+    final g = _selected;
+    return ImMasterShell(
+      isEnglish: e,
+      initialListWidth: 320,
+      barActions: [
+        IconButton(
+          icon: const Icon(Icons.refresh),
+          tooltip: e ? 'Refresh' : 'รีเฟรช',
+          onPressed: () async {
+            await _loadOverview();
+            await _listKey.currentState?.refresh();
+            setState(() => _seq++);
+          },
+        ),
+      ],
+      list: SaGroupPickTree(
+        key: _listKey,
+        selectedId: g?.id,
+        onTap: (x) => setState(() => _selected = x),
+        badgeOf: (x, e) => '${_ov[x.id]?.memberMissing.length ?? 0}',
+        chipsOf: (x, e) => [
+          if ((_ov[x.id]?.membersBehind ?? 0) > 0) ImKit.chip(e ? 'behind ${_ov[x.id]!.membersBehind}' : 'ยังไม่ได้รับ ${_ov[x.id]!.membersBehind}', ImKit.goldSoft, ImKit.amber),
+        ],
+        flags: [
+          SaPickFlag('ไม่มีสมาชิก', 'No members', (x) => (_ov[x.id]?.memberMissing.length ?? 0) == 0),
+          SaPickFlag('สมาชิกยังไม่ได้รับสิทธิ์ครบ', 'Members behind', (x) => (_ov[x.id]?.membersBehind ?? 0) > 0),
         ],
       ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final double maxLeftWidth =
-              (constraints.maxWidth - 36 - 5 - 300).clamp(100.0, double.infinity);
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                width: 36,
-                color: Colors.deepOrange[900],
-                child: IconButton(
-                  icon: Icon(
-                    _isLeftPanelExpanded ? Icons.filter_list_off : Icons.filter_list,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                  padding: EdgeInsets.zero,
-                  onPressed: () =>
-                      setState(() => _isLeftPanelExpanded = !_isLeftPanelExpanded),
-                  tooltip: _isLeftPanelExpanded
-                      ? (isEnglish ? 'Collapse list' : 'ย่อรายการ')
-                      : (isEnglish ? 'Expand list' : 'ขยายรายการ'),
-                ),
-              ),
-              AnimatedContainer(
-                duration: _isDraggingDivider
-                    ? Duration.zero
-                    : const Duration(milliseconds: 200),
-                width: _isLeftPanelExpanded ? _leftPanelWidth : 0.0,
-                child: ClipRect(
-                  child: OverflowBox(
-                    maxWidth: _leftPanelWidth,
-                    minWidth: _leftPanelWidth,
-                    alignment: Alignment.topLeft,
-                    child: Container(
-                      color: Colors.blueGrey[100],
-                      child: Column(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.all(8.0),
-                            child: Text(
-                              isEnglish ? 'Group Structure' : 'โครงสร้างกลุ่ม',
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                          ),
-                          Expanded(
-                            child: ListView.builder(
-                              itemCount: topLevelData.length,
-                              itemBuilder: (context, index) {
-                                return _buildNode(topLevelData[index], 0);
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              if (_isLeftPanelExpanded)
-                MouseRegion(
-                  cursor: SystemMouseCursors.resizeColumn,
-                  child: GestureDetector(
-                    onHorizontalDragStart: (_) =>
-                        setState(() => _isDraggingDivider = true),
-                    onHorizontalDragUpdate: (details) {
-                      setState(() {
-                        _leftPanelWidth = (_leftPanelWidth + details.delta.dx)
-                            .clamp(200.0, maxLeftWidth);
-                      });
-                    },
-                    onHorizontalDragEnd: (_) =>
-                        setState(() => _isDraggingDivider = false),
-                    child: Container(width: 5, color: Colors.grey[400]),
-                  ),
-                ),
-              Expanded(child: _buildRightPanelContent()),
-            ],
-          );
-        },
-      ),
+      detail: g == null
+          ? ImListToggle.placeholder(context, Icons.group_add_outlined, e ? 'Select a group to manage its members' : 'เลือกกลุ่มเพื่อจัดสมาชิก')
+          : _MemberDetail(
+              key: ValueKey('${g.id}-$_seq'),
+              group: g,
+              perm: _ov[g.id],
+              onClose: () => setState(() => _selected = null),
+              onChanged: () async {
+                await _loadOverview();
+              },
+            ),
     );
   }
+}
 
-  // --- Build Methods ---
-  Widget _buildNode(Group rowData, int level) {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    final bool isFolder = rowData.haveSubGroup;
-    final List<Group> children = _buildTree(_currentList, rowData.id);
-    final bool hasChildren = children.isNotEmpty;
-    final bool isExpanded = _expandedState[rowData.id] ?? false;
+class _MemberDetail extends StatefulWidget {
+  final Group group;
+  final SaGroupPerm? perm;
+  final VoidCallback onClose;
+  final Future<void> Function() onChanged;
+  const _MemberDetail({super.key, required this.group, required this.perm, required this.onClose, required this.onChanged});
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        GestureDetector(
-          onTap: () {
-            if (isFolder && hasChildren) {
-              setState(() {
-                _expandedState[rowData.id] = !isExpanded;
-              });
-            } else {
-              // _setEditMode(rowData); // คลิกเมนูเพื่อแก้ไขรายละเอียด
-              // _onEdit(rowData); // คลิกเมนูเพื่อแก้ไขรายละเอียด
-              _onView(rowData);
-            }
-          },
-          child: Padding(
-            padding: EdgeInsets.only(left: level * 16.0),
-            child: Row(
-              children: [
-                if (isFolder && hasChildren)
-                  Icon(isExpanded ? Icons.arrow_drop_down : Icons.arrow_right),
-                if (!isFolder || !hasChildren) const SizedBox(width: 24),
-                Icon(isFolder ? Icons.group_work : Icons.groups_3),
-                const SizedBox(width: 8),
-                // Icon(Icons.groups_3),
-                Expanded(
-                  child: Text(
-                    rowData.name,
-                    style: const TextStyle(fontSize: 16),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.visibility, color: Colors.green, size: 20),
-                  tooltip: isEnglish ? 'View group members' : 'ดูสมาชิกกลุ่ม',
-                  onPressed: () => _onView(rowData),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.edit, color: Colors.blue, size: 20),
-                  tooltip: isEnglish ? 'Edit' : 'แก้ไข',
-                  onPressed: () => _onEdit(rowData),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.delete_forever, color: Colors.red, size: 20),
-                  tooltip: isEnglish ? 'Remove all users from group' : 'ลบผู้ใช้ทั้งหมดจากกลุ่ม',
-                  onPressed: () => _onDelete(rowData),
-                ),
+  @override
+  State<_MemberDetail> createState() => _MemberDetailState();
+}
+
+class _MemberDetailState extends State<_MemberDetail> with ImMasterKit {
+  final _svc = GroupUserService();
+  List<User> _all = [];
+  bool _loading = true;
+  bool _busy = false;
+  bool _isEnglish = false;
+
+  @override
+  bool get kitEnglish => _isEnglish;
+  @override
+  bool get kitReadOnly => true;
+
+  Set<String> get _allowed => User.allowedTypesFor(AuthService().currentUser?.userType ?? 'guest').toSet();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final rows = await _svc.getGroupUser(widget.group.id!);
+      if (mounted) setState(() => _all = rows.where((u) => _allowed.contains(u.userType)).toList()..sort((a, b) => a.userName.compareTo(b.userName)));
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$ex'), backgroundColor: Colors.red));
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  void _snack(String m, {bool err = false}) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m), backgroundColor: err ? Colors.red : null));
+  }
+
+  Future<void> _add() async {
+    final e = _isEnglish;
+    final picked = await showDialog<List<User>>(context: context, builder: (_) => _AddMembersDialog(candidates: _all.where((u) => !u.isMember).toList()));
+    if (picked == null || picked.isEmpty) return;
+    setState(() => _busy = true);
+    try {
+      for (final u in picked) {
+        await _svc.createGroupUserByUserId(widget.group.id!, u.id);
+      }
+      _snack(e ? 'Added ${picked.length} member(s) — they received the group\'s menu permissions' : 'เพิ่มสมาชิก ${picked.length} คน — ได้รับสิทธิ์เมนูของกลุ่มแล้ว');
+    } catch (ex) {
+      _snack(ex.toString().replaceFirst('Exception: ', ''), err: true);
+    }
+    await _load();
+    await widget.onChanged();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _remove(User u) async {
+    final e = _isEnglish;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(e ? 'Remove member' : 'เอาสมาชิกออก'),
+        content: Text(e
+            ? 'Remove "${u.userName}" from "${widget.group.name}"? The user keeps the menu permissions already received.'
+            : 'เอา "${u.userName}" ออกจากกลุ่ม "${widget.group.name}" ? สิทธิ์เมนูที่ผู้ใช้ได้รับไปแล้วยังอยู่ (แก้ได้ที่หน้าสิทธิ์เมนูของผู้ใช้)'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(AppL10n(e).cancel)),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(e ? 'Remove' : 'เอาออก', style: const TextStyle(color: Colors.red))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await _svc.deleteGroupUserByUserId(widget.group.id!, u.id);
+      _snack(e ? 'Removed "${u.userName}"' : 'เอา "${u.userName}" ออกแล้ว');
+    } catch (ex) {
+      _snack(ex.toString().replaceFirst('Exception: ', ''), err: true);
+    }
+    await _load();
+    await widget.onChanged();
+  }
+
+  Future<void> _removeAll() async {
+    final e = _isEnglish;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(e ? 'Remove all members' : 'เอาสมาชิกออกทั้งหมด'),
+        content: Text(e ? 'Remove every member from "${widget.group.name}"? Their menu permissions stay.' : 'เอาสมาชิกทุกคนออกจากกลุ่ม "${widget.group.name}" ? สิทธิ์เมนูของผู้ใช้ยังอยู่'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(AppL10n(e).cancel)),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(e ? 'Remove all' : 'เอาออกทั้งหมด', style: const TextStyle(color: Colors.red))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await _svc.deleteGroupUsers(widget.group.id!);
+      _snack(e ? 'All members removed' : 'เอาสมาชิกออกทั้งหมดแล้ว');
+    } catch (ex) {
+      _snack(ex.toString().replaceFirst('Exception: ', ''), err: true);
+    }
+    await _load();
+    await widget.onChanged();
+  }
+
+  Future<void> _push() async {
+    final e = _isEnglish;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(e ? 'Send group permissions to members' : 'ส่งสิทธิ์กลุ่มให้สมาชิกทุกคน'),
+        content: Text(e
+            ? 'Add the permissions of "${widget.group.name}" to every member. Their own permissions are kept (nothing is removed).'
+            : 'เพิ่มสิทธิ์ของกลุ่ม "${widget.group.name}" ให้สมาชิกทุกคน สิทธิ์รายคนเดิมยังอยู่ครบ (ไม่มีการเอาสิทธิ์ออก)'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(AppL10n(e).cancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(e ? 'Send' : 'ส่งสิทธิ์')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() => _busy = true);
+    try {
+      final (users, menus) = await GroupMenuService().pushMembers(widget.group.id!);
+      _snack(users == 0
+          ? (e ? 'All members already had these permissions' : 'สมาชิกทุกคนมีสิทธิ์ครบอยู่แล้ว')
+          : (e ? 'Updated $users member(s), $menus menu permission(s)' : 'ส่งสิทธิ์ให้สมาชิก $users คน รวม $menus เมนู'));
+    } catch (ex) {
+      _snack(ex.toString().replaceFirst('Exception: ', ''), err: true);
+    }
+    await widget.onChanged();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final perm = MenuScope.of(context);
+    final canEdit = perm?.canEdit ?? true;
+    final canDelete = perm?.canDelete ?? true;
+    final members = _all.where((u) => u.isMember).toList();
+    final miss = widget.perm?.memberMissing ?? const <int, int>{};
+    final behind = members.where((u) => (miss[u.id] ?? 0) > 0).length;
+    return kPage(
+      header: kHeaderBar(
+        code: e ? 'Group' : 'กลุ่ม',
+        title: widget.group.name,
+        badges: [if (!widget.group.isActive) ImKit.activeChip(false, e)],
+        busy: _busy,
+        acts: [
+          if (canEdit && members.isNotEmpty) DocBarAction(e ? 'Send group permissions to all' : 'ส่งสิทธิ์กลุ่มให้สมาชิกทุกคน', _busy ? null : _push, fg: kInk),
+          if (canDelete && members.isNotEmpty) DocBarAction(e ? 'Remove all' : 'เอาออกทั้งหมด', _busy ? null : _removeAll, fg: ImKit.red),
+          DocBarAction(e ? 'Close' : 'ปิด', widget.onClose, fg: kInk),
+          if (canEdit) DocBarAction(e ? '+ Add members' : '＋ เพิ่มสมาชิก', _busy ? null : _add, fg: Colors.white, bg: kInk, primary: true),
+        ],
+      ),
+      top: kKpis([
+        ImKpi(e ? 'Members' : 'สมาชิก', '${members.length}', e ? 'active users' : 'ผู้ใช้ที่ใช้งาน'),
+        ImKpi(e ? 'Group menu permissions' : 'สิทธิ์เมนูของกลุ่ม', '${widget.perm?.counts.menus ?? 0}', e ? 'set on the group permissions screen' : 'ตั้งที่หน้าสิทธิ์ของกลุ่ม'),
+        ImKpi(e ? 'Members not up to date' : 'สมาชิกที่ยังไม่ได้รับครบ', '$behind', e ? 'press to send group permissions' : 'กดเพื่อส่งสิทธิ์กลุ่มให้',
+            warn: behind > 0, onTap: canEdit && behind > 0 ? _push : null),
+      ], loading: _loading),
+      sections: [
+        (
+          0,
+          e ? 'Members' : 'สมาชิก',
+          kCard(
+            title: '${e ? 'Members' : 'สมาชิก'} (${members.length})',
+            count: e
+                ? 'adding a member = the user gets the group\'s menu permissions on top of their own (incl. add/edit/delete/approve)'
+                : 'เพิ่มสมาชิก = ผู้ใช้ได้รับสิทธิ์เมนูของกลุ่มรวมกับสิทธิ์เดิม (รวมเพิ่ม/แก้ไข/ลบ/อนุมัติ)',
+            padding: EdgeInsets.zero,
+            child: kTable(
+              [KCol(e ? 'User' : 'ผู้ใช้', 2), KCol(e ? 'Name' : 'ชื่อ', 3), KCol(e ? 'Type' : 'ประเภท', 2), KCol(e ? 'Group menus not granted' : 'เมนูกลุ่มที่ยังไม่ได้รับ', 2), KCol('', 1)],
+              [
+                for (final u in members)
+                  [
+                    kCell(u.userName, bold: true),
+                    kCell('${u.firstName ?? ''} ${u.lastName ?? ''}'.trim()),
+                    kCell(saUserTypeLabel(u.userType, e)),
+                    (miss[u.id] ?? 0) == 0
+                        ? ImKit.chip(e ? 'up to date' : 'ครบ', ImKit.okSoft, ImKit.ok)
+                        : ImKit.chip('${miss[u.id]} ${e ? 'menu(s)' : 'เมนู'}', ImKit.goldSoft, ImKit.amber),
+                    canEdit
+                        ? TextButton(onPressed: _busy ? null : () => _remove(u), child: Text(e ? 'Remove' : 'เอาออก', style: const TextStyle(color: ImKit.red, fontSize: 12.5)))
+                        : const SizedBox.shrink(),
+                  ],
               ],
+              minWidth: 620,
+              empty: _loading ? (e ? 'Loading...' : 'กำลังโหลด...') : (e ? 'No members yet — press "+ Add members"' : 'ยังไม่มีสมาชิก — กด "＋ เพิ่มสมาชิก"'),
             ),
           ),
         ),
-        if (isExpanded && hasChildren)
-          Column(
-            children:
-                children.map((child) => _buildNode(child, level + 1)).toList(),
-          ),
       ],
     );
   }
+}
 
-  Widget _buildRightPanelContent() {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
+class _AddMembersDialog extends StatefulWidget {
+  final List<User> candidates;
+  const _AddMembersDialog({required this.candidates});
 
-    if (_selectedNode == null || _nodeMode == NodeMode.empty) {
-      return Center(child: Text(isEnglish
-          ? 'Select a group to manage permissions'
-          : 'เลือกกลุ่มเพื่อจัดการสิทธิ์'));
-    }
+  @override
+  State<_AddMembersDialog> createState() => _AddMembersDialogState();
+}
 
-    if (_allUsers.isEmpty) {
-      return Center(child: Text(isEnglish
-          ? 'No users found in the system'
-          : 'ไม่พบรายการเมนูในระบบ'));
-    }
+class _AddMembersDialogState extends State<_AddMembersDialog> {
+  final _q = TextEditingController();
+  final Set<int> _picked = {};
 
-    return Column(
-      children: [
-        AppBar(
-          automaticallyImplyLeading: false,
-          backgroundColor: Colors.blue.shade700,
-          foregroundColor: Colors.white,
-          title: Text(
-            _selectedNode == null
-                ? (isEnglish ? 'Select a group to manage users' : 'เลือกกลุ่มเพื่อจัดการผู้ใช้')
-                : (isEnglish ? 'Users: ${_selectedNode!.name}' : 'ผู้ใช้: ${_selectedNode!.name}'),
-            style: const TextStyle(fontSize: 18),
-            overflow: TextOverflow.ellipsis,
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final e = context.watch<LanguageProvider>().isEnglish;
+    final q = _q.text.trim().toLowerCase();
+    final rows = widget.candidates.where((u) => q.isEmpty || u.userName.toLowerCase().contains(q) || '${u.firstName ?? ''} ${u.lastName ?? ''}'.toLowerCase().contains(q)).toList();
+    return AlertDialog(
+      title: Text(e ? 'Add members' : 'เพิ่มสมาชิก'),
+      content: SizedBox(
+        width: 440,
+        height: 420,
+        child: Column(children: [
+          TextField(
+            controller: _q,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(hintText: e ? 'Search user / name' : 'ค้นหา ผู้ใช้ / ชื่อ', prefixIcon: const Icon(Icons.search, size: 18), isDense: true, border: const OutlineInputBorder()),
           ),
-          actions: [
-            if (_selectedNode != null && _nodeMode == NodeMode.edit)
-              PopupMenuButton<SortOption>(
-                icon: const Icon(Icons.sort),
-                onSelected: (SortOption result) {
-                  setState(() {
-                    _currentSortOption = result;
-                  });
-                  _sortUser();
-                },
-                itemBuilder: (BuildContext context) =>
-                    <PopupMenuEntry<SortOption>>[
-                  PopupMenuItem<SortOption>(
-                    value: SortOption.userName,
-                    child: Text(isEnglish ? 'Sort by Username' : 'เรียงตามผู้ใช้'),
-                  ),
-                  PopupMenuItem<SortOption>(
-                    value: SortOption.firstName,
-                    child: Text(isEnglish ? 'Sort by First Name' : 'เรียงตามชื่อจริง'),
-                  ),
-                  PopupMenuItem<SortOption>(
-                    value: SortOption.lastName,
-                    child: Text(isEnglish ? 'Sort by Last Name' : 'เรียงตามนามสกุล'),
-                  ),
-                ],
-              ),
-          ],
-        ),
-        Expanded(
-          child: _isLoadingDetail
-              ? const Center(child: CircularProgressIndicator())
-              : _selectedNode == null
-                  ? Center(child: Text(isEnglish
-                      ? 'Please select a group from the left panel'
-                      : 'กรุณาเลือกกลุ่มจาก Panel ซ้าย'))
-                  : _detailInPanel.isEmpty
-                      ? Center(child: Text(isEnglish
-                          ? 'No users found in this group'
-                          : 'ไม่พบผู้ใช้ในกลุ่มนี้'))
-                      : ListView.builder(
-                          itemCount: _detailInPanel.length,
-                          itemBuilder: (context, index) {
-                            final user = _detailInPanel[index];
-                            return Card(
-                              margin: const EdgeInsets.symmetric(
-                                  horizontal: 8.0, vertical: 4.0),
-                              elevation: 1,
-                              child: ListTile(
-                                leading: _nodeMode == NodeMode.edit
-                                    ? Checkbox(
-                                        value: user!.isMember,
-                                        onChanged: (newValue) =>
-                                            _toggleUserMembership(
-                                                user, newValue),
-                                      )
-                                    : null,
-                                title: Text(
-                                    '${user!.firstName} ${user.lastName} (${user.userName})'),
-                                subtitle: Text('${user.email}'),
-                                // trailing:
-                                //     _nodeMode == NodeMode.edit && user.isMember
-                                //         ? IconButton(
-                                //             icon: const Icon(Icons.copy_all,
-                                //                 color: Colors.indigo),
-                                //             tooltip: 'คัดลอกสิทธิ์จากกลุ่ม',
-                                //             onPressed: () =>
-                                //                 _onCopyGroupMenuToUser(user),
-                                //           )
-                                //         : null,
-                              ),
-                            );
-                          },
-                        ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: rows.isEmpty
+                ? Center(child: Text(e ? 'No other users' : 'ไม่มีผู้ใช้อื่น', style: const TextStyle(color: ImKit.ink3)))
+                : ListView(children: [
+                    for (final u in rows)
+                      CheckboxListTile(
+                        dense: true,
+                        value: _picked.contains(u.id),
+                        onChanged: (v) => setState(() => v == true ? _picked.add(u.id) : _picked.remove(u.id)),
+                        title: Text(u.userName, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        subtitle: Text('${u.firstName ?? ''} ${u.lastName ?? ''}'.trim()),
+                        secondary: ImKit.chip(saUserTypeLabel(u.userType, e), ImKit.blueSoft, ImKit.blue),
+                      ),
+                  ]),
+          ),
+          Text(e ? 'Each user gets the group\'s menu permissions added to their own.' : 'ผู้ใช้แต่ละคนจะได้รับสิทธิ์เมนูของกลุ่มเพิ่มจากสิทธิ์เดิม',
+              style: const TextStyle(fontSize: 12, color: ImKit.ink3)),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(AppL10n(e).cancel)),
+        FilledButton(
+          onPressed: _picked.isEmpty ? null : () => Navigator.pop(context, widget.candidates.where((u) => _picked.contains(u.id)).toList()),
+          child: Text(e ? 'Add ${_picked.length}' : 'เพิ่ม ${_picked.length} คน'),
         ),
       ],
     );
   }
-  
 }

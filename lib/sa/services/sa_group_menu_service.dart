@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'sa_auth_service.dart';
+import '../models/sa_master_summary.dart';
 import '../models/sa_menu_permission.dart';
 
 class GroupMenuService {
@@ -81,5 +82,21 @@ class GroupMenuService {
       print('Error in deleteGroupMenu: $e');
       throw Exception('Failed to delete group: $e');
     }
+  }
+
+  Future<Map<String, SaGroupPerm>> fetchOverview() async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.get(Uri.parse('$baseUrl/sa_group_menu/overview'), headers: headers);
+    if (res.statusCode != 200) throw Exception(saErrorText(res.body));
+    return {for (final g in (jsonDecode(res.body)['groups'] as List? ?? [])) '${g['id']}': SaGroupPerm.fromJson(g)};
+  }
+
+  /// ส่งสิทธิ์กลุ่มให้สมาชิกทุกคน (รวมกับสิทธิ์เดิม) — คืน (จำนวนสมาชิกที่เปลี่ยน, จำนวนเมนู)
+  Future<(int, int)> pushMembers(String groupId) async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.post(Uri.parse('$baseUrl/sa_group_menu/$groupId/push_members'), headers: headers);
+    if (res.statusCode != 200) throw Exception(saErrorText(res.body));
+    final j = jsonDecode(res.body);
+    return ((j['users_changed'] as num?)?.toInt() ?? 0, (j['menus_changed'] as num?)?.toInt() ?? 0);
   }
 }

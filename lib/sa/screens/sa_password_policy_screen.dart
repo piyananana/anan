@@ -1,12 +1,23 @@
-﻿// lib/screens/sa_password_policy_screen.dart
+﻿// lib/sa/screens/sa_password_policy_screen.dart — ความปลอดภัยรหัสผ่าน แบบ B ของ IM (user 2026-11-29)
+//   ค่าเดียวของระบบ ไม่มีแผงซ้าย เปิดมาเป็นโหมดดู กดแก้ไขแล้วบันทึกที่แถบหัว (แบบหน้าบริษัท)
+//   ตัวเลขสรุป: รหัสผ่านหมดอายุแล้ว / ใกล้หมดอายุ + ตัวอย่างรหัสที่ผ่าน + บอกผลกระทบก่อนบันทึกเมื่อลดอายุรหัสผ่าน
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import '../utils/sa_menu_scope.dart';
-import '../services/sa_password_policy_service.dart';
+import '../../im/widgets/im_master_kit.dart';
+import '../models/sa_master_summary.dart';
+import '../models/sa_password_policy.dart';
+import '../models/sa_user.dart';
 import '../services/sa_inactivity_service.dart';
 import '../services/sa_language_provider.dart';
-import '../models/sa_password_policy.dart';
+import '../services/sa_password_policy_service.dart';
+import '../services/sa_user_service.dart';
+import '../utils/sa_app_l10n.dart';
+import '../utils/sa_menu_scope.dart';
+import '../utils/sa_menu_theme.dart';
+import '../widgets/sa_doc_appbar_actions.dart';
 
 class PasswordPolicyScreen extends StatefulWidget {
   const PasswordPolicyScreen({super.key});
@@ -15,374 +26,320 @@ class PasswordPolicyScreen extends StatefulWidget {
   State<PasswordPolicyScreen> createState() => _PasswordPolicyScreenState();
 }
 
-class _PasswordPolicyScreenState extends State<PasswordPolicyScreen>
-    with AutomaticKeepAliveClientMixin {
-  final _formKey = GlobalKey<FormState>();
-
-  final _minLengthController        = TextEditingController();
-  final _historyCountController     = TextEditingController();
-  final _expiryDaysController       = TextEditingController();
-  final _notificationDaysController = TextEditingController();
-  final _sessionTimeoutController   = TextEditingController();
-
-  bool _requireUppercase     = false;
-  bool _requireLowercase     = false;
-  bool _requireDigits        = false;
-  bool _requireSpecialChars  = false;
-  bool _forceChangeOnExpiry  = false;
-
-  String _singleSessionMode = 'dialog';
-
-  bool    _isLoading    = true;
-  String? _errorMessage;
+class _PasswordPolicyScreenState extends State<PasswordPolicyScreen> with AutomaticKeepAliveClientMixin, ImMasterKit {
+  final _minLen = TextEditingController();
+  final _history = TextEditingController();
+  final _expiry = TextEditingController();
+  final _notify = TextEditingController();
+  final _timeout = TextEditingController();
+  bool _upper = false, _lower = false, _digits = false, _special = false, _force = false;
+  String _session = 'dialog';
+  PasswordPolicy? _saved;
+  List<User> _users = [];
+  SaUserUsageSet? _usage;
+  bool _loading = true;
+  bool _editing = false;
+  bool _saving = false;
+  String? _error;
+  bool _isEnglish = false;
 
   @override
   bool get wantKeepAlive => true;
+  @override
+  bool get kitEnglish => _isEnglish;
+  @override
+  bool get kitReadOnly => !_editing;
 
   @override
   void initState() {
     super.initState();
-    _fetchPasswordPolicy();
+    _load();
   }
 
   @override
   void dispose() {
-    _minLengthController.dispose();
-    _historyCountController.dispose();
-    _expiryDaysController.dispose();
-    _notificationDaysController.dispose();
-    _sessionTimeoutController.dispose();
+    for (final c in [_minLen, _history, _expiry, _notify, _timeout]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  Future<void> _fetchPasswordPolicy() async {
-    setState(() { _isLoading = true; _errorMessage = null; });
+  void _fill(PasswordPolicy p) {
+    _minLen.text = '${p.minLength}';
+    _history.text = '${p.passwordHistoryCount}';
+    _expiry.text = '${p.passwordExpiryDays}';
+    _notify.text = '${p.passwordNotificationDays}';
+    _timeout.text = '${p.sessionTimeoutMinutes}';
+    _upper = p.requireUppercase;
+    _lower = p.requireLowercase;
+    _digits = p.requireDigits;
+    _special = p.requireSpecialChars;
+    _force = p.forcePasswordChangeOnExpiry;
+    _session = p.singleSessionMode;
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
-      final policy = await PasswordPolicyService().getPasswordPolicy();
+      final p = await PasswordPolicyService().getPasswordPolicy();
+      if (!mounted) return;
       setState(() {
-        _minLengthController.text        = policy.minLength.toString();
-        _historyCountController.text     = policy.passwordHistoryCount.toString();
-        _expiryDaysController.text       = policy.passwordExpiryDays.toString();
-        _notificationDaysController.text = policy.passwordNotificationDays.toString();
-        _sessionTimeoutController.text   = policy.sessionTimeoutMinutes.toString();
-        _singleSessionMode    = policy.singleSessionMode;
-        _requireUppercase     = policy.requireUppercase;
-        _requireLowercase     = policy.requireLowercase;
-        _requireDigits        = policy.requireDigits;
-        _requireSpecialChars  = policy.requireSpecialChars;
-        _forceChangeOnExpiry  = policy.forcePasswordChangeOnExpiry;
+        _saved = p;
+        _fill(p);
       });
-    } catch (e) {
-      setState(() => _errorMessage = e.toString());
-    } finally {
-      setState(() => _isLoading = false);
+    } catch (ex) {
+      if (mounted) setState(() => _error = ex.toString().replaceFirst('Exception: ', ''));
+    }
+    try {
+      final svc = UserService();
+      final u = await svc.fetchUsers();
+      final s = await svc.fetchUsage();
+      if (mounted) {
+        setState(() {
+          _users = u.where((x) => x.status == 'active').toList();
+          _usage = s;
+        });
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _loading = false);
+  }
+
+  int _n(TextEditingController c, int def) => int.tryParse(c.text.trim()) ?? def;
+
+  PasswordPolicy _current() => PasswordPolicy(
+        minLength: _n(_minLen, 8),
+        requireUppercase: _upper,
+        requireLowercase: _lower,
+        requireDigits: _digits,
+        requireSpecialChars: _special,
+        passwordHistoryCount: _n(_history, 0),
+        passwordExpiryDays: _n(_expiry, 90),
+        passwordNotificationDays: _n(_notify, 7),
+        forcePasswordChangeOnExpiry: _force,
+        sessionTimeoutMinutes: _n(_timeout, 5),
+        singleSessionMode: _session,
+      );
+
+  String _fp(PasswordPolicy p) => jsonEncode([
+        p.minLength, p.requireUppercase, p.requireLowercase, p.requireDigits, p.requireSpecialChars, p.passwordHistoryCount, //
+        p.passwordExpiryDays, p.passwordNotificationDays, p.forcePasswordChangeOnExpiry, p.sessionTimeoutMinutes, p.singleSessionMode,
+      ]);
+
+  bool get isDirty => _editing && _saved != null && _fp(_current()) != _fp(_saved!);
+
+  /// (หมดอายุแล้ว, ใกล้หมดอายุ) ของผู้ใช้ที่ใช้งานอยู่ ตามอายุรหัสผ่าน/วันแจ้งเตือนที่ให้มา
+  (int, int) _expiryCounts(int days, int notify) {
+    var expired = 0, soon = 0;
+    final now = DateTime.now();
+    for (final u in _users) {
+      final exp = saPasswordExpiry(_usage?.users[u.id]?.passwordChangedAt, days);
+      if (exp == null) continue;
+      final left = exp.difference(now).inDays;
+      if (exp.isBefore(now)) {
+        expired++;
+      } else if (left <= notify) {
+        soon++;
+      }
+    }
+    return (expired, soon);
+  }
+
+  String _sample() {
+    final len = _n(_minLen, 8).clamp(1, 32);
+    var s = '${_upper || !_lower ? 'A' : 'a'}nan${_special ? '@' : ''}${_digits ? '2569' : ''}';
+    while (s.length < len) {
+      s += _upper && !_lower ? 'X' : 'x';
+    }
+    return s;
+  }
+
+  String? _validate(bool e) {
+    final min = int.tryParse(_minLen.text.trim());
+    final exp = int.tryParse(_expiry.text.trim());
+    final noti = int.tryParse(_notify.text.trim());
+    final hist = int.tryParse(_history.text.trim());
+    final to = int.tryParse(_timeout.text.trim());
+    if (min == null || min < 1 || min > 128) return e ? 'Minimum length must be 1–128' : 'ความยาวขั้นต่ำต้องอยู่ระหว่าง 1–128';
+    if (hist == null || hist < 0 || hist > 24) return e ? 'Password history must be 0–24' : 'ห้ามใช้ซ้ำย้อนหลังต้องอยู่ระหว่าง 0–24 ครั้ง';
+    if (exp == null || exp < 1 || exp > 3650) return e ? 'Password age must be 1–3650 days' : 'อายุรหัสผ่านต้องอยู่ระหว่าง 1–3650 วัน';
+    if (noti == null || noti < 0 || noti >= exp) return e ? 'Warn-before days must be less than the password age' : 'แจ้งเตือนก่อน (วัน) ต้องน้อยกว่าอายุรหัสผ่าน';
+    if (to == null || to < 1 || to > 600) return e ? 'Idle timeout must be 1–600 minutes' : 'หมดเวลาเมื่อไม่ใช้งานต้องอยู่ระหว่าง 1–600 นาที';
+    return null;
+  }
+
+  Future<void> _save() async {
+    final e = _isEnglish;
+    final err = _validate(e);
+    if (err != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: Colors.red));
+      return;
+    }
+    final p = _current();
+    final old = _saved!;
+    if (p.passwordExpiryDays < old.passwordExpiryDays) {
+      final before = _expiryCounts(old.passwordExpiryDays, old.passwordNotificationDays).$1;
+      final after = _expiryCounts(p.passwordExpiryDays, p.passwordNotificationDays).$1;
+      if (after > before) {
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(e ? 'Shorter password age' : 'ลดอายุรหัสผ่าน'),
+            content: Text(e
+                ? 'With ${p.passwordExpiryDays} days, ${after - before} more active user(s) have an expired password right away${p.forcePasswordChangeOnExpiry ? ' and must change it at next login' : ''}.'
+                : 'ถ้าใช้อายุ ${p.passwordExpiryDays} วัน จะมีผู้ใช้หมดอายุทันทีเพิ่ม ${after - before} คน${p.forcePasswordChangeOnExpiry ? ' และต้องเปลี่ยนรหัสผ่านตอนเข้าใช้ครั้งถัดไป' : ''}'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(AppL10n(e).cancel)),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(AppL10n(e).save)),
+            ],
+          ),
+        );
+        if (ok != true) return;
+      }
+    }
+    setState(() => _saving = true);
+    try {
+      await PasswordPolicyService().updatePasswordPolicy(p);
+      InactivityService().configure(p.sessionTimeoutMinutes);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e ? 'Password policy saved' : 'บันทึกการตั้งค่ารหัสผ่านสำเร็จ')));
+      setState(() {
+        _saving = false;
+        _editing = false;
+      });
+      await _load();
+    } catch (ex) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
     }
   }
 
-  Future<void> _savePolicy() async {
-    if (!_formKey.currentState!.validate()) return;
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    setState(() => _isLoading = true);
-    try {
-      final newPolicy = PasswordPolicy(
-        minLength:                    int.parse(_minLengthController.text),
-        requireUppercase:             _requireUppercase,
-        requireLowercase:             _requireLowercase,
-        requireDigits:                _requireDigits,
-        requireSpecialChars:          _requireSpecialChars,
-        passwordHistoryCount:         int.parse(_historyCountController.text),
-        passwordExpiryDays:           int.parse(_expiryDaysController.text),
-        passwordNotificationDays:     int.parse(_notificationDaysController.text),
-        forcePasswordChangeOnExpiry:  _forceChangeOnExpiry,
-        sessionTimeoutMinutes:        int.parse(_sessionTimeoutController.text),
-        singleSessionMode:            _singleSessionMode,
-      );
-      await PasswordPolicyService().updatePasswordPolicy(newPolicy);
-      InactivityService().configure(newPolicy.sessionTimeoutMinutes);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(isEnglish
-                ? 'Password policy saved successfully'
-                : 'บันทึกการตั้งค่ารหัสผ่านสำเร็จ')));
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(isEnglish ? 'Save error: $e' : 'เกิดข้อผิดพลาดในการบันทึก: $e')));
-      }
-    } finally {
-      setState(() => _isLoading = false);
-    }
+  Future<void> _cancel() async {
+    if (isDirty && !await confirmDiscardChanges(context, _isEnglish)) return;
+    setState(() {
+      _editing = false;
+      if (_saved != null) _fill(_saved!);
+    });
   }
+
+  Widget _num(String label, TextEditingController c) => TextField(
+        controller: c,
+        enabled: _editing,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        onChanged: (_) => setState(() {}),
+        style: const TextStyle(fontSize: ImKit.font),
+        decoration: kDec(label, editable: _editing),
+      );
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final canEdit = MenuScope.of(context)?.canEdit ?? true;
+    final ink = ScreenTheme.of(context).ink;
+    Widget body;
+    if (_loading && _saved == null) {
+      body = const Center(child: CircularProgressIndicator());
+    } else if (_error != null && _saved == null) {
+      body = Center(child: Text(_error!, style: const TextStyle(color: ImKit.red)));
+    } else {
+      final p = _current();
+      final (expired, soon) = _expiryCounts(_saved!.passwordExpiryDays, _saved!.passwordNotificationDays);
+      final (expNew, _) = _expiryCounts(p.passwordExpiryDays, p.passwordNotificationDays);
+      final rules = [
+        if (p.requireUppercase) e ? 'upper' : 'ใหญ่',
+        if (p.requireLowercase) e ? 'lower' : 'เล็ก',
+        if (p.requireDigits) e ? 'digit' : 'ตัวเลข',
+        if (p.requireSpecialChars) e ? 'special' : 'พิเศษ',
+      ];
+      final acts = _editing
+          ? kStdActs(saving: _saving, onClose: () {}, onCancel: _cancel, onSave: _save)
+          : [if (canEdit) DocBarAction(e ? 'Edit' : 'แก้ไข', () => setState(() => _editing = true), fg: Colors.white, bg: ink, primary: true)];
+      body = kPage(
+        header: kHeaderBar(
+          title: e ? 'Password and login policy' : 'นโยบายรหัสผ่านและการเข้าใช้',
+          badges: [Text(e ? 'applies to every user' : 'ใช้กับผู้ใช้ทุกคน', style: const TextStyle(color: Colors.white70, fontSize: 12)), if (_editing) kEditingBadge()],
+          acts: acts,
+          busy: _saving,
+        ),
+        top: kKpis([
+          ImKpi(e ? 'Password age' : 'อายุรหัสผ่าน', '${_saved!.passwordExpiryDays} ${e ? 'days' : 'วัน'}', e ? 'warn ${_saved!.passwordNotificationDays} days before' : 'แจ้งเตือนก่อน ${_saved!.passwordNotificationDays} วัน'),
+          ImKpi(e ? 'Expired passwords' : 'รหัสผ่านหมดอายุแล้ว', '$expired ${e ? '' : 'คน'}'.trim(), e ? '$soon expiring soon' : 'ใกล้หมดอายุ $soon คน', warn: expired > 0),
+          ImKpi(e ? 'Idle timeout' : 'หมดเวลาเมื่อไม่ใช้งาน', '${_saved!.sessionTimeoutMinutes} ${e ? 'min' : 'นาที'}',
+              _saved!.singleSessionMode == 'force' ? (e ? '1 device (log out the old one)' : 'Login ได้ 1 เครื่อง (ให้เครื่องเก่าออก)') : (e ? '1 device (ask first)' : 'Login ได้ 1 เครื่อง (ถามก่อน)')),
+          ImKpi(e ? 'Complexity' : 'ความซับซ้อน', '${_saved!.minLength} ${e ? 'chars' : 'ตัว'}', rules.isEmpty ? (e ? 'no character rules' : 'ไม่บังคับชนิดตัวอักษร') : rules.join(' · ')),
+        ], loading: _loading && _users.isEmpty),
+        sections: [
+          (
+            0,
+            e ? 'Settings' : 'ตั้งค่า',
+            kCard(
+              title: e ? 'Settings' : 'ตั้งค่า',
+              child: kGroups([
+                kGroup(1, e ? 'Password' : 'รหัสผ่าน', ImKit.gDoc, [
+                  kRow([_num(e ? 'Minimum length' : 'ความยาวขั้นต่ำ', _minLen), _num(e ? 'No reuse of last (times)' : 'ห้ามใช้ซ้ำย้อนหลัง (ครั้ง)', _history)]),
+                  const SizedBox(height: 10),
+                  kRow([_num(e ? 'Password age (days)' : 'อายุรหัสผ่าน (วัน)', _expiry), _num(e ? 'Warn before (days)' : 'แจ้งเตือนก่อน (วัน)', _notify)]),
+                  const SizedBox(height: 10),
+                  kChecks([
+                    kCk(e ? 'Uppercase' : 'ตัวพิมพ์ใหญ่', _upper, _editing ? (v) => setState(() => _upper = v) : null),
+                    kCk(e ? 'Lowercase' : 'ตัวพิมพ์เล็ก', _lower, _editing ? (v) => setState(() => _lower = v) : null),
+                    kCk(e ? 'Digits' : 'ตัวเลข', _digits, _editing ? (v) => setState(() => _digits = v) : null),
+                    kCk(e ? 'Special characters' : 'อักขระพิเศษ', _special, _editing ? (v) => setState(() => _special = v) : null),
+                    kCk(e ? 'Force change when expired' : 'บังคับเปลี่ยนเมื่อหมดอายุ', _force, _editing ? (v) => setState(() => _force = v) : null),
+                  ]),
+                  const SizedBox(height: 8),
+                  kNote(
+                      [
+                        '${e ? 'Example that passes' : 'ตัวอย่างรหัสที่ผ่าน'}: ${_sample()}',
+                        if (_editing && p.passwordExpiryDays < _saved!.passwordExpiryDays && expNew > expired)
+                          e ? 'with ${p.passwordExpiryDays} days, ${expNew - expired} more user(s) expire right away' : 'ถ้าลดอายุเป็น ${p.passwordExpiryDays} วัน จะมีผู้ใช้หมดอายุทันทีเพิ่ม ${expNew - expired} คน',
+                      ].join(' · '),
+                      color: _editing && p.passwordExpiryDays < _saved!.passwordExpiryDays && expNew > expired ? ImKit.amber : ImKit.ink3),
+                ]),
+                kGroup(2, e ? 'Login (session)' : 'การเข้าใช้ (Session)', ImKit.gParty, [
+                  kRow([
+                    _num(e ? 'Idle timeout (minutes)' : 'หมดเวลาเมื่อไม่ใช้งาน (นาที)', _timeout),
+                    kDd<String>(e ? 'Concurrent login' : 'Login พร้อมกัน', _session, [
+                      DropdownMenuItem(value: 'dialog', child: Text(e ? 'Ask before logging out the old device' : 'ถามก่อน Logout เครื่องเก่า')),
+                      DropdownMenuItem(value: 'force', child: Text(e ? 'Log out the old device right away' : 'ให้เครื่องเก่าออกทันที')),
+                    ], _editing ? (v) => setState(() => _session = v ?? 'dialog') : null, auto: false),
+                  ]),
+                  const SizedBox(height: 8),
+                  kNote(e ? 'Each user can be logged in on one device at a time.' : 'ผู้ใช้แต่ละคน Login ได้ครั้งละ 1 เครื่อง'),
+                ]),
+              ]),
+            ),
+          ),
+        ],
+      );
+    }
     return Scaffold(
-      backgroundColor: Colors.blueGrey[50],
       appBar: AppBar(
         title: const MenuTitle(),
-        backgroundColor: Colors.deepOrange[900],
+        backgroundColor: ScreenTheme.of(context).bar,
         foregroundColor: Colors.white,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
-            tooltip: isEnglish ? 'Refresh' : 'รีเฟรชรายการ',
-            onPressed: _fetchPasswordPolicy,
+            tooltip: e ? 'Refresh' : 'รีเฟรช',
+            onPressed: _saving
+                ? null
+                : () async {
+                    if (isDirty && !await confirmDiscardChanges(context, e)) return;
+                    _editing = false;
+                    _load();
+                  },
           ),
-          IconButton(
-            icon: const Icon(Icons.save),
-            onPressed: _isLoading ? null : _savePolicy,
-            tooltip: isEnglish ? 'Save Settings' : 'บันทึกการตั้งค่า',
-          ),
+          const SizedBox(width: 4),
         ],
       ),
-      body: _isLoading && _errorMessage == null
-          ? const Center(child: CircularProgressIndicator())
-          : _errorMessage != null
-              ? Center(child: Text('Error: $_errorMessage'))
-              : SingleChildScrollView(
-                  padding: const EdgeInsets.all(20.0),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // ── Password Length ──────────────────────────────
-                        Text(
-                          isEnglish ? 'Password Length' : 'ความยาวรหัสผ่าน',
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 16),
-                        _buildNumberField(
-                          controller: _minLengthController,
-                          label: isEnglish
-                              ? 'Minimum Password Length (characters)'
-                              : 'ความยาวรหัสผ่านขั้นต่ำ (ตัวอักษร)',
-                          tooltip: isEnglish
-                              ? 'Minimum number of characters required (1–128)'
-                              : 'กำหนดจำนวนตัวอักษรขั้นต่ำของรหัสผ่าน (1-128)',
-                          min: 1, max: 128,
-                          isEnglish: isEnglish,
-                        ),
-                        const SizedBox(height: 24),
-                        const Divider(),
-
-                        // ── Password Complexity ──────────────────────────
-                        Text(
-                          isEnglish ? 'Password Complexity' : 'ความซับซ้อนของรหัสผ่าน',
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                        ),
-                        _buildCheckbox(
-                          label: isEnglish ? 'Require uppercase letters' : 'ต้องมีตัวอักษรพิมพ์ใหญ่',
-                          value: _requireUppercase,
-                          onChanged: (v) => setState(() => _requireUppercase = v!),
-                        ),
-                        _buildCheckbox(
-                          label: isEnglish ? 'Require lowercase letters' : 'ต้องมีตัวอักษรพิมพ์เล็ก',
-                          value: _requireLowercase,
-                          onChanged: (v) => setState(() => _requireLowercase = v!),
-                        ),
-                        _buildCheckbox(
-                          label: isEnglish ? 'Require digits' : 'ต้องมีตัวเลข',
-                          value: _requireDigits,
-                          onChanged: (v) => setState(() => _requireDigits = v!),
-                        ),
-                        _buildCheckbox(
-                          label: isEnglish ? 'Require special characters' : 'ต้องมีตัวอักษรพิเศษ',
-                          value: _requireSpecialChars,
-                          onChanged: (v) => setState(() => _requireSpecialChars = v!),
-                        ),
-                        const SizedBox(height: 24),
-                        const Divider(),
-
-                        // ── Password Change ──────────────────────────────
-                        Text(
-                          isEnglish ? 'Password Change' : 'การเปลี่ยนรหัสผ่าน',
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 16),
-                        _buildNumberField(
-                          controller: _historyCountController,
-                          label: isEnglish
-                              ? 'Password must differ from last N passwords'
-                              : 'รหัสผ่านต้องไม่ซ้ำกับจำนวนครั้งที่ผ่านมา',
-                          tooltip: isEnglish
-                              ? 'Number of previous passwords that cannot be reused (0–24)'
-                              : 'กำหนดจำนวนครั้งของรหัสผ่านเก่าที่ไม่สามารถนำกลับมาใช้ได้ (0-24)',
-                          min: 0, max: 24,
-                          isEnglish: isEnglish,
-                        ),
-                        const SizedBox(height: 16),
-                        _buildNumberField(
-                          controller: _expiryDaysController,
-                          label: isEnglish
-                              ? 'Password Expiry (days)'
-                              : 'อายุของรหัสผ่าน (วัน)',
-                          tooltip: isEnglish
-                              ? 'Number of days before password expires (1–3650)'
-                              : 'กำหนดจำนวนวันก่อนที่รหัสผ่านจะหมดอายุ (1-3650)',
-                          min: 1, max: 3650,
-                          isEnglish: isEnglish,
-                        ),
-                        const SizedBox(height: 16),
-                        _buildNumberField(
-                          controller: _notificationDaysController,
-                          label: isEnglish
-                              ? 'Notification Period (days)'
-                              : 'ระยะเวลาการแจ้งเตือน (วัน)',
-                          tooltip: isEnglish
-                              ? 'Days before expiry to start notifying the user (must be less than expiry)'
-                              : 'กำหนดจำนวนวันที่ต้องแจ้งเตือนก่อนรหัสผ่านหมดอายุ (ต้องน้อยกว่าอายุรหัสผ่าน)',
-                          min: 0,
-                          isEnglish: isEnglish,
-                          extraValidator: (v) {
-                            final n = int.tryParse(v ?? '');
-                            final expiry = int.tryParse(_expiryDaysController.text);
-                            if (n != null && expiry != null && n >= expiry) {
-                              return isEnglish
-                                  ? 'Must be less than expiry ($expiry days)'
-                                  : 'ต้องน้อยกว่าอายุรหัสผ่าน ($expiry วัน)';
-                            }
-                            return null;
-                          },
-                        ),
-                        _buildCheckbox(
-                          label: isEnglish
-                              ? 'Force password change on expiry'
-                              : 'บังคับเปลี่ยนรหัสผ่านเมื่อหมดอายุ',
-                          value: _forceChangeOnExpiry,
-                          onChanged: (v) => setState(() => _forceChangeOnExpiry = v!),
-                        ),
-                        const SizedBox(height: 24),
-                        const Divider(),
-
-                        // ── Session Security ─────────────────────────────
-                        Text(
-                          isEnglish ? 'Session Security' : 'ความปลอดภัยของ Session',
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 16),
-                        _buildNumberField(
-                          controller: _sessionTimeoutController,
-                          label: isEnglish
-                              ? 'Auto-timeout on inactivity (minutes)'
-                              : 'หมดเวลาอัตโนมัติเมื่อไม่มีการใช้งาน (นาที)',
-                          tooltip: isEnglish
-                              ? 'Auto-logout after this many idle minutes (1–600)'
-                              : 'ระบบจะออกจากระบบอัตโนมัติเมื่อไม่มีการใช้งานตามเวลาที่กำหนด (1-600 นาที)',
-                          min: 1, max: 600,
-                          isEnglish: isEnglish,
-                        ),
-                        const SizedBox(height: 20),
-                        Text(
-                          isEnglish
-                              ? 'Concurrent Login Policy (Single Session)'
-                              : 'นโยบาย Login พร้อมกัน (Single Session)',
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          isEnglish
-                              ? 'Each user may be logged in from only one device at a time.'
-                              : 'ผู้ใช้สามารถ Login ได้เพียง 1 เครื่องในเวลาเดียวกัน',
-                          style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-                        ),
-                        RadioListTile<String>(
-                          value: 'dialog',
-                          groupValue: _singleSessionMode,
-                          title: Text(isEnglish ? 'Show dialog to choose' : 'แสดง Dialog ให้เลือก'),
-                          subtitle: Text(
-                            isEnglish
-                                ? 'New device will ask whether to logout the old one (Recommended)'
-                                : 'เครื่องใหม่จะถามว่าต้องการ Logout เครื่องเก่าหรือไม่ (แนะนำ)',
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                          onChanged: (v) => setState(() => _singleSessionMode = v!),
-                          dense: true,
-                        ),
-                        RadioListTile<String>(
-                          value: 'force',
-                          groupValue: _singleSessionMode,
-                          title: Text(isEnglish ? 'Force logout old device immediately' : 'Logout เครื่องเก่าทันที'),
-                          subtitle: Text(
-                            isEnglish
-                                ? 'Old device is logged out automatically when a new device logs in'
-                                : 'เมื่อ Login จากเครื่องใหม่ เครื่องเก่าจะถูก Logout อัตโนมัติโดยไม่ถาม',
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                          onChanged: (v) => setState(() => _singleSessionMode = v!),
-                          dense: true,
-                        ),
-                        const SizedBox(height: 24),
-                        const Divider(),
-                        ElevatedButton.icon(
-                          onPressed: _isLoading ? null : _savePolicy,
-                          icon: const Icon(Icons.save),
-                          label: Text(isEnglish ? 'Save Settings' : 'บันทึกการตั้งค่า'),
-                          style: ElevatedButton.styleFrom(
-                            minimumSize: const Size(150, 50),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-    );
-  }
-
-  Widget _buildNumberField({
-    required TextEditingController controller,
-    required String label,
-    required String tooltip,
-    required bool isEnglish,
-    int? min,
-    int? max,
-    String? Function(String?)? extraValidator,
-  }) {
-    return TextFormField(
-      controller: controller,
-      keyboardType: TextInputType.number,
-      decoration: InputDecoration(
-        labelText: label,
-        border: const OutlineInputBorder(),
-        suffixIcon: Tooltip(
-          message: tooltip,
-          child: const Icon(Icons.info_outline),
-        ),
-      ),
-      validator: (value) {
-        if (value == null || value.isEmpty) {
-          return isEnglish ? 'Please enter a value' : 'กรุณากรอกข้อมูล';
-        }
-        final n = int.tryParse(value);
-        if (n == null) {
-          return isEnglish ? 'Must be a number' : 'กรุณากรอกเป็นตัวเลขเท่านั้น';
-        }
-        if (min != null && n < min) {
-          return isEnglish ? 'Must be at least $min' : 'ต้องไม่น้อยกว่า $min';
-        }
-        if (max != null && n > max) {
-          return isEnglish ? 'Must be at most $max' : 'ต้องไม่มากกว่า $max';
-        }
-        return extraValidator?.call(value);
-      },
-    );
-  }
-
-  Widget _buildCheckbox({
-    required String label,
-    required bool value,
-    required ValueChanged<bool?> onChanged,
-  }) {
-    return CheckboxListTile(
-      title: Text(label),
-      value: value,
-      onChanged: onChanged,
-      controlAffinity: ListTileControlAffinity.leading,
-      contentPadding: EdgeInsets.zero,
+      body: body,
     );
   }
 }

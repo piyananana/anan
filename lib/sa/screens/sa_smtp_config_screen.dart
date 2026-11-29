@@ -1,10 +1,18 @@
-﻿// lib/sa/screens/sa_smtp_config_screen.dart
+﻿// lib/sa/screens/sa_smtp_config_screen.dart — ตั้งค่าอีเมล (SMTP) แบบ B ของ IM (user 2026-11-29)
+//   ค่าเดียวของระบบ เปิดมาเป็นโหมดดู กดแก้ไขแล้วบันทึกที่แถบหัว
+//   ยังไม่มีส่วนไหนของระบบส่งอีเมลด้วยค่านี้ (backend ไม่มีโค้ดส่งเมล) — จึงยังไม่มีปุ่มทดสอบส่ง
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import '../utils/sa_menu_scope.dart';
+import '../../im/widgets/im_master_kit.dart';
 import '../models/sa_smtp_config.dart';
-import '../services/sa_smtp_config_service.dart';
 import '../services/sa_language_provider.dart';
+import '../services/sa_smtp_config_service.dart';
+import '../utils/sa_menu_scope.dart';
+import '../utils/sa_menu_theme.dart';
+import '../widgets/sa_doc_appbar_actions.dart';
 
 class SaSmtpConfigScreen extends StatefulWidget {
   const SaSmtpConfigScreen({super.key});
@@ -13,341 +21,226 @@ class SaSmtpConfigScreen extends StatefulWidget {
   State<SaSmtpConfigScreen> createState() => _SaSmtpConfigScreenState();
 }
 
-class _SaSmtpConfigScreenState extends State<SaSmtpConfigScreen>
-    with AutomaticKeepAliveClientMixin {
+class _SaSmtpConfigScreenState extends State<SaSmtpConfigScreen> with AutomaticKeepAliveClientMixin, ImMasterKit {
   final _svc = SaSmtpConfigService();
-  final _formKey = GlobalKey<FormState>();
-
-  late TextEditingController _hostCtrl;
-  late TextEditingController _portCtrl;
-  late TextEditingController _usernameCtrl;
-  late TextEditingController _passwordCtrl;
-  late TextEditingController _fromEmailCtrl;
-  late TextEditingController _fromNameCtrl;
-  bool _useTls = true;
-  bool _isActive = true;
-  bool _obscurePassword = true;
-  bool _loading = true;
-  bool _isSaving = false;
+  final _host = TextEditingController();
+  final _port = TextEditingController(text: '587');
+  final _user = TextEditingController();
+  final _pass = TextEditingController();
+  final _fromEmail = TextEditingController();
+  final _fromName = TextEditingController();
+  bool _tls = true;
+  bool _active = true;
+  bool _obscure = true;
   SaSmtpConfig? _config;
+  bool _loading = true;
+  bool _editing = false;
+  bool _saving = false;
+  bool _isEnglish = false;
 
   @override
   bool get wantKeepAlive => true;
+  @override
+  bool get kitEnglish => _isEnglish;
+  @override
+  bool get kitReadOnly => !_editing;
 
   @override
   void initState() {
     super.initState();
-    _hostCtrl      = TextEditingController();
-    _portCtrl      = TextEditingController(text: '587');
-    _usernameCtrl  = TextEditingController();
-    _passwordCtrl  = TextEditingController();
-    _fromEmailCtrl = TextEditingController();
-    _fromNameCtrl  = TextEditingController();
     _load();
   }
 
   @override
   void dispose() {
-    _hostCtrl.dispose();
-    _portCtrl.dispose();
-    _usernameCtrl.dispose();
-    _passwordCtrl.dispose();
-    _fromEmailCtrl.dispose();
-    _fromNameCtrl.dispose();
+    for (final c in [_host, _port, _user, _pass, _fromEmail, _fromName]) {
+      c.dispose();
+    }
     super.dispose();
+  }
+
+  void _fill(SaSmtpConfig? c) {
+    _host.text = c?.host ?? '';
+    _port.text = '${c?.port ?? 587}';
+    _user.text = c?.username ?? '';
+    _fromEmail.text = c?.fromEmail ?? '';
+    _fromName.text = c?.fromName ?? '';
+    _pass.clear();
+    _tls = c?.useTls ?? true;
+    _active = c?.isActive ?? true;
   }
 
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final cfg = await _svc.getConfig();
+      final c = await _svc.getConfig();
       if (mounted) {
         setState(() {
-          _config = cfg;
-          if (cfg != null) {
-            _hostCtrl.text      = cfg.host;
-            _portCtrl.text      = cfg.port.toString();
-            _usernameCtrl.text  = cfg.username ?? '';
-            _fromEmailCtrl.text = cfg.fromEmail ?? '';
-            _fromNameCtrl.text  = cfg.fromName ?? '';
-            _useTls   = cfg.useTls;
-            _isActive = cfg.isActive;
-          }
-          _loading = false;
+          _config = c;
+          _fill(c);
         });
       }
-    } catch (e) {
-      if (mounted) {
-        final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-        setState(() => _loading = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(isEnglish ? 'Failed to load: $e' : 'โหลดข้อมูลล้มเหลว: $e'),
-            backgroundColor: Colors.red));
-      }
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$ex'), backgroundColor: Colors.red));
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  String _fp() => jsonEncode([_host.text.trim(), _port.text.trim(), _user.text.trim(), _fromEmail.text.trim(), _fromName.text.trim(), _tls, _active, _pass.text.isNotEmpty]);
+  String _fpSaved() => jsonEncode([_config?.host ?? '', '${_config?.port ?? 587}', _config?.username ?? '', _config?.fromEmail ?? '', _config?.fromName ?? '', _config?.useTls ?? true, _config?.isActive ?? true, false]);
+  bool get isDirty => _editing && _fp() != _fpSaved();
+
+  bool _isEmail(String s) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(s);
+
+  Future<void> _save() async {
+    final e = _isEnglish;
+    final port = int.tryParse(_port.text.trim());
+    String? err;
+    if (_host.text.trim().isEmpty) err = e ? 'Host is required' : 'กรุณาระบุ Host';
+    if (err == null && (port == null || port < 1 || port > 65535)) err = e ? 'Port must be 1–65535' : 'Port ต้องอยู่ระหว่าง 1–65535';
+    if (err == null && _fromEmail.text.trim().isNotEmpty && !_isEmail(_fromEmail.text.trim())) err = e ? 'Sender email is not valid' : 'อีเมลผู้ส่งไม่ถูกต้อง';
+    if (err != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: Colors.red));
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      String? opt(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
+      final saved = await _svc.upsertConfig(
+        SaSmtpConfig(id: _config?.id, host: _host.text.trim(), port: port!, username: opt(_user), fromEmail: opt(_fromEmail), fromName: opt(_fromName), useTls: _tls, isActive: _active),
+        newPassword: _pass.text.isNotEmpty ? _pass.text : null,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e ? 'SMTP settings saved' : 'บันทึกการตั้งค่า SMTP สำเร็จ')));
+      setState(() {
+        _config = saved;
+        _fill(saved);
+        _saving = false;
+        _editing = false;
+      });
+    } catch (ex) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
     }
   }
 
-  Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    setState(() => _isSaving = true);
-    try {
-      final cfg = SaSmtpConfig(
-        id: _config?.id,
-        host: _hostCtrl.text.trim(),
-        port: int.tryParse(_portCtrl.text) ?? 587,
-        username: _usernameCtrl.text.trim().isEmpty ? null : _usernameCtrl.text.trim(),
-        fromEmail: _fromEmailCtrl.text.trim().isEmpty ? null : _fromEmailCtrl.text.trim(),
-        fromName: _fromNameCtrl.text.trim().isEmpty ? null : _fromNameCtrl.text.trim(),
-        useTls: _useTls,
-        isActive: _isActive,
-      );
-      final newPassword = _passwordCtrl.text.isNotEmpty ? _passwordCtrl.text : null;
-      final saved = await _svc.upsertConfig(cfg, newPassword: newPassword);
-      if (mounted) {
-        setState(() {
-          _config = saved;
-          _passwordCtrl.clear();
-        });
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(isEnglish ? 'Saved successfully' : 'บันทึกสำเร็จ'),
-            backgroundColor: Colors.green));
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(isEnglish ? 'Error: $e' : 'เกิดข้อผิดพลาด: $e'),
-            backgroundColor: Colors.red));
-      }
-    } finally {
-      if (mounted) setState(() => _isSaving = false);
-    }
+  Future<void> _cancel() async {
+    if (isDirty && !await confirmDiscardChanges(context, _isEnglish)) return;
+    setState(() {
+      _editing = false;
+      _fill(_config);
+    });
   }
+
+  Widget _txt(String label, TextEditingController c, {bool digits = false}) => TextField(
+        controller: c,
+        enabled: _editing,
+        keyboardType: digits ? TextInputType.number : TextInputType.text,
+        inputFormatters: digits ? [FilteringTextInputFormatter.digitsOnly] : null,
+        onChanged: (_) => setState(() {}),
+        style: const TextStyle(fontSize: ImKit.font),
+        decoration: kDec(label, editable: _editing),
+      );
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final canEdit = MenuScope.of(context)?.canEdit ?? true;
+    final ink = ScreenTheme.of(context).ink;
+    final set = (_config?.host ?? '').isNotEmpty;
+    Widget body;
+    if (_loading && _config == null && !_editing) {
+      body = const Center(child: CircularProgressIndicator());
+    } else {
+      body = kPage(
+        header: kHeaderBar(
+          title: e ? 'Mail server' : 'เซิร์ฟเวอร์อีเมล',
+          badges: [
+            !set
+                ? ImKit.chip(e ? 'Not set' : 'ยังไม่ได้ตั้ง', ImKit.goldSoft, ImKit.amber)
+                : (_config!.isActive ? ImKit.chip(e ? 'Active' : 'ใช้งาน', ImKit.okSoft, ImKit.ok) : ImKit.chip(e ? 'Inactive' : 'หยุดใช้', ImKit.ro, ImKit.ink2)),
+            if (_editing) kEditingBadge(),
+          ],
+          acts: _editing
+              ? kStdActs(saving: _saving, onClose: () {}, onCancel: _cancel, onSave: _save)
+              : [if (canEdit) DocBarAction(e ? 'Edit' : 'แก้ไข', () => setState(() => _editing = true), fg: Colors.white, bg: ink, primary: true)],
+          busy: _saving,
+        ),
+        top: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: ImKit.blueSoft, borderRadius: BorderRadius.circular(8)),
+          child: Text(
+            e
+                ? 'Nothing in the system sends email with these settings yet. They will be used when email sending is added (e.g. sending invoices, forgotten password).'
+                : 'ยังไม่มีส่วนไหนในระบบส่งอีเมลด้วยค่านี้ ค่าที่บันทึกจะใช้เมื่อเพิ่มการส่งอีเมล (เช่น ส่งใบแจ้งหนี้ ลืมรหัสผ่าน) ในอนาคต',
+            style: const TextStyle(fontSize: 12.5, color: ImKit.blue),
+          ),
+        ),
+        sections: [
+          (
+            0,
+            e ? 'Settings' : 'ตั้งค่า',
+            kCard(
+              title: e ? 'Settings' : 'ตั้งค่า',
+              child: kGroups([
+                kGroup(1, e ? 'Server' : 'เซิร์ฟเวอร์', ImKit.gDoc, [
+                  kRow([_txt('Host *', _host), _txt('Port *', _port, digits: true)], [3, 1]),
+                  const SizedBox(height: 10),
+                  kRow([
+                    _txt(e ? 'Username' : 'ผู้ใช้', _user),
+                    TextField(
+                      controller: _pass,
+                      enabled: _editing,
+                      obscureText: _obscure,
+                      onChanged: (_) => setState(() {}),
+                      style: const TextStyle(fontSize: ImKit.font),
+                      decoration: kDec(e ? 'Password' : 'รหัสผ่าน', editable: _editing).copyWith(
+                        hintText: _config != null ? (e ? 'blank = keep the saved password' : 'เว้นว่างเพื่อคงรหัสผ่านเดิม') : null,
+                        suffixIcon: _editing ? IconButton(icon: Icon(_obscure ? Icons.visibility_off : Icons.visibility, size: 16), onPressed: () => setState(() => _obscure = !_obscure)) : null,
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 10),
+                  kChecks([
+                    kCk(e ? 'Use TLS' : 'ใช้ TLS', _tls, _editing ? (v) => setState(() => _tls = v) : null),
+                    kCk(e ? 'Active' : 'ใช้งาน', _active, _editing ? (v) => setState(() => _active = v) : null),
+                  ]),
+                ]),
+                kGroup(2, e ? 'Sender' : 'ผู้ส่ง', ImKit.gParty, [
+                  kRow([_txt(e ? 'Sender email' : 'อีเมลผู้ส่ง', _fromEmail), _txt(e ? 'Sender name' : 'ชื่อผู้ส่ง', _fromName)]),
+                  const SizedBox(height: 8),
+                  kNote(e ? 'Port 587 = STARTTLS, 465 = SSL.' : 'Port 587 = STARTTLS, 465 = SSL'),
+                ]),
+              ]),
+            ),
+          ),
+        ],
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         title: const MenuTitle(),
-        backgroundColor: Colors.blueGrey[700],
+        backgroundColor: ScreenTheme.of(context).bar,
         foregroundColor: Colors.white,
         actions: [
           IconButton(
-              icon: const Icon(Icons.refresh),
-              tooltip: isEnglish ? 'Refresh' : 'รีเฟรช',
-              onPressed: _loading ? null : _load),
+            icon: const Icon(Icons.refresh),
+            tooltip: e ? 'Refresh' : 'รีเฟรช',
+            onPressed: _saving
+                ? null
+                : () async {
+                    if (isDirty && !await confirmDiscardChanges(context, e)) return;
+                    _editing = false;
+                    _load();
+                  },
+          ),
+          const SizedBox(width: 4),
         ],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 640),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // ── Server settings ──────────────────────────────────
-                      _sectionHeader(
-                        isEnglish ? 'Server Settings' : 'การตั้งค่าเซิร์ฟเวอร์',
-                        Icons.dns_outlined,
-                      ),
-                      const SizedBox(height: 12),
-                      Row(children: [
-                        Flexible(
-                          flex: 3,
-                          child: TextFormField(
-                            controller: _hostCtrl,
-                            decoration: InputDecoration(
-                              labelText: 'SMTP Host *',
-                              hintText: 'smtp.gmail.com',
-                              border: const OutlineInputBorder(),
-                            ),
-                            validator: (v) => (v == null || v.trim().isEmpty)
-                                ? (isEnglish ? 'Enter SMTP Host' : 'กรุณาป้อน SMTP Host')
-                                : null,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Flexible(
-                          flex: 1,
-                          child: TextFormField(
-                            controller: _portCtrl,
-                            keyboardType: TextInputType.number,
-                            decoration: InputDecoration(
-                              labelText: 'Port *',
-                              hintText: '587',
-                              border: const OutlineInputBorder(),
-                            ),
-                            validator: (v) {
-                              if (v == null || v.isEmpty) {
-                                return isEnglish ? 'Enter Port' : 'ระบุ Port';
-                              }
-                              if (int.tryParse(v) == null) {
-                                return isEnglish ? 'Must be a number' : 'ต้องเป็นตัวเลข';
-                              }
-                              return null;
-                            },
-                          ),
-                        ),
-                      ]),
-                      const SizedBox(height: 16),
-
-                      // ── Auth settings ────────────────────────────────────
-                      _sectionHeader(
-                        isEnglish ? 'Authentication' : 'การตรวจสอบสิทธิ์',
-                        Icons.lock_outlined,
-                      ),
-                      const SizedBox(height: 12),
-                      Row(children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _usernameCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Username (Email)',
-                              hintText: 'sender@example.com',
-                              border: OutlineInputBorder(),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _passwordCtrl,
-                            obscureText: _obscurePassword,
-                            decoration: InputDecoration(
-                              labelText: _config != null
-                                  ? (isEnglish
-                                      ? 'Password (leave blank to keep current)'
-                                      : 'Password (เว้นว่างเพื่อคงรหัสเดิม)')
-                                  : 'Password',
-                              border: const OutlineInputBorder(),
-                              suffixIcon: IconButton(
-                                icon: Icon(_obscurePassword
-                                    ? Icons.visibility_off
-                                    : Icons.visibility),
-                                onPressed: () => setState(
-                                    () => _obscurePassword = !_obscurePassword),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ]),
-                      const SizedBox(height: 16),
-
-                      // ── Sender info ──────────────────────────────────────
-                      _sectionHeader(
-                        isEnglish ? 'Sender Info' : 'ข้อมูลผู้ส่ง',
-                        Icons.person_outlined,
-                      ),
-                      const SizedBox(height: 12),
-                      Row(children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _fromEmailCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'From Email',
-                              hintText: 'noreply@company.com',
-                              border: OutlineInputBorder(),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _fromNameCtrl,
-                            decoration: InputDecoration(
-                              labelText: 'From Name',
-                              hintText: isEnglish ? 'Example Company Ltd.' : 'บริษัท ตัวอย่าง จำกัด',
-                              border: const OutlineInputBorder(),
-                            ),
-                          ),
-                        ),
-                      ]),
-                      const SizedBox(height: 16),
-
-                      // ── Options ──────────────────────────────────────────
-                      _sectionHeader(
-                        isEnglish ? 'Options' : 'ตัวเลือก',
-                        Icons.settings_outlined,
-                      ),
-                      const SizedBox(height: 12),
-                      Row(children: [
-                        Expanded(
-                          child: SwitchListTile(
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(4),
-                              side: BorderSide(color: Colors.grey.shade400),
-                            ),
-                            title: const Text('TLS/STARTTLS'),
-                            subtitle: Text(isEnglish ? 'Recommended to enable' : 'แนะนำให้เปิดใช้งาน'),
-                            value: _useTls,
-                            onChanged: (v) => setState(() => _useTls = v),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: SwitchListTile(
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(4),
-                              side: BorderSide(color: Colors.grey.shade400),
-                            ),
-                            title: Text(isEnglish ? 'Status' : 'สถานะ'),
-                            subtitle: Text(_isActive
-                                ? (isEnglish ? 'Active' : 'ใช้งาน')
-                                : (isEnglish ? 'Inactive' : 'หยุดใช้')),
-                            value: _isActive,
-                            onChanged: (v) => setState(() => _isActive = v),
-                          ),
-                        ),
-                      ]),
-                      const SizedBox(height: 24),
-
-                      // ── Save button ──────────────────────────────────────
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          onPressed: _isSaving ? null : _save,
-                          icon: _isSaving
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2, color: Colors.white))
-                              : const Icon(Icons.save),
-                          label: Text(_isSaving
-                              ? (isEnglish ? 'Saving...' : 'กำลังบันทึก...')
-                              : (isEnglish ? 'Save Settings' : 'บันทึกการตั้งค่า')),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.blueGrey[700],
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+      body: body,
     );
-  }
-
-  Widget _sectionHeader(String title, IconData icon) {
-    return Row(children: [
-      Icon(icon, size: 18, color: Colors.blueGrey[700]),
-      const SizedBox(width: 6),
-      Text(title,
-          style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: Colors.blueGrey[800],
-              fontSize: 14)),
-      const SizedBox(width: 8),
-      Expanded(child: Divider(color: Colors.blueGrey.shade200)),
-    ]);
   }
 }

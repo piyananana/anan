@@ -1,554 +1,57 @@
-﻿// // lib/screens/sa_backup_screen.dart (เวอร์ชันแก้ไข)
-
-// import 'dart:async';
-// import 'package:flutter/material.dart';
-// import 'package:intl/intl.dart';
-// import '../models/sa_backup_schedule.dart';
-// import '../services/sa_backup_service.dart';
-// import 'dart:io';
-// import 'package:path_provider/path_provider.dart';
-// import 'package:path/path.dart' as path;
-// import 'package:flutter/foundation.dart' show kIsWeb;
-// import 'package:url_launcher/url_launcher.dart';
-
-// class BackupScreen extends StatefulWidget {
-//   const BackupScreen({super.key});
-
-//   @override
-//   State<BackupScreen> createState() => _BackupScreenState();
-// }
-
-// class _BackupScreenState extends State<BackupScreen>
-//     with AutomaticKeepAliveClientMixin {
-//   // static const String baseUrl = 'http://localhost:3000/api/sa';
-//   static const String baseUrl = AppConfig.apiSa;
-//   final _backupService = BackupService();
-
-//   List<BackupSchedule> _schedules = [];
-//   bool _isLoading = true;
-//   String? _errorMessage;
-
-//   // Polling timers for each schedule ID
-//   final Map<int, Timer> _pollingTimers = {};
-
-//   // Daily
-//   List<bool> _dailyDaysOfWeek = List.filled(7, false);
-//   TimeOfDay _dailyTime = TimeOfDay.now();
-//   List<String> _dailyFiles = [];
-//   String? _dailyLastBackup;
-//   String? _dailyStatus;
-
-//   // Instant
-//   List<String> _instantFiles = [];
-//   String? _instantLastBackup;
-//   String? _instantStatus;
-//   bool _isInstantBackupRunning = false;
-//   Timer? _instantBackupStatusTimer;
-
-//   // Monthly
-//   List<String> _monthlyDaysOfMonth = [];
-//   TimeOfDay _monthlyTime = TimeOfDay.now();
-//   List<String> _monthlyFiles = [];
-//   String? _monthlyLastBackup;
-//   String? _monthlyStatus;
-
-//   // Yearly
-//   List<String> _yearlyDates = [];
-//   TimeOfDay _yearlyTime = TimeOfDay.now();
-//   List<String> _yearlyFiles = [];
-//   String? _yearlyLastBackup;
-//   String? _yearlyStatus;
-
-//   @override
-//   bool get wantKeepAlive => true;
-
-//   @override
-//   void initState() {
-//     super.initState();
-//     _fetchSchedules();
-//     _fetchBackupFiles();
-//     _startInstantBackupStatusPolling();
-//   }
-
-//   @override
-//   void dispose() {
-//     _pollingTimers.forEach((id, timer) => timer.cancel());
-//     _instantBackupStatusTimer?.cancel();
-//     super.dispose();
-//   }
-
-//   Future<void> _fetchSchedules() async {
-//     setState(() {
-//       _isLoading = true;
-//       _errorMessage = null;
-//     });
-//     try {
-//       final schedules = await _backupService.getSchedules();
-//       setState(() {
-//         _schedules = schedules;
-//         _isLoading = false;
-//         // Start polling for each schedule
-//         for (var schedule in _schedules) {
-//           _startPollingForSchedule(schedule.id);
-//         }
-//       });
-//     } catch (e) {
-//       setState(() {
-//         _errorMessage = e.toString();
-//         _isLoading = false;
-//       });
-//     }
-//   }
-
-//   void _startPollingForSchedule(int scheduleId) {
-//     if (_pollingTimers.containsKey(scheduleId)) {
-//       _pollingTimers[scheduleId]!.cancel();
-//     }
-//     _pollingTimers[scheduleId] = Timer.periodic(const Duration(seconds: 5), (_) {
-//       _fetchScheduleStatus(scheduleId);
-//     });
-//   }
-
-//   void _startInstantBackupStatusPolling() {
-//     _instantBackupStatusTimer?.cancel();
-//     _instantBackupStatusTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-//       _fetchInstantBackupStatus();
-//     });
-//   }
-
-//   Future<void> _fetchScheduleStatus(int scheduleId) async {
-//     try {
-//       final status = await _backupService.getScheduleStatus(scheduleId);
-//       final scheduleType = status['scheduleType'];
-//       setState(() {
-//         switch (scheduleType) {
-//           case 'daily':
-//             _dailyStatus = status['status'];
-//             _dailyLastBackup = status['lastBackup'];
-//             break;
-//           case 'monthly':
-//             _monthlyStatus = status['status'];
-//             _monthlyLastBackup = status['lastBackup'];
-//             break;
-//           case 'yearly':
-//             _yearlyStatus = status['status'];
-//             _yearlyLastBackup = status['lastBackup'];
-//             break;
-//         }
-//       });
-//     } catch (e) {
-//       print('Error fetching schedule status: $e');
-//     }
-//   }
-
-//   Future<void> _fetchInstantBackupStatus() async {
-//     try {
-//       final status = await _backupService.checkInstantBackupStatus();
-//       setState(() {
-//         _isInstantBackupRunning = status['isRunning'] ?? false;
-//         _instantStatus = status['status'];
-//         _instantLastBackup = status['lastBackup'];
-//       });
-//     } catch (e) {
-//       print('Error fetching instant backup status: $e');
-//     }
-//   }
-
-//   Future<void> _fetchBackupFiles() async {
-//     try {
-//       final dailyFiles = await _backupService.getBackupFiles('daily');
-//       final monthlyFiles = await _backupService.getBackupFiles('monthly');
-//       final yearlyFiles = await _backupService.getBackupFiles('yearly');
-//       final instantFiles = await _backupService.getBackupFiles('instant');
-//       setState(() {
-//         _dailyFiles = dailyFiles;
-//         _monthlyFiles = monthlyFiles;
-//         _yearlyFiles = yearlyFiles;
-//         _instantFiles = instantFiles;
-//       });
-//     } catch (e) {
-//       print('Error fetching backup files: $e');
-//     }
-//   }
-
-//   Future<void> _startInstantBackup() async {
-//     try {
-//       _showSnackBar('กำลังเริ่มการสำรองข้อมูลทันที...', Colors.blue);
-//       await _backupService.startInstantBackup();
-//       _fetchInstantBackupStatus();
-//     } catch (e) {
-//       _showSnackBar('เกิดข้อผิดพลาดในการเริ่มการสำรองข้อมูล: $e', Colors.red);
-//     }
-//   }
-
-//   Future<void> _stopInstantBackup() async {
-//     try {
-//       _showSnackBar('กำลังหยุดการสำรองข้อมูลทันที...', Colors.blue);
-//       await _backupService.stopInstantBackup();
-//       _fetchInstantBackupStatus();
-//     } catch (e) {
-//       _showSnackBar('เกิดข้อผิดพลาดในการหยุดการสำรองข้อมูล: $e', Colors.red);
-//     }
-//   }
-
-//   Future<void> _restoreInstantBackup(String filename) async {
-//     try {
-//       _showSnackBar('กำลังเรียกคืนข้อมูล...', Colors.orange);
-//       await _backupService.restoreInstantBackup(filename);
-//       _showSnackBar('เรียกคืนข้อมูลสำเร็จ', Colors.green);
-//     } catch (e) {
-//       _showSnackBar('เกิดข้อผิดพลาดในการเรียกคืนข้อมูล: $e', Colors.red);
-//     }
-//   }
-
-//   Future<void> _restoreDailyData(String filename) async {
-//     try {
-//       ScaffoldMessenger.of(context).showSnackBar(
-//           const SnackBar(content: Text('กำลังเรียกคืนข้อมูลรายวัน...')));
-//       await _backupService.restoreBackup(filename);
-//       ScaffoldMessenger.of(context)
-//           .showSnackBar(const SnackBar(content: Text('เรียกคืนข้อมูลสำเร็จ')));
-//     } catch (e) {
-//       ScaffoldMessenger.of(context).showSnackBar(
-//           SnackBar(content: Text('เกิดข้อผิดพลาด: ${e.toString()}')));
-//     }
-//   }
-
-//   Future<void> _restoreMonthlyData(String filename) async {
-//     try {
-//       ScaffoldMessenger.of(context).showSnackBar(
-//           const SnackBar(content: Text('กำลังเรียกคืนข้อมูลรายเดือน...')));
-//       await _backupService.restoreBackup(filename);
-//       ScaffoldMessenger.of(context)
-//           .showSnackBar(const SnackBar(content: Text('เรียกคืนข้อมูลสำเร็จ')));
-//     } catch (e) {
-//       ScaffoldMessenger.of(context).showSnackBar(
-//           SnackBar(content: Text('เกิดข้อผิดพลาด: ${e.toString()}')));
-//     }
-//   }
-
-//   Future<void> _restoreYearlyData(String filename) async {
-//     try {
-//       ScaffoldMessenger.of(context).showSnackBar(
-//           const SnackBar(content: Text('กำลังเรียกคืนข้อมูลรายปี...')));
-//       await _backupService.restoreBackup(filename);
-//       ScaffoldMessenger.of(context)
-//           .showSnackBar(const SnackBar(content: Text('เรียกคืนข้อมูลสำเร็จ')));
-//     } catch (e) {
-//       ScaffoldMessenger.of(context).showSnackBar(
-//           SnackBar(content: Text('เกิดข้อผิดพลาด: ${e.toString()}')));
-//     }
-//   }
-
-//   Future<void> _downloadFile(String filename) async {
-//     try {
-//       final response = await _backupService.downloadBackupFile(filename);
-//       if (kIsWeb) {
-//         final blob = response.bodyBytes;
-//         final url = Uri.dataFromBytes(
-//           blob,
-//           mimeType: 'application/octet-stream',
-//           parameters: {'filename': filename},
-//         ).toString();
-//         await launchUrl(Uri.parse(url));
-//       } else {
-//         final directory = await getApplicationDocumentsDirectory();
-//         final filePath = path.join(directory.path, filename);
-//         final file = File(filePath);
-//         await file.writeAsBytes(response.bodyBytes);
-//         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-//             content: Text('ดาวน์โหลดสำเร็จ: ${file.path}'),
-//             backgroundColor: Colors.green));
-//       }
-//     } catch (e) {
-//       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-//           content: Text('เกิดข้อผิดพลาดในการดาวน์โหลด: ${e.toString()}'),
-//           backgroundColor: Colors.red));
-//     }
-//   }
-
-//   Future<void> _deleteFile(String filename) async {
-//     try {
-//       await _backupService.deleteBackupFile(filename);
-//       _showSnackBar('ลบไฟล์สำรองสำเร็จ', Colors.green);
-//       _fetchBackupFiles();
-//     } catch (e) {
-//       _showSnackBar('เกิดข้อผิดพลาดในการลบไฟล์: ${e.toString()}', Colors.red);
-//     }
-//   }
-
-//   void _showSnackBar(String message, Color color) {
-//     ScaffoldMessenger.of(context).showSnackBar(
-//       SnackBar(
-//         content: Text(message),
-//         backgroundColor: color,
-//       ),
-//     );
-//   }
-
-//   Widget _buildScheduleCard(String title, {
-//     String? lastBackup,
-//     String? status,
-//     VoidCallback? onStart,
-//     VoidCallback? onStop,
-//     bool? isRunning,
-//   }) {
-//     Color? statusColor;
-//     if (status != null) {
-//       if (status.contains('Running') || status.contains('กำลังทำงาน')) {
-//         statusColor = Colors.green;
-//       } else if (status.contains('Waiting') || status.contains('รอการทำงาน')) {
-//         statusColor = Colors.orange;
-//       } else if (status.contains('Failed') || status.contains('ล้มเหลว')) {
-//         statusColor = Colors.red;
-//       }
-//     }
-
-//     return Card(
-//       elevation: 4,
-//       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-//       margin: const EdgeInsets.symmetric(vertical: 10),
-//       child: Padding(
-//         padding: const EdgeInsets.all(20),
-//         child: Column(
-//           crossAxisAlignment: CrossAxisAlignment.start,
-//           children: [
-//             Text(
-//               title,
-//               style: const TextStyle(
-//                 fontSize: 20,
-//                 fontWeight: FontWeight.bold,
-//               ),
-//             ),
-//             const SizedBox(height: 10),
-//             Row(
-//               children: [
-//                 const Text('สถานะ: '),
-//                 Text(
-//                   status ?? 'ไม่ได้ตั้งค่า',
-//                   style: TextStyle(
-//                     color: statusColor,
-//                     fontWeight: FontWeight.bold,
-//                   ),
-//                 ),
-//               ],
-//             ),
-//             const SizedBox(height: 5),
-//             Text('สำรองข้อมูลล่าสุด: ${lastBackup ?? 'ยังไม่เคยสำรอง'}'),
-//             if (onStart != null && onStop != null && isRunning != null)
-//               Padding(
-//                 padding: const EdgeInsets.only(top: 15),
-//                 child: ElevatedButton(
-//                   onPressed: isRunning ? onStop : onStart,
-//                   style: ElevatedButton.styleFrom(
-//                     backgroundColor: isRunning ? Colors.red : Colors.blue,
-//                     foregroundColor: Colors.white,
-//                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-//                     textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-//                   ),
-//                   child: Text(isRunning ? 'หยุด' : 'เริ่ม'),
-//                 ),
-//               ),
-//           ],
-//         ),
-//       ),
-//     );
-//   }
-
-//   Widget _buildRestoreCard(String title, List<String> files) {
-//     return Card(
-//       elevation: 4,
-//       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-//       margin: const EdgeInsets.symmetric(vertical: 10),
-//       child: Padding(
-//         padding: const EdgeInsets.all(20),
-//         child: Column(
-//           crossAxisAlignment: CrossAxisAlignment.start,
-//           children: [
-//             Text(
-//               title,
-//               style: const TextStyle(
-//                 fontSize: 20,
-//                 fontWeight: FontWeight.bold,
-//               ),
-//             ),
-//             const SizedBox(height: 10),
-//             if (files.isEmpty)
-//               const Text('ไม่มีไฟล์สำรอง'),
-//             if (files.isNotEmpty)
-//               ListView.builder(
-//                 shrinkWrap: true,
-//                 itemCount: files.length,
-//                 itemBuilder: (context, index) {
-//                   final filename = files[index];
-//                   return ListTile(
-//                     contentPadding: EdgeInsets.zero,
-//                     title: Text(filename),
-//                     trailing: Row(
-//                       mainAxisSize: MainAxisSize.min,
-//                       children: [
-//                         Tooltip(
-//                           message: 'ดาวน์โหลดไฟล์',
-//                           child: IconButton(
-//                             icon: const Icon(Icons.download, color: Colors.blue),
-//                             onPressed: () => _downloadFile(filename),
-//                           ),
-//                         ),
-//                         Tooltip(
-//                           message: 'ลบไฟล์สำรอง',
-//                           child: IconButton(
-//                             icon: const Icon(Icons.delete, color: Colors.red),
-//                             onPressed: () => _deleteFile(filename),
-//                           ),
-//                         ),
-//                         Tooltip(
-//                           message: 'เรียกคืนข้อมูล',
-//                           child: IconButton(
-//                             icon: const Icon(Icons.restore, color: Colors.green),
-//                             onPressed: () => _showRestoreConfirmDialog(
-//                               filename: filename,
-//                               backupType: title.replaceAll('การเรียกคืน', ''),
-//                               onConfirm: () {
-//                                 switch (title) {
-//                                   case 'การเรียกคืนข้อมูลปัจจุบัน':
-//                                     _restoreInstantBackup(filename);
-//                                     break;
-//                                   case 'การเรียกคืนข้อมูลรายวัน':
-//                                     _restoreDailyData(filename);
-//                                     break;
-//                                   case 'การเรียกคืนข้อมูลรายเดือน':
-//                                     _restoreMonthlyData(filename);
-//                                     break;
-//                                   case 'การเรียกคืนข้อมูลรายปี':
-//                                     _restoreYearlyData(filename);
-//                                     break;
-//                                 }
-//                               },
-//                             ),
-//                           ),
-//                         ),
-//                       ],
-//                     ),
-//                   );
-//                 },
-//               ),
-//           ],
-//         ),
-//       ),
-//     );
-//   }
-
-//   void _showRestoreConfirmDialog({
-//     required String filename,
-//     required String backupType,
-//     required VoidCallback onConfirm,
-//   }) {
-//     showDialog(
-//       context: context,
-//       builder: (context) {
-//         return AlertDialog(
-//           title: Text('ยืนยันการเรียกคืนข้อมูล$backupType'),
-//           content: const Text(
-//             'คำเตือน: การดำเนินการนี้จะแทนที่ข้อมูลปัจจุบันด้วยข้อมูลสำรองที่เลือก\n'
-//             'คุณควรสำรองข้อมูลปัจจุบันไว้ก่อนดำเนินการนี้',
-//             style: TextStyle(color: Colors.red),
-//           ),
-//           actions: [
-//             TextButton(
-//               onPressed: () => Navigator.of(context).pop(),
-//               child: const Text('ยกเลิก'),
-//             ),
-//             ElevatedButton(
-//               onPressed: () {
-//                 Navigator.of(context).pop();
-//                 onConfirm();
-//               },
-//               style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-//               child: const Text('ยืนยัน'),
-//             ),
-//           ],
-//         );
-//       },
-//     );
-//   }
-
-//   @override
-//   Widget build(BuildContext context) {
-//     super.build(context);
-//     return Padding(
-//       padding: const EdgeInsets.all(20),
-//       child: _isLoading
-//           ? const Center(child: CircularProgressIndicator())
-//           : _errorMessage != null
-//           ? Center(child: Text('Error: $_errorMessage'))
-//           : SingleChildScrollView(
-//         child: Column(
-//           crossAxisAlignment: CrossAxisAlignment.stretch,
-//           children: [
-//             _buildScheduleCard(
-//               'การสำรองข้อมูลปัจจุบัน',
-//               lastBackup: _instantLastBackup,
-//               status: _instantStatus,
-//               onStart: _startInstantBackup,
-//               onStop: _stopInstantBackup,
-//               isRunning: _isInstantBackupRunning,
-//             ),
-//             _buildRestoreCard(
-//               'การเรียกคืนข้อมูลปัจจุบัน',
-//               _instantFiles,
-//             ),
-//             _buildScheduleCard(
-//               'การสำรองข้อมูลรายวัน',
-//               lastBackup: _dailyLastBackup,
-//               status: _dailyStatus,
-//             ),
-//             _buildRestoreCard(
-//               'การเรียกคืนข้อมูลรายวัน',
-//               _dailyFiles,
-//             ),
-//             _buildScheduleCard(
-//               'การสำรองข้อมูลรายเดือน',
-//               lastBackup: _monthlyLastBackup,
-//               status: _monthlyStatus,
-//             ),
-//             _buildRestoreCard(
-//               'การเรียกคืนข้อมูลรายเดือน',
-//               _monthlyFiles,
-//             ),
-//             _buildScheduleCard(
-//               'การสำรองข้อมูลรายปี',
-//               lastBackup: _yearlyLastBackup,
-//               status: _yearlyStatus,
-//             ),
-//             _buildRestoreCard(
-//               'การเรียกคืนข้อมูลรายปี',
-//               _yearlyFiles,
-//             ),
-//           ],
-//         ),
-//       ),
-//     );
-//   }
-// }
-
-
-// lib/screens/sa_backup_screen.dart
+﻿// lib/sa/screens/sa_backup_screen.dart — สำรอง/เรียกคืนข้อมูล แบบ B ของ IM (user 2026-11-29)
+//   ซ้าย: การ์ดตารางเวลา (รายวัน/รายเดือน/รายปี/สำรองทันที) สถานะ ครั้งล่าสุด ครั้งถัดไป
+//   ขวา: ตั้งเวลา + จำนวนไฟล์ที่เก็บ + ตารางไฟล์ของฐานข้อมูลที่ใช้อยู่เท่านั้น (ดาวน์โหลด / Restore / ลบ)
+//   ใช้ได้เฉพาะผู้ดูแลระบบและผู้พัฒนาระบบ (backend ตรวจทุก route) — restore จากไฟล์ไปฐานอื่นได้เฉพาะผู้พัฒนาระบบ
+//   ตรรกะสำรอง/restore เหมือนเดิม
 import 'dart:async';
+
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../im/widgets/im_master_kit.dart';
+import '../../utils/file_download.dart';
 import '../models/sa_backup_schedule.dart';
 import '../services/sa_auth_service.dart';
 import '../services/sa_backup_service.dart';
 import '../services/sa_language_provider.dart';
 import '../utils/sa_app_l10n.dart';
-import '../../config/app_config.dart';
-import 'dart:io';
-import 'package:path_provider/path_provider.dart';
-import 'package:path/path.dart' as path;
-import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:url_launcher/url_launcher.dart';
+import '../utils/sa_menu_theme.dart';
+import '../widgets/sa_doc_appbar_actions.dart';
+
+class _BkFile {
+  final String name;
+  final int size;
+  final DateTime? mtime;
+  const _BkFile(this.name, this.size, this.mtime);
+}
+
+class _BkType {
+  final int? scheduleId;
+  final int keep;
+  final int keepDefault;
+  final List<_BkFile> files;
+  final int size;
+  final DateTime? nextRun;
+  const _BkType({this.scheduleId, this.keep = 0, this.keepDefault = 0, this.files = const [], this.size = 0, this.nextRun});
+  factory _BkType.fromJson(Map<String, dynamic> j) => _BkType(
+        scheduleId: (j['schedule_id'] as num?)?.toInt(),
+        keep: (j['keep'] as num?)?.toInt() ?? 0,
+        keepDefault: (j['keep_default'] as num?)?.toInt() ?? 0,
+        files: [
+          for (final f in (j['files'] as List? ?? []))
+            _BkFile('${f['name']}', (f['size'] as num?)?.toInt() ?? 0, f['mtime'] == null ? null : DateTime.tryParse('${f['mtime']}')?.toLocal())
+        ],
+        size: (j['size'] as num?)?.toInt() ?? 0,
+        nextRun: j['next_run'] == null ? null : DateTime.tryParse('${j['next_run']}')?.toLocal(),
+      );
+}
+
+String _mb(int bytes) => bytes >= 1024 * 1024 ? '${(bytes / 1024 / 1024).toStringAsFixed(1)} MB' : '${(bytes / 1024).toStringAsFixed(0)} KB';
+String _dt(DateTime? d) => d == null ? '' : DateFormat('dd/MM/yyyy HH:mm').format(d);
+const _types = ['daily', 'monthly', 'yearly', 'instant'];
 
 class BackupScreen extends StatefulWidget {
   const BackupScreen({super.key});
@@ -557,52 +60,23 @@ class BackupScreen extends StatefulWidget {
   State<BackupScreen> createState() => _BackupScreenState();
 }
 
-class _BackupScreenState extends State<BackupScreen>
-    with AutomaticKeepAliveClientMixin {
-  // static const String baseUrl = 'http://localhost:3000/api/sa';
-  static const String baseUrl = AppConfig.apiSa;
-  final _backupService = BackupService();
-
+class _BackupScreenState extends State<BackupScreen> with AutomaticKeepAliveClientMixin {
+  final _svc = BackupService();
+  Map<String, _BkType> _ov = {};
   List<BackupSchedule> _schedules = [];
-  bool _isLoading = true;
-  String? _errorMessage;
-
-  // Polling timers for each schedule ID
-  final Map<int, Timer> _pollingTimers = {};
-
-  // Instant
-  List<String> _instantFiles = [];
-  String? _selectedInstantFile;
-  String? _instantLastBackup;
+  String _db = '';
+  String _sel = 'daily';
+  bool _loading = true;
+  String? _error;
+  // สำรองทันที
+  bool _instantRunning = false;
   String? _instantStatus;
-  bool _isInstantBackupRunning = false;
-  Timer? _instantBackupStatusTimer;
-  String _instantFormat = 'custom'; // 'custom' = .backup, 'plain' = .sql
+  Timer? _poll;
+  bool _isEnglish = false;
+  final GlobalKey<_TypeDetailState> _detailKey = GlobalKey();
 
-  // Daily
-  List<bool> _dailyDaysOfWeek = List.filled(7, false);
-  TimeOfDay _dailyTime = TimeOfDay.now();
-  List<String> _dailyFiles = [];
-  String? _selectedDailyFile;
-
-  // Monthly
-  List<bool> _monthlyMonths = List.filled(12, false);
-  int _monthlyDayOfMonth = 1;
-  TimeOfDay _monthlyTime = TimeOfDay.now();
-  List<String> _monthlyFiles = [];
-  String? _selectedMonthlyFile;
-
-  // Yearly
-  DateTime _yearlyDate = DateTime.now();
-  TimeOfDay _yearlyTime = TimeOfDay.now();
-  List<String> _yearlyFiles = [];
-  String? _selectedYearlyFile;
-
-  // Upload restore state
-  PlatformFile? _uploadFile;
-  String? _uploadTargetDatabase;
-  List<String> _availableDatabases = [];
-  bool _isUploadRestoring = false;
+  String get _userType => AuthService().currentUser?.userType ?? 'guest';
+  bool get _allowed => _userType == 'administrator' || _userType == 'developer';
 
   @override
   bool get wantKeepAlive => true;
@@ -610,1213 +84,831 @@ class _BackupScreenState extends State<BackupScreen>
   @override
   void initState() {
     super.initState();
-    _fetchData();
-    _fetchDatabases();
-    _startInstantBackupStatusPolling();
+    if (_allowed) {
+      _load();
+      _pollInstant();
+    }
   }
 
   @override
   void dispose() {
-    // for (var timer in _pollingTimers.values) {
-    //   timer.cancel();
-    // }
-    _pollingTimers.forEach((id, timer) => timer.cancel());
-    _instantBackupStatusTimer?.cancel();
+    _poll?.cancel();
     super.dispose();
   }
 
-  Future<void> _fetchData() async {
-    // setState(() {
-    //   _isLoading = true;
-    //   _errorMessage = null;
-    // });
-    if (mounted) {
-      setState(() {
-        _isLoading = true;
-        _errorMessage = null;
-      });
-    }
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
-      final schedules = await _backupService.getSchedules();
-      final instantFiles = await _backupService.getBackupFiles('instant');
-      final dailyFiles = await _backupService.getBackupFiles('daily');
-      final monthlyFiles = await _backupService.getBackupFiles('monthly');
-      final yearlyFiles = await _backupService.getBackupFiles('yearly');
-
+      final j = await _svc.fetchOverview();
+      final types = (j['types'] as Map?) ?? {};
+      if (!mounted) return;
       setState(() {
-        _schedules = schedules;
-        _instantFiles = instantFiles;
-        _dailyFiles = dailyFiles;
-        _monthlyFiles = monthlyFiles;
-        _yearlyFiles = yearlyFiles;
+        _db = '${j['database'] ?? ''}';
+        _ov = {for (final t in _types) t: _BkType.fromJson(Map<String, dynamic>.from(types[t] ?? {}))};
+        _schedules = [for (final s in (j['schedules'] as List? ?? [])) BackupSchedule.fromJson(Map<String, dynamic>.from(s))];
       });
-      _initializeControllers();
-      _managePollingTimers();
-    } catch (e) {
-      // setState(() {
-      //   _errorMessage = 'Failed to fetch data: $e';
-      // });
-      if (mounted) {
-        setState(() {
-          _errorMessage = 'Failed to fetch data: $e';
-        });
-      }
-    } finally {
-      // setState(() {
-      //   _isLoading = false;
-      // });
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
+    } catch (ex) {
+      if (mounted) setState(() => _error = ex.toString().replaceFirst('Exception: ', ''));
     }
+    if (mounted) setState(() => _loading = false);
   }
 
-  // ... (ส่วน _managePollingTimers, _startPollingForSchedule, _stopPollingForSchedule, _fetchStatus เหมือนเดิม)
-  void _managePollingTimers() {
-    for (final schedule in _schedules) {
-      if (schedule.isRunning) {
-        if (!_pollingTimers.containsKey(schedule.id)) {
-          _startPollingForSchedule(schedule.id);
-        }
-      } else {
-        if (_pollingTimers.containsKey(schedule.id)) {
-          _stopPollingForSchedule(schedule.id);
-        }
-      }
-    }
+  void _pollInstant() {
+    _poll?.cancel();
+    _poll = Timer.periodic(const Duration(seconds: 4), (_) => _checkInstant());
+    _checkInstant();
   }
 
-  Future<void> _startInstantBackup() async {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
+  Future<void> _checkInstant() async {
     try {
-      _showSnackBar(isEnglish ? 'Starting instant backup...' : 'กำลังเริ่มการสำรองข้อมูลทันที...', Colors.blue);
-      await _backupService.startInstantBackup(format: _instantFormat);
-      _fetchInstantBackupStatus();
-    } catch (e) {
-      _showSnackBar(isEnglish ? 'Error starting backup: $e' : 'เกิดข้อผิดพลาดในการเริ่มการสำรองข้อมูล: $e', Colors.red);
-    }
+      final s = await _svc.checkInstantBackupStatus();
+      final was = _instantRunning;
+      final now = s['isRunning'] == true;
+      if (!mounted) return;
+      setState(() {
+        _instantRunning = now;
+        _instantStatus = s['status']?.toString();
+      });
+      if (was && !now) _load();
+    } catch (_) {}
   }
 
-  void _showSnackBar(String message, Color color) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: color,
+  Future<bool> _confirmLeave() async {
+    final d = _detailKey.currentState;
+    if (d != null && d.isDirty) return confirmDiscardChanges(context, _isEnglish);
+    return true;
+  }
+
+  Future<void> _instantBackup() async {
+    final e = _isEnglish;
+    final fmt = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(e ? 'Back up now' : 'สำรองทันที'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'custom'),
+            child: ListTile(
+                title: const Text('.backup (pg_dump custom)'),
+                subtitle: Text(e ? 'Smaller, restore with this screen' : 'ไฟล์เล็ก ใช้ restore ด้วยหน้าจอนี้')),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'plain'),
+            child: ListTile(title: const Text('.sql (plain)'), subtitle: Text(e ? 'Text file, readable / any PostgreSQL version' : 'ไฟล์ข้อความ อ่านได้ / ใช้ได้ทุกเวอร์ชัน PostgreSQL')),
+          ),
+        ],
       ),
     );
-  }
-
-  void _startInstantBackupStatusPolling() {
-    _instantBackupStatusTimer?.cancel();
-    _instantBackupStatusTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      _fetchInstantBackupStatus();
-    });
-  }
-
-  Future<void> _fetchInstantBackupStatus() async {
+    if (fmt == null) return;
     try {
-      final status = await _backupService.checkInstantBackupStatus();
-      final wasRunning = _isInstantBackupRunning;
-      final isNowRunning = status['isRunning'] ?? false;
-      setState(() {
-        _isInstantBackupRunning = isNowRunning;
-        _instantStatus = status['status'];
-        _instantLastBackup = status['lastBackup'];
+      await _svc.startInstantBackup(format: fmt);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e ? 'Backup started' : 'เริ่มสำรองข้อมูลแล้ว')));
+      _checkInstant();
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
+    }
+  }
+
+  Future<void> _uploadRestore() async {
+    final r = await showDialog<RestoreResult>(context: context, builder: (_) => _UploadRestoreDialog(currentDb: _db, isDeveloper: _userType == 'developer'));
+    if (r != null && mounted) showRestoreResult(context, r, _isEnglish ? 'Restore completed' : 'Restore สำเร็จ');
+  }
+
+  String _typeLabel(String t, bool e) => switch (t) {
+        'daily' => e ? 'Daily' : 'รายวัน',
+        'monthly' => e ? 'Monthly' : 'รายเดือน',
+        'yearly' => e ? 'Yearly' : 'รายปี',
+        _ => e ? 'Back up now' : 'สำรองทันที',
+      };
+
+  String _when(BackupSchedule? s, bool e) {
+    if (s == null) return '';
+    String hm(TimeOfDay? t) => t == null ? '' : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    const thDays = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+    const enDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    switch (s.scheduleType) {
+      case 'daily':
+        final d = s.dailyDaysOfWeek ?? const [];
+        final days = d.length == 7
+            ? (e ? 'every day' : 'ทุกวัน')
+            : (d.join(',') == '1,2,3,4,5' ? (e ? 'Mon–Fri' : 'จ.–ศ.') : d.map((i) => (e ? enDays : thDays)[i % 7]).join(' '));
+        return '$days ${hm(s.dailyTime)}'.trim();
+      case 'monthly':
+        return '${e ? 'day' : 'วันที่'} ${s.monthlyDayOfMonth ?? '-'} · ${hm(s.monthlyTime)}';
+      case 'yearly':
+        return s.yearlyDate == null ? '' : '${DateFormat('dd/MM').format(s.yearlyDate!)} · ${hm(s.yearlyTime)}';
+    }
+    return '';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    if (!_allowed) {
+      return Center(
+        child: Text(e ? 'Backup and restore are for administrators and developers only.' : 'สำรอง/เรียกคืนข้อมูล ใช้ได้เฉพาะผู้ดูแลระบบและผู้พัฒนาระบบ',
+            style: const TextStyle(color: ImKit.ink2)),
+      );
+    }
+    final total = _ov.values.fold<int>(0, (a, t) => a + t.size);
+    final count = _ov.values.fold<int>(0, (a, t) => a + t.files.length);
+    BackupSchedule? sched(String t) => _schedules.where((s) => s.scheduleType == t).firstOrNull;
+    return ImMasterShell(
+      isEnglish: e,
+      initialListWidth: 320,
+      barActions: [
+        ImKit.barButton(context, _instantRunning ? (e ? 'Backing up...' : 'กำลังสำรอง...') : (e ? 'Back up now' : 'สำรองทันที'), Icons.backup_outlined,
+            _instantRunning ? () {} : _instantBackup,
+            primary: true),
+        ImKit.barButton(context, e ? 'Restore from file' : 'Restore จากไฟล์', Icons.upload_file, _uploadRestore),
+        IconButton(
+          icon: const Icon(Icons.refresh),
+          tooltip: e ? 'Refresh' : 'รีเฟรช',
+          onPressed: () async {
+            if (!await _confirmLeave()) return;
+            await _load();
+          },
+        ),
+      ],
+      list: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+          child: Row(children: [
+            Expanded(child: Text(_db, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14))),
+            Text('${e ? 'files' : 'ไฟล์'} $count · ${_mb(total)}', style: const TextStyle(fontSize: 12, color: ImKit.ink2)),
+          ]),
+        ),
+        Expanded(
+          child: _loading && _ov.isEmpty
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(padding: const EdgeInsets.only(bottom: 12), children: [
+                  for (final t in _types)
+                    () {
+                      final s = sched(t);
+                      final o = _ov[t] ?? const _BkType();
+                      final last = o.files.isEmpty ? null : o.files.first;
+                      final on = t == 'instant' ? _instantRunning : (s?.isRunning ?? false);
+                      return ImMasterListCard(
+                        code: _typeLabel(t, e),
+                        chips: [
+                          if (t == 'instant')
+                            (_instantRunning ? ImKit.chip(e ? 'Running' : 'กำลังทำงาน', ImKit.goldSoft, ImKit.amber) : ImKit.chip(e ? 'On demand' : 'กดเมื่อต้องการ', ImKit.ro, ImKit.ink2))
+                          else
+                            (on ? ImKit.chip(e ? 'Scheduled' : 'ตั้งเวลาแล้ว', ImKit.okSoft, ImKit.ok) : ImKit.chip(e ? 'Off' : 'ปิด', ImKit.ro, ImKit.ink2)),
+                          if ((s?.message ?? '').startsWith('ล้มเหลว')) ImKit.chip(e ? 'Last run failed' : 'ครั้งล่าสุดล้มเหลว', ImKit.redSoft, ImKit.red),
+                        ],
+                        name: t == 'instant' ? (e ? 'Press "Back up now" when needed' : 'กดสำรองเมื่อต้องการ') : (_when(s, e).isEmpty ? (e ? 'not set' : 'ยังไม่ได้ตั้ง') : _when(s, e)),
+                        meta: TextSpan(
+                            text: [
+                          last == null ? (e ? 'never ran' : 'ยังไม่เคยทำงาน') : '${e ? 'last' : 'ล่าสุด'} ${_dt(last.mtime)}',
+                          if (o.nextRun != null) '${e ? 'next' : 'ถัดไป'} ${_dt(o.nextRun)}',
+                          '${o.files.length} ${e ? 'files' : 'ไฟล์'} · ${_mb(o.size)}',
+                        ].join(' · ')),
+                        selected: _sel == t,
+                        active: true,
+                        onTap: () async {
+                          if (_sel == t) return;
+                          if (!await _confirmLeave()) return;
+                          setState(() => _sel = t);
+                        },
+                      );
+                    }(),
+                ]),
+        ),
+      ]),
+      detail: _error != null
+          ? Center(child: Text(_error!, style: const TextStyle(color: ImKit.red)))
+          : _ov.isEmpty
+              ? const Center(child: CircularProgressIndicator())
+              : _TypeDetail(
+                  key: _detailKey,
+                  type: _sel,
+                  title: _typeLabel(_sel, e),
+                  db: _db,
+                  info: _ov[_sel] ?? const _BkType(),
+                  schedule: sched(_sel),
+                  instantRunning: _instantRunning,
+                  instantStatus: _instantStatus,
+                  onInstant: _instantBackup,
+                  onChanged: _load,
+                ),
+    );
+  }
+}
+
+/// แสดงผล restore: ไม่มีคำเตือน → snackbar, มีคำเตือน/ผิดพลาด → dialog (เหมือนเดิม)
+void showRestoreResult(BuildContext context, RestoreResult result, String successText) {
+  ScaffoldMessenger.of(context).hideCurrentSnackBar();
+  if (result.warnings.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(successText), backgroundColor: Colors.green));
+    return;
+  }
+  final e = context.read<LanguageProvider>().isEnglish;
+  _restoreDialog(context, const Icon(Icons.warning_amber, color: Colors.orange), e ? 'Restore completed with warnings' : 'Restore สำเร็จพร้อมคำเตือน', result.message, result.warnings.join('\n'));
+}
+
+void showRestoreError(BuildContext context, Object ex) {
+  ScaffoldMessenger.of(context).hideCurrentSnackBar();
+  final e = context.read<LanguageProvider>().isEnglish;
+  final text = ex.toString().replaceFirst('Exception: ', '');
+  final nl = text.indexOf('\n');
+  _restoreDialog(context, const Icon(Icons.error_outline, color: Colors.red), e ? 'Restore failed' : 'Restore ไม่สำเร็จ', nl < 0 ? text : text.substring(0, nl), nl < 0 ? '' : text.substring(nl + 1));
+}
+
+void _restoreDialog(BuildContext context, Widget icon, String title, String message, String details) {
+  final l = AppL10n(context.read<LanguageProvider>().isEnglish);
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Row(children: [icon, const SizedBox(width: 8), Expanded(child: Text(title))]),
+      content: SizedBox(
+        width: 640,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SelectableText(message),
+          if (details.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(color: Colors.grey.shade100, border: Border.all(color: Colors.grey.shade300), borderRadius: BorderRadius.circular(4)),
+                child: SingleChildScrollView(child: SelectableText(details, style: const TextStyle(fontFamily: 'monospace', fontSize: 12))),
+              ),
+            ),
+          ],
+        ]),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.close))],
+    ),
+  );
+}
+
+class _TypeDetail extends StatefulWidget {
+  final String type;
+  final String title;
+  final String db;
+  final _BkType info;
+  final BackupSchedule? schedule;
+  final bool instantRunning;
+  final String? instantStatus;
+  final VoidCallback onInstant;
+  final Future<void> Function() onChanged;
+  const _TypeDetail(
+      {super.key,
+      required this.type,
+      required this.title,
+      required this.db,
+      required this.info,
+      required this.schedule,
+      required this.instantRunning,
+      required this.instantStatus,
+      required this.onInstant,
+      required this.onChanged});
+
+  @override
+  State<_TypeDetail> createState() => _TypeDetailState();
+}
+
+class _TypeDetailState extends State<_TypeDetail> with ImMasterKit {
+  final _svc = BackupService();
+  final _keep = TextEditingController();
+  List<bool> _days = List.filled(7, false);
+  TimeOfDay _time = const TimeOfDay(hour: 20, minute: 30);
+  List<bool> _months = List.filled(12, false);
+  int _dom = 1;
+  DateTime _yearly = DateTime.now();
+  bool _editing = false;
+  bool _saving = false;
+  bool _busy = false;
+  bool _isEnglish = false;
+
+  @override
+  bool get kitEnglish => _isEnglish;
+  @override
+  bool get kitReadOnly => !_editing;
+
+  bool get _running => widget.schedule?.isRunning ?? false;
+
+  @override
+  void initState() {
+    super.initState();
+    _fill();
+  }
+
+  @override
+  void didUpdateWidget(covariant _TypeDetail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.type != widget.type) {
+      _editing = false;
+      kScrollTop();
+    }
+    if (!_editing) _fill();
+  }
+
+  @override
+  void dispose() {
+    _keep.dispose();
+    super.dispose();
+  }
+
+  void _fill() {
+    final s = widget.schedule;
+    _keep.text = '${widget.info.keep}';
+    _days = List.filled(7, false);
+    for (final d in s?.dailyDaysOfWeek ?? const <int>[]) {
+      if (d >= 0 && d < 7) _days[d] = true;
+    }
+    _months = List.filled(12, false);
+    for (final m in s?.monthlyMonths ?? const <int>[]) {
+      if (m >= 1 && m <= 12) _months[m - 1] = true;
+    }
+    _dom = s?.monthlyDayOfMonth ?? 1;
+    _time = (widget.type == 'daily' ? s?.dailyTime : (widget.type == 'monthly' ? s?.monthlyTime : s?.yearlyTime)) ?? const TimeOfDay(hour: 20, minute: 30);
+    _yearly = s?.yearlyDate ?? DateTime(DateTime.now().year, 12, 31);
+  }
+
+  String _fp() => [_keep.text, _days, _months, _dom, _time.hour, _time.minute, _yearly.month, _yearly.day].join('|');
+  String _fpSaved = '';
+  bool get isDirty => _editing && _fp() != _fpSaved;
+
+  void _startEdit() => setState(() {
+        _editing = true;
+        _fpSaved = _fp();
       });
-      // เมื่อ backup เพิ่งเสร็จ ให้โหลดรายการไฟล์ใหม่
-      if (wasRunning && !isNowRunning) {
-        final files = await _backupService.getBackupFiles('instant');
-        if (mounted) setState(() => _instantFiles = files);
+
+  void _snack(String m, {bool err = false}) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m), backgroundColor: err ? Colors.red : null));
+  }
+
+  Future<void> _save() async {
+    final e = _isEnglish;
+    final keep = int.tryParse(_keep.text.trim()) ?? 0;
+    if (keep < 1) {
+      _snack(e ? 'Keep at least 1 file' : 'ต้องเก็บอย่างน้อย 1 ไฟล์', err: true);
+      return;
+    }
+    final drop = (widget.info.files.length - keep).clamp(0, 9999);
+    if (drop > 0) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(e ? 'Delete old backup files?' : 'ลบไฟล์สำรองเก่า?'),
+          content: Text(e
+              ? 'Keeping the latest $keep file(s) deletes $drop older ${widget.title.toLowerCase()} file(s) of $_dbName right away.'
+              : 'เก็บไฟล์ล่าสุด $keep ไฟล์ จะลบไฟล์${widget.title}ที่เก่ากว่าของ $_dbName ทันที $drop ไฟล์'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(AppL10n(e).cancel)),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(e ? 'Save and delete' : 'บันทึกและลบ', style: const TextStyle(color: Colors.red))),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    setState(() => _saving = true);
+    try {
+      final s = widget.schedule;
+      if (s != null && widget.type != 'instant' && !_running) {
+        if (widget.type == 'daily') {
+          s.dailyDaysOfWeek = [for (var i = 0; i < 7; i++) if (_days[i]) i];
+          s.dailyTime = _time;
+        } else if (widget.type == 'monthly') {
+          s.monthlyMonths = [for (var i = 0; i < 12; i++) if (_months[i]) i + 1];
+          s.monthlyDayOfMonth = _dom;
+          s.monthlyTime = _time;
+        } else {
+          s.yearlyDate = _yearly;
+          s.yearlyTime = _time;
+        }
+        await _svc.saveSchedule(s.id, s);
       }
-    } catch (e) {
-      print('Error fetching instant backup status: $e');
-    }
-  }
-
-  Future<void> _stopInstantBackup() async {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    try {
-      _showSnackBar(isEnglish ? 'Stopping instant backup...' : 'กำลังหยุดการสำรองข้อมูลทันที...', Colors.blue);
-      await _backupService.stopInstantBackup();
-      _fetchInstantBackupStatus();
-    } catch (e) {
-      _showSnackBar(isEnglish ? 'Error stopping backup: $e' : 'เกิดข้อผิดพลาดในการหยุดการสำรองข้อมูล: $e', Colors.red);
-    }
-  }
-
-  void _startPollingForSchedule(int scheduleId) {
-    print('Starting polling for schedule ID: $scheduleId');
-    _pollingTimers[scheduleId] =
-        Timer.periodic(const Duration(seconds: 5), (timer) {
-      _fetchStatus(scheduleId);
-    });
-  }
-
-  void _stopPollingForSchedule(int scheduleId) {
-    print('Stopping polling for schedule ID: $scheduleId');
-    _pollingTimers[scheduleId]?.cancel();
-    _pollingTimers.remove(scheduleId);
-  }
-
-  Future<void> _fetchStatus(int scheduleId) async {
-    try {
-      final schedules = await _backupService.getSchedules();
-      final wasRunning = _schedules.firstWhere((s) => s.id == scheduleId, orElse: () => schedules.firstWhere((s) => s.id == scheduleId)).isRunning;
+      if (keep != widget.info.keep) {
+        final removed = await _svc.setKeep(widget.type, keep);
+        if (removed > 0) _snack(e ? '$removed old file(s) deleted' : 'ลบไฟล์เก่าแล้ว $removed ไฟล์');
+      }
+      _snack(e ? 'Saved' : 'บันทึกแล้ว');
       setState(() {
-        _schedules = schedules;
+        _saving = false;
+        _editing = false;
       });
-      final schedule = schedules.firstWhere((s) => s.id == scheduleId);
-      if (!schedule.isRunning) {
-        _stopPollingForSchedule(scheduleId);
-        // เมื่อ backup เพิ่งเสร็จ ให้โหลดรายการไฟล์ใหม่
-        if (wasRunning) {
-          final files = await _backupService.getBackupFiles(schedule.scheduleType);
-          if (mounted) {
+      await widget.onChanged();
+    } catch (ex) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      _snack(ex.toString().replaceFirst('Exception: ', ''), err: true);
+    }
+  }
+
+  String get _dbName => widget.db;
+
+  Future<void> _toggleRun() async {
+    final s = widget.schedule;
+    if (s == null) return;
+    final e = _isEnglish;
+    if (!_running) {
+      final empty = (widget.type == 'daily' && !_days.contains(true)) || (widget.type == 'monthly' && !_months.contains(true));
+      if (empty) {
+        _snack(e ? 'Pick the days/months first (Edit)' : 'เลือกวัน/เดือนก่อน (กดแก้ไข)', err: true);
+        return;
+      }
+    }
+    setState(() => _busy = true);
+    try {
+      _running ? await _svc.stopSchedule(s.id) : await _svc.startSchedule(s.id);
+      _snack(_running ? (e ? 'Schedule stopped' : 'หยุดตารางเวลาแล้ว') : (e ? 'Schedule started' : 'เริ่มตารางเวลาแล้ว'));
+      await widget.onChanged();
+    } catch (ex) {
+      _snack(ex.toString().replaceFirst('Exception: ', ''), err: true);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _download(_BkFile f) async {
+    final e = _isEnglish;
+    try {
+      _snack(e ? 'Downloading...' : 'กำลังดาวน์โหลด...');
+      final r = await _svc.downloadBackupFile(f.name);
+      final saved = await downloadFile(r.bodyBytes, f.name);
+      if (!kIsWeb && saved != null) _snack('${e ? 'Saved' : 'บันทึกแล้ว'}: $saved');
+    } catch (ex) {
+      _snack(ex.toString().replaceFirst('Exception: ', ''), err: true);
+    }
+  }
+
+  Future<void> _restore(_BkFile f) async {
+    final e = _isEnglish;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => _TypeConfirmDialog(
+        title: e ? 'Restore $_dbName' : 'Restore $_dbName',
+        message: e
+            ? 'All data in "$_dbName" will be replaced by ${f.name}. Back up the current data first if you may need it.'
+            : 'ข้อมูลทั้งหมดใน "$_dbName" จะถูกแทนที่ด้วย ${f.name} ควรสำรองข้อมูลปัจจุบันไว้ก่อน',
+      ),
+    );
+    if (ok != true) return;
+    setState(() => _busy = true);
+    try {
+      _snack(e ? 'Restoring...' : 'กำลัง Restore...');
+      final r = widget.type == 'instant' ? await _svc.restoreInstantBackup(f.name) : await _svc.restoreBackup(f.name);
+      if (mounted) showRestoreResult(context, r, e ? 'Restore completed' : 'Restore สำเร็จ');
+    } catch (ex) {
+      if (mounted) showRestoreError(context, ex);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _delete(_BkFile f) async {
+    final e = _isEnglish;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(e ? 'Delete backup file' : 'ลบไฟล์สำรอง'),
+        content: Text(f.name),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(AppL10n(e).cancel)),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(AppL10n(e).delete, style: const TextStyle(color: Colors.red))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await _svc.deleteBackupFile(f.name);
+      _snack(e ? 'File deleted' : 'ลบไฟล์แล้ว');
+      await widget.onChanged();
+    } catch (ex) {
+      _snack(ex.toString().replaceFirst('Exception: ', ''), err: true);
+    }
+  }
+
+  Widget _chips(List<String> labels, List<bool> on, bool enabled) => Wrap(spacing: 6, runSpacing: 6, children: [
+        for (var i = 0; i < labels.length; i++)
+          FilterChip(
+            label: Text(labels[i], style: const TextStyle(fontSize: 12)),
+            selected: on[i],
+            visualDensity: VisualDensity.compact,
+            onSelected: enabled ? (v) => setState(() => on[i] = v) : null,
+          ),
+      ]);
+
+  @override
+  Widget build(BuildContext context) {
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final o = widget.info;
+    final s = widget.schedule;
+    final inst = widget.type == 'instant';
+    final last = o.files.isEmpty ? null : o.files.first;
+    final canSched = _editing && !_running && !inst;
+    final ink = ScreenTheme.of(context).ink;
+    final acts = _editing
+        ? kStdActs(saving: _saving, onClose: () {}, onCancel: () async {
+            if (isDirty && !await confirmDiscardChanges(context, e)) return;
             setState(() {
-              if (schedule.scheduleType == 'daily') _dailyFiles = files;
-              else if (schedule.scheduleType == 'monthly') _monthlyFiles = files;
-              else if (schedule.scheduleType == 'yearly') _yearlyFiles = files;
+              _editing = false;
+              _fill();
             });
-          }
-        }
-      }
-    } catch (e) {
-      print('Failed to fetch status: $e');
-      _stopPollingForSchedule(scheduleId);
+          }, onSave: _save)
+        : <DocBarAction>[
+            if (inst) DocBarAction(widget.instantRunning ? (e ? 'Backing up...' : 'กำลังสำรอง...') : (e ? 'Back up now' : 'สำรองทันที'), widget.instantRunning ? null : widget.onInstant, fg: ink),
+            if (!inst && s != null)
+              _running
+                  ? DocBarAction(e ? 'Stop' : 'หยุด', _busy ? null : _toggleRun, fg: ImKit.red)
+                  : DocBarAction(e ? 'Start' : 'เริ่มตั้งเวลา', _busy ? null : _toggleRun, fg: ink),
+            DocBarAction(e ? 'Edit' : 'แก้ไข', _startEdit, fg: Colors.white, bg: ink, primary: true),
+          ];
+    final thDays = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+    final enDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    final thMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    final enMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    Widget timeBtn() => OutlinedButton.icon(
+          onPressed: canSched
+              ? () async {
+                  final t = await showTimePicker(context: context, initialTime: _time);
+                  if (t != null) setState(() => _time = t);
+                }
+              : null,
+          icon: const Icon(Icons.schedule, size: 16),
+          label: Text('${e ? 'Time' : 'เวลา'} ${_time.hour.toString().padLeft(2, '0')}:${_time.minute.toString().padLeft(2, '0')}'),
+        );
+    final failed = (s?.message ?? '').startsWith('ล้มเหลว');
+    return kPage(
+      header: kHeaderBar(
+        title: '${e ? 'Backup' : 'สำรอง'}${widget.title}',
+        badges: [
+          if (inst)
+            (widget.instantRunning ? ImKit.chip(e ? 'Running' : 'กำลังทำงาน', ImKit.goldSoft, ImKit.amber) : const SizedBox.shrink())
+          else
+            (_running ? ImKit.chip(e ? 'Scheduled' : 'ตั้งเวลาแล้ว', ImKit.okSoft, ImKit.ok) : ImKit.chip(e ? 'Off' : 'ปิด', ImKit.ro, ImKit.ink2)),
+          if (_editing) kEditingBadge(),
+        ],
+        acts: acts,
+        busy: _saving || _busy,
+      ),
+      top: kKpis([
+        ImKpi(e ? 'Last run' : 'ครั้งล่าสุด', last == null ? '—' : _dt(last.mtime),
+            inst ? (widget.instantStatus ?? '') : (failed ? (s?.message ?? '') : (last == null ? (e ? 'never ran' : 'ยังไม่เคยทำงาน') : (e ? 'file created' : 'สร้างไฟล์แล้ว'))),
+            warn: failed),
+        if (!inst) ImKpi(e ? 'Next run' : 'ครั้งถัดไป', o.nextRun == null ? '—' : _dt(o.nextRun), _running ? (e ? 'by the backend schedule' : 'ตามตารางเวลาของ backend') : (e ? 'schedule is off' : 'ตารางเวลาปิดอยู่')),
+        ImKpi(e ? 'Files kept' : 'เก็บไฟล์ล่าสุด', '${o.keep}', e ? 'older ones deleted after each backup' : 'เก่ากว่านั้นลบอัตโนมัติหลังสำรอง', warn: o.files.length > o.keep),
+        ImKpi(e ? 'Space used' : 'พื้นที่ที่ใช้', _mb(o.size), '${o.files.length} ${e ? 'file(s)' : 'ไฟล์'}'),
+      ]),
+      sections: [
+        (
+          0,
+          e ? 'Settings' : 'ตั้งค่า',
+          kCard(
+            title: e ? 'Settings' : 'ตั้งค่า',
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (widget.type == 'daily') ...[
+                kNote(e ? 'Days' : 'วัน'),
+                const SizedBox(height: 4),
+                _chips(e ? enDays : thDays, _days, canSched),
+                const SizedBox(height: 10),
+                Align(alignment: Alignment.centerLeft, child: timeBtn()),
+              ],
+              if (widget.type == 'monthly') ...[
+                kNote(e ? 'Months' : 'เดือน'),
+                const SizedBox(height: 4),
+                _chips(e ? enMonths : thMonths, _months, canSched),
+                const SizedBox(height: 10),
+                Wrap(spacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  SizedBox(
+                    width: 150,
+                    child: kDd<int>(e ? 'Day of month' : 'วันที่', _dom, [for (var i = 1; i <= 31; i++) DropdownMenuItem(value: i, child: Text('$i'))],
+                        canSched ? (v) => setState(() => _dom = v ?? 1) : null, auto: false),
+                  ),
+                  timeBtn(),
+                ]),
+              ],
+              if (widget.type == 'yearly')
+                Wrap(spacing: 10, children: [
+                  OutlinedButton.icon(
+                    onPressed: canSched
+                        ? () async {
+                            final d = await showDatePicker(context: context, initialDate: _yearly, firstDate: DateTime(DateTime.now().year - 1), lastDate: DateTime(DateTime.now().year + 5));
+                            if (d != null) setState(() => _yearly = d);
+                          }
+                        : null,
+                    icon: const Icon(Icons.event, size: 16),
+                    label: Text('${e ? 'Every year on' : 'ทุกปี วันที่'} ${DateFormat('dd/MM').format(_yearly)}'),
+                  ),
+                  timeBtn(),
+                ]),
+              if (inst) kNote(e ? 'Runs only when "Back up now" is pressed; pick .backup or .sql each time.' : 'ทำงานเมื่อกด "สำรองทันที" เท่านั้น เลือกไฟล์ .backup หรือ .sql ได้ทุกครั้ง'),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: 260,
+                child: TextField(
+                  controller: _keep,
+                  enabled: _editing,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  onChanged: (_) => setState(() {}),
+                  style: const TextStyle(fontSize: ImKit.font),
+                  decoration: kDec(e ? 'Keep the latest (files)' : 'เก็บไฟล์ล่าสุด (ไฟล์)', editable: _editing),
+                ),
+              ),
+              const SizedBox(height: 6),
+              kNote(e
+                  ? 'Default ${o.keepDefault}. Older files of $_dbName are deleted after each successful backup.'
+                  : 'ค่าตั้งต้น ${o.keepDefault} ไฟล์ ไฟล์ของ $_dbName ที่เก่ากว่านั้นจะถูกลบหลังสำรองสำเร็จทุกครั้ง'),
+              if (_editing && _running && !inst)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: kNote(e ? 'Stop the schedule first to change days/time.' : 'หยุดตารางเวลาก่อนจึงแก้วัน/เวลาได้', color: ImKit.amber),
+                ),
+            ]),
+          ),
+        ),
+        (
+          1,
+          e ? 'Files' : 'ไฟล์',
+          kCard(
+            title: '${e ? 'Backup files' : 'ไฟล์สำรอง'}${widget.title} (${o.files.length})',
+            count: e ? 'only files of $_dbName' : 'เฉพาะไฟล์ของ $_dbName',
+            padding: EdgeInsets.zero,
+            child: kTable(
+              [KCol(e ? 'File' : 'ไฟล์', 6), KCol(e ? 'Date' : 'วันที่', 3), KCol(e ? 'Size' : 'ขนาด', 2, num: true), KCol('', 4)],
+              [
+                for (final f in o.files)
+                  [
+                    kCell(f.name, mono: true),
+                    kCell(_dt(f.mtime)),
+                    kCell(_mb(f.size), mono: true),
+                    Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                      TextButton(onPressed: () => _download(f), child: Text(e ? 'Download' : 'ดาวน์โหลด', style: const TextStyle(fontSize: 12.5))),
+                      TextButton(onPressed: _busy ? null : () => _restore(f), child: Text('Restore', style: TextStyle(fontSize: 12.5, color: _busy ? null : ImKit.amber))),
+                      TextButton(onPressed: () => _delete(f), child: Text(AppL10n(e).delete, style: const TextStyle(fontSize: 12.5, color: ImKit.red))),
+                    ]),
+                  ],
+              ],
+              minWidth: 700,
+              empty: e ? 'No backup files yet' : 'ยังไม่มีไฟล์สำรอง',
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// ยืนยันการแทนที่ข้อมูล — ต้องพิมพ์ "ยืนยัน" / "CONFIRM"
+class _TypeConfirmDialog extends StatefulWidget {
+  final String title;
+  final String message;
+  const _TypeConfirmDialog({required this.title, required this.message});
+
+  @override
+  State<_TypeConfirmDialog> createState() => _TypeConfirmDialogState();
+}
+
+class _TypeConfirmDialogState extends State<_TypeConfirmDialog> {
+  final _c = TextEditingController();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final e = context.watch<LanguageProvider>().isEnglish;
+    final word = e ? 'CONFIRM' : 'ยืนยัน';
+    final ok = _c.text.trim() == word;
+    return AlertDialog(
+      title: Row(children: [const Icon(Icons.warning_amber_rounded, color: Colors.red), const SizedBox(width: 8), Expanded(child: Text(widget.title))]),
+      content: SizedBox(
+        width: 460,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(widget.message, style: const TextStyle(color: ImKit.red)),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _c,
+            autofocus: true,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(labelText: e ? 'Type $word to continue' : 'พิมพ์ "$word" เพื่อดำเนินการ', border: const OutlineInputBorder(), isDense: true),
+          ),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(AppL10n(e).cancel)),
+        FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red), onPressed: ok ? () => Navigator.pop(context, true) : null, child: const Text('Restore')),
+      ],
+    );
+  }
+}
+
+/// Restore จากไฟล์ที่อัปโหลด — ปลายทาง = ฐานที่ใช้อยู่ (ผู้พัฒนาระบบเลือกฐานอื่นได้)
+class _UploadRestoreDialog extends StatefulWidget {
+  final String currentDb;
+  final bool isDeveloper;
+  const _UploadRestoreDialog({required this.currentDb, required this.isDeveloper});
+
+  @override
+  State<_UploadRestoreDialog> createState() => _UploadRestoreDialogState();
+}
+
+class _UploadRestoreDialogState extends State<_UploadRestoreDialog> {
+  PlatformFile? _file;
+  late String _target = widget.currentDb;
+  List<String> _dbs = [];
+  bool _busy = false;
+  final _c = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isDeveloper) {
+      AuthService().fetchDatabases().then((d) {
+        if (mounted) setState(() => _dbs = d);
+      }).catchError((_) {});
     }
   }
 
-  // ... (ส่วน _initializeControllers, _saveSchedule, _startSchedule, _stopSchedule เหมือนเดิม)
-  void _initializeControllers() {
-    for (var schedule in _schedules) {
-      if (schedule.scheduleType == 'daily') {
-        _dailyDaysOfWeek = List.filled(7, false);
-        if (schedule.dailyDaysOfWeek != null) {
-          for (var day in schedule.dailyDaysOfWeek!) {
-            _dailyDaysOfWeek[day] = true;
-          }
-        }
-        _dailyTime = schedule.dailyTime ?? TimeOfDay.now();
-      } else if (schedule.scheduleType == 'monthly') {
-        _monthlyMonths = List.filled(12, false);
-        if (schedule.monthlyMonths != null) {
-          for (var month in schedule.monthlyMonths!) {
-            _monthlyMonths[month - 1] = true;
-          }
-        }
-        _monthlyDayOfMonth = schedule.monthlyDayOfMonth ?? 1;
-        _monthlyTime = schedule.monthlyTime ?? TimeOfDay.now();
-      } else if (schedule.scheduleType == 'yearly') {
-        _yearlyDate = schedule.yearlyDate ?? DateTime.now();
-        _yearlyTime = schedule.yearlyTime ?? TimeOfDay.now();
-      }
-    }
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
   }
 
-  Future<void> _saveSchedule(String scheduleType) async {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
+  Future<void> _go() async {
+    setState(() => _busy = true);
     try {
-      final scheduleToSave =
-          _schedules.firstWhere((s) => s.scheduleType == scheduleType);
-
-      if (scheduleType == 'daily') {
-        scheduleToSave.dailyDaysOfWeek = _dailyDaysOfWeek
-            .asMap()
-            .entries
-            .where((e) => e.value)
-            .map((e) => e.key)
-            .toList();
-        scheduleToSave.dailyTime = _dailyTime;
-      } else if (scheduleType == 'monthly') {
-        scheduleToSave.monthlyMonths = _monthlyMonths
-            .asMap()
-            .entries
-            .where((e) => e.value)
-            .map((e) => e.key + 1)
-            .toList();
-        scheduleToSave.monthlyDayOfMonth = _monthlyDayOfMonth;
-        scheduleToSave.monthlyTime = _monthlyTime;
-      } else if (scheduleType == 'yearly') {
-        scheduleToSave.yearlyDate = _yearlyDate;
-        scheduleToSave.yearlyTime = _yearlyTime;
-      }
-
-      await _backupService.saveSchedule(scheduleToSave.id, scheduleToSave);
+      final r = await BackupService().restoreFromUpload(_file!, _target);
+      if (mounted) Navigator.pop(context, r);
+    } catch (ex) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(isEnglish ? 'Settings saved successfully' : 'บันทึกการตั้งค่าสำเร็จ')));
-      }
-      _fetchData();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(isEnglish ? 'Error saving: $e' : 'เกิดข้อผิดพลาดในการบันทึก: $e')));
-      }
-    }
-  }
-
-  Future<void> _startSchedule(String scheduleType) async {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    try {
-      final schedule =
-          _schedules.firstWhere((s) => s.scheduleType == scheduleType);
-      await _backupService.startSchedule(schedule.id);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(isEnglish ? 'Schedule started' : 'เริ่มการทำงานแล้ว')));
-      }
-      _fetchData();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(isEnglish ? 'Error starting: $e' : 'เกิดข้อผิดพลาดในการเริ่ม: $e')));
-      }
-    }
-  }
-
-  Future<void> _stopSchedule(String scheduleType) async {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    try {
-      final schedule =
-          _schedules.firstWhere((s) => s.scheduleType == scheduleType);
-      await _backupService.stopSchedule(schedule.id);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(isEnglish ? 'Schedule stopped' : 'หยุดการทำงานแล้ว')));
-      }
-      _fetchData();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(isEnglish ? 'Error stopping: $e' : 'เกิดข้อผิดพลาดในการหยุด: $e')));
-      }
-    }
-  }
-
-  Future<void> _downloadFile(String filename) async {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    try {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(isEnglish ? 'Downloading file...' : 'กำลังดาวน์โหลดไฟล์...')));
-      if (kIsWeb) {
-        final downloadUrl =
-            Uri.parse('$baseUrl/backup/files/download/$filename');
-        await launchUrl(downloadUrl, webOnlyWindowName: '_blank');
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text(isEnglish
-                  ? 'Download started (browser will handle saving)'
-                  : 'ดาวน์โหลดสำเร็จ (เบราว์เซอร์จะจัดการการบันทึกไฟล์)')));
-        }
-      } else {
-        final response = await _backupService.downloadBackupFile(filename);
-
-        final directory = await getDownloadsDirectory();
-        if (directory == null) {
-          throw Exception(isEnglish
-              ? 'Cannot access Downloads directory'
-              : 'ไม่สามารถเข้าถึง Downloads directory ได้');
-        }
-
-        final savePath = path.join(directory.path, filename);
-        final file = File(savePath);
-
-        await file.writeAsBytes(response.bodyBytes);
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text(isEnglish ? 'Download saved: ${file.path}' : 'ดาวน์โหลดสำเร็จ: ${file.path}')));
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(isEnglish ? 'Error downloading: $e' : 'เกิดข้อผิดพลาดในการดาวน์โหลด: $e')));
-      }
-    }
-  }
-
-  Future<void> _deleteFile(String filename) async {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    try {
-      await _backupService.deleteBackupFile(filename);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(isEnglish ? 'File deleted successfully' : 'ลบไฟล์สำเร็จ')));
-      }
-      _fetchData();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(isEnglish ? 'Error deleting file: $e' : 'เกิดข้อผิดพลาดในการลบไฟล์: $e')));
+        setState(() => _busy = false);
+        showRestoreError(context, ex);
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-
-    if (_isLoading && _schedules.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    if (_errorMessage != null) {
-      return Center(child: Text('Error: $_errorMessage'));
-    }
-
-    final dailySchedule =
-        _schedules.firstWhere((s) => s.scheduleType == 'daily');
-    final monthlySchedule =
-        _schedules.firstWhere((s) => s.scheduleType == 'monthly');
-    final yearlySchedule =
-        _schedules.firstWhere((s) => s.scheduleType == 'yearly');
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16.0),
-      child: Column(
-        children: [
-          _buildUploadRestoreCard(),
-          const SizedBox(height: 16),
-            _buildScheduleCard(
-              isEnglish ? 'Instant Backup' : 'สำรองข้อมูลปัจจุบัน',
-              lastBackup: _instantLastBackup,
-              status: _instantStatus,
-              onStart: _startInstantBackup,
-              onStop: _stopInstantBackup,
-              isRunning: _isInstantBackupRunning,
-              extra: _buildInstantFormatSelector(isEnglish),
+    final e = context.watch<LanguageProvider>().isEnglish;
+    final word = e ? 'CONFIRM' : 'ยืนยัน';
+    final ready = _file != null && _c.text.trim() == word && !_busy;
+    return AlertDialog(
+      title: Text(e ? 'Restore from a file' : 'Restore จากไฟล์'),
+      content: SizedBox(
+        width: 480,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+              child: Text(_file?.name ?? (e ? 'No file selected (.backup or .sql)' : 'ยังไม่ได้เลือกไฟล์ (.backup หรือ .sql)'),
+                  overflow: TextOverflow.ellipsis, style: TextStyle(color: _file == null ? ImKit.ink3 : null)),
             ),
-          _buildRestoreSection(
-              isEnglish ? 'Restore Instant Data' : 'เรียกคืนข้อมูลปัจจุบัน',
-              _instantFiles,
-              _selectedInstantFile,
-              (file) => setState(() => _selectedInstantFile = file),
-              (filename) => _showRestoreConfirmation(filename,
-                  isEnglish ? 'Instant' : 'ปัจจุบัน')),
-          const SizedBox(height: 16),
-          _buildBackupSection(
-              isEnglish ? 'Daily Backup' : 'สำรองข้อมูลรายวัน',
-              dailySchedule),
-          _buildRestoreSection(
-              isEnglish ? 'Restore Daily Data' : 'เรียกคืนข้อมูลรายวัน',
-              _dailyFiles,
-              _selectedDailyFile,
-              (file) => setState(() => _selectedDailyFile = file),
-              (filename) => _showRestoreConfirmation(filename,
-                  isEnglish ? 'Daily' : 'รายวัน')),
-          const SizedBox(height: 16),
-          _buildBackupSection(
-              isEnglish ? 'Monthly Backup' : 'สำรองข้อมูลรายเดือน',
-              monthlySchedule),
-          _buildRestoreSection(
-              isEnglish ? 'Restore Monthly Data' : 'เรียกคืนข้อมูลรายเดือน',
-              _monthlyFiles,
-              _selectedMonthlyFile,
-              (file) => setState(() => _selectedMonthlyFile = file),
-              (filename) => _showRestoreConfirmation(filename,
-                  isEnglish ? 'Monthly' : 'รายเดือน')),
-          const SizedBox(height: 16),
-          _buildBackupSection(
-              isEnglish ? 'Yearly Backup' : 'สำรองข้อมูลรายปี',
-              yearlySchedule),
-          _buildRestoreSection(
-              isEnglish ? 'Restore Yearly Data' : 'เรียกข้อมูลคืนรายปี',
-              _yearlyFiles,
-              _selectedYearlyFile,
-              (file) => setState(() => _selectedYearlyFile = file),
-              (filename) => _showRestoreConfirmation(filename,
-                  isEnglish ? 'Yearly' : 'รายปี')),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildScheduleCard(String title, {
-    String? lastBackup,
-    String? status,
-    VoidCallback? onStart,
-    VoidCallback? onStop,
-    bool? isRunning,
-    Widget? extra,
-  }) {
-    Color? statusColor;
-    if (status != null) {
-      if (status.contains('Running') || status.contains('กำลังทำงาน')) {
-        statusColor = Colors.green;
-      } else if (status.contains('Waiting') || status.contains('รอการทำงาน')) {
-        statusColor = Colors.orange;
-      } else if (status.contains('Failed') || status.contains('ล้มเหลว')) {
-        statusColor = Colors.red;
-      }
-    }
-    return Card(
-      elevation: 4,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: Theme.of(context).textTheme.headlineSmall,
+            OutlinedButton.icon(
+              onPressed: _busy
+                  ? null
+                  : () async {
+                      final r = await FilePicker.platform.pickFiles(type: FileType.any, withData: kIsWeb);
+                      if (r != null && r.files.isNotEmpty) setState(() => _file = r.files.first);
+                    },
+              icon: const Icon(Icons.folder_open, size: 16),
+              label: Text(e ? 'Browse' : 'เลือกไฟล์'),
             ),
-            const Divider(),
-            Builder(builder: (context) {
-              final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(isEnglish ? 'Status: ' : 'สถานะ: '),
-                      Text(
-                        status ?? (isEnglish ? 'Not started' : 'รอเริ่ม'),
-                        style: TextStyle(
-                          color: statusColor,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 5),
-                  Text(isEnglish
-                      ? 'Last backup: ${lastBackup ?? 'Not backed up yet'}'
-                      : 'สำรองข้อมูลล่าสุด: ${lastBackup ?? 'ยังไม่ได้สำรอง'}'),
-                ],
-              );
-            }),
-            if (extra != null) ...[
-              const SizedBox(height: 12),
-              extra,
-            ],
-            if (onStart != null && onStop != null && isRunning != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 15),
-                child: ElevatedButton(
-                  onPressed: isRunning ? onStop : onStart,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: isRunning ? Colors.red : Colors.blue,
-                    // foregroundColor: Colors.white,
-                    // padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-                    // textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                  child: Builder(builder: (context) {
-                    final ie = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-                    return Text(isRunning
-                        ? (ie ? 'Stop' : 'หยุด')
-                        : (ie ? 'Start' : 'เริ่ม'));
-                  }),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // รูปแบบไฟล์ของการสำรองข้อมูลปัจจุบัน: .backup ใช้ restore ด้วยเมนูนี้บนเครื่องที่ PostgreSQL เวอร์ชันเท่ากันหรือใหม่กว่า
-  // .sql (plain) ใช้ย้ายไปเครื่องที่ PostgreSQL เวอร์ชันต่ำกว่า — restore ได้ทั้งเมนูนี้และ pgAdmin
-  Widget _buildInstantFormatSelector(bool isEnglish) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(isEnglish ? 'File format' : 'รูปแบบไฟล์'),
-        const SizedBox(height: 6),
-        SegmentedButton<String>(
-          segments: [
-            ButtonSegment(
-              value: 'custom',
-              label: Text(isEnglish ? 'System file (.backup)' : 'ไฟล์ระบบ (.backup)'),
-            ),
-            ButtonSegment(
-              value: 'plain',
-              label: Text(isEnglish ? 'SQL file (.sql)' : 'ไฟล์ SQL (.sql)'),
-            ),
-          ],
-          selected: {_instantFormat},
-          onSelectionChanged: _isInstantBackupRunning
-              ? null
-              : (s) => setState(() => _instantFormat = s.first),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          _instantFormat == 'plain'
-              ? (isEnglish
-                  ? 'For moving data to a machine with an older PostgreSQL version. Restore with this screen or pgAdmin. Larger file, slower restore.'
-                  : 'ใช้ย้ายข้อมูลไปเครื่องที่ PostgreSQL เวอร์ชันต่ำกว่า restore ได้ทั้งหน้าจอนี้และ pgAdmin ไฟล์ใหญ่กว่าและ restore ช้ากว่า')
-              : (isEnglish
-                  ? 'Restore requires the same or newer PostgreSQL version as this machine.'
-                  : 'เครื่องที่จะ restore ต้องใช้ PostgreSQL เวอร์ชันเดียวกันหรือใหม่กว่าเครื่องนี้'),
-          style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildBackupSection(String title, BackupSchedule schedule) {
-    return Card(
-      elevation: 4,
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const Divider(),
-            _buildScheduleForm(schedule),
-            const SizedBox(height: 16),
-            _buildStatusIndicator(schedule),
-            const SizedBox(height: 16),
-            _buildActionButtons(schedule),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildScheduleForm(BackupSchedule schedule) {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    if (schedule.scheduleType == 'daily') {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(isEnglish ? 'Select days:' : 'เลือกวัน:', style: const TextStyle(fontSize: 16)),
-          Wrap(
-            spacing: 8.0,
-            children: List.generate(7, (index) {
-              final days = isEnglish
-                  ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-                  : ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
-              return ChoiceChip(
-                label: Text(days[index]),
-                selected: _dailyDaysOfWeek[index],
-                onSelected: schedule.isRunning
-                    ? null
-                    : (selected) {
-                        setState(() {
-                          _dailyDaysOfWeek[index] = selected;
-                        });
-                      },
-              );
-            }),
-          ),
-          const SizedBox(height: 16),
-          _buildTimePicker(
-            label: isEnglish ? 'Select time:' : 'เลือกเวลา:',
-            time: _dailyTime,
-            onTimeChanged: schedule.isRunning
-                ? null
-                : (newTime) => setState(() => _dailyTime = newTime),
-          ),
-        ],
-      );
-    } else if (schedule.scheduleType == 'monthly') {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(isEnglish ? 'Select months:' : 'เลือกเดือน:', style: const TextStyle(fontSize: 16)),
-          Wrap(
-            spacing: 8.0,
-            children: List.generate(12, (index) {
-              final months = isEnglish
-                  ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-                  : ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-              return ChoiceChip(
-                label: Text(months[index]),
-                selected: _monthlyMonths[index],
-                onSelected: schedule.isRunning
-                    ? null
-                    : (selected) {
-                        setState(() {
-                          _monthlyMonths[index] = selected;
-                        });
-                      },
-              );
-            }),
-          ),
-          const SizedBox(height: 16),
-          _buildDropdownPicker(
-            label: isEnglish ? 'Select day:' : 'เลือกวันที่:',
-            value: _monthlyDayOfMonth,
-            items: List.generate(31, (index) => index + 1),
-            onChanged: schedule.isRunning
-                ? null
-                : (value) => setState(() => _monthlyDayOfMonth = value!),
-          ),
-          const SizedBox(height: 16),
-          _buildTimePicker(
-            label: isEnglish ? 'Select time:' : 'เลือกเวลา:',
-            time: _monthlyTime,
-            onTimeChanged: schedule.isRunning
-                ? null
-                : (newTime) => setState(() => _monthlyTime = newTime),
-          ),
-        ],
-      );
-    } else if (schedule.scheduleType == 'yearly') {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildDatePicker(
-            label: isEnglish ? 'Select date:' : 'เลือกวันที่:',
-            date: _yearlyDate,
-            onDateChanged: schedule.isRunning
-                ? null
-                : (newDate) => setState(() => _yearlyDate = newDate),
-          ),
-          const SizedBox(height: 16),
-          _buildTimePicker(
-            label: isEnglish ? 'Select time:' : 'เลือกเวลา:',
-            time: _yearlyTime,
-            onTimeChanged: schedule.isRunning
-                ? null
-                : (newTime) => setState(() => _yearlyTime = newTime),
-          ),
-        ],
-      );
-    }
-    return const SizedBox.shrink();
-  }
-
-  Widget _buildTimePicker({
-    required String label,
-    required TimeOfDay time,
-    required Function(TimeOfDay)? onTimeChanged,
-  }) {
-    return Row(
-      children: [
-        Text(label, style: const TextStyle(fontSize: 16)),
-        const SizedBox(width: 8),
-        TextButton(
-          onPressed: onTimeChanged != null
-              ? () async {
-                  final newTime =
-                      await showTimePicker(context: context, initialTime: time);
-                  if (newTime != null) {
-                    onTimeChanged(newTime);
-                  }
-                }
-              : null,
-          child:
-              Text(time.format(context), style: const TextStyle(fontSize: 16)),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDatePicker({
-    required String label,
-    required DateTime date,
-    required Function(DateTime)? onDateChanged,
-  }) {
-    return Row(
-      children: [
-        Text(label, style: const TextStyle(fontSize: 16)),
-        const SizedBox(width: 8),
-        TextButton(
-          onPressed: onDateChanged != null
-              ? () async {
-                  final newDate = await showDatePicker(
-                    context: context,
-                    initialDate: date,
-                    firstDate: DateTime(DateTime.now().year - 5),
-                    lastDate: DateTime(DateTime.now().year + 5),
-                  );
-                  if (newDate != null) {
-                    onDateChanged(newDate);
-                  }
-                }
-              : null,
-          child: Text(DateFormat.yMMMd().format(date),
-              style: const TextStyle(fontSize: 16)),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDropdownPicker({
-    required String label,
-    required int value,
-    required List<int> items,
-    required Function(int?)? onChanged,
-  }) {
-    return Row(
-      children: [
-        Text(label, style: const TextStyle(fontSize: 16)),
-        const SizedBox(width: 8),
-        DropdownButton<int>(
-          value: value,
-          items: items
-              .map((e) => DropdownMenuItem(value: e, child: Text(e.toString())))
-              .toList(),
-          onChanged: onChanged,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStatusIndicator(BackupSchedule schedule) {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    if (schedule.isRunning) {
-      if (schedule.progressPercent == 100.0) {
-        _fetchData();
-      }
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(isEnglish ? 'Operation status:' : 'สถานะการทำงาน:',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          LinearProgressIndicator(
-            value: schedule.progressPercent / 100,
-            backgroundColor: Colors.grey[300],
-            valueColor: const AlwaysStoppedAnimation<Color>(Colors.green),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '${schedule.progressPercent.toStringAsFixed(0)}% (${schedule.message})',
-            style: const TextStyle(fontSize: 14),
-          ),
-        ],
-      );
-    }
-
-    String message = schedule.message ?? (isEnglish ? 'Not started yet' : 'ยังไม่ได้เริ่ม');
-    if (schedule.lastBackupTime != null) {
-      final lastBackupString = DateFormat('dd MMM yyyy HH:mm')
-          .format(schedule.lastBackupTime!.toLocal());
-      message = isEnglish
-          ? 'Last backup: $lastBackupString'
-          : 'สำรองข้อมูลครั้งล่าสุด: $lastBackupString';
-    }
-
-    return Text(
-      isEnglish
-          ? 'Status: ${schedule.isRunning ? 'Running...' : message}'
-          : 'สถานะ: ${schedule.isRunning ? 'กำลังทำงาน...' : message}',
-      style: TextStyle(
-        fontSize: 16,
-        color: schedule.isRunning ? Colors.green : Colors.grey[600],
-      ),
-    );
-  }
-
-  Widget _buildActionButtons(BackupSchedule schedule) {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    final l = AppL10n(isEnglish);
-    return Row(
-      children: [
-        ElevatedButton(
-          onPressed: schedule.isRunning
-              ? null
-              : () => _saveSchedule(schedule.scheduleType),
-          child: Text(l.save),
-        ),
-        const SizedBox(width: 8),
-        ElevatedButton(
-          onPressed: schedule.isRunning
-              ? null
-              : () => _startSchedule(schedule.scheduleType),
-          child: Text(isEnglish ? 'Start' : 'เริ่ม'),
-        ),
-        const SizedBox(width: 8),
-        ElevatedButton(
-          onPressed: schedule.isRunning
-              ? () => _stopSchedule(schedule.scheduleType)
-              : null,
-          style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-          child: Text(isEnglish ? 'Stop' : 'หยุด'),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildRestoreSection(
-      String title,
-      List<String> files,
-      String? selectedFile,
-      Function(String?) onFileSelected,
-      Function(String) onRestorePressed) {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-
-    return Card(
-      elevation: 4,
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const Divider(),
-            if (files.isEmpty)
-              Text(isEnglish
-                  ? 'No backup files available to restore'
-                  : 'ไม่มีไฟล์สำรองข้อมูลที่สามารถเรียกคืนได้')
-            else
-              ...files.map((file) {
-                String displayDate = file;
-
-                // ชื่อไฟล์รูปแบบ: prefix_dbname_YYYY-MM-DDTHH-MM-SS.ext
-                // ใช้ regex ดึง timestamp โดยตรงแทนการ split ด้วย index
-                final match = RegExp(r'(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})').firstMatch(file);
-                if (match != null) {
-                  try {
-                    final isoString = '${match.group(1)}T${match.group(2)}:${match.group(3)}:${match.group(4)}';
-                    final dateTime = DateTime.parse(isoString).toLocal();
-                    displayDate = DateFormat('EEE, dd MMM yyyy HH:mm:ss').format(dateTime);
-                  } catch (e) {
-                    print('Error parsing date from filename: $e');
-                  }
-                }
-                return RadioListTile<String>(
-                  title: Text('${isEnglish ? 'File' : 'ไฟล์'}: $displayDate'),
-                  value: file,
-                  groupValue: selectedFile,
-                  onChanged: (value) => onFileSelected(value),
-                  secondary: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.restore, color: Colors.red),
-                        tooltip: isEnglish ? 'Restore data' : 'เรียกคืนข้อมูล',
-                        onPressed: file == selectedFile
-                            ? () => onRestorePressed(file)
-                            : null,
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.download),
-                        tooltip: isEnglish ? 'Download file' : 'ดาวน์โหลดไฟล์',
-                        onPressed: file == selectedFile
-                            ? () => _downloadFile(file)
-                            : null,
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.delete, color: Colors.grey),
-                        tooltip: isEnglish ? 'Delete file' : 'ลบไฟล์',
-                        onPressed: file == selectedFile
-                            ? () => _deleteFile(file)
-                            : null,
-                      ),
-                    ],
-                  ),
-                );
-              }),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _fetchDatabases() async {
-    try {
-      final dbs = await AuthService().fetchDatabases();
-      if (mounted) setState(() => _availableDatabases = dbs);
-    } catch (_) {}
-  }
-
-  Future<void> _pickUploadFile() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.any,
-      withData: kIsWeb,
-    );
-    if (result != null && result.files.isNotEmpty) {
-      setState(() {
-        _uploadFile = result.files.first;
-        _uploadTargetDatabase ??= AuthService().selectedDatabase;
-      });
-    }
-  }
-
-  Future<void> _doUploadRestore() async {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    final l = AppL10n(isEnglish);
-    if (_uploadFile == null || _uploadTargetDatabase == null) return;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(children: [
-          const Icon(Icons.warning_amber_rounded, color: Colors.red),
-          const SizedBox(width: 8),
-          Text(isEnglish ? 'Confirm Restore' : 'ยืนยันการ Restore'),
-        ]),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(isEnglish
-                ? 'All data in the target database will be replaced'
-                : 'ข้อมูลในฐานข้อมูลปลายทางจะถูกแทนที่ทั้งหมด',
-                style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            Text('${isEnglish ? 'File' : 'ไฟล์'}: ${_uploadFile!.name}'),
-            Text('${isEnglish ? 'Target database' : 'ฐานข้อมูลปลายทาง'}: $_uploadTargetDatabase'),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.cancel)),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: Text(isEnglish ? 'Confirm Restore' : 'ยืนยัน Restore',
-                style: const TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-
-    setState(() => _isUploadRestoring = true);
-    try {
-      final result = await _backupService.restoreFromUpload(_uploadFile!, _uploadTargetDatabase!);
-      if (mounted) {
-        _showRestoreResult(result, isEnglish
-            ? 'Restore to "$_uploadTargetDatabase" completed'
-            : 'Restore ไปยัง "$_uploadTargetDatabase" สำเร็จ');
-        setState(() => _uploadFile = null);
-      }
-    } catch (e) {
-      if (mounted) _showRestoreError(e);
-    } finally {
-      if (mounted) setState(() => _isUploadRestoring = false);
-    }
-  }
-
-  Widget _buildUploadRestoreCard() {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    return Card(
-      elevation: 4,
-      color: Colors.orange.shade50,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: BorderSide(color: Colors.orange.shade300),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              Icon(Icons.upload_file, color: Colors.orange.shade800),
-              const SizedBox(width: 8),
-              Text(isEnglish ? 'Restore from Downloaded File' : 'Restore จากไฟล์ที่ดาวน์โหลด',
-                  style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.orange.shade900)),
-            ]),
-            const SizedBox(height: 4),
-            Text(isEnglish
-                ? 'For restoring data from database A to database B'
-                : 'สำหรับ restore ข้อมูลจากฐานข้อมูล A ไปยังฐานข้อมูล B',
-                style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
-            const Divider(height: 20),
-
-            // File picker
-            Row(children: [
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey.shade400),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    _uploadFile?.name ?? (isEnglish ? 'No file selected' : 'ยังไม่ได้เลือกไฟล์'),
-                    style: TextStyle(
-                      color: _uploadFile != null ? Colors.black87 : Colors.grey,
-                      fontSize: 13,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              ElevatedButton.icon(
-                onPressed: _isUploadRestoring ? null : _pickUploadFile,
-                icon: const Icon(Icons.folder_open, size: 18),
-                label: Text(isEnglish ? 'Browse' : 'เลือกไฟล์'),
-              ),
-            ]),
-            const SizedBox(height: 12),
-
-            // Target database dropdown
+          ]),
+          const SizedBox(height: 12),
+          if (widget.isDeveloper)
             DropdownButtonFormField<String>(
               isExpanded: true,
-              value: _uploadTargetDatabase,
-              decoration: InputDecoration(
-                labelText: isEnglish ? 'Target database' : 'ฐานข้อมูลปลายทาง',
-                border: const OutlineInputBorder(),
-                isDense: true,
-              ),
-              items: _availableDatabases
-                  .map((db) => DropdownMenuItem(value: db, child: Text(db)))
-                  .toList(),
-              onChanged: _isUploadRestoring
-                  ? null
-                  : (v) => setState(() => _uploadTargetDatabase = v),
+              value: _dbs.contains(_target) || _dbs.isEmpty ? _target : null,
+              decoration: InputDecoration(labelText: e ? 'Target database' : 'ฐานข้อมูลปลายทาง', border: const OutlineInputBorder(), isDense: true),
+              items: [for (final d in (_dbs.isEmpty ? [_target] : _dbs)) DropdownMenuItem(value: d, child: Text(d == widget.currentDb ? '$d (${e ? 'current' : 'ที่ใช้อยู่'})' : d))],
+              onChanged: _busy ? null : (v) => setState(() => _target = v ?? widget.currentDb),
+            )
+          else
+            Text('${e ? 'Target database' : 'ฐานข้อมูลปลายทาง'}: ${widget.currentDb}', style: const TextStyle(fontWeight: FontWeight.w600)),
+          if (!widget.isDeveloper)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(e ? 'Restoring into another database is for developers only.' : 'restore ไปฐานข้อมูลอื่นได้เฉพาะผู้พัฒนาระบบ', style: const TextStyle(fontSize: 12, color: ImKit.ink3)),
             ),
-            const SizedBox(height: 16),
-
-            // Restore button
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: (_uploadFile != null &&
-                        _uploadTargetDatabase != null &&
-                        !_isUploadRestoring)
-                    ? _doUploadRestore
-                    : null,
-                icon: _isUploadRestoring
-                    ? const SizedBox(
-                        width: 18, height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : const Icon(Icons.restore),
-                label: Text(_isUploadRestoring
-                    ? (isEnglish ? 'Restoring...' : 'กำลัง Restore...')
-                    : (isEnglish ? 'Restore to selected database' : 'Restore ไปยังฐานข้อมูลที่เลือก')),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.orange.shade700,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // *** เมธอดใหม่: แสดงหน้าต่างยืนยันการเรียกคืนข้อมูล ***
-  void _showRestoreConfirmation(String filename, String backupType) {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    final l = AppL10n(isEnglish);
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(isEnglish
-              ? 'Confirm $backupType Restore'
-              : 'ยืนยันการเรียกข้อมูลคืน $backupType'),
-          content: Text(
-            isEnglish
-                ? 'Warning: This operation will replace the current data with the selected backup.\n'
-                  'You should back up the current data before proceeding.'
-                : 'คำเตือน: การดำเนินการนี้จะแทนที่ข้อมูลปัจจุบันด้วยข้อมูลสำรองที่เลือก\n'
-                  'คุณควรสำรองข้อมูลปัจจุบันไว้ก่อนดำเนินการนี้',
-            style: const TextStyle(color: Colors.red),
+          const SizedBox(height: 12),
+          Text(e ? 'All data in "$_target" will be replaced.' : 'ข้อมูลทั้งหมดใน "$_target" จะถูกแทนที่', style: const TextStyle(color: ImKit.red, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _c,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(labelText: e ? 'Type $word to continue' : 'พิมพ์ "$word" เพื่อดำเนินการ', border: const OutlineInputBorder(), isDense: true),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(l.cancel),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                Navigator.of(context).pop();
-                await _restoreData(filename, backupType);
-              },
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-              child: Text(l.confirm),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Future<void> _restoreData(String filename, String backupType) async {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    try {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(isEnglish
-              ? 'Restoring $backupType data...'
-              : 'กำลังเรียกข้อมูลคืน $backupType...')));
-      final result = await _backupService.restoreBackup(filename);
-      if (mounted) {
-        _showRestoreResult(result, isEnglish ? 'Restore completed successfully' : 'เรียกข้อมูลคืนสำเร็จ');
-      }
-    } catch (e) {
-      if (mounted) _showRestoreError(e);
-    }
-  }
-
-  // สำเร็จไม่มีคำเตือน → snackbar; มีข้อผิดพลาดที่ pg_restore ข้ามไป → dialog แสดงรายการให้ตรวจ/คัดลอกได้
-  void _showRestoreResult(RestoreResult result, String successText) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    if (result.warnings.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(successText), backgroundColor: Colors.green));
-      return;
-    }
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    _showRestoreDialog(
-      icon: const Icon(Icons.warning_amber, color: Colors.orange),
-      title: isEnglish ? 'Restore completed with warnings' : 'Restore สำเร็จพร้อมคำเตือน',
-      message: result.message,
-      details: result.warnings.join('\n'),
-    );
-  }
-
-  // error จาก PostgreSQL มักยาวหลายบรรทัด — แสดงใน dialog แทน snackbar
-  void _showRestoreError(Object e) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    final text = e.toString().replaceFirst('Exception: ', '');
-    final nl = text.indexOf('\n');
-    _showRestoreDialog(
-      icon: const Icon(Icons.error_outline, color: Colors.red),
-      title: isEnglish ? 'Restore failed' : 'Restore ไม่สำเร็จ',
-      message: nl < 0 ? text : text.substring(0, nl),
-      details: nl < 0 ? '' : text.substring(nl + 1),
-    );
-  }
-
-  void _showRestoreDialog({required Widget icon, required String title, required String message, required String details}) {
-    final l = AppL10n(Provider.of<LanguageProvider>(context, listen: false).isEnglish);
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(children: [icon, const SizedBox(width: 8), Expanded(child: Text(title))]),
-        content: SizedBox(
-          width: 640,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SelectableText(message),
-              if (details.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Flexible(
-                  child: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade100,
-                      border: Border.all(color: Colors.grey.shade300),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: SingleChildScrollView(
-                      child: SelectableText(details,
-                          style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.close))],
+        ]),
       ),
+      actions: [
+        TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: Text(AppL10n(e).cancel)),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: Colors.red),
+          onPressed: ready ? _go : null,
+          child: Text(_busy ? (e ? 'Restoring...' : 'กำลัง Restore...') : 'Restore'),
+        ),
+      ],
     );
   }
 }

@@ -254,6 +254,26 @@ class BackupService {
     }
   }
 
+  /// ภาพรวมของฐานข้อมูลที่ใช้อยู่: ต่อชนิด (daily/monthly/yearly/instant) = ไฟล์ ขนาด จำนวนที่เก็บ ครั้งถัดไป + ตารางเวลา
+  Future<Map<String, dynamic>> fetchOverview() async {
+    final headers = await authService.getAuthHeader();
+    final response = await http.get(Uri.parse('$baseUrl/backup/overview'), headers: headers);
+    if (response.statusCode != 200) {
+      throw Exception((json.decode(response.body) as Map)['message'] ?? 'Failed: ${response.statusCode}');
+    }
+    return json.decode(response.body) as Map<String, dynamic>;
+  }
+
+  /// จำนวนไฟล์ล่าสุดที่เก็บ — คืนจำนวนไฟล์เก่าที่ถูกลบทันที
+  Future<int> setKeep(String type, int keep) async {
+    final headers = await authService.getAuthHeader();
+    final response = await http.post(Uri.parse('$baseUrl/backup/keep/$type'),
+        headers: {...headers, 'Content-Type': 'application/json'}, body: json.encode({'keep': keep}));
+    if (response.statusCode != 200) {
+      throw Exception((json.decode(response.body) as Map)['message'] ?? 'Failed: ${response.statusCode}');
+    }
+    return ((json.decode(response.body) as Map)['removed'] as num?)?.toInt() ?? 0;
+  }
 }
 
 

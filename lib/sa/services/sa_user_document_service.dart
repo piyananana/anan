@@ -54,4 +54,12 @@ class UserDocumentService {
     }
     
   }
+
+  /// จำนวนประเภทเอกสารต่อผู้ใช้ตามโมดูล + โมดูลที่ไม่มีสิทธิ์เมนูธุรกรรม
+  Future<Map<String, dynamic>> fetchOverview() async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.get(Uri.parse('$baseUrl/sa_user_document/overview'), headers: headers);
+    if (res.statusCode != 200) throw Exception('Failed to load overview: ${res.statusCode}');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
 }

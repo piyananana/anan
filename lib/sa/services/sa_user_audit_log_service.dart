@@ -117,4 +117,12 @@ class SaUserAuditLogService {
     }
     throw Exception('fetchUsers: ${resp.statusCode}');
   }
+
+  /// ตัวเลขสรุป: ออนไลน์ เข้าใช้วันนี้ หมดเวลา/ถูกให้ออก 30 วัน ผู้ใช้ไม่ได้เข้า 30 วัน
+  Future<Map<String, dynamic>> fetchStats() async {
+    final headers = await _auth.getAuthHeader();
+    final resp = await http.get(Uri.parse('${AppConfig.apiSa}/user_audit_log/stats'), headers: headers);
+    if (resp.statusCode == 200) return Map<String, dynamic>.from(jsonDecode(resp.body));
+    throw Exception('fetchStats: ${resp.statusCode}');
+  }
 }

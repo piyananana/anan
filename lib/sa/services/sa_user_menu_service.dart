@@ -3,6 +3,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'sa_auth_service.dart';
+import '../models/sa_master_summary.dart';
 import '../models/sa_menu_permission.dart';
 
 // import '../models/sa_menu.dart';
@@ -91,5 +92,20 @@ class UserMenuService {
       throw Exception('Failed to delete user menu: $e');
     }
     
+  }
+
+  Future<SaUserPermOverview> fetchOverview() async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.get(Uri.parse('$baseUrl/sa_user_menu/overview'), headers: headers);
+    if (res.statusCode != 200) throw Exception(saErrorText(res.body));
+    return SaUserPermOverview.fromJson(jsonDecode(res.body));
+  }
+
+  /// รับสิทธิ์จากทุกกลุ่มของผู้ใช้ (รวมกับสิทธิ์เดิม) — คืนจำนวนเมนูที่เปลี่ยน
+  Future<int> pullGroups(int userId) async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.post(Uri.parse('$baseUrl/sa_user_menu/$userId/pull_groups'), headers: headers);
+    if (res.statusCode != 200) throw Exception(saErrorText(res.body));
+    return (jsonDecode(res.body)['changed'] as num?)?.toInt() ?? 0;
   }
 }

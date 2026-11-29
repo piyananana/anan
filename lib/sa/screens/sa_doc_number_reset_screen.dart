@@ -1,13 +1,20 @@
-﻿import 'package:flutter/material.dart';
+﻿// lib/sa/screens/sa_doc_number_reset_screen.dart — เริ่มเลขที่เอกสารใหม่ แบบ B ของ IM (user 2026-11-29)
+//   ตัวเลขสรุป + ตารางตัวนับ (บริษัท/สาขาที่แยกเลข) เลือกได้หลายตัวพร้อมกัน + "เลขแรกที่จะออกจริง"
+//   (ระบบออกเลขข้ามเลขที่ใช้แล้วเสมอ — utils/docNumber.js) + กล่องยืนยันที่ต้องพิมพ์ "ยืนยัน"
+//   backend จำกัดให้ผู้ดูแลระบบ/ผู้พัฒนาระบบ
+import 'dart:async';
+
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../im/widgets/im_master_kit.dart';
+import '../services/sa_auth_service.dart';
+import '../services/sa_doc_number_branch_service.dart';
 import '../services/sa_language_provider.dart';
 import '../utils/sa_app_l10n.dart';
 import '../utils/sa_menu_scope.dart';
-import '../models/sa_doc_number_branch.dart';
-import '../services/sa_doc_number_branch_service.dart';
-import '../../cd/models/cd_branch.dart';
-import '../../cd/services/cd_branch_service.dart';
+import '../utils/sa_menu_theme.dart';
+import '../widgets/sa_user_master_detail_widget.dart' show saModuleName;
 
 class DocNumberResetScreen extends StatefulWidget {
   const DocNumberResetScreen({super.key});
@@ -16,297 +23,361 @@ class DocNumberResetScreen extends StatefulWidget {
   State<DocNumberResetScreen> createState() => _DocNumberResetScreenState();
 }
 
-class _DocNumberResetScreenState extends State<DocNumberResetScreen> {
-  final _configService  = DocNumberBranchService();
-  final _branchService  = BranchService();
-  final _newValueCtrl   = TextEditingController(text: '1');
-
-  List<Branch> _branches = [];
-  bool _useGlobal = true;
-  Branch? _selectedBranch;
-  List<DocNumberBranchConfig> _docTypes = []; // all auto-numbering doc types (for global)
-  List<DocNumberBranchConfig> _branchConfigs = []; // branch-specific configs only
-  DocNumberBranchConfig? _selectedDocType;
-  bool _loading = false;
+class _DocNumberResetScreenState extends State<DocNumberResetScreen> with ImMasterKit {
+  final _svc = DocNumberBranchService();
+  final _start = TextEditingController(text: '1');
+  final _search = TextEditingController();
+  List<Map<String, dynamic>> _rows = [];
+  final Set<String> _sel = {};
+  final Map<String, Map<String, dynamic>> _preview = {};
+  String? _module;
+  bool _loading = true;
   bool _saving = false;
+  String? _error;
+  Timer? _debounce;
   bool _isEnglish = false;
+
+  @override
+  bool get kitEnglish => _isEnglish;
+  @override
+  bool get kitReadOnly => false;
+
+  String get _userType => AuthService().currentUser?.userType ?? 'guest';
+  bool get _allowed => _userType == 'administrator' || _userType == 'developer';
+
+  String _key(Map<String, dynamic> r) => '${r['doc_id']}:${r['branch_id'] ?? 0}';
+  int get _startNo => (int.tryParse(_start.text.trim()) ?? 1).clamp(1, 999999999);
 
   @override
   void initState() {
     super.initState();
-    _loadInitial();
+    if (_allowed) _load();
   }
 
   @override
   void dispose() {
-    _newValueCtrl.dispose();
+    _debounce?.cancel();
+    _start.dispose();
+    _search.dispose();
     super.dispose();
   }
 
-  Future<void> _loadInitial() async {
-    setState(() => _loading = true);
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
-      final branches = await _branchService.fetchRows();
-      // Use branch 0 to get all global doc types (LEFT JOIN returns global values)
-      final globalTypes = await _configService.fetchByBranch(0);
-      setState(() {
-        _branches = branches.where((b) => b.isActive).toList()
-          ..sort((a, b) => a.branchCode.compareTo(b.branchCode));
-        _docTypes = globalTypes;
-        _loading = false;
-      });
-    } catch (e) {
+      final r = await _svc.resetList();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(_isEnglish ? 'Failed to load data: $e' : 'โหลดข้อมูลล้มเหลว: $e'), backgroundColor: Colors.red));
+        setState(() {
+          _rows = r;
+          _sel.removeWhere((k) => !r.any((x) => _key(x) == k));
+        });
       }
-      if (mounted) setState(() => _loading = false);
+      _refreshPreview();
+    } catch (ex) {
+      if (mounted) setState(() => _error = ex.toString().replaceFirst('Exception: ', ''));
     }
+    if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _loadBranchConfigs(Branch branch) async {
-    setState(() { _loading = true; _branchConfigs = []; _selectedDocType = null; });
-    try {
-      final configs = await _configService.fetchByBranch(branch.id!);
-      setState(() {
-        // Show only doc types that have a branch-specific config
-        _branchConfigs = configs.where((c) => c.hasConfig).toList();
-        _loading = false;
-      });
-    } catch (e) {
-      if (mounted) setState(() => _loading = false);
-    }
+  void _refreshPreview() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () async {
+      final items = [for (final r in _rows) if (_sel.contains(_key(r))) {'doc_id': r['doc_id'], 'branch_id': r['branch_id']}];
+      if (items.isEmpty) {
+        if (mounted) setState(_preview.clear);
+        return;
+      }
+      try {
+        final p = await _svc.resetPreview(items, _startNo);
+        if (mounted) {
+          setState(() {
+            _preview.clear();
+            for (final x in p) {
+              _preview['${x['doc_id']}:${x['branch_id'] ?? 0}'] = x;
+            }
+          });
+        }
+      } catch (_) {}
+    });
+  }
+
+  void _toggle(Iterable<Map<String, dynamic>> rows, bool v) {
+    setState(() {
+      for (final r in rows) {
+        v ? _sel.add(_key(r)) : _sel.remove(_key(r));
+      }
+    });
+    _refreshPreview();
   }
 
   Future<void> _reset() async {
-    final isEnglish = _isEnglish;
-    final l = AppL10n(isEnglish);
-    if (_selectedDocType == null) return;
-    final newVal = int.tryParse(_newValueCtrl.text);
-    if (newVal == null || newVal < 1) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(isEnglish ? 'Please enter a valid value (≥ 1)' : 'กรุณาใส่ค่าที่ถูกต้อง (≥ 1)')));
-      return;
-    }
-
-    final branchLabel = _useGlobal ? 'Global' : '${_selectedBranch!.branchCode}';
-    final docLabel    = _selectedDocType!.docCode;
-
-    final confirm = await showDialog<bool>(
+    final e = _isEnglish;
+    final items = [for (final r in _rows) if (_sel.contains(_key(r))) {'doc_id': r['doc_id'], 'branch_id': r['branch_id']}];
+    if (items.isEmpty) return;
+    final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(isEnglish ? 'Confirm Reset' : 'ยืนยันการ Reset'),
-        content: Text(
-          isEnglish
-              ? 'Reset document number [$branchLabel] $docLabel\n'
-                'New value: $newVal\n\n'
-                'Document numbers already generated will not change, but the next number will start from the new value'
-              : 'Reset เลขที่เอกสาร [$branchLabel] $docLabel\n'
-                'ค่าใหม่: $newVal\n\n'
-                'เลขที่เอกสารที่สร้างก่อนหน้านี้จะไม่เปลี่ยนแปลง แต่เลขถัดไปจะเริ่มจากค่าใหม่',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(l.cancel)),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Reset', style: TextStyle(color: Colors.white)),
-          ),
-        ],
+      builder: (_) => SaTypeConfirmDialog(
+        title: e ? 'Reset document numbers' : 'เริ่มเลขที่เอกสารใหม่',
+        message: e
+            ? '${items.length} counter(s) will restart at $_startNo. Numbers already used are skipped when documents are issued.'
+            : 'ตัวนับ ${items.length} ตัวจะเริ่มที่เลข $_startNo เลขที่ใช้แล้วจะถูกข้ามตอนออกเอกสาร',
+        action: e ? 'Reset' : 'เริ่มเลขใหม่',
       ),
     );
-    if (confirm != true) return;
-
+    if (ok != true) return;
     setState(() => _saving = true);
     try {
-      await _configService.resetCounter(
-        branchId: _useGlobal ? null : _selectedBranch?.id,
-        docId: _selectedDocType!.docId,
-        newValue: newVal,
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(isEnglish ? 'Reset successful' : 'Reset สำเร็จ'), backgroundColor: Colors.green));
-        // Reload to show updated counter
-        if (_useGlobal) {
-          await _loadInitial();
-        } else if (_selectedBranch != null) {
-          await _loadBranchConfigs(_selectedBranch!);
-        }
-        setState(() => _selectedDocType = null);
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(isEnglish ? 'Reset failed: $e' : 'Reset ล้มเหลว: $e'), backgroundColor: Colors.red));
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
+      final n = await _svc.resetMany(items, _startNo);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e ? '$n counter(s) reset' : 'เริ่มเลขใหม่แล้ว $n ตัวนับ'), backgroundColor: Colors.green));
+      _sel.clear();
+      await _load();
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
     }
+    if (mounted) setState(() => _saving = false);
+  }
+
+  Widget _box(bool? v, VoidCallback onTap) => InkWell(
+        onTap: onTap,
+        child: Icon(v == true ? Icons.check_box : (v == null ? Icons.indeterminate_check_box : Icons.check_box_outline_blank),
+            size: 19, color: v == false ? const Color(0xFFB9C2BD) : kInk),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final canEdit = MenuScope.of(context)?.canEdit ?? true;
+    Widget body;
+    if (!_allowed) {
+      body = Center(child: Text(e ? 'For administrators and developers only.' : 'ใช้ได้เฉพาะผู้ดูแลระบบและผู้พัฒนาระบบ', style: const TextStyle(color: ImKit.ink2)));
+    } else if (_loading && _rows.isEmpty) {
+      body = const Center(child: CircularProgressIndicator());
+    } else if (_error != null) {
+      body = Center(child: Text(_error!, style: const TextStyle(color: ImKit.red)));
+    } else {
+      final q = _search.text.trim().toLowerCase();
+      final shown = _rows.where((r) {
+        if (_module != null && r['sys_module'] != _module) return false;
+        if (q.isEmpty) return true;
+        return '${r['doc_code']} ${r['doc_name_thai']} ${r['doc_name_eng'] ?? ''} ${r['branch_code'] ?? ''}'.toLowerCase().contains(q);
+      }).toList();
+      final company = _rows.where((r) => r['branch_id'] == null).length;
+      final branch = _rows.length - company;
+      final nSel = shown.where((r) => _sel.contains(_key(r))).length;
+      final tri = nSel == 0 ? false : (nSel == shown.length ? true : null);
+      final modules = {for (final r in _rows) '${r['sys_module']}'}.toList()..sort();
+      final skipped = _preview.values.where((p) => ((p['skipped'] as num?) ?? 0) > 0).length;
+      body = kPage(
+        header: kHeaderBar(
+          title: e ? 'Reset document numbers' : 'เริ่มเลขที่เอกสารใหม่',
+          badges: [if (_sel.isNotEmpty) ImKit.chip(e ? '${_sel.length} selected' : 'เลือกไว้ ${_sel.length}', ImKit.goldSoft, ImKit.amber)],
+          busy: _saving,
+          acts: [],
+        ),
+        top: kKpis([
+          ImKpi(e ? 'Auto-numbered types' : 'ประเภทเอกสารเลขอัตโนมัติ', '$company', e ? 'company counters' : 'ตัวนับของบริษัท'),
+          ImKpi(e ? 'Branch counters' : 'ตัวนับของสาขา', '$branch', branch == 0 ? (e ? 'no branch numbers its own' : 'ยังไม่มีสาขาแยกเลข') : (e ? 'branches with own numbering' : 'สาขาที่แยกเลข')),
+          ImKpi(e ? 'Selected' : 'เลือกไว้', '${_sel.length}', e ? 'will start at $_startNo' : 'จะเริ่มที่เลข $_startNo'),
+          ImKpi(e ? 'Numbers skipped' : 'ข้ามเลขที่ใช้แล้ว', '$skipped', e ? 'counters whose first number is already used' : 'ตัวนับที่เลขเริ่มถูกใช้ไปแล้ว', warn: skipped > 0),
+        ]),
+        sections: [
+          (
+            0,
+            e ? 'Counters' : 'ตัวนับ',
+            kCard(
+              title: e ? 'Counters to reset' : 'ตัวนับที่จะเริ่มใหม่',
+              count: e ? 'select several at once' : 'เลือกได้หลายประเภทพร้อมกัน',
+              padding: EdgeInsets.zero,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                  child: Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    SizedBox(
+                      width: 220,
+                      height: 34,
+                      child: TextField(
+                        controller: _search,
+                        onChanged: (_) => setState(() {}),
+                        style: const TextStyle(fontSize: 12.5),
+                        decoration: InputDecoration(
+                            hintText: e ? 'Search code / name / branch' : 'ค้นหา รหัส / ชื่อ / สาขา',
+                            prefixIcon: const Icon(Icons.search, size: 16),
+                            isDense: true,
+                            border: const OutlineInputBorder(),
+                            contentPadding: const EdgeInsets.symmetric(vertical: 8)),
+                      ),
+                    ),
+                    ImMasterPopupFilter(
+                      label: e ? 'Module' : 'โมดูล',
+                      value: _module,
+                      valueLabel: _module == null ? null : saModuleName(_module!),
+                      options: [for (final m in modules) (m, saModuleName(m))],
+                      allLabel: e ? 'All modules' : 'ทุกโมดูล',
+                      onChanged: (v) => setState(() => _module = v),
+                    ),
+                    SizedBox(
+                      width: 150,
+                      child: TextField(
+                        controller: _start,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        onChanged: (_) {
+                          setState(() {});
+                          _refreshPreview();
+                        },
+                        style: const TextStyle(fontSize: ImKit.font),
+                        decoration: kDec(e ? 'Start at' : 'เริ่มที่เลข'),
+                      ),
+                    ),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(backgroundColor: ImKit.red),
+                      onPressed: _sel.isEmpty || _saving || !canEdit ? null : _reset,
+                      icon: const Icon(Icons.restart_alt, size: 18),
+                      label: Text(e ? 'Reset ${_sel.length} counter(s)' : 'เริ่มเลขใหม่ ${_sel.length} ตัวนับ'),
+                    ),
+                  ]),
+                ),
+                const Divider(height: 1, color: ImKit.line),
+                kTable(
+                  [
+                    KCol('', 1),
+                    KCol(e ? 'Document type' : 'ประเภทเอกสาร', 6),
+                    KCol(e ? 'Scope' : 'ขอบเขต', 2),
+                    KCol(e ? 'Counter now' : 'ตัวนับตอนนี้', 2, num: true),
+                    KCol(e ? 'Starts at' : 'เริ่มที่', 2, num: true),
+                    KCol(e ? 'First number issued' : 'เลขแรกที่จะออกจริง', 5),
+                  ],
+                  [
+                    [
+                      _box(tri, () => _toggle(shown, tri != true)),
+                      kCell(e ? 'select all shown' : 'เลือกทั้งหมดที่แสดง', color: ImKit.ink3),
+                      const SizedBox.shrink(),
+                      const SizedBox.shrink(),
+                      const SizedBox.shrink(),
+                      const SizedBox.shrink(),
+                    ],
+                    for (final r in shown)
+                      () {
+                        final k = _key(r);
+                        final on = _sel.contains(k);
+                        final p = _preview[k];
+                        final skip = (p?['skipped'] as num?)?.toInt() ?? 0;
+                        return <Widget>[
+                          _box(on, () => _toggle([r], !on)),
+                          Text.rich(
+                            TextSpan(children: [
+                              TextSpan(text: '${r['doc_code']} ', style: const TextStyle(fontWeight: FontWeight.w600)),
+                              TextSpan(text: e && '${r['doc_name_eng'] ?? ''}'.isNotEmpty ? '${r['doc_name_eng']}' : '${r['doc_name_thai'] ?? ''}'),
+                              TextSpan(text: '  ${saModuleName('${r['sys_module']}')}', style: const TextStyle(color: ImKit.ink3, fontSize: 11.5)),
+                            ]),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12.5),
+                          ),
+                          r['branch_id'] == null ? ImKit.chip(e ? 'Company' : 'บริษัท', ImKit.ro, ImKit.ink2) : ImKit.chip('${e ? 'Branch' : 'สาขา'} ${r['branch_code']}', ImKit.blueSoft, ImKit.blue),
+                          kCell('${r['current']}', mono: true),
+                          kCell(on ? '$_startNo' : '', mono: true),
+                          !on
+                              ? const SizedBox.shrink()
+                              : p == null
+                                  ? kCell('…', color: ImKit.ink3)
+                                  : Text.rich(
+                                      TextSpan(children: [
+                                        TextSpan(text: '${p['first_doc_no'] ?? ''}', style: TextStyle(fontWeight: FontWeight.w600, color: kInk)),
+                                        if (skip > 0)
+                                          TextSpan(
+                                              text: e ? '  skips $skip used' : '  ข้าม $skip เลขที่ใช้แล้ว',
+                                              style: const TextStyle(color: ImKit.amber, fontSize: 11.5)),
+                                      ]),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 12.5),
+                                    ),
+                        ];
+                      }(),
+                  ],
+                  minWidth: 760,
+                  empty: e ? 'No auto-numbered document types' : 'ไม่มีประเภทเอกสารที่ใช้เลขอัตโนมัติ',
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                  child: kNote(e
+                      ? 'Issuing always skips numbers already used, so restarting a counter never creates duplicate document numbers. Sample numbers use today\'s date.'
+                      : 'ระบบออกเลขข้ามเลขที่ใช้แล้วเสมอ การเริ่มเลขใหม่จึงไม่ทำให้เกิดเลขซ้ำ · ตัวอย่างเลขใช้วันที่วันนี้'),
+                ),
+              ]),
+            ),
+          ),
+        ],
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: const MenuTitle(),
+        backgroundColor: ScreenTheme.of(context).bar,
+        foregroundColor: Colors.white,
+        actions: [IconButton(icon: const Icon(Icons.refresh), tooltip: e ? 'Refresh' : 'รีเฟรช', onPressed: _allowed ? _load : null), const SizedBox(width: 4)],
+      ),
+      body: body,
+    );
+  }
+}
+
+/// กล่องยืนยันที่ต้องพิมพ์ "ยืนยัน" / "CONFIRM" ก่อนเปิดปุ่ม — ใช้กับหน้าล้าง/เริ่มใหม่
+class SaTypeConfirmDialog extends StatefulWidget {
+  final String title;
+  final String message;
+  final String action;
+  final Widget? extra;
+  final String? word; // คำที่ต้องพิมพ์ (ว่าง = ยืนยัน / CONFIRM)
+  const SaTypeConfirmDialog({super.key, required this.title, required this.message, required this.action, this.extra, this.word});
+
+  @override
+  State<SaTypeConfirmDialog> createState() => _SaTypeConfirmDialogState();
+}
+
+class _SaTypeConfirmDialogState extends State<SaTypeConfirmDialog> {
+  final _c = TextEditingController();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
-    return Scaffold(
-      appBar: AppBar(
-        title: const MenuTitle(),
-        backgroundColor: Colors.deepOrange[900],
-        foregroundColor: Colors.white,
+    final e = context.watch<LanguageProvider>().isEnglish;
+    final word = widget.word ?? (e ? 'CONFIRM' : 'ยืนยัน');
+    return AlertDialog(
+      title: Row(children: [const Icon(Icons.warning_amber_rounded, color: Colors.red), const SizedBox(width: 8), Expanded(child: Text(widget.title))]),
+      content: SizedBox(
+        width: 460,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(widget.message),
+          if (widget.extra != null) ...[const SizedBox(height: 8), widget.extra!],
+          const SizedBox(height: 12),
+          TextField(
+            controller: _c,
+            autofocus: true,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(labelText: e ? 'Type $word to continue' : 'พิมพ์ "$word" เพื่อเปิดปุ่ม', border: const OutlineInputBorder(), isDense: true),
+          ),
+        ]),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                // Scope toggle
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(isEnglish ? 'Scope' : 'ขอบเขต', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                      const SizedBox(height: 8),
-                      Row(children: [
-                        Radio<bool>(
-                          value: true,
-                          groupValue: _useGlobal,
-                          onChanged: (v) => setState(() {
-                            _useGlobal = v!;
-                            _selectedDocType = null;
-                            _selectedBranch  = null;
-                          }),
-                        ),
-                        Text(isEnglish ? 'Global (system-wide)' : 'Global (ทั้งระบบ)'),
-                        const SizedBox(width: 32),
-                        Radio<bool>(
-                          value: false,
-                          groupValue: _useGlobal,
-                          onChanged: (v) => setState(() {
-                            _useGlobal = v!;
-                            _selectedDocType = null;
-                          }),
-                        ),
-                        Text(isEnglish ? 'Per Branch' : 'แยกตามสาขา'),
-                      ]),
-                      if (!_useGlobal) ...[
-                        const SizedBox(height: 12),
-                        DropdownButtonFormField<Branch>(
-                          isExpanded: true,
-                          value: _selectedBranch,
-                          decoration: InputDecoration(
-                            labelText: isEnglish ? 'Branch' : 'สาขา',
-                            border: const OutlineInputBorder(),
-                            isDense: true,
-                          ),
-                          items: _branches.map((b) => DropdownMenuItem(
-                            value: b,
-                            child: Text('${b.branchCode}  ${isEnglish && b.branchNameEng.isNotEmpty ? b.branchNameEng : b.branchNameThai}'),
-                          )).toList(),
-                          onChanged: (b) {
-                            setState(() {
-                              _selectedBranch  = b;
-                              _selectedDocType = null;
-                            });
-                            if (b != null) _loadBranchConfigs(b);
-                          },
-                        ),
-                      ],
-                    ]),
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Doc type selector
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(isEnglish ? 'Document Type' : 'ประเภทเอกสาร', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                      const SizedBox(height: 8),
-                      Builder(builder: (_) {
-                        final list = _useGlobal ? _docTypes : _branchConfigs;
-                        if (!_useGlobal && _selectedBranch == null) {
-                          return Text(isEnglish ? 'Please select a branch first' : 'เลือกสาขาก่อน', style: const TextStyle(color: Colors.grey));
-                        }
-                        if (!_useGlobal && list.isEmpty) {
-                          return Text(isEnglish ? 'No document number configuration for this branch' : 'ไม่มีการตั้งค่าเลขที่สาขานี้', style: const TextStyle(color: Colors.orange));
-                        }
-                        return DropdownButtonFormField<DocNumberBranchConfig>(
-                          isExpanded: true,
-                          value: _selectedDocType,
-                          decoration: InputDecoration(
-                            labelText: isEnglish ? 'Document Type' : 'ประเภทเอกสาร',
-                            border: const OutlineInputBorder(),
-                            isDense: true,
-                          ),
-                          items: list.map((d) => DropdownMenuItem(
-                            value: d,
-                            child: Text('[${d.sysModule}] ${d.docCode}  ${d.docNameThai}'),
-                          )).toList(),
-                          onChanged: (d) => setState(() {
-                            _selectedDocType = d;
-                            _newValueCtrl.text = '1';
-                          }),
-                        );
-                      }),
-                    ]),
-                  ),
-                ),
-
-                // Counter info + new value
-                if (_selectedDocType != null) ...[
-                  const SizedBox(height: 16),
-                  Card(
-                    color: Colors.orange[50],
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(isEnglish ? 'Current Counter' : 'Counter ปัจจุบัน',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                        const SizedBox(height: 8),
-                        Row(children: [
-                          const Icon(Icons.numbers, size: 20, color: Colors.deepOrange),
-                          const SizedBox(width: 8),
-                          Text(
-                            _useGlobal
-                                ? '${_selectedDocType!.globalNextRunning}'
-                                : '${_selectedDocType!.nextRunningNumber}',
-                            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold,
-                                color: Colors.deepOrange[700]),
-                          ),
-                        ]),
-                        const SizedBox(height: 16),
-                        SizedBox(
-                          width: 200,
-                          child: TextFormField(
-                            controller: _newValueCtrl,
-                            decoration: InputDecoration(
-                              labelText: isEnglish ? 'New Starting Value' : 'ค่าเริ่มต้นใหม่',
-                              border: const OutlineInputBorder(),
-                              isDense: true,
-                            ),
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        ElevatedButton.icon(
-                          onPressed: _saving ? null : _reset,
-                          icon: _saving
-                              ? const SizedBox(width: 16, height: 16,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                              : const Icon(Icons.restart_alt, size: 18),
-                          label: const Text('Reset Counter'),
-                          style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.red[700], foregroundColor: Colors.white),
-                        ),
-                      ]),
-                    ),
-                  ),
-                ],
-              ]),
-            ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(AppL10n(e).cancel)),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: Colors.red),
+          onPressed: _c.text.trim() == word ? () => Navigator.pop(context, true) : null,
+          child: Text(widget.action),
+        ),
+      ],
     );
   }
 }

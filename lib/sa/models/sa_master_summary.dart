@@ -371,3 +371,46 @@ class SaDocNoOverview {
         ],
       );
 }
+
+// ─── สิทธิ์เมนู (ผู้ใช้/กลุ่ม) ───────────────────────────────────────────────────────
+class SaPermCounts {
+  final int menus, canCreate, canEdit, canDelete, canApprove;
+  const SaPermCounts({this.menus = 0, this.canCreate = 0, this.canEdit = 0, this.canDelete = 0, this.canApprove = 0});
+  factory SaPermCounts.fromJson(Map<String, dynamic> j) => SaPermCounts(
+      menus: _i(j['menus']), canCreate: _i(j['can_create']), canEdit: _i(j['can_edit']), canDelete: _i(j['can_delete']), canApprove: _i(j['can_approve']));
+}
+
+class SaUserPerm {
+  final SaPermCounts counts;
+  final int approverQueues;
+  final int groupMissing;
+  final List<(String, String)> groups; // (id, name)
+  const SaUserPerm({this.counts = const SaPermCounts(), this.approverQueues = 0, this.groupMissing = 0, this.groups = const []});
+  factory SaUserPerm.fromJson(Map<String, dynamic> j) => SaUserPerm(
+        counts: SaPermCounts.fromJson(j),
+        approverQueues: _i(j['approver_queues']),
+        groupMissing: _i(j['group_missing']),
+        groups: [for (final g in (j['groups'] as List? ?? [])) ('${g['id']}', '${g['name'] ?? ''}')],
+      );
+}
+
+class SaUserPermOverview {
+  final int totalMenus;
+  final Map<int, SaUserPerm> users;
+  const SaUserPermOverview({this.totalMenus = 0, this.users = const {}});
+  factory SaUserPermOverview.fromJson(Map<String, dynamic> j) => SaUserPermOverview(
+        totalMenus: _i(j['total_menus']),
+        users: {for (final u in (j['users'] as List? ?? [])) _i(u['id']): SaUserPerm.fromJson(u)},
+      );
+}
+
+class SaGroupPerm {
+  final SaPermCounts counts;
+  final Map<int, int> memberMissing; // user_id → เมนูที่ยังไม่ได้รับ
+  const SaGroupPerm({this.counts = const SaPermCounts(), this.memberMissing = const {}});
+  int get membersBehind => memberMissing.values.where((n) => n > 0).length;
+  factory SaGroupPerm.fromJson(Map<String, dynamic> j) => SaGroupPerm(
+        counts: SaPermCounts.fromJson(j),
+        memberMissing: {for (final m in (j['members'] as List? ?? [])) _i(m['user_id']): _i(m['missing'])},
+      );
+}
