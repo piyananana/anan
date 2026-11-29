@@ -1,528 +1,356 @@
-// widgets/cd_branch_detail_widget.dart
+// lib/cd/widgets/cd_branch_detail_widget.dart — สาขา แบบ B ของ IM (user 2026-11-29)
+//   แถบหัว + ตัวเลขสรุป (ผู้ใช้ คลัง เอกสารปีนี้ เลขที่เอกสารของสาขา) + ลิงก์ข้ามส่วน
+//   ส่วน: ข้อมูลสาขา (ข้อมูลหลัก / ที่อยู่ เลือกจากรหัสไปรษณีย์) / การใช้งานสาขา
+//   สำเนาเป็นสาขาใหม่: ไม่คัดลอกรหัส
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../im/widgets/im_master_kit.dart';
 import '../../sa/models/sa_anan_module.dart';
 import '../../sa/services/sa_language_provider.dart';
-import '../../sa/utils/sa_app_l10n.dart';
+import '../../sa/widgets/sa_doc_appbar_actions.dart';
 import '../models/cd_branch.dart';
+import '../models/cd_master_summary.dart';
 import '../models/cd_zipcode.dart';
+import '../services/cd_branch_service.dart';
 import 'cd_zipcode_list_widget.dart';
 
 class BranchDetailWidget extends StatefulWidget {
   final Mode mode;
   final Branch? selected;
-  final Function(Branch) onSubmit;
+  final Branch? copyFrom;
+  final Future<void> Function(Branch) onSubmit;
   final VoidCallback onCancel;
   final bool isPlaceholder;
-  // เพิ่มขึ้นทุกครั้งที่ผู้ใช้กดปุ่มเพิ่ม/แก้ไข/ดู/ยกเลิกจากหน้าจอหลัก — ใช้บังคับให้ didUpdateWidget เคลียร์ฟอร์ม
-  // เสมอ แม้ mode/selected จะ "เหมือนเดิม" กับครั้งก่อน
+  // เพิ่มขึ้นทุกครั้งที่หน้าจอหลักเปลี่ยน mode — บังคับเคลียร์ฟอร์มแม้ mode/selected ซ้ำเดิม
   final int requestSeq;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+  final VoidCallback? onCopy;
 
   const BranchDetailWidget({
     super.key,
     required this.mode,
     this.selected,
+    this.copyFrom,
     required this.onSubmit,
     required this.onCancel,
     this.isPlaceholder = false,
     this.requestSeq = 0,
+    this.onEdit,
+    this.onDelete,
+    this.onCopy,
   });
 
   @override
   State<BranchDetailWidget> createState() => BranchDetailWidgetState();
 }
 
-class BranchDetailWidgetState extends State<BranchDetailWidget> {
-  Branch? _selected;
-  final _formKey = GlobalKey<FormState>();
-  late TextEditingController _branchCodeController;
-  late TextEditingController _branchNameThaiController;
-  late TextEditingController _branchNameEngController;
-  late bool _isActive;
-  late TextEditingController _addressNoController;
-  late TextEditingController _addressBuildingVillageController;
-  late TextEditingController _addressSoiController;
-  late TextEditingController _addressRoadController;
-  late TextEditingController _addressSubDistrictController;
-  late TextEditingController _addressDistrictController;
-  late TextEditingController _addressProvinceController;
-  late TextEditingController _addressCountryController;
-  late TextEditingController _addressZipCodeController;
-  late TextEditingController _phoneNumberController;
-  late TextEditingController _faxNumberController;
-  late TextEditingController _primaryContactPersonController;
+class BranchDetailWidgetState extends State<BranchDetailWidget> with ImMasterKit {
+  bool _isEnglish = false;
+
+  @override
+  bool get kitEnglish => _isEnglish;
+  @override
+  bool get kitReadOnly => widget.mode == Mode.view;
+
+  final _code = TextEditingController();
+  final _nameTh = TextEditingController();
+  final _nameEn = TextEditingController();
+  final _addrNo = TextEditingController();
+  final _building = TextEditingController();
+  final _soi = TextEditingController();
+  final _road = TextEditingController();
+  final _subDistrict = TextEditingController();
+  final _district = TextEditingController();
+  final _province = TextEditingController();
+  final _country = TextEditingController();
+  final _zip = TextEditingController();
+  final _phone = TextEditingController();
+  final _fax = TextEditingController();
+  final _contact = TextEditingController();
+  bool _isActive = true;
 
   bool _isSaving = false;
+  String _snapshot = '';
+  CdBranchSummary? _summary;
+  bool _summaryLoading = false;
+  int? _summaryFor;
+
+  List<TextEditingController> get _ctrls =>
+      [_code, _nameTh, _nameEn, _addrNo, _building, _soi, _road, _subDistrict, _district, _province, _country, _zip, _phone, _fax, _contact];
+
+  bool get isDirty => !kitReadOnly && !widget.isPlaceholder && _fingerprint() != _snapshot;
+  bool get _isCopy => widget.mode == Mode.add && widget.copyFrom != null;
 
   @override
   void initState() {
     super.initState();
-    _selected = widget.selected;
-
-    _branchCodeController = TextEditingController(text: _selected?.branchCode ?? '');
-    _branchNameThaiController = TextEditingController(text: _selected?.branchNameThai ?? '');
-    _branchNameEngController = TextEditingController(text: _selected?.branchNameEng ?? '');
-    _isActive = _selected?.isActive ?? true;
-    DateTime.now().add(const Duration(days: 365)).toLocal();
-    _addressNoController = TextEditingController(text: _selected?.addressNo ?? '');
-    _addressBuildingVillageController = TextEditingController(text: _selected?.addressBuildingVillage ?? '');
-    _addressSoiController = TextEditingController(text: _selected?.addressSoi ?? '');
-    _addressRoadController = TextEditingController(text: _selected?.addressRoad ?? '');
-    _addressSubDistrictController = TextEditingController(text: _selected?.addressSubDistrict ?? '');
-    _addressDistrictController = TextEditingController(text: _selected?.addressDistrict ?? '');
-    _addressProvinceController = TextEditingController(text: _selected?.addressProvince ?? '');
-    _addressCountryController = TextEditingController(text: _selected?.addressCountry ?? '');
-    _addressZipCodeController = TextEditingController(text: _selected?.addressZipCode ?? '');
-    _phoneNumberController = TextEditingController(text: _selected?.phoneNumber ?? '');
-    _faxNumberController = TextEditingController(text: _selected?.faxNumber ?? '');
-    _primaryContactPersonController = TextEditingController(text: _selected?.primaryContactPerson ?? '');
+    _applyCurrent();
+    _loadSummary();
   }
 
   @override
   void didUpdateWidget(covariant BranchDetailWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.selected != oldWidget.selected || widget.requestSeq != oldWidget.requestSeq) {
-      _selected = widget.selected;
-
-      _branchCodeController.text = _selected?.branchCode ?? '';
-      _branchNameThaiController.text = _selected?.branchNameThai ?? '';
-      _branchNameEngController.text = _selected?.branchNameEng ?? '';
-      _isActive = _selected?.isActive ?? true;
-      _addressNoController = TextEditingController(text: _selected?.addressNo ?? '');
-      _addressBuildingVillageController = TextEditingController(text: _selected?.addressBuildingVillage ?? '');
-      _addressSoiController = TextEditingController(text: _selected?.addressSoi ?? '');
-      _addressRoadController = TextEditingController(text: _selected?.addressRoad ?? '');
-      _addressSubDistrictController = TextEditingController(text: _selected?.addressSubDistrict ?? '');
-      _addressDistrictController = TextEditingController(text: _selected?.addressDistrict ?? '');
-      _addressProvinceController = TextEditingController(text: _selected?.addressProvince ?? '');
-      _addressCountryController = TextEditingController(text: _selected?.addressCountry ?? '');
-      _addressZipCodeController = TextEditingController(text: _selected?.addressZipCode ?? '');
-      _phoneNumberController = TextEditingController(text: _selected?.phoneNumber ?? '');
-      _faxNumberController = TextEditingController(text: _selected?.faxNumber ?? '');
-      _primaryContactPersonController = TextEditingController(text: _selected?.primaryContactPerson ?? '');
-    } else if (widget.mode == Mode.add && oldWidget.mode != Mode.add) {
-      _selected = null;
-      _branchCodeController.clear();
-      _branchNameThaiController.clear();
-      _branchNameEngController.clear();
-      _isActive = true;
-      _addressNoController.clear();
-      _addressBuildingVillageController.clear();
-      _addressSoiController.clear();
-      _addressRoadController.clear();
-      _addressSubDistrictController.clear();
-      _addressDistrictController.clear();
-      _addressProvinceController.clear();
-      _addressCountryController.clear();
-      _addressZipCodeController.clear();
-      _phoneNumberController.clear();
-      _faxNumberController.clear();
-      _primaryContactPersonController.clear();
+    if (widget.selected == oldWidget.selected &&
+        widget.mode == oldWidget.mode &&
+        widget.requestSeq == oldWidget.requestSeq &&
+        widget.copyFrom == oldWidget.copyFrom) {
+      return;
     }
+    final sameRecord = widget.selected?.id != null && widget.selected?.id == oldWidget.selected?.id;
+    _applyCurrent();
+    if (!sameRecord) _summaryFor = null;
+    _loadSummary(force: sameRecord && widget.mode == Mode.view);
+    kScrollTop();
   }
 
   @override
   void dispose() {
-    _branchCodeController.dispose();
-    _branchNameThaiController.dispose();
-    _branchNameEngController.dispose();
-    _addressNoController.clear();
-    _addressBuildingVillageController.clear();
-    _addressSoiController.clear();
-    _addressRoadController.clear();
-    _addressSubDistrictController.clear();
-    _addressDistrictController.clear();
-    _addressProvinceController.clear();
-    _addressCountryController.clear();
-    _addressZipCodeController.clear();
-    _phoneNumberController.clear();
-    _faxNumberController.clear();
-    _primaryContactPersonController.clear();
+    for (final c in _ctrls) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  Future<void> _submitForm(bool isEnglish) async {
-    if (_formKey.currentState!.validate()) {
-      setState(() => _isSaving = true);
-      try {
-        final newDetail = Branch(
-          id: widget.selected?.id ?? 0,
-          branchCode: _branchCodeController.text.toUpperCase(),
-          branchNameThai: _branchNameThaiController.text,
-          branchNameEng: _branchNameEngController.text,
-          isActive: _isActive,
-          addressNo: _addressNoController.text,
-          addressBuildingVillage: _addressBuildingVillageController.text,
-          addressSoi: _addressSoiController.text,
-          addressRoad: _addressRoadController.text,
-          addressSubDistrict: _addressSubDistrictController.text,
-          addressDistrict: _addressDistrictController.text,
-          addressProvince: _addressProvinceController.text,
-          addressCountry: _addressCountryController.text,
-          addressZipCode: _addressZipCodeController.text,
-          phoneNumber: _phoneNumberController.text,
-          faxNumber: _faxNumberController.text,
-          primaryContactPerson: _primaryContactPersonController.text,
-        );
-        await widget.onSubmit(newDetail);
-      } catch (e) {
-        if (mounted) {
-          final l = AppL10n(Provider.of<LanguageProvider>(context, listen: false).isEnglish);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('${l.errorOccurred}: $e'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-      } finally {
-        if (mounted) setState(() => _isSaving = false);
-      }
+  void _applyCurrent() {
+    final copy = _isCopy;
+    final d = widget.mode == Mode.add ? widget.copyFrom : widget.selected;
+    _code.text = copy ? '' : (d?.branchCode ?? '');
+    _nameTh.text = d?.branchNameThai ?? '';
+    _nameEn.text = d?.branchNameEng ?? '';
+    _addrNo.text = d?.addressNo ?? '';
+    _building.text = d?.addressBuildingVillage ?? '';
+    _soi.text = d?.addressSoi ?? '';
+    _road.text = d?.addressRoad ?? '';
+    _subDistrict.text = d?.addressSubDistrict ?? '';
+    _district.text = d?.addressDistrict ?? '';
+    _province.text = d?.addressProvince ?? '';
+    _country.text = d?.addressCountry ?? '';
+    _zip.text = d?.addressZipCode ?? '';
+    _phone.text = d?.phoneNumber ?? '';
+    _fax.text = d?.faxNumber ?? '';
+    _contact.text = d?.primaryContactPerson ?? '';
+    _isActive = copy ? true : (d?.isActive ?? true);
+    _snapshot = widget.mode == Mode.add ? '' : _fingerprint();
+  }
+
+  Future<void> _loadSummary({bool force = false}) async {
+    final id = widget.mode == Mode.add ? null : widget.selected?.id;
+    if (id == null) {
+      _summary = null;
+      _summaryFor = null;
+      return;
     }
+    if (!force && _summaryFor == id && _summary != null) return;
+    _summaryFor = id;
+    _summaryLoading = true;
+    try {
+      final s = await BranchService().fetchSummary(id);
+      if (mounted && _summaryFor == id) setState(() => _summary = s);
+    } catch (_) {
+      if (mounted && _summaryFor == id) setState(() => _summary = null);
+    }
+    if (mounted && _summaryFor == id) setState(() => _summaryLoading = false);
+  }
+
+  String? _t(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
+
+  Branch _build() => Branch(
+        id: widget.mode == Mode.add ? null : widget.selected?.id,
+        branchCode: _code.text.trim().toUpperCase(),
+        branchNameThai: _nameTh.text.trim(),
+        branchNameEng: _nameEn.text.trim(),
+        isActive: _isActive,
+        addressNo: _t(_addrNo),
+        addressBuildingVillage: _t(_building),
+        addressSoi: _t(_soi),
+        addressRoad: _t(_road),
+        addressSubDistrict: _t(_subDistrict),
+        addressDistrict: _t(_district),
+        addressProvince: _t(_province),
+        addressCountry: _t(_country),
+        addressZipCode: _t(_zip),
+        phoneNumber: _t(_phone),
+        faxNumber: _t(_fax),
+        primaryContactPerson: _t(_contact),
+      );
+
+  String _fingerprint() {
+    try {
+      final j = _build().toJson()..remove('created_at')..remove('updated_at');
+      return jsonEncode(j);
+    } catch (_) {
+      return '';
+    }
+  }
+
+  Future<void> _submit() async {
+    final e = _isEnglish;
+    String? err;
+    if (_code.text.trim().isEmpty) {
+      err = e ? 'Please enter the branch code' : 'โปรดระบุรหัสสาขา';
+    } else if (_nameTh.text.trim().isEmpty) {
+      err = e ? 'Please enter the Thai name' : 'โปรดระบุชื่อ (ไทย)';
+    }
+    if (err != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: Colors.red));
+      return;
+    }
+    setState(() => _isSaving = true);
+    try {
+      await widget.onSubmit(_build());
+    } catch (ex) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('${e ? 'An error occurred' : 'เกิดข้อผิดพลาด'}: ${ex.toString().replaceFirst('Exception: ', '')}'), backgroundColor: Colors.red));
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  void _pickZip() {
+    ZipcodeListWidget.search(context, onSelected: (Zipcode z) {
+      setState(() {
+        _subDistrict.text = z.subDistrict;
+        _district.text = z.district;
+        _province.text = z.province;
+        _zip.text = z.zipcode;
+      });
+    });
+  }
+
+  Widget _mainCard() {
+    final e = _isEnglish;
+    final ro = kitReadOnly;
+    final area = [_subDistrict.text, _district.text, _province.text].where((x) => x.trim().isNotEmpty).join(' · ');
+    return kCard(
+      title: e ? 'Branch details' : 'ข้อมูลสาขา',
+      trailing: kLegend(),
+      child: kGroups([
+        kGroup(1, e ? 'Main' : 'ข้อมูลหลัก', ImKit.gDoc, [
+          kRow([
+            kTxt(e ? 'Branch code *' : 'รหัสสาขา *', _code, editable: widget.mode == Mode.add, cap: TextCapitalization.characters),
+            kTxt(e ? 'Primary contact' : 'ผู้ติดต่อหลัก', _contact),
+          ]),
+          kTxt(e ? 'Name (TH) *' : 'ชื่อ (ไทย) *', _nameTh),
+          kTxt(e ? 'Name (EN)' : 'ชื่อ (อังกฤษ)', _nameEn),
+          kRow([kTxt(e ? 'Phone' : 'โทรศัพท์', _phone), kTxt(e ? 'Fax' : 'แฟกซ์', _fax)]),
+          kChecks([kCk(e ? 'Active' : 'ใช้งาน', _isActive, ro ? null : (v) => setState(() => _isActive = v))]),
+        ]),
+        kGroup(2, e ? 'Address' : 'ที่อยู่', ImKit.gParty, [
+          kRow([kTxt(e ? 'No.' : 'เลขที่', _addrNo), kTxt(e ? 'Building / village' : 'อาคาร / หมู่บ้าน', _building)]),
+          kRow([kTxt(e ? 'Lane (soi)' : 'ซอย', _soi), kTxt(e ? 'Road' : 'ถนน', _road)]),
+          kRow([
+            kFk(
+              label: e ? 'Zipcode' : 'รหัสไปรษณีย์',
+              text: _zip.text,
+              hasValue: _zip.text.trim().isNotEmpty,
+              onSearch: _pickZip,
+              onClear: () => setState(() {
+                _zip.clear();
+                _subDistrict.clear();
+                _district.clear();
+                _province.clear();
+              }),
+            ),
+            InputDecorator(
+              decoration: kDec(e ? 'Sub-district · district · province' : 'ตำบล · อำเภอ · จังหวัด', auto: true, editable: false),
+              child: Text(area.isEmpty ? '—' : area, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: ImKit.font)),
+            ),
+          ], [2, 3]),
+          kTxt(e ? 'Country' : 'ประเทศ', _country),
+          kNote(e ? 'Choose the zipcode to fill sub-district, district and province' : 'เลือกรหัสไปรษณีย์ ระบบเติมตำบล อำเภอ จังหวัด ให้'),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _usageCard() {
+    final e = _isEnglish;
+    final s = _summary;
+    if (s == null) {
+      return kCard(
+          title: e ? 'Branch usage' : 'การใช้งานสาขา',
+          child: _summaryLoading
+              ? const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))
+              : kNote(e ? 'Could not load' : 'โหลดข้อมูลไม่ได้'));
+    }
+    String list(List<CdCodeName> xs) => xs.isEmpty ? '' : xs.map((x) => '${x.code} ${x.name(e)}${x.isActive ? '' : (e ? ' (inactive)' : ' (หยุดใช้)')}').join(' · ');
+    return kCard(
+      title: e ? 'Branch usage' : 'การใช้งานสาขา',
+      count: e ? 'Read-only' : 'อ่านอย่างเดียว',
+      padding: EdgeInsets.zero,
+      child: kTable(
+        [KCol(e ? 'Type' : 'ประเภท', 3), KCol(e ? 'Items' : 'รายการ', 12)],
+        [
+          [kCell(e ? 'Warehouses (${s.warehouses.length})' : 'คลังสินค้า (${s.warehouses.length})'), Text(list(s.warehouses).isEmpty ? '—' : list(s.warehouses), style: const TextStyle(fontSize: 12.5))],
+          [kCell(e ? 'Bank accounts (${s.bankAccounts.length})' : 'บัญชีธนาคาร (${s.bankAccounts.length})'), Text(list(s.bankAccounts).isEmpty ? '—' : list(s.bankAccounts), style: const TextStyle(fontSize: 12.5))],
+          [kCell(e ? 'Users' : 'ผู้ใช้'), kCell(e ? '${s.userCount} (default branch for ${s.defaultUserCount})' : '${s.userCount} คน (เป็นสาขาหลัก ${s.defaultUserCount} คน)')],
+        ],
+        rowMinHeight: 44,
+        minWidth: 560,
+      ),
+    );
+  }
+
+  Widget _kpis() {
+    final e = _isEnglish;
+    final s = _summary;
+    if (s == null) return kKpis(const [], loading: _summaryLoading);
+    final f = NumberFormat('#,##0');
+    return kKpis([
+      ImKpi(e ? 'Users with access' : 'ผู้ใช้ที่เข้าสาขานี้ได้', f.format(s.userCount), e ? 'default branch for ${s.defaultUserCount}' : 'เป็นสาขาหลัก ${s.defaultUserCount}'),
+      ImKpi(e ? 'Warehouses' : 'คลังสินค้า', '${s.warehouses.length}', e ? 'bank accounts ${s.bankAccounts.length}' : 'บัญชีธนาคาร ${s.bankAccounts.length}'),
+      ImKpi(e ? 'Documents this year' : 'เอกสารปีนี้', f.format(s.docTotal),
+          s.docs.isEmpty ? (e ? 'none yet' : 'ยังไม่มี') : s.docs.take(4).map((d) => '${d.module} ${f.format(d.count)}').join(' · ')),
+      ImKpi(e ? 'Branch doc numbers' : 'เลขที่เอกสารของสาขา', '${s.docNumberCount}', e ? 'document types numbered separately' : 'ประเภทเอกสารที่ตั้งเลขแยก',
+          onTap: () => ImKit.openMenu(context, 'DocNumberBranchSetupScreen', 'ประเภทเอกสารและเลขที่ของสาขา', 'Branch Document Numbers', e)),
+    ]);
   }
 
   @override
   Widget build(BuildContext context) {
     final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    final l = AppL10n(isEnglish);
-
+    _isEnglish = isEnglish;
+    final e = isEnglish;
     if (widget.isPlaceholder) {
-      return Center(
-        child: Text(isEnglish
-            ? 'Select a branch to edit or press + to add new'
-            : 'เลือกสาขาเพื่อแก้ไข หรือ ลบ หรือ กดปุ่ม + เพื่อเพิ่มสาขาใหม่'),
-      );
+      return kPlaceholder(Icons.store_mall_directory_outlined, e ? 'Select a branch on the left, or press "Add branch"' : 'เลือกสาขาจากรายการด้านซ้าย หรือกด "เพิ่มสาขา"');
     }
-
-    final bool readOnly = widget.mode == Mode.view;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16.0),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.mode == Mode.view
-                  ? (isEnglish ? 'View' : 'ดูข้อมูล')
-                  : widget.mode == Mode.edit
-                      ? (isEnglish ? 'Edit' : 'แก้ไขข้อมูล')
-                      : (isEnglish ? 'Add New' : 'เพิ่มข้อมูลใหม่'),
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 20),
-            TextFormField(
-              readOnly: widget.mode != Mode.add,
-              controller: _branchCodeController,
-              style: const TextStyle(fontWeight: FontWeight.bold),
-              textAlign: TextAlign.center,
-              decoration: InputDecoration(
-                labelText: isEnglish ? 'Branch Code' : 'รหัสสาขา',
-                border: const OutlineInputBorder(),
-              ),
-              validator: (value) {
-                if (value == null || value.isEmpty || value.length > 50) {
-                  return isEnglish
-                      ? 'Please enter code (max 50 chars)'
-                      : 'โปรดระบุรหัสไม่เกิน 50 ตัวอักษร';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    readOnly: readOnly,
-                    controller: _branchNameThaiController,
-                    decoration: const InputDecoration(
-                      labelText: 'ชื่อสาขา (ไทย)',
-                      border: OutlineInputBorder(),
-                    ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return isEnglish
-                            ? 'Please enter Thai name'
-                            : 'โปรดระบุชื่อสาขาภาษาไทย';
-                      }
-                      return null;
-                    },
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: TextFormField(
-                    readOnly: readOnly,
-                    controller: _branchNameEngController,
-                    decoration: const InputDecoration(
-                      labelText: 'Branch Name (EN)',
-                      border: OutlineInputBorder(),
-                    ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return isEnglish
-                            ? 'Please enter English name'
-                            : 'โปรดระบุชื่อสาขาภาษาอังกฤษ';
-                      }
-                      return null;
-                    },
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            ListTile(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(4.0),
-                side: BorderSide(color: Colors.grey.shade700),
-              ),
-              title: Text('${l.status}: ${_isActive ? l.active : l.inactive}'),
-              trailing: Switch(
-                value: _isActive,
-                onChanged: readOnly
-                    ? null
-                    : (bool value) => setState(() => _isActive = value),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(isEnglish ? 'Address' : 'ที่อยู่',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const Divider(),
-            _buildAddressFields(isEnglish, readOnly),
-            const SizedBox(height: 20),
-            Text(isEnglish ? 'Contact Information' : 'ข้อมูลติดต่อ',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const Divider(),
-            _buildContactFields(isEnglish, readOnly),
-            const SizedBox(height: 32),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                widget.mode == Mode.view
-                    ? Container()
-                    : Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: _isSaving ? null : () => _submitForm(isEnglish),
-                          icon: _isSaving
-                              ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2, color: Colors.white))
-                              : const Icon(Icons.save),
-                          label: Text(_isSaving
-                              ? (isEnglish ? 'Saving...' : 'กำลังบันทึก...')
-                              : widget.mode == Mode.edit
-                                  ? l.save
-                                  : l.add),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.blue.shade700,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                          ),
-                        ),
-                      ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: widget.onCancel,
-                    icon: const Icon(Icons.cancel),
-                    label: Text(l.cancel),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.grey.shade600,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+    final ro = kitReadOnly;
+    final isAdd = widget.mode == Mode.add;
+    final saved = !isAdd && widget.selected?.id != null;
+    final name = e && _nameEn.text.trim().isNotEmpty ? _nameEn.text.trim() : _nameTh.text.trim();
+    return kPage(
+      header: kHeaderBar(
+        code: isAdd ? null : widget.selected?.branchCode,
+        title: isAdd
+            ? (_isCopy ? (e ? 'New branch (copy of ${widget.copyFrom!.branchCode})' : 'สาขาใหม่ (สำเนาจาก ${widget.copyFrom!.branchCode})') : (e ? 'New branch' : 'สาขาใหม่'))
+            : name,
+        badges: [
+          if (!isAdd) ImKit.activeChip(_isActive, e),
+          if (_province.text.trim().isNotEmpty) Text('${_province.text} ${_zip.text}'.trim(), style: const TextStyle(color: Colors.white70, fontSize: 12)),
+          if (!ro) kEditingBadge(),
+        ],
+        busy: _isSaving,
+        acts: kStdActs(
+          saving: _isSaving,
+          onEdit: widget.onEdit,
+          onDelete: widget.onDelete,
+          onClose: widget.onCancel,
+          onCancel: widget.onCancel,
+          onSave: _submit,
+          extra: [if (widget.onCopy != null) DocBarAction(e ? 'Copy as new' : 'สำเนาเป็นสาขาใหม่', widget.onCopy, fg: kInk)],
         ),
       ),
-    );
-  }
-
-  Widget _buildAddressFields(bool isEnglish, bool readOnly) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: _buildTextField(
-            controller: _addressNoController,
-            labelText: isEnglish ? 'No. / Room' : 'บ้านเลขที่ / ห้อง',
-            readOnly: readOnly,
-          )),
-          const SizedBox(width: 4),
-          Expanded(child: _buildTextField(
-            controller: _addressBuildingVillageController,
-            labelText: isEnglish ? 'Building / Village' : 'อาคาร / หมู่บ้าน',
-            readOnly: readOnly,
-          )),
-          const SizedBox(width: 4),
-          Expanded(child: _buildTextField(
-            controller: _addressSoiController,
-            labelText: isEnglish ? 'Lane (Soi)' : 'ซอย',
-            readOnly: readOnly,
-          )),
-          const SizedBox(width: 4),
-          Expanded(child: _buildTextField(
-            controller: _addressRoadController,
-            labelText: isEnglish ? 'Road' : 'ถนน',
-            readOnly: readOnly,
-          )),
-        ]),
-        Row(children: [
-          IconButton(
-            icon: const Icon(Icons.search, color: Colors.blue),
-            tooltip: isEnglish
-                ? 'Search Sub-district, District, Province, Zipcode'
-                : 'ค้นหา ตำบล/แขวง, อำเภอ/เขต, จังหวัด, รหัสไปรษณีย์',
-            onPressed: readOnly ? null : () => _showZipCodeSearchCard(isEnglish),
-          ),
-          Expanded(
-            child: Column(children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: _buildTextField(
-                  controller: _addressSubDistrictController,
-                  labelText: isEnglish ? 'Sub-district' : 'ตำบล / แขวง',
-                  readOnly: readOnly,
-                )),
-                const SizedBox(width: 4),
-                Expanded(child: _buildTextField(
-                  controller: _addressDistrictController,
-                  labelText: isEnglish ? 'District' : 'อำเภอ / เขต',
-                  readOnly: readOnly,
-                )),
-                const SizedBox(width: 4),
-                Expanded(child: _buildTextField(
-                  controller: _addressProvinceController,
-                  labelText: isEnglish ? 'Province' : 'จังหวัด',
-                  readOnly: readOnly,
-                )),
-                const SizedBox(width: 4),
-                Expanded(child: _buildTextField(
-                  controller: _addressZipCodeController,
-                  labelText: isEnglish ? 'Zipcode' : 'รหัสไปรษณีย์',
-                  keyboardType: TextInputType.number,
-                  readOnly: readOnly,
-                )),
-              ]),
-            ]),
-          ),
-        ]),
-        _buildTextField(
-          controller: _addressCountryController,
-          labelText: isEnglish ? 'Country' : 'ประเทศ',
-          readOnly: readOnly,
-        ),
+      top: saved ? _kpis() : null,
+      sections: [
+        (0, e ? 'Main' : 'ข้อมูลหลัก', _mainCard()),
+        if (saved) (1, e ? 'Usage' : 'การใช้งาน', _usageCard()),
       ],
     );
-  }
-
-  Widget _buildContactFields(bool isEnglish, bool readOnly) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: _buildTextField(
-            controller: _phoneNumberController,
-            labelText: isEnglish ? 'Phone' : 'เบอร์โทรศัพท์',
-            keyboardType: TextInputType.phone,
-            readOnly: readOnly,
-          )),
-          const SizedBox(width: 4),
-          Expanded(child: _buildTextField(
-            controller: _faxNumberController,
-            labelText: isEnglish ? 'Fax' : 'เบอร์แฟกซ์',
-            keyboardType: TextInputType.phone,
-            readOnly: readOnly,
-          )),
-          const SizedBox(width: 4),
-          Expanded(child: _buildTextField(
-            controller: _primaryContactPersonController,
-            labelText: isEnglish ? 'Primary Contact' : 'ผู้ติดต่อหลัก',
-            readOnly: readOnly,
-          )),
-        ]),
-      ],
-    );
-  }
-
-  Widget _buildTextField({
-    required TextEditingController controller,
-    required String labelText,
-    bool readOnly = false,
-    bool required = false,
-    int maxLines = 1,
-    TextInputType keyboardType = TextInputType.text,
-    String? Function(String?)? validator,
-    VoidCallback? onTap,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
-      child: TextFormField(
-        controller: controller,
-        readOnly: readOnly,
-        maxLines: maxLines,
-        keyboardType: keyboardType,
-        onTap: onTap,
-        decoration: InputDecoration(
-          labelText: required ? '$labelText *' : labelText,
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-          border: const OutlineInputBorder(
-            borderRadius: BorderRadius.all(Radius.circular(8.0)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: const BorderRadius.all(Radius.circular(8.0)),
-            borderSide:
-                BorderSide(color: Theme.of(context).primaryColor, width: 2.0),
-          ),
-          enabledBorder: const OutlineInputBorder(
-            borderRadius: BorderRadius.all(Radius.circular(8.0)),
-            borderSide: BorderSide(color: Colors.grey, width: 1.0),
-          ),
-        ),
-        validator: (value) {
-          if (required && (value == null || value.isEmpty)) {
-            return 'กรุณากรอก $labelText';
-          }
-          if (validator != null) return validator(value);
-          return null;
-        },
-      ),
-    );
-  }
-
-  void _showZipCodeSearchCard(bool isEnglish) {
-    ZipcodeListWidget.search(
-      context,
-      onSelected: (Zipcode selected) {
-        setState(() {
-          _addressSubDistrictController.text = selected.subDistrict;
-          _addressDistrictController.text = selected.district;
-          _addressProvinceController.text = selected.province;
-          _addressZipCodeController.text = selected.zipcode;
-
-          _showSnackBar(
-            isEnglish
-                ? 'Selected: ${selected.subDistrict}, ${selected.district}, ${selected.province}, ${selected.zipcode}'
-                : 'เลือก: ${selected.subDistrict}, ${selected.district}, ${selected.province}, ${selected.zipcode}',
-            Colors.green,
-          );
-        });
-      },
-    );
-  }
-
-  void _showSnackBar(String message, Color color) {
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message), backgroundColor: color),
-      );
-    }
   }
 }

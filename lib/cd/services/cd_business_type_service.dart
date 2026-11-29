@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import '../../../config/app_config.dart';
 import '../../sa/services/sa_auth_service.dart';
 import '../models/cd_business_type.dart';
+import '../models/cd_master_summary.dart';
 
 class BusinessTypeService {
   final String baseUrl = AppConfig.apiCd;
@@ -128,4 +129,37 @@ class BusinessTypeService {
       throw Exception('Failed to delete all data: ${response.body}');
     }
   }
+
+  // ── หน้าจอแบบ B (user 2026-11-29) ───────────────────────────────────────────────
+  Future<List<dynamic>> _cdGetList(String path) async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.get(Uri.parse('$baseUrl/cd_business_type$path'), headers: headers);
+    if (res.statusCode == 200) return json.decode(res.body) as List;
+    if (res.statusCode == 401) { authService.logout(); throw Exception('Unauthorized'); }
+    throw Exception(cdErrorText(res.body));
+  }
+
+  Future<Map<String, dynamic>> _cdGetMap(String path) async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.get(Uri.parse('$baseUrl/cd_business_type$path'), headers: headers);
+    if (res.statusCode == 200) return Map<String, dynamic>.from(json.decode(res.body) as Map);
+    if (res.statusCode == 401) { authService.logout(); throw Exception('Unauthorized'); }
+    throw Exception(cdErrorText(res.body));
+  }
+
+  /// ลบแล้วคืนข้อความเหตุผลจาก backend เมื่อลบไม่ได้
+  Future<void> deleteRowChecked(int id) async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.delete(Uri.parse('$baseUrl/cd_business_type/$id'), headers: headers);
+    if (res.statusCode == 204 || res.statusCode == 200) return;
+    if (res.statusCode == 401) { authService.logout(); throw Exception('Unauthorized'); }
+    throw Exception(cdErrorText(res.body));
+  }
+
+  Future<Map<int, CdPartyCount>> fetchUsage() async {
+    final list = await _cdGetList('/usage');
+    return {for (final e in list) (e['id'] as num).toInt(): CdPartyCount.fromJson(Map<String, dynamic>.from(e))};
+  }
+
+  Future<CdBusinessTypeSummary> fetchSummary(int id) async => CdBusinessTypeSummary.fromJson(await _cdGetMap('/$id/summary'));
 }

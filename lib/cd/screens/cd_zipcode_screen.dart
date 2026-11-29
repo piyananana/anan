@@ -1,480 +1,280 @@
-﻿// screens/cd_zipcode_screen.dart
-
+﻿// lib/cd/screens/cd_zipcode_screen.dart — ตำบล อำเภอ จังหวัด รหัสไปรษณีย์ แบบ B ของ IM (user 2026-11-29)
+//   ซ้าย: การ์ดพื้นที่ + ตัวกรองจังหวัด/อำเภอ + ค้นหา / ขวา: โหมดดู → แก้ไข / ลบ ที่แถบหัว
+//   แถบบน: นำเข้า / ส่งออก Excel / ลบทั้งหมด (คงจากหน้าจอเดิม)
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
-
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../im/widgets/im_master_kit.dart';
 import '../../sa/models/sa_anan_module.dart';
-import '../../sa/utils/sa_menu_scope.dart';
 import '../../sa/services/sa_language_provider.dart';
+import '../../sa/utils/sa_menu_scope.dart';
 import '../models/cd_zipcode.dart';
 import '../services/cd_zipcode_service.dart';
-import '../widgets/cd_zipcode_list_widget.dart';
+import '../widgets/cd_master_base.dart';
 import '../widgets/cd_zipcode_detail_widget.dart';
 
 class ZipcodeScreen extends StatefulWidget {
-  final VoidCallback onFieldsChanged;
-  final VoidCallback? onExit;
-
-  const ZipcodeScreen({
-    super.key,
-    required this.onFieldsChanged,
-    this.onExit,
-  });
+  final VoidCallback? onFieldsChanged;
+  const ZipcodeScreen({super.key, this.onFieldsChanged});
 
   @override
   State<ZipcodeScreen> createState() => _ZipcodeScreenState();
 }
 
-class _ZipcodeScreenState extends State<ZipcodeScreen>
-    with AutomaticKeepAliveClientMixin {
-  final GlobalKey<ZipcodeListWidgetState> _listWidgetKey = GlobalKey();
-  final GlobalKey<ZipcodeDetailWidgetState> _detailWidgetKey = GlobalKey();
-  bool _isImportOrExport = false;
-  Mode _mode = Mode.none;
-  Zipcode? _selectedData;
-  // เพิ่มขึ้นทุกครั้งที่เปลี่ยน mode ของแผงขวา — ส่งให้ ZipcodeDetailWidget เพื่อบังคับเคลียร์ฟอร์มเสมอ
-  // แม้ mode/selected จะซ้ำกับครั้งก่อน
-  int _requestSeq = 0;
+class _ZipcodeScreenState extends State<ZipcodeScreen> with AutomaticKeepAliveClientMixin, CdMasterScreenMixin<Zipcode, ZipcodeScreen> {
+  final GlobalKey<_ZipListState> _listKey = GlobalKey();
+  final GlobalKey<ZipcodeDetailWidgetState> _detailKey = GlobalKey();
+  bool _busy = false;
 
-  bool _isLeftPanelExpanded = true;
-  double _leftPanelWidth = 360.0;
-  bool _isDraggingDivider = false;
+  ZipcodeService get _svc => Provider.of<ZipcodeService>(context, listen: false);
 
   @override
-  void initState() {
-    super.initState();
-  }
-
-  @override
-  void dispose() {
-    super.dispose();
-  }
-
-  @override
-  // TODO: implement wantKeepAlive
-  // bool get wantKeepAlive => throw UnimplementedError();
   bool get wantKeepAlive => true;
-
-  Future<void> _importData() async {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    setState(() {
-      _isImportOrExport = true;
-    });
-    try {
-      FilePickerResult? result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['xlsx'],
-        // สำหรับเว็บ, ต้องตั้งค่า bytes ให้เป็น true เพื่อให้ได้ข้อมูลไฟล์มาเลย
-        // เนื่องจากไม่สามารถเข้าถึง path ได้
-        withData: kIsWeb,
-      );
-
-      if (result != null && result.files.single.bytes != null ||
-          result?.files.single.path != null) {
-        // ตรวจสอบ bytes หรือ path
-        PlatformFile platformFile = result!.files.single;
-
-        // ส่ง PlatformFile เข้าไปใน service
-        await Provider.of<ZipcodeService>(context, listen: false)
-            .importDataExcel(platformFile);
-        _listWidgetKey.currentState?.refresh();
-        _onCancel();
-        widget.onFieldsChanged(); // แจ้ง Home Screen ด้วย
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(isEnglish ? 'Import successful!' : 'Import สำเร็จ!')),
-          );
-        }
-      } else {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(isEnglish ? 'File selection cancelled' : 'ยกเลิกการเลือกไฟล์')),
-          );
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('${isEnglish ? 'An error occurred during Import' : 'เกิดข้อผิดพลาดในการ Import'}: ${e.toString()}')),
-        );
-      }
-    } finally {
-      setState(() {
-        _isImportOrExport = false;
-      });
-    }
-  }
-
-  Future<void> _exportData() async {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    setState(() {
-      _isImportOrExport = true;
-    });
-    try {
-      await Provider.of<ZipcodeService>(context, listen: false)
-          .exportDataExcel();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(isEnglish
-                  ? 'Export successful! File saved in Downloads'
-                  : 'Export สำเร็จ! ไฟล์ถูกบันทึกใน Downloads')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(isEnglish
-                  ? 'Export failed: ${e.toString()}'
-                  : 'เกิดข้อผิดพลาดในการ Export: ${e.toString()}')),
-        );
-      }
-    } finally {
-      setState(() {
-        _isImportOrExport = false;
-      });
-    }
-  }
-
-  Future<void> _deleteRows() async {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    final bool? confirm = await showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(isEnglish ? 'Confirm Delete All' : 'ยืนยันการลบ'),
-        content: Text(isEnglish ? 'Are you sure you want to delete all?' : 'คุณแน่ใจหรือไม่ที่จะลบทั้งหมด ?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(isEnglish ? 'Cancel' : 'ยกเลิก'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(isEnglish ? 'Delete' : 'ลบ'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm == true) {
-      try {
-        final dataService = Provider.of<ZipcodeService>(context, listen: false);
-        await dataService.deleteRows();
-        _listWidgetKey.currentState?.refresh();
-        _onCancel();
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(isEnglish ? 'Deleted all successfully' : 'ลบทั้งหมด สำเร็จ')),
-          );
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-                content: Text(isEnglish
-                    ? 'Delete all failed: ${e.toString()}'
-                    : 'เกิดข้อผิดพลาดในการลบทั้งหมด: ${e.toString()}')),
-          );
-        }
-      }
-    }
-  }
-
-  void _onAdd() {
-    setState(() {
-      _mode = Mode.add;
-      _selectedData = null;
-      _requestSeq++;
-    });
-  }
-
-  void _onEdit(Zipcode row) {
-    setState(() {
-      _mode = Mode.edit;
-      _selectedData = row;
-      _requestSeq++;
-    });
-  }
-
-  void _onView(Zipcode row) {
-    setState(() {
-      _mode = Mode.view;
-      _selectedData = row;
-      _requestSeq++;
-    });
-  }
-
-  Future<void> _onDelete(Zipcode row) async {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    final bool? confirm = await showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(isEnglish ? 'Confirm Delete' : 'ยืนยันการลบ'),
-        content: Text(isEnglish
-            ? 'Are you sure you want to delete "${row.zipcode} (${row.subDistrict})"?'
-            : 'คุณแน่ใจหรือไม่ที่จะลบ "${row.zipcode} (${row.subDistrict})" ?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(isEnglish ? 'Cancel' : 'ยกเลิก'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(isEnglish ? 'Delete' : 'ลบ'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm == true) {
-      try {
-        final dataService = Provider.of<ZipcodeService>(context, listen: false);
-        await dataService.deleteRow(row.id!);
-        _listWidgetKey.currentState?.refresh();
-        _onCancel();
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(isEnglish ? 'Deleted successfully' : 'ลบสำเร็จ')),
-          );
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(isEnglish
-                ? 'Delete failed: ${e.toString()}'
-                : 'เกิดข้อผิดพลาดในการลบ: ${e.toString()}')),
-          );
-        }
-      }
-    }
-  }
+  @override
+  GlobalKey get detailKey => _detailKey;
+  @override
+  bool sameRow(Zipcode a, Zipcode b) => a.id == b.id;
 
   Future<void> _onSubmit(Zipcode row) async {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
+    final add = mode == Mode.add;
+    final saved = add ? await _svc.addRow(row) : await _svc.updateRow(row);
+    savedSnack(add);
+    widget.onFieldsChanged?.call();
+    showFresh(await _listKey.currentState?.refresh(), saved);
+  }
+
+  void _onDelete() {
+    final z = selected;
+    if (z?.id == null) return;
+    confirmDelete(isEn ? 'Delete "${z!.subDistrict} ${z.district} ${z.province} ${z.zipcode}"?' : 'ลบ "${z!.subDistrict} ${z.district} ${z.province} ${z.zipcode}" ?',
+        () => _svc.deleteRow(z.id!), after: () => _listKey.currentState?.refresh());
+  }
+
+  Future<void> _import() async {
+    final e = isEn;
+    final messenger = ScaffoldMessenger.of(context);
+    final svc = _svc;
+    setState(() => _busy = true);
     try {
-      final dataService = Provider.of<ZipcodeService>(context, listen: false);
-      if (_selectedData == null) {
-        await dataService.addRow(row);
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(isEnglish ? 'Added successfully' : 'เพิ่มสำเร็จ')),
-          );
-        }
-      } else {
-        await dataService.updateRow(row);
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(isEnglish ? 'Saved successfully' : 'บันทึกสำเร็จ')),
-          );
-        }
+      final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['xlsx'], withData: kIsWeb);
+      if (r != null && (r.files.single.bytes != null || r.files.single.path != null)) {
+        await svc.importDataExcel(r.files.single);
+        _listKey.currentState?.refresh();
+        close();
+        widget.onFieldsChanged?.call();
+        messenger.showSnackBar(SnackBar(content: Text(e ? 'Import successful' : 'นำเข้าสำเร็จ')));
       }
-      _listWidgetKey.currentState?.refresh();
-      _onCancel();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(isEnglish
-              ? 'Save failed: ${e.toString()}'
-              : 'เกิดข้อผิดพลาดในการบันทึก: ${e.toString()}')),
-        );
-      }
+    } catch (ex) {
+      messenger.showSnackBar(SnackBar(content: Text('${e ? 'Import failed' : 'นำเข้าไม่สำเร็จ'}: $ex'), backgroundColor: Colors.red));
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  void _onCancel() {
-    setState(() {
-      _mode = Mode.none;
-      _selectedData = null;
-      _requestSeq++;
-    });
+  Future<void> _export() async {
+    final e = isEn;
+    final messenger = ScaffoldMessenger.of(context);
+    final svc = _svc;
+    setState(() => _busy = true);
+    try {
+      await svc.exportDataExcel();
+      messenger.showSnackBar(SnackBar(content: Text(e ? 'Export successful' : 'ส่งออกสำเร็จ')));
+    } catch (ex) {
+      messenger.showSnackBar(SnackBar(content: Text('${e ? 'Export failed' : 'ส่งออกไม่สำเร็จ'}: $ex'), backgroundColor: Colors.red));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
-  void _onCallback(Zipcode row) {
-    setState(() {
-      _mode = Mode.none;
-      _selectedData = row;
-      _requestSeq++;
-    });
+  Future<void> _deleteAll() async {
+    final e = isEn;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(e ? 'Delete all zipcodes?' : 'ลบรหัสไปรษณีย์ทั้งหมด?'),
+        content: Text(e ? 'Every row will be deleted. Import again from Excel to restore.' : 'ข้อมูลทุกแถวจะถูกลบ ต้องนำเข้าจาก Excel ใหม่เพื่อกู้คืน'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(e ? 'Cancel' : 'ยกเลิก')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(e ? 'Delete all' : 'ลบทั้งหมด', style: const TextStyle(color: Colors.red))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await _svc.deleteRows();
+      _listKey.currentState?.refresh();
+      close();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e ? 'Deleted all' : 'ลบทั้งหมดแล้ว')));
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$ex'), backgroundColor: Colors.red));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
+    isEn = context.watch<LanguageProvider>().isEnglish;
     final perm = MenuScope.of(context);
-    final canCreate = perm?.canCreate ?? true;
-    final canEdit = perm?.canEdit ?? true;
-    final canDelete = perm?.canDelete ?? true;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const MenuTitle(),
-        backgroundColor: Colors.deepOrange[900],
-        foregroundColor: Colors.white,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: isEnglish ? 'Refresh' : 'รีเฟรชรายการ',
-            onPressed: () {
-              _listWidgetKey.currentState?.refresh();
-              _onCancel();
-            },
-          ),
-          // ปุ่ม Import/Export
-          if (_isImportOrExport)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16.0),
-              child:
-                  Center(child: CircularProgressIndicator(color: Colors.white)),
-            )
-          else ...[
-            IconButton(
-              icon: const Icon(Icons.upload_file),
-              tooltip: isEnglish ? 'Import from Spreadsheet' : 'นำข้อมูลเข้าจาก Spredsheet',
-              onPressed: _importData,
-            ),
-            IconButton(
-              icon: const Icon(Icons.download),
-              tooltip: isEnglish ? 'Export to Spreadsheet' : 'นำข้อมูลออกไป Spredsheet',
-              onPressed: _exportData,
-            ),
-          ],
-          IconButton(
-            icon: const Icon(Icons.delete_sweep),
-            tooltip: isEnglish ? 'Delete All Zipcodes' : 'ลบรหัสไปรษณีย์ทั้งหมด',
-            onPressed: _deleteRows,
-          ),
-          const SizedBox(width: 8),
+    final view = mode == Mode.view;
+    final all = _listKey.currentState?.rows ?? const <Zipcode>[];
+    return ImMasterShell(
+      isEnglish: isEn,
+      initialListWidth: 330,
+      barActions: [
+        if (_busy)
+          const Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))
+        else ...[
+          if (perm?.canCreate ?? true) ImKit.barButton(context, isEn ? 'Import' : 'นำเข้า', Icons.upload_file, _import),
+          ImKit.barButton(context, isEn ? 'Export' : 'ส่งออก', Icons.download, _export),
         ],
-      ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final double maxLeftWidth =
-              (constraints.maxWidth - 36 - 5 - 300).clamp(100.0, double.infinity);
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                width: 36,
-                color: Colors.deepOrange[900],
-                child: IconButton(
-                  icon: Icon(
-                    _isLeftPanelExpanded ? Icons.filter_list_off : Icons.filter_list,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                  padding: EdgeInsets.zero,
-                  onPressed: () =>
-                      setState(() => _isLeftPanelExpanded = !_isLeftPanelExpanded),
-                  tooltip: _isLeftPanelExpanded ? (isEnglish ? 'Collapse' : 'ย่อรายการ') : (isEnglish ? 'Expand' : 'ขยายรายการ'),
-                ),
-              ),
-              AnimatedContainer(
-                duration: _isDraggingDivider
-                    ? Duration.zero
-                    : const Duration(milliseconds: 200),
-                width: _isLeftPanelExpanded ? _leftPanelWidth : 0.0,
-                child: ClipRect(
-                  child: OverflowBox(
-                    maxWidth: _leftPanelWidth,
-                    minWidth: _leftPanelWidth,
-                    alignment: Alignment.topLeft,
-                    child: ColoredBox(
-                      color: Colors.blueGrey.shade100,
-                      child: Column(
-                        children: [
-                          Expanded(
-                            child: ZipcodeListWidget(
-                              key: _listWidgetKey,
-                              enableAddButton: canCreate,
-                              enableEditButton: canEdit,
-                              enableViewButton: true,
-                              enableDeleteButton: canDelete,
-                              enableSortButton: true,
-                              enableCardSelect: false,
-                              onAdd: _onAdd,
-                              onEdit: _onEdit,
-                              onView: _onView,
-                              onDelete: _onDelete,
-                              onCallback: _onCallback,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              if (_isLeftPanelExpanded)
-                MouseRegion(
-                  cursor: SystemMouseCursors.resizeColumn,
-                  child: GestureDetector(
-                    onHorizontalDragStart: (_) =>
-                        setState(() => _isDraggingDivider = true),
-                    onHorizontalDragUpdate: (details) {
-                      setState(() {
-                        _leftPanelWidth = (_leftPanelWidth + details.delta.dx)
-                            .clamp(200.0, maxLeftWidth);
-                      });
-                    },
-                    onHorizontalDragEnd: (_) =>
-                        setState(() => _isDraggingDivider = false),
-                    child: Container(width: 5, color: Colors.grey[400]),
-                  ),
-                ),
-              Expanded(child: _buildRightPanel()),
-            ],
-          );
-        },
-      ),
+        if (perm?.canDelete ?? true) IconButton(icon: const Icon(Icons.delete_sweep), tooltip: isEn ? 'Delete all zipcodes' : 'ลบรหัสไปรษณีย์ทั้งหมด', onPressed: _deleteAll),
+        if (perm?.canCreate ?? true) ImKit.barButton(context, isEn ? 'Add' : 'เพิ่ม', Icons.add, onAdd, primary: true),
+        IconButton(
+          icon: const Icon(Icons.refresh),
+          tooltip: isEn ? 'Refresh' : 'รีเฟรชรายการ',
+          onPressed: () async {
+            if (!await confirmLeave()) return;
+            final rows = await _listKey.currentState?.refresh();
+            final cur = selected;
+            cur != null && mode != Mode.add ? showFresh(rows, cur) : close();
+          },
+        ),
+      ],
+      list: _ZipList(key: _listKey, selectedId: mode == Mode.view || mode == Mode.edit ? selected?.id : null, onTap: onView, onLoaded: () => setState(() {})),
+      detail: mode == Mode.none
+          ? ZipcodeDetailWidget(key: _detailKey, mode: Mode.none, onSubmit: (_) async {}, onCancel: close, isPlaceholder: true, requestSeq: requestSeq)
+          : ZipcodeDetailWidget(
+              key: _detailKey,
+              mode: mode,
+              selected: mode == Mode.add ? null : selected,
+              allRows: all,
+              onSubmit: _onSubmit,
+              onCancel: view ? close : onCancel,
+              onEdit: view && (perm?.canEdit ?? true) ? onEdit : null,
+              onDelete: view && (perm?.canDelete ?? true) ? _onDelete : null,
+              onOpen: onView,
+              requestSeq: requestSeq,
+            ),
     );
   }
+}
 
-  Widget _buildRightPanel() {
-    switch (_mode) {
-      case Mode.none:
-        return ZipcodeDetailWidget(
-          key: _detailWidgetKey,
-          mode: Mode.none,
-          selected: null,
-          onSubmit: _onSubmit,
-          onCancel: _onCancel,
-          isPlaceholder: true,
-          requestSeq: _requestSeq,
-        );
-      case Mode.add:
-        return ZipcodeDetailWidget(
-          key: _detailWidgetKey,
-          mode: Mode.add,
-          selected: null,
-          onSubmit: _onSubmit,
-          onCancel: _onCancel,
-          requestSeq: _requestSeq,
-        );
-      case Mode.edit:
-        return ZipcodeDetailWidget(
-          key: _detailWidgetKey,
-          mode: Mode.edit,
-          selected: _selectedData,
-          onSubmit: _onSubmit,
-          onCancel: _onCancel,
-          requestSeq: _requestSeq,
-        );
-      case Mode.view:
-        return ZipcodeDetailWidget(
-          key: _detailWidgetKey,
-          mode: Mode.view,
-          selected: _selectedData,
-          onSubmit: (zipcode) {},
-          onCancel: _onCancel,
-          requestSeq: _requestSeq,
-        );
-      default:
-        return const SizedBox.shrink();
+class _ZipList extends StatefulWidget {
+  final int? selectedId;
+  final ValueChanged<Zipcode> onTap;
+  final VoidCallback onLoaded;
+  const _ZipList({super.key, required this.selectedId, required this.onTap, required this.onLoaded});
+
+  @override
+  State<_ZipList> createState() => _ZipListState();
+}
+
+class _ZipListState extends State<_ZipList> {
+  final _search = TextEditingController();
+  List<Zipcode> rows = [];
+  String? _province;
+  String? _district;
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    refresh();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<List<Zipcode>?> refresh() async {
+    setState(() => _loading = true);
+    List<Zipcode>? out;
+    try {
+      out = await Provider.of<ZipcodeService>(context, listen: false).fetchRows();
+      if (mounted) setState(() => rows = out!);
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$ex')));
     }
+    if (mounted) setState(() => _loading = false);
+    widget.onLoaded();
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final e = context.watch<LanguageProvider>().isEnglish;
+    final q = _search.text.trim().toLowerCase();
+    final provinces = {for (final z in rows) z.province}.toList()..sort();
+    final districts = {for (final z in rows) if (z.province == _province) z.district}.toList()..sort();
+    final shown = rows
+        .where((z) =>
+            (_province == null || z.province == _province) &&
+            (_district == null || z.district == _district) &&
+            (q.isEmpty || z.subDistrict.toLowerCase().contains(q) || z.district.toLowerCase().contains(q) || z.province.toLowerCase().contains(q) || z.zipcode.contains(q)))
+        .toList()
+      ..sort((a, b) {
+        final x = a.province.compareTo(b.province);
+        if (x != 0) return x;
+        final y = a.district.compareTo(b.district);
+        return y != 0 ? y : a.subDistrict.compareTo(b.subDistrict);
+      });
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ImMasterListHeader(
+        searchCtrl: _search,
+        hint: e ? 'Search sub-district / district / province / zipcode' : 'ค้นหา ตำบล / อำเภอ / จังหวัด / รหัสไปรษณีย์',
+        onSearch: (_) => setState(() {}),
+        countText: _loading ? (e ? 'Loading...' : 'กำลังโหลด...') : (e ? '${shown.length} of ${rows.length}' : '${shown.length} จาก ${rows.length} แถว'),
+        filters: [
+          ImMasterFilterChip(
+              label: e ? 'All' : 'ทั้งหมด',
+              on: _province == null,
+              onTap: () => setState(() {
+                    _province = null;
+                    _district = null;
+                  })),
+          ImMasterPopupFilter(
+            label: e ? 'Province' : 'จังหวัด',
+            value: _province,
+            options: [for (final p in provinces) (p, p)],
+            allLabel: e ? 'All provinces' : 'ทุกจังหวัด',
+            onChanged: (v) => setState(() {
+              _province = v;
+              _district = null;
+            }),
+          ),
+          if (_province != null)
+            ImMasterPopupFilter(
+              label: e ? 'District' : 'อำเภอ',
+              value: _district,
+              options: [for (final d in districts) (d, d)],
+              allLabel: e ? 'All districts' : 'ทุกอำเภอ',
+              onChanged: (v) => setState(() => _district = v),
+            ),
+        ],
+      ),
+      Expanded(
+        child: _loading && rows.isEmpty
+            ? const Center(child: CircularProgressIndicator())
+            : shown.isEmpty
+                ? Center(child: Text(e ? 'No data found' : 'ไม่พบข้อมูล', style: const TextStyle(color: ImKit.ink2)))
+                : ListView.builder(
+                    padding: const EdgeInsets.only(top: 2, bottom: 12),
+                    itemCount: shown.length,
+                    itemBuilder: (_, i) {
+                      final z = shown[i];
+                      return ImMasterListCard(
+                        code: z.zipcode,
+                        name: z.subDistrict,
+                        meta: TextSpan(text: '${z.district} · ${z.province}'),
+                        selected: widget.selectedId != null && widget.selectedId == z.id,
+                        onTap: () => widget.onTap(z),
+                      );
+                    },
+                  ),
+      ),
+    ]);
   }
 }

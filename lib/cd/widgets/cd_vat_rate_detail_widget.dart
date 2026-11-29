@@ -1,515 +1,251 @@
+// lib/cd/widgets/cd_vat_rate_detail_widget.dart — ประเภทและอัตราภาษีมูลค่าเพิ่ม แบบ B ของ IM (user 2026-11-29)
+//   แถบหัว (สถานะ มีผล/หมดอายุ/ยังไม่ถึงวัน ตามวันที่) + ตัวเลขสรุป (อัตรา สินค้าที่ใช้เป็นค่าตั้งต้น บรรทัดเอกสารปีนี้)
+//   บัญชี GL แสดงอ่านอย่างเดียว: ไม่ได้ใช้ลงบัญชี — ระบบใช้บัญชีภาษีจากหน้าเชื่อมบัญชี GL ของแต่ละโมดูล (ข้อมูลเดิมไม่ลบ)
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../im/widgets/im_master_kit.dart';
 import '../../sa/models/sa_anan_module.dart';
 import '../../sa/services/sa_language_provider.dart';
-import '../../sa/utils/sa_app_l10n.dart';
-import '../../gl/models/gl_account.dart';
-import '../../gl/services/gl_account_service.dart';
+import '../../sa/widgets/sa_doc_appbar_actions.dart';
+import '../models/cd_master_summary.dart';
 import '../models/cd_vat_rate.dart';
+import 'cd_master_base.dart';
+import 'cd_sales_territory_detail_widget.dart' show cdDateStateChip, cdDateText;
 
 class VatRateDetailWidget extends StatefulWidget {
   final Mode mode;
   final VatRate? selected;
-  final Function(VatRate) onSubmit;
+  final VatRate? copyFrom;
+  final CdVatUsage? usage;
+  final int itemTotal;
+  final Future<void> Function(VatRate) onSubmit;
   final VoidCallback onCancel;
   final bool isPlaceholder;
-  // เพิ่มขึ้นทุกครั้งที่ผู้ใช้กดปุ่มเพิ่ม/แก้ไข/ดู/ยกเลิกจากหน้าจอหลัก — ใช้บังคับให้ didUpdateWidget เคลียร์ฟอร์ม
-  // เสมอ แม้ mode/selected จะ "เหมือนเดิม" กับครั้งก่อน
   final int requestSeq;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+  final VoidCallback? onCopy;
 
   const VatRateDetailWidget({
     super.key,
     required this.mode,
     this.selected,
+    this.copyFrom,
+    this.usage,
+    this.itemTotal = 0,
     required this.onSubmit,
     required this.onCancel,
     this.isPlaceholder = false,
     this.requestSeq = 0,
+    this.onEdit,
+    this.onDelete,
+    this.onCopy,
   });
 
   @override
   State<VatRateDetailWidget> createState() => VatRateDetailWidgetState();
 }
 
-class VatRateDetailWidgetState extends State<VatRateDetailWidget> {
-  final _formKey = GlobalKey<FormState>();
-  late TextEditingController _vatCodeController;
-  late TextEditingController _vatNameThController;
-  late TextEditingController _vatNameEnController;
-  late TextEditingController _rateController;
-  late TextEditingController _remarkController;
-  DateTime? _effectiveDate;
-  DateTime? _endDate;
-  late bool _isActive;
-  int?    _glAccountId;
-  String? _glAccountCode;
-  String? _glAccountName;
-  bool _isSaving = false;
+class VatRateDetailWidgetState extends State<VatRateDetailWidget> with ImMasterKit implements CdDirtyCheck {
+  bool _isEnglish = false;
 
-  static final _dateFmt = DateFormat('dd/MM/yyyy');
+  @override
+  bool get kitEnglish => _isEnglish;
+  @override
+  bool get kitReadOnly => widget.mode == Mode.view;
+
+  final _code = TextEditingController();
+  final _nameTh = TextEditingController();
+  final _nameEn = TextEditingController();
+  final _rate = TextEditingController();
+  final _remark = TextEditingController();
+  DateTime? _from;
+  DateTime? _to;
+  bool _isActive = true;
+  int? _glId;
+  bool _isSaving = false;
+  String _snapshot = '';
+
+  @override
+  bool get isDirty => !kitReadOnly && !widget.isPlaceholder && _fingerprint() != _snapshot;
+  bool get _isCopy => widget.mode == Mode.add && widget.copyFrom != null;
 
   @override
   void initState() {
     super.initState();
-    _initFields(widget.selected);
-  }
-
-  void _initFields(VatRate? row) {
-    _vatCodeController = TextEditingController(text: row?.vatCode ?? '');
-    _vatNameThController = TextEditingController(text: row?.vatNameTh ?? '');
-    _vatNameEnController = TextEditingController(text: row?.vatNameEn ?? '');
-    _rateController =
-        TextEditingController(text: row != null ? row.rate.toString() : '');
-    _remarkController = TextEditingController(text: row?.remark ?? '');
-    _effectiveDate = row?.effectiveDate;
-    _endDate = row?.endDate;
-    _isActive = row?.isActive ?? true;
-    _glAccountId   = row?.glAccountId;
-    _glAccountCode = row?.glAccountCode;
-    _glAccountName = row?.glAccountName;
+    _apply();
   }
 
   @override
   void didUpdateWidget(covariant VatRateDetailWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.selected != oldWidget.selected || widget.requestSeq != oldWidget.requestSeq) {
-      _disposeControllers();
-      _initFields(widget.selected);
-    } else if (widget.mode == Mode.add && oldWidget.mode != Mode.add) {
-      _disposeControllers();
-      _initFields(null);
-    }
-  }
-
-  void _disposeControllers() {
-    _vatCodeController.dispose();
-    _vatNameThController.dispose();
-    _vatNameEnController.dispose();
-    _rateController.dispose();
-    _remarkController.dispose();
+    if (widget.selected == oldWidget.selected && widget.mode == oldWidget.mode && widget.requestSeq == oldWidget.requestSeq && widget.copyFrom == oldWidget.copyFrom) return;
+    _apply();
+    kScrollTop();
   }
 
   @override
   void dispose() {
-    _disposeControllers();
+    for (final c in [_code, _nameTh, _nameEn, _rate, _remark]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  Future<void> _pickDate(bool isEffective) async {
-    final initial = isEffective
-        ? (_effectiveDate ?? DateTime.now())
-        : (_endDate ?? DateTime.now());
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: DateTime(1990),
-      lastDate: DateTime(2100),
-    );
-    if (picked != null) {
-      setState(() {
-        if (isEffective) {
-          _effectiveDate = picked;
-        } else {
-          _endDate = picked;
-        }
-      });
-    }
+  void _apply() {
+    final copy = _isCopy;
+    final d = widget.mode == Mode.add ? widget.copyFrom : widget.selected;
+    _code.text = copy ? '' : (d?.vatCode ?? '');
+    _nameTh.text = d?.vatNameTh ?? '';
+    _nameEn.text = d?.vatNameEn ?? '';
+    _rate.text = d == null ? '7' : NumberFormat('0.####').format(d.rate);
+    _remark.text = d?.remark ?? '';
+    _from = copy ? null : (d?.effectiveDate ?? (widget.mode == Mode.add ? DateTime.now() : null));
+    _to = copy ? null : d?.endDate;
+    _isActive = copy ? true : (d?.isActive ?? true);
+    _glId = copy ? null : d?.glAccountId;
+    _snapshot = widget.mode == Mode.add ? '' : _fingerprint();
   }
 
-  Future<void> _pickAccount(bool isEnglish) async {
-    final svc = Provider.of<AccountService>(context, listen: false);
-    List<Account> accounts = [];
+  VatRate _build() => VatRate(
+        id: widget.mode == Mode.add ? null : widget.selected?.id,
+        vatCode: _code.text.trim().toUpperCase(),
+        vatNameTh: _nameTh.text.trim(),
+        vatNameEn: _nameEn.text.trim().isEmpty ? null : _nameEn.text.trim(),
+        rate: double.tryParse(_rate.text.trim()) ?? 0,
+        effectiveDate: _from ?? DateTime.now(),
+        endDate: _to,
+        isActive: _isActive,
+        remark: _remark.text.trim().isEmpty ? null : _remark.text.trim(),
+        glAccountId: _glId,
+      );
+
+  String _fingerprint() {
     try {
-      final all = await svc.fetchRows();
-      accounts = all.where((a) => a.isActive && a.isNormalAccount).toList()
-        ..sort((a, b) => a.accountCode.compareTo(b.accountCode));
-    } catch (_) {}
-    if (!mounted) return;
-
-    final searchCtrl = TextEditingController();
-    List<Account> filtered = List.from(accounts);
-
-    await showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, setDlg) {
-        void doFilter(String q) {
-          setDlg(() {
-            final lq = q.toLowerCase();
-            filtered = q.isEmpty
-                ? List.from(accounts)
-                : accounts.where((a) =>
-                    a.accountCode.toLowerCase().contains(lq) ||
-                    a.accountNameThai.toLowerCase().contains(lq)).toList();
-          });
-        }
-
-        return AlertDialog(
-          title: Text(isEnglish
-              ? 'Select GL Account (VAT)'
-              : 'เลือกบัญชีภาษีมูลค่าเพิ่มจาก GL'),
-          content: SizedBox(
-            width: 520, height: 420,
-            child: Column(children: [
-              TextField(
-                controller: searchCtrl,
-                autofocus: true,
-                decoration: InputDecoration(
-                  hintText: isEnglish ? 'Search Code / Account Name' : 'ค้นหา รหัส / ชื่อบัญชี',
-                  prefixIcon: const Icon(Icons.search),
-                  border: const OutlineInputBorder(),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                  isDense: true,
-                ),
-                onChanged: doFilter,
-              ),
-              const SizedBox(height: 8),
-              Expanded(
-                child: ListView.separated(
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (_, i) {
-                    final a = filtered[i];
-                    return ListTile(
-                      dense: true,
-                      title: Text('${a.accountCode}  ${a.accountNameThai}',
-                          style: const TextStyle(fontSize: 13)),
-                      onTap: () {
-                        setState(() {
-                          _glAccountId   = a.id;
-                          _glAccountCode = a.accountCode;
-                          _glAccountName = a.accountNameThai;
-                        });
-                        Navigator.of(ctx).pop();
-                      },
-                    );
-                  },
-                ),
-              ),
-            ]),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: Text(isEnglish ? 'Cancel' : 'ยกเลิก'),
-            ),
-          ],
-        );
-      }),
-    );
-    searchCtrl.dispose();
+      return jsonEncode(_build().toJson());
+    } catch (_) {
+      return '';
+    }
   }
 
-  Future<void> _submitForm(bool isEnglish) async {
-    if (_formKey.currentState!.validate()) {
-      if (_effectiveDate == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(isEnglish
-              ? 'Please specify effective date'
-              : 'กรุณาระบุวันที่มีผลบังคับใช้')),
-        );
-        return;
-      }
-      setState(() => _isSaving = true);
-      try {
-        final row = VatRate(
-          id: widget.selected?.id,
-          vatCode: _vatCodeController.text.toUpperCase().trim(),
-          vatNameTh: _vatNameThController.text.trim(),
-          vatNameEn: _vatNameEnController.text.trim().isEmpty
-              ? null
-              : _vatNameEnController.text.trim(),
-          rate: double.tryParse(_rateController.text) ?? 0.0,
-          effectiveDate: _effectiveDate!,
-          endDate: _endDate,
-          isActive: _isActive,
-          remark: _remarkController.text.trim().isEmpty
-              ? null
-              : _remarkController.text.trim(),
-          glAccountId: _glAccountId,
-        );
-        await widget.onSubmit(row);
-      } catch (e) {
-        if (mounted) {
-          final l = AppL10n(Provider.of<LanguageProvider>(context, listen: false).isEnglish);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-                content: Text('${l.errorOccurred}: $e'),
-                backgroundColor: Colors.red),
-          );
-        }
-      } finally {
-        if (mounted) setState(() => _isSaving = false);
-      }
+  Future<void> _submit() async {
+    final e = _isEnglish;
+    String? err;
+    final rate = double.tryParse(_rate.text.trim());
+    if (_code.text.trim().isEmpty) {
+      err = e ? 'Please enter the VAT code' : 'โปรดระบุรหัส';
+    } else if (_nameTh.text.trim().isEmpty) {
+      err = e ? 'Please enter the Thai name' : 'โปรดระบุชื่อ (ไทย)';
+    } else if (rate == null || rate < 0 || rate > 100) {
+      err = e ? 'Rate must be 0-100' : 'อัตราต้องอยู่ระหว่าง 0-100';
+    } else if (_from == null) {
+      err = e ? 'Please choose the effective date' : 'โปรดระบุวันที่มีผล';
+    } else if (_to != null && _to!.isBefore(_from!)) {
+      err = e ? 'The end date is before the effective date' : 'วันสิ้นสุดอยู่ก่อนวันที่มีผล';
     }
+    if (err != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: Colors.red));
+      return;
+    }
+    setState(() => _isSaving = true);
+    try {
+      await widget.onSubmit(_build());
+    } catch (ex) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('${e ? 'An error occurred' : 'เกิดข้อผิดพลาด'}: ${ex.toString().replaceFirst('Exception: ', '')}'), backgroundColor: Colors.red));
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Widget _mainCard() {
+    final e = _isEnglish;
+    final ro = kitReadOnly;
+    final gl = widget.mode == Mode.add || widget.selected?.glAccountId == null ? '' : '${widget.selected?.glAccountCode ?? ''} ${widget.selected?.glAccountName ?? ''}'.trim();
+    return kCard(
+      title: e ? 'VAT details' : 'ข้อมูลภาษีมูลค่าเพิ่ม',
+      trailing: kLegend(withAuto: false),
+      child: kGroups([
+        kGroup(1, e ? 'Main' : 'ข้อมูลหลัก', ImKit.gDoc, [
+          kRow([
+            kTxt(e ? 'Code *' : 'รหัส *', _code, editable: widget.mode == Mode.add, cap: TextCapitalization.characters),
+            kTxt(e ? 'Rate % *' : 'อัตรา % *', _rate, numeric: true),
+          ]),
+          kTxt(e ? 'Name (TH) *' : 'ชื่อ (ไทย) *', _nameTh),
+          kTxt(e ? 'Name (EN)' : 'ชื่อ (อังกฤษ)', _nameEn),
+          kRow([
+            kDate(e ? 'Effective from *' : 'มีผลตั้งแต่ *', _from, ro ? null : (d) => setState(() => _from = d)),
+            kDate(e ? 'To' : 'ถึง', _to, ro ? null : (d) => setState(() => _to = d)),
+          ]),
+          kTxt(e ? 'Remark' : 'หมายเหตุ', _remark),
+          kChecks([kCk(e ? 'Active' : 'ใช้งาน', _isActive, ro ? null : (v) => setState(() => _isActive = v))]),
+          kNote(e ? 'Documents store this code per line and the rate effective on the document date' : 'เอกสารเก็บรหัสนี้ต่อบรรทัด และใช้อัตราที่มีผล ณ วันที่ของเอกสาร'),
+        ]),
+        kGroup(2, e ? 'GL account' : 'บัญชี GL', ImKit.gMore, [
+          InputDecorator(
+            decoration: kDec(e ? 'GL account' : 'บัญชี GL', editable: false),
+            child: Text(gl.isEmpty ? (e ? '— Not specified —' : '— ไม่ระบุ —') : gl, style: const TextStyle(fontSize: ImKit.font)),
+          ),
+          kNote(
+              e
+                  ? 'Not used for posting — the system uses the input/output VAT accounts on each module\'s GL setup screen'
+                  : 'ไม่ได้ใช้ลงบัญชี — ระบบใช้บัญชีภาษีซื้อ/ภาษีขาย จากหน้าเชื่อมบัญชี GL ของแต่ละโมดูล',
+              color: ImKit.red),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _kpis() {
+    final e = _isEnglish;
+    final u = widget.usage;
+    final f = NumberFormat('#,##0');
+    return kKpis([
+      ImKpi(e ? 'Rate' : 'อัตรา', '${NumberFormat('0.00').format(double.tryParse(_rate.text) ?? 0)}%',
+          _to == null ? (e ? 'from ${cdDateText(_from)}, no end date' : 'ตั้งแต่ ${cdDateText(_from)} ไม่มีวันสิ้นสุด') : '${cdDateText(_from)} – ${cdDateText(_to)}'),
+      ImKpi(e ? 'Items using it as default' : 'สินค้าที่ตั้งเป็นค่าตั้งต้น', f.format(u?.itemCount ?? 0), e ? 'of ${f.format(widget.itemTotal)} items' : 'จาก ${f.format(widget.itemTotal)} รายการ'),
+      ImKpi(e ? 'Document lines this year' : 'บรรทัดเอกสารปีนี้', f.format(u?.lineTotal ?? 0),
+          (u?.lines.isEmpty ?? true) ? (e ? 'none yet' : 'ยังไม่มี') : u!.lines.entries.map((x) => '${x.key} ${f.format(x.value)}').join(' · ')),
+    ]);
   }
 
   @override
   Widget build(BuildContext context) {
     final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    final l = AppL10n(isEnglish);
-
+    _isEnglish = isEnglish;
+    final e = isEnglish;
     if (widget.isPlaceholder) {
-      return Center(
-        child: Text(isEnglish
-            ? 'Select a VAT rate to edit or press + to add new'
-            : 'เลือกอัตราภาษีเพื่อแก้ไข หรือ ลบ หรือ กดปุ่ม + เพื่อเพิ่มอัตราใหม่'),
-      );
+      return kPlaceholder(Icons.percent, e ? 'Select a VAT type on the left, or press "Add type"' : 'เลือกประเภทภาษีจากรายการด้านซ้าย หรือกด "เพิ่มประเภท"');
     }
-
-    final readOnly = widget.mode == Mode.view;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16.0),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.mode == Mode.view
-                  ? (isEnglish ? 'View VAT Rate' : 'ดูข้อมูลอัตราภาษี')
-                  : widget.mode == Mode.edit
-                      ? (isEnglish ? 'Edit VAT Rate' : 'แก้ไขอัตราภาษี')
-                      : (isEnglish ? 'Add New VAT Rate' : 'เพิ่มอัตราภาษีใหม่'),
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 16),
-
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  flex: 2,
-                  child: TextFormField(
-                    controller: _vatCodeController,
-                    readOnly: readOnly,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: InputDecoration(
-                      labelText: isEnglish ? 'VAT Code *' : 'รหัสภาษี (VAT Code) *',
-                      border: const OutlineInputBorder(),
-                      hintText: isEnglish ? 'e.g. VAT7, VAT0, EXEMPT' : 'เช่น VAT7, VAT0, EXEMPT',
-                    ),
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? (isEnglish ? 'Please enter VAT code' : 'โปรดระบุรหัสภาษี')
-                        : null,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextFormField(
-                    controller: _rateController,
-                    readOnly: readOnly,
-                    textAlign: TextAlign.right,
-                    decoration: InputDecoration(
-                      labelText: isEnglish ? 'Rate (%) *' : 'อัตรา (%) *',
-                      border: const OutlineInputBorder(),
-                      suffixText: '%',
-                    ),
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    validator: (v) {
-                      if (v == null || v.trim().isEmpty)
-                        return isEnglish ? 'Please enter rate' : 'โปรดระบุอัตรา';
-                      if (double.tryParse(v) == null)
-                        return isEnglish ? 'Invalid number' : 'ตัวเลขไม่ถูกต้อง';
-                      return null;
-                    },
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            TextFormField(
-              controller: _vatNameThController,
-              readOnly: readOnly,
-              decoration: const InputDecoration(
-                labelText: 'ชื่อภาษี (ไทย) *',
-                border: OutlineInputBorder(),
-              ),
-              validator: (v) => (v == null || v.trim().isEmpty)
-                  ? (isEnglish ? 'Please enter Thai name' : 'โปรดระบุชื่อภาษาไทย')
-                  : null,
-            ),
-            const SizedBox(height: 12),
-
-            TextFormField(
-              controller: _vatNameEnController,
-              readOnly: readOnly,
-              decoration: const InputDecoration(
-                labelText: 'VAT Name (EN)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    onTap: readOnly ? null : () => _pickDate(true),
-                    child: InputDecorator(
-                      decoration: InputDecoration(
-                        labelText: isEnglish ? 'Effective Date *' : 'วันที่มีผลบังคับใช้ *',
-                        border: const OutlineInputBorder(),
-                        suffixIcon: const Icon(Icons.calendar_today, size: 18),
-                      ),
-                      child: Text(
-                        _effectiveDate != null
-                            ? _dateFmt.format(_effectiveDate!)
-                            : (isEnglish ? 'Select date' : 'เลือกวันที่'),
-                        style: TextStyle(
-                          color: _effectiveDate != null
-                              ? null
-                              : Colors.grey.shade600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: InkWell(
-                    onTap: readOnly ? null : () => _pickDate(false),
-                    child: InputDecorator(
-                      decoration: InputDecoration(
-                        labelText: isEnglish
-                            ? 'End Date (blank = Present)'
-                            : 'วันสิ้นสุด (ว่าง = ปัจจุบัน)',
-                        border: const OutlineInputBorder(),
-                        suffixIcon: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (_endDate != null && !readOnly)
-                              IconButton(
-                                icon: const Icon(Icons.clear, size: 18),
-                                onPressed: () =>
-                                    setState(() => _endDate = null),
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(),
-                              ),
-                            const Icon(Icons.calendar_today, size: 18),
-                          ],
-                        ),
-                      ),
-                      child: Text(
-                        _endDate != null
-                            ? _dateFmt.format(_endDate!)
-                            : (isEnglish ? 'Present' : 'ปัจจุบัน'),
-                        style: TextStyle(
-                          color: _endDate != null ? null : Colors.grey.shade600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            InkWell(
-              onTap: readOnly ? null : () => _pickAccount(isEnglish),
-              child: InputDecorator(
-                decoration: InputDecoration(
-                  labelText: isEnglish ? 'GL Account (VAT)' : 'บัญชี GL (ภาษีมูลค่าเพิ่ม)',
-                  border: const OutlineInputBorder(),
-                  suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
-                    if (_glAccountId != null && !readOnly)
-                      IconButton(
-                        icon: const Icon(Icons.clear, size: 18),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        onPressed: () => setState(() {
-                          _glAccountId = null;
-                          _glAccountCode = null;
-                          _glAccountName = null;
-                        }),
-                      ),
-                    const Icon(Icons.account_tree_outlined, size: 18),
-                  ]),
-                ),
-                child: Text(
-                  _glAccountId != null
-                      ? '$_glAccountCode  $_glAccountName'
-                      : (isEnglish ? '— Not specified —' : '— ไม่ระบุ —'),
-                  style: TextStyle(
-                      color: _glAccountId != null ? null : Colors.grey.shade600),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            TextFormField(
-              controller: _remarkController,
-              readOnly: readOnly,
-              maxLines: 2,
-              decoration: InputDecoration(
-                labelText: l.remark,
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            Row(
-              children: [
-                Expanded(
-                  child: Text('${l.status}: ${_isActive ? l.active : l.inactive}'),
-                ),
-                Switch(
-                  value: _isActive,
-                  onChanged: readOnly
-                      ? null
-                      : (v) => setState(() => _isActive = v),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                if (widget.mode != Mode.view)
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: _isSaving ? null : () => _submitForm(isEnglish),
-                      icon: _isSaving
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: Colors.white))
-                          : const Icon(Icons.save),
-                      label: Text(_isSaving
-                          ? (isEnglish ? 'Saving...' : 'กำลังบันทึก...')
-                          : widget.mode == Mode.edit
-                              ? l.save
-                              : l.add),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.blue.shade700,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                    ),
-                  ),
-                if (widget.mode != Mode.view) const SizedBox(width: 16),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: widget.onCancel,
-                    icon: const Icon(Icons.cancel),
-                    label: Text(l.cancel),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.grey.shade600,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+    final ro = kitReadOnly;
+    final isAdd = widget.mode == Mode.add;
+    final saved = !isAdd && widget.selected?.id != null;
+    return kPage(
+      header: kHeaderBar(
+        code: isAdd ? null : widget.selected?.vatCode,
+        title: isAdd ? (_isCopy ? (e ? 'New VAT type (copy of ${widget.copyFrom!.vatCode})' : 'ประเภทใหม่ (สำเนาจาก ${widget.copyFrom!.vatCode})') : (e ? 'New VAT type' : 'ประเภทภาษีใหม่')) : cdName(_nameTh.text, _nameEn.text, e),
+        badges: [
+          if (!isAdd) _isActive ? cdDateStateChip(cdDateState(_from, _to), e) : ImKit.chip(e ? 'Inactive' : 'หยุดใช้', ImKit.ro, ImKit.ink2),
+          Text('${NumberFormat('0.00').format(double.tryParse(_rate.text) ?? 0)}%', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+          if (!ro) kEditingBadge(),
+        ],
+        busy: _isSaving,
+        acts: kStdActs(
+          saving: _isSaving,
+          onEdit: widget.onEdit,
+          onDelete: widget.onDelete,
+          onClose: widget.onCancel,
+          onCancel: widget.onCancel,
+          onSave: _submit,
+          extra: [if (widget.onCopy != null) DocBarAction(e ? 'Copy as new' : 'สำเนาเป็นประเภทใหม่', widget.onCopy, fg: kInk)],
         ),
       ),
+      top: saved ? _kpis() : null,
+      sections: [(0, e ? 'Main' : 'ข้อมูลหลัก', _mainCard())],
     );
   }
 }

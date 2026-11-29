@@ -1,254 +1,203 @@
-// widgets/zipcode_detail_form.dart
+// lib/cd/widgets/cd_zipcode_detail_widget.dart — ตำบล อำเภอ จังหวัด รหัสไปรษณีย์ แบบ B ของ IM (user 2026-11-29)
+//   แถบหัว + ตัวเลขสรุป (ตำบลในอำเภอ / ในจังหวัด / ที่ใช้รหัสไปรษณีย์เดียวกัน) + ข้อมูลพื้นที่
+//   + ตารางตำบลอื่นที่ใช้รหัสไปรษณีย์เดียวกัน (กดแถว = เปิด) — คำนวณจากรายการทั้งหมดที่โหลดในแผงซ้าย
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../im/widgets/im_master_kit.dart';
 import '../../sa/models/sa_anan_module.dart';
 import '../../sa/services/sa_language_provider.dart';
-import '../../sa/utils/sa_app_l10n.dart';
 import '../models/cd_zipcode.dart';
+import 'cd_master_base.dart';
 
 class ZipcodeDetailWidget extends StatefulWidget {
   final Mode mode;
   final Zipcode? selected;
-  final Function(Zipcode) onSubmit;
+  final List<Zipcode> allRows;
+  final Future<void> Function(Zipcode) onSubmit;
   final VoidCallback onCancel;
   final bool isPlaceholder;
-  // เพิ่มขึ้นทุกครั้งที่ผู้ใช้กดปุ่มเพิ่ม/แก้ไข/ดู/ยกเลิกจากหน้าจอหลัก — ใช้บังคับให้ didUpdateWidget เคลียร์ฟอร์ม
-  // เสมอ แม้ mode/selected จะ "เหมือนเดิม" กับครั้งก่อน
   final int requestSeq;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+  final ValueChanged<Zipcode>? onOpen;
 
   const ZipcodeDetailWidget({
     super.key,
     required this.mode,
     this.selected,
+    this.allRows = const [],
     required this.onSubmit,
     required this.onCancel,
     this.isPlaceholder = false,
     this.requestSeq = 0,
+    this.onEdit,
+    this.onDelete,
+    this.onOpen,
   });
 
   @override
   State<ZipcodeDetailWidget> createState() => ZipcodeDetailWidgetState();
 }
 
-class ZipcodeDetailWidgetState extends State<ZipcodeDetailWidget> {
-  Zipcode? _selected;
-  final _formKey = GlobalKey<FormState>();
-  late TextEditingController _subDistrictController;
-  late TextEditingController _districtController;
-  late TextEditingController _provinceController;
-  late TextEditingController _zipcodeController;
+class ZipcodeDetailWidgetState extends State<ZipcodeDetailWidget> with ImMasterKit implements CdDirtyCheck {
+  bool _isEnglish = false;
 
+  @override
+  bool get kitEnglish => _isEnglish;
+  @override
+  bool get kitReadOnly => widget.mode == Mode.view;
+
+  final _sub = TextEditingController();
+  final _district = TextEditingController();
+  final _province = TextEditingController();
+  final _zip = TextEditingController();
   bool _isSaving = false;
+  String _snapshot = '';
+
+  @override
+  bool get isDirty => !kitReadOnly && !widget.isPlaceholder && _fingerprint() != _snapshot;
 
   @override
   void initState() {
     super.initState();
-    _selected = widget.selected;
-    _subDistrictController =
-        TextEditingController(text: _selected?.subDistrict ?? '');
-    _districtController = TextEditingController(text: _selected?.district ?? '');
-    _provinceController = TextEditingController(text: _selected?.province ?? '');
-    _zipcodeController = TextEditingController(text: _selected?.zipcode ?? '');
+    _apply();
   }
 
   @override
   void didUpdateWidget(covariant ZipcodeDetailWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.selected != oldWidget.selected || widget.requestSeq != oldWidget.requestSeq) {
-      _selected = widget.selected;
-
-      _subDistrictController.text = _selected?.subDistrict ?? '';
-      _districtController.text = _selected?.district ?? '';
-      _provinceController.text = _selected?.province ?? '';
-      _zipcodeController.text = _selected?.zipcode ?? '';
-    } else if (widget.mode == Mode.add  && oldWidget.mode != Mode.add) {
-      _selected = null;
-      _subDistrictController.clear();
-      _districtController.clear();
-      _provinceController.clear();
-      _zipcodeController.clear();
-    }
+    if (widget.selected == oldWidget.selected && widget.mode == oldWidget.mode && widget.requestSeq == oldWidget.requestSeq) return;
+    _apply();
+    kScrollTop();
   }
 
   @override
   void dispose() {
-    _subDistrictController.dispose();
-    _districtController.dispose();
-    _provinceController.dispose();
-    _zipcodeController.dispose();
+    for (final c in [_sub, _district, _province, _zip]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  Future<void> _submitForm() async {
-    if (_formKey.currentState!.validate()) {
-      setState(() {
-        _isSaving = true;
-      });
-      try {
-        final newDetail = Zipcode(
-          id: widget.selected?.id ?? 0,
-          subDistrict: _subDistrictController.text,
-          district: _districtController.text,
-          province: _provinceController.text,
-          zipcode: _zipcodeController.text,
-        );
-        await widget.onSubmit(newDetail);
-      } catch (e) {
-        if (mounted) {
-          final l = AppL10n(Provider.of<LanguageProvider>(context, listen: false).isEnglish);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('${l.errorOccurred}: $e'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-      } finally {
-        if (mounted) {
-          setState(() {
-            _isSaving = false;
-          });
-        }
-      }
+  void _apply() {
+    final d = widget.mode == Mode.add ? null : widget.selected;
+    _sub.text = d?.subDistrict ?? '';
+    _district.text = d?.district ?? '';
+    _province.text = d?.province ?? '';
+    _zip.text = d?.zipcode ?? '';
+    _snapshot = widget.mode == Mode.add ? '' : _fingerprint();
+  }
+
+  Zipcode _build() => Zipcode(
+        id: widget.mode == Mode.add ? null : widget.selected?.id,
+        subDistrict: _sub.text.trim(),
+        district: _district.text.trim(),
+        province: _province.text.trim(),
+        zipcode: _zip.text.trim(),
+      );
+
+  String _fingerprint() => jsonEncode([_sub.text.trim(), _district.text.trim(), _province.text.trim(), _zip.text.trim()]);
+
+  Future<void> _submit() async {
+    final e = _isEnglish;
+    String? err;
+    if ([_sub, _district, _province, _zip].any((c) => c.text.trim().isEmpty)) {
+      err = e ? 'Please fill in every field' : 'โปรดระบุให้ครบทุกช่อง';
+    } else if (!RegExp(r'^\d{5}$').hasMatch(_zip.text.trim())) {
+      err = e ? 'Zipcode must be 5 digits' : 'รหัสไปรษณีย์ต้องเป็นตัวเลข 5 หลัก';
     }
+    if (err != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: Colors.red));
+      return;
+    }
+    setState(() => _isSaving = true);
+    try {
+      await widget.onSubmit(_build());
+    } catch (ex) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('${e ? 'An error occurred' : 'เกิดข้อผิดพลาด'}: ${ex.toString().replaceFirst('Exception: ', '')}'), backgroundColor: Colors.red));
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Widget _mainCard() {
+    final e = _isEnglish;
+    return kCard(
+      title: e ? 'Area details' : 'ข้อมูลพื้นที่',
+      trailing: kLegend(withAuto: false),
+      child: kGroups([
+        kGroup(1, e ? 'Main' : 'ข้อมูลหลัก', ImKit.gDoc, [
+          kRow([kTxt(e ? 'Sub-district *' : 'ตำบล/แขวง *', _sub), kTxt(e ? 'District *' : 'อำเภอ/เขต *', _district)]),
+          kRow([kTxt(e ? 'Province *' : 'จังหวัด *', _province), kTxt(e ? 'Zipcode *' : 'รหัสไปรษณีย์ *', _zip, digitsOnly: true)]),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _sameZipCard() {
+    final e = _isEnglish;
+    final cur = widget.selected;
+    final others = widget.allRows.where((z) => z.zipcode == _zip.text.trim() && z.id != cur?.id).toList()
+      ..sort((a, b) => '${a.province}${a.district}${a.subDistrict}'.compareTo('${b.province}${b.district}${b.subDistrict}'));
+    return kCard(
+      title: e ? 'Other sub-districts with zipcode ${_zip.text} (${others.length})' : 'ตำบลอื่นที่ใช้รหัสไปรษณีย์ ${_zip.text} (${others.length})',
+      count: e ? 'Tap a row to open' : 'กดที่แถวเพื่อเปิด',
+      padding: EdgeInsets.zero,
+      child: kTable(
+        [KCol(e ? 'Sub-district' : 'ตำบล', 5), KCol(e ? 'District' : 'อำเภอ', 5), KCol(e ? 'Province' : 'จังหวัด', 5)],
+        [for (final z in others) [kCell(z.subDistrict), kCell(z.district), kCell(z.province)]],
+        onTap: widget.onOpen == null ? null : [for (final z in others) () => widget.onOpen!(z)],
+        minWidth: 480,
+        empty: e ? 'No other sub-district uses this zipcode' : 'ไม่มีตำบลอื่นใช้รหัสไปรษณีย์นี้',
+      ),
+    );
+  }
+
+  Widget _kpis() {
+    final e = _isEnglish;
+    final all = widget.allRows;
+    final inDistrict = all.where((z) => z.province == _province.text.trim() && z.district == _district.text.trim()).length;
+    final inProvince = all.where((z) => z.province == _province.text.trim()).toList();
+    final districts = {for (final z in inProvince) z.district}.length;
+    final sameZip = all.where((z) => z.zipcode == _zip.text.trim()).length;
+    return kKpis([
+      ImKpi(e ? 'In this district' : 'ในอำเภอนี้', '$inDistrict', e ? 'sub-districts' : 'ตำบล'),
+      ImKpi(e ? 'In this province' : 'ในจังหวัดนี้', '${inProvince.length}', e ? '$districts districts' : '$districts อำเภอ'),
+      ImKpi(e ? 'Same zipcode' : 'รหัสไปรษณีย์เดียวกัน', '$sameZip', e ? 'sub-districts using ${_zip.text}' : 'ตำบลที่ใช้ ${_zip.text}'),
+    ]);
   }
 
   @override
   Widget build(BuildContext context) {
     final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    final l = AppL10n(isEnglish);
-
+    _isEnglish = isEnglish;
+    final e = isEnglish;
     if (widget.isPlaceholder) {
-      return Center(
-        child: Text(isEnglish
-            ? 'Select a zipcode to edit or press + to add new'
-            : 'เลือกรหัสไปรษณีย์เพื่อแก้ไข หรือ ลบ หรือ กดปุ่ม + เพื่อเพิ่มรหัสไปรษณีย์ใหม่'),
-      );
+      return kPlaceholder(Icons.place_outlined, e ? 'Select an area on the left, or press "Add"' : 'เลือกพื้นที่จากรายการด้านซ้าย หรือกด "เพิ่ม"');
     }
-
-    final bool readOnly = widget.mode == Mode.view;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16.0),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.mode == Mode.view
-                  ? (isEnglish ? 'View Zipcode' : 'ดูข้อมูลรหัสไปรษณีย์')
-                  : widget.mode == Mode.edit
-                      ? (isEnglish ? 'Edit Zipcode' : 'แก้ไขรหัสไปรษณีย์')
-                      : (isEnglish ? 'Add Zipcode' : 'เพิ่มรหัสไปรษณีย์ใหม่'),
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 20),
-            TextFormField(
-              readOnly: readOnly,
-              controller: _subDistrictController,
-              decoration: InputDecoration(
-                labelText: isEnglish ? 'Sub-district / Khwaeng' : 'ตำบล/แขวง',
-                border: const OutlineInputBorder(),
-              ),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return isEnglish ? 'Please enter sub-district' : 'กรุณาป้อนชื่อตำบล/แขวง';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              readOnly: readOnly,
-              controller: _districtController,
-              decoration: InputDecoration(
-                labelText: isEnglish ? 'District / Khet' : 'อำเภอ/เขต',
-                border: const OutlineInputBorder(),
-              ),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return isEnglish ? 'Please enter district' : 'กรุณาป้อนชื่ออำเภอ/เขต';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              readOnly: readOnly,
-              controller: _provinceController,
-              decoration: InputDecoration(
-                labelText: isEnglish ? 'Province' : 'จังหวัด',
-                border: const OutlineInputBorder(),
-              ),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return isEnglish ? 'Please enter province' : 'กรุณาป้อนชื่อจังหวัด';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              readOnly: readOnly,
-              controller: _zipcodeController,
-              decoration: InputDecoration(
-                labelText: isEnglish ? 'Zipcode' : 'รหัสไปรษณีย์',
-                border: const OutlineInputBorder(),
-              ),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return isEnglish ? 'Please enter zipcode' : 'กรุณาป้อนรหัสไปรษณีย์';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 48),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                widget.mode == Mode.view
-                    ? Container()
-                    : Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: _isSaving ? null : _submitForm,
-                          icon: _isSaving
-                              ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2, color: Colors.white))
-                              : const Icon(Icons.save),
-                          label: Text(_isSaving
-                              ? (isEnglish ? 'Saving...' : 'กำลังบันทึก...')
-                              : widget.mode == Mode.edit
-                                  ? l.save
-                                  : l.add),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.blue.shade700,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                          ),
-                        ),
-                      ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: widget.onCancel,
-                    icon: const Icon(Icons.cancel),
-                    label: Text(l.cancel),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.grey.shade600,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+    final ro = kitReadOnly;
+    final isAdd = widget.mode == Mode.add;
+    final saved = !isAdd && widget.selected?.id != null;
+    return kPage(
+      header: kHeaderBar(
+        code: isAdd ? null : widget.selected?.zipcode,
+        title: isAdd ? (e ? 'New area' : 'พื้นที่ใหม่') : _sub.text,
+        badges: [
+          if (!isAdd) Text('${_district.text} · ${_province.text}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+          if (!ro) kEditingBadge(),
+        ],
+        busy: _isSaving,
+        acts: kStdActs(saving: _isSaving, onEdit: widget.onEdit, onDelete: widget.onDelete, onClose: widget.onCancel, onCancel: widget.onCancel, onSave: _submit),
       ),
+      top: saved ? _kpis() : null,
+      sections: [
+        (0, e ? 'Main' : 'ข้อมูลหลัก', _mainCard()),
+        if (saved) (1, e ? 'Same zipcode' : 'รหัสไปรษณีย์เดียวกัน', _sameZipCard()),
+      ],
     );
   }
 }

@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../sa/services/sa_auth_service.dart';
 
 import '../models/cd_branch.dart';
+import '../models/cd_master_summary.dart';
 
 class BranchService {
   // final String baseUrl = 'http://localhost:3000/api/cd'; // เปลี่ยนตาม IP ของ Node.js backend
@@ -144,7 +145,7 @@ class BranchService {
     } else if (response.statusCode == 404) {
       throw Exception('Branch not found.');
     } else {
-      throw Exception('Failed to delete data: ${response.body}');
+      throw Exception(cdErrorText(response.body));
     }
   }
 
@@ -212,4 +213,22 @@ class BranchService {
     }
   }
 
+
+  // ── หน้าสาขาแบบ B (user 2026-11-29) ───────────────────────────────────────────
+  Future<Map<int, CdBranchUsage>> fetchUsage() async {
+    final headers = await authService.getAuthHeader();
+    final response = await http.get(Uri.parse('$baseUrl/cd_branch/usage'), headers: headers);
+    if (response.statusCode == 200) {
+      final list = (json.decode(response.body) as List).map((e) => CdBranchUsage.fromJson(Map<String, dynamic>.from(e)));
+      return {for (final u in list) u.id: u};
+    }
+    throw Exception(cdErrorText(response.body));
+  }
+
+  Future<CdBranchSummary> fetchSummary(int id) async {
+    final headers = await authService.getAuthHeader();
+    final response = await http.get(Uri.parse('$baseUrl/cd_branch/$id/summary'), headers: headers);
+    if (response.statusCode == 200) return CdBranchSummary.fromJson(Map<String, dynamic>.from(json.decode(response.body)));
+    throw Exception(cdErrorText(response.body));
+  }
 }

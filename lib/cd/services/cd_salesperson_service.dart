@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import '../../../config/app_config.dart';
 import '../../sa/services/sa_auth_service.dart';
 import '../models/cd_salesperson.dart';
+import '../models/cd_master_summary.dart';
 
 class SalespersonService {
   final String _base = AppConfig.apiCd;
@@ -87,4 +88,37 @@ class SalespersonService {
     }
     throw Exception('ลบข้อมูลล้มเหลว: ${response.body}');
   }
+
+  // ── หน้าจอแบบ B (user 2026-11-29) ───────────────────────────────────────────────
+  Future<List<dynamic>> _cdGetList(String path) async {
+    final headers = await _auth.getAuthHeader();
+    final res = await http.get(Uri.parse('$_base/cd_salesperson$path'), headers: headers);
+    if (res.statusCode == 200) return json.decode(res.body) as List;
+    if (res.statusCode == 401) { _auth.logout(); throw Exception('Unauthorized'); }
+    throw Exception(cdErrorText(res.body));
+  }
+
+  Future<Map<String, dynamic>> _cdGetMap(String path) async {
+    final headers = await _auth.getAuthHeader();
+    final res = await http.get(Uri.parse('$_base/cd_salesperson$path'), headers: headers);
+    if (res.statusCode == 200) return Map<String, dynamic>.from(json.decode(res.body) as Map);
+    if (res.statusCode == 401) { _auth.logout(); throw Exception('Unauthorized'); }
+    throw Exception(cdErrorText(res.body));
+  }
+
+  /// ลบแล้วคืนข้อความเหตุผลจาก backend เมื่อลบไม่ได้
+  Future<void> deleteRowChecked(int id) async {
+    final headers = await _auth.getAuthHeader();
+    final res = await http.delete(Uri.parse('$_base/cd_salesperson/$id'), headers: headers);
+    if (res.statusCode == 204 || res.statusCode == 200) return;
+    if (res.statusCode == 401) { _auth.logout(); throw Exception('Unauthorized'); }
+    throw Exception(cdErrorText(res.body));
+  }
+
+  Future<Map<int, CdSalespersonUsage>> fetchUsage() async {
+    final list = await _cdGetList('/usage');
+    return {for (final e in list) (e['id'] as num).toInt(): CdSalespersonUsage.fromJson(Map<String, dynamic>.from(e))};
+  }
+
+  Future<CdSalespersonSummary> fetchSummary(int id) async => CdSalespersonSummary.fromJson(await _cdGetMap('/$id/summary'));
 }

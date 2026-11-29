@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import '../../../config/app_config.dart';
 import '../../sa/services/sa_auth_service.dart';
 import '../models/cd_vat_rate.dart';
+import '../models/cd_master_summary.dart';
 
 class VatRateService {
   final String baseUrl = AppConfig.apiCd;
@@ -111,5 +112,40 @@ class VatRateService {
     } else {
       throw Exception('ลบข้อมูลล้มเหลว: ${response.body}');
     }
+  }
+
+  // ── หน้าจอแบบ B (user 2026-11-29) ───────────────────────────────────────────────
+  Future<List<dynamic>> _cdGetList(String path) async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.get(Uri.parse('$baseUrl/cd_vat_rate$path'), headers: headers);
+    if (res.statusCode == 200) return json.decode(res.body) as List;
+    if (res.statusCode == 401) { authService.logout(); throw Exception('Unauthorized'); }
+    throw Exception(cdErrorText(res.body));
+  }
+
+  Future<Map<String, dynamic>> _cdGetMap(String path) async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.get(Uri.parse('$baseUrl/cd_vat_rate$path'), headers: headers);
+    if (res.statusCode == 200) return Map<String, dynamic>.from(json.decode(res.body) as Map);
+    if (res.statusCode == 401) { authService.logout(); throw Exception('Unauthorized'); }
+    throw Exception(cdErrorText(res.body));
+  }
+
+  /// ลบแล้วคืนข้อความเหตุผลจาก backend เมื่อลบไม่ได้
+  Future<void> deleteRowChecked(int id) async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.delete(Uri.parse('$baseUrl/cd_vat_rate/$id'), headers: headers);
+    if (res.statusCode == 204 || res.statusCode == 200) return;
+    if (res.statusCode == 401) { authService.logout(); throw Exception('Unauthorized'); }
+    throw Exception(cdErrorText(res.body));
+  }
+
+  /// (จำนวนสินค้าทั้งหมด, การใช้ต่อรหัส VAT)
+  Future<(int, Map<String, CdVatUsage>)> fetchUsage() async {
+    final m = await _cdGetMap('/usage');
+    return (
+      (m['item_total'] as num?)?.toInt() ?? 0,
+      {for (final e in (m['rows'] as List? ?? const [])) e['vat_code'].toString(): CdVatUsage.fromJson(Map<String, dynamic>.from(e))},
+    );
   }
 }

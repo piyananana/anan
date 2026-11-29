@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../sa/services/sa_auth_service.dart';
 
 import '../models/cd_currency.dart';
+import '../models/cd_master_summary.dart';
 
 class CurrencyService {
   // final String baseUrl = 'http://localhost:3000/api/cd'; // เปลี่ยนตาม IP ของ Node.js backend
@@ -274,4 +275,35 @@ class CurrencyService {
     }
   }
 
+
+  // ── หน้าจอแบบ B (user 2026-11-29) ───────────────────────────────────────────────
+  Future<List<dynamic>> _cdGetList(String path) async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.get(Uri.parse('$baseUrl/cd_currency$path'), headers: headers);
+    if (res.statusCode == 200) return json.decode(res.body) as List;
+    if (res.statusCode == 401) { authService.logout(); throw Exception('Unauthorized'); }
+    throw Exception(cdErrorText(res.body));
+  }
+
+  Future<Map<String, dynamic>> _cdGetMap(String path) async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.get(Uri.parse('$baseUrl/cd_currency$path'), headers: headers);
+    if (res.statusCode == 200) return Map<String, dynamic>.from(json.decode(res.body) as Map);
+    if (res.statusCode == 401) { authService.logout(); throw Exception('Unauthorized'); }
+    throw Exception(cdErrorText(res.body));
+  }
+
+  /// ลบแล้วคืนข้อความเหตุผลจาก backend เมื่อลบไม่ได้
+  Future<void> deleteRowChecked(int id) async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.delete(Uri.parse('$baseUrl/cd_currency/$id'), headers: headers);
+    if (res.statusCode == 204 || res.statusCode == 200) return;
+    if (res.statusCode == 401) { authService.logout(); throw Exception('Unauthorized'); }
+    throw Exception(cdErrorText(res.body));
+  }
+
+  Future<Map<String, CdCurrencyUsage>> fetchUsage() async {
+    final list = await _cdGetList('/usage');
+    return {for (final e in list) e['currency_code'].toString(): CdCurrencyUsage.fromJson(Map<String, dynamic>.from(e))};
+  }
 }

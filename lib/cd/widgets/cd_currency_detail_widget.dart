@@ -1,101 +1,123 @@
-// widgets/zipcode_detail_form.dart
+// lib/cd/widgets/cd_currency_detail_widget.dart — สกุลเงินและอัตราแลกเปลี่ยน แบบ B ของ IM (user 2026-11-29)
+//   แถบหัว + ตัวเลขสรุป (อัตราตั้งต้น เอกสารปีนี้ ลูกค้า/ผู้ขาย บัญชีธนาคาร ที่ใช้สกุลนี้) + ข้อมูลสกุลเงิน
+//   คงคำเตือนผลกระทบเมื่อเปลี่ยนสกุลเงินหลัก (_confirmBaseChange) จากหน้าจอเดิม
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../im/widgets/im_master_kit.dart';
 import '../../sa/models/sa_anan_module.dart';
 import '../../sa/services/sa_language_provider.dart';
 import '../../sa/utils/sa_app_l10n.dart';
 import '../models/cd_currency.dart';
+import '../models/cd_master_summary.dart';
 import '../services/cd_currency_service.dart';
+import 'cd_master_base.dart';
 
 class CurrencyDetailWidget extends StatefulWidget {
   final Mode mode;
   final Currency? selected;
-  final Function(Currency) onSubmit;
+  final CdCurrencyUsage? usage;
+  final Future<void> Function(Currency) onSubmit;
   final VoidCallback onCancel;
   final bool isPlaceholder;
-  // เพิ่มขึ้นทุกครั้งที่ผู้ใช้กดปุ่มเพิ่ม/แก้ไข/ดู/ยกเลิกจากหน้าจอหลัก — ใช้บังคับให้ didUpdateWidget เคลียร์ฟอร์ม
-  // เสมอ แม้ mode/selected จะ "เหมือนเดิม" กับครั้งก่อน
   final int requestSeq;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   const CurrencyDetailWidget({
     super.key,
     required this.mode,
     this.selected,
+    this.usage,
     required this.onSubmit,
     required this.onCancel,
     this.isPlaceholder = false,
     this.requestSeq = 0,
+    this.onEdit,
+    this.onDelete,
   });
 
   @override
   State<CurrencyDetailWidget> createState() => CurrencyDetailWidgetState();
 }
 
-class CurrencyDetailWidgetState extends State<CurrencyDetailWidget> {
-  Currency? _selected;
-  final _formKey = GlobalKey<FormState>();
-  late TextEditingController _currencyCodeController;
-  late TextEditingController _currencyNameThaiController;
-  late TextEditingController _currencyNameEngController;
-  late TextEditingController _baseRateController;
-  late TextEditingController _symbolController;
-  late bool _baseCurrencyFlag;
-  late int _numOfDecimal;
-  late bool _isActive;
+class CurrencyDetailWidgetState extends State<CurrencyDetailWidget> with ImMasterKit implements CdDirtyCheck {
+  bool _isEnglish = false;
 
-  final List<int> _numOfDecimals = [0, 1, 2, 3, 4, 5, 6];
+  @override
+  bool get kitEnglish => _isEnglish;
+  @override
+  bool get kitReadOnly => widget.mode == Mode.view;
+
+  final _currencyCodeController = TextEditingController();
+  final _nameTh = TextEditingController();
+  final _nameEn = TextEditingController();
+  final _rate = TextEditingController();
+  final _symbol = TextEditingController();
+  int _numOfDecimal = 2;
+  bool _baseCurrencyFlag = false;
+  bool _isActive = true;
   bool _isSaving = false;
+  String _snapshot = '';
+
+  @override
+  bool get isDirty => !kitReadOnly && !widget.isPlaceholder && _fingerprint() != _snapshot;
 
   @override
   void initState() {
     super.initState();
-    _selected = widget.selected;
-
-    _currencyCodeController = TextEditingController(text: _selected?.currencyCode ?? '');
-    _currencyNameThaiController = TextEditingController(text: _selected?.currencyNameThai ?? '');
-    _currencyNameEngController = TextEditingController(text: _selected?.currencyNameEng ?? '');
-    _baseRateController = TextEditingController(text: _selected?.baseRate.toString() ?? '1.00');
-    _baseCurrencyFlag = _selected?.baseCurrencyFlag ?? false;
-    _symbolController = TextEditingController(text: _selected?.symbol);
-    _numOfDecimal = _selected?.numOfDecimal ?? 2;
-    _isActive = _selected?.isActive ?? true;
+    _apply();
   }
 
   @override
   void didUpdateWidget(covariant CurrencyDetailWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.selected != oldWidget.selected || widget.requestSeq != oldWidget.requestSeq) {
-      _selected = widget.selected;
-
-      _currencyCodeController.text = _selected?.currencyCode ?? '';
-      _currencyNameThaiController.text = _selected?.currencyNameThai ?? '';
-      _currencyNameEngController.text = _selected?.currencyNameEng ?? '';
-      _baseRateController.text = _selected?.baseRate.toString() ?? '1.00';
-      _baseCurrencyFlag = _selected?.baseCurrencyFlag ?? false;
-      _symbolController.text = _selected?.symbol ?? '';
-      _numOfDecimal = _selected?.numOfDecimal ?? 2;
-      _isActive = _selected?.isActive ?? true;
-    } else if (widget.mode == Mode.add && oldWidget.mode != Mode.add) {
-      _selected = null;
-      _currencyCodeController.clear();
-      _currencyNameThaiController.clear();
-      _currencyNameEngController.clear();
-      _baseRateController.text = '1.00';
-      _baseCurrencyFlag = false;
-      _symbolController.clear();
-      _numOfDecimal = 2;
-      _isActive = true;
-    }
+    if (widget.selected == oldWidget.selected && widget.mode == oldWidget.mode && widget.requestSeq == oldWidget.requestSeq) return;
+    _apply();
+    kScrollTop();
   }
 
   @override
   void dispose() {
-    _currencyCodeController.dispose();
-    _currencyNameThaiController.dispose();
-    _currencyNameEngController.dispose();
-    _baseRateController.dispose();
-    _symbolController.dispose();
+    for (final c in [_currencyCodeController, _nameTh, _nameEn, _rate, _symbol]) {
+      c.dispose();
+    }
     super.dispose();
+  }
+
+  void _apply() {
+    final d = widget.mode == Mode.add ? null : widget.selected;
+    _currencyCodeController.text = d?.currencyCode ?? '';
+    _nameTh.text = d?.currencyNameThai ?? '';
+    _nameEn.text = d?.currencyNameEng ?? '';
+    _rate.text = d == null ? '1' : NumberFormat('0.######').format(d.baseRate);
+    _symbol.text = d?.symbol ?? '';
+    _numOfDecimal = d?.numOfDecimal ?? 2;
+    _baseCurrencyFlag = d?.baseCurrencyFlag ?? false;
+    _isActive = d?.isActive ?? true;
+    _snapshot = widget.mode == Mode.add ? '' : _fingerprint();
+  }
+
+  Currency _build() => Currency(
+        id: widget.selected?.id ?? 0,
+        currencyCode: _currencyCodeController.text.trim().toUpperCase(),
+        currencyNameThai: _nameTh.text.trim(),
+        currencyNameEng: _nameEn.text.trim(),
+        baseRate: double.tryParse(_rate.text.trim()) ?? 1,
+        baseCurrencyFlag: _baseCurrencyFlag,
+        symbol: _symbol.text.trim(),
+        numOfDecimal: _numOfDecimal,
+        isActive: _isActive,
+      );
+
+  String _fingerprint() {
+    try {
+      final j = _build().toJson()..removeWhere((k, _) => k.endsWith('_at') || k.endsWith('_by') || k.startsWith('locked'));
+      return jsonEncode(j);
+    } catch (_) {
+      return '';
+    }
   }
 
   // เปลี่ยนสกุลเงินหลัก (ตั้งสกุลอื่นเป็นหลัก หรือยกเลิกสกุลหลักปัจจุบัน) — เตือนผลกระทบและให้ยืนยันก่อนบันทึก
@@ -191,278 +213,117 @@ class CurrencyDetailWidgetState extends State<CurrencyDetailWidget> {
     return ok == true;
   }
 
-  Future<void> _submitForm() async {
-    if (_formKey.currentState!.validate()) {
-      if (!await _confirmBaseChange()) return;
-      setState(() {
-        _isSaving = true;
-      });
-      try {
-        final newDetail = Currency(
-          id: widget.selected?.id ?? 0,
-          currencyCode: _currencyCodeController.text.toUpperCase(),
-          currencyNameThai: _currencyNameThaiController.text,
-          currencyNameEng: _currencyNameEngController.text,
-          baseRate: double.tryParse(_baseRateController.text) ?? 1.00,
-          baseCurrencyFlag: _baseCurrencyFlag,
-          symbol: _symbolController.text,
-          numOfDecimal: _numOfDecimal,
-          isActive: _isActive,
-        );
-        await widget.onSubmit(newDetail);
-      } catch (e) {
-        if (mounted) {
-          final l = AppL10n(Provider.of<LanguageProvider>(context, listen: false).isEnglish);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('${l.errorOccurred}: $e'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-      } finally {
-        if (mounted) {
-          setState(() {
-            _isSaving = false;
-          });
-        }
-      }
+  Future<void> _submit() async {
+    final e = _isEnglish;
+    String? err;
+    final rate = double.tryParse(_rate.text.trim());
+    if (_currencyCodeController.text.trim().isEmpty) {
+      err = e ? 'Please enter the currency code' : 'โปรดระบุรหัสสกุลเงิน';
+    } else if (_nameTh.text.trim().isEmpty || _nameEn.text.trim().isEmpty) {
+      err = e ? 'Please enter the Thai and English names' : 'โปรดระบุชื่อไทยและอังกฤษ';
+    } else if (rate == null || rate <= 0) {
+      err = e ? 'Please enter a valid rate' : 'โปรดระบุอัตราแลกเปลี่ยนที่ถูกต้อง';
     }
+    if (err != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: Colors.red));
+      return;
+    }
+    if (!await _confirmBaseChange()) return;
+    setState(() => _isSaving = true);
+    try {
+      await widget.onSubmit(_build());
+    } catch (ex) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('${e ? 'An error occurred' : 'เกิดข้อผิดพลาด'}: ${ex.toString().replaceFirst('Exception: ', '')}'), backgroundColor: Colors.red));
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Widget _mainCard() {
+    final e = _isEnglish;
+    final ro = kitReadOnly;
+    final base = CurrencyService.baseCode;
+    return kCard(
+      title: e ? 'Currency details' : 'ข้อมูลสกุลเงิน',
+      trailing: kLegend(withAuto: false),
+      child: kGroups([
+        kGroup(1, e ? 'Main' : 'ข้อมูลหลัก', ImKit.gDoc, [
+          kRow([
+            kTxt(e ? 'Currency code *' : 'รหัสสกุลเงิน *', _currencyCodeController, editable: widget.mode == Mode.add, cap: TextCapitalization.characters),
+            kTxt(e ? 'Symbol' : 'สัญลักษณ์', _symbol),
+          ]),
+          kTxt(e ? 'Name (TH) *' : 'ชื่อ (ไทย) *', _nameTh),
+          kTxt(e ? 'Name (EN) *' : 'ชื่อ (อังกฤษ) *', _nameEn),
+        ]),
+        kGroup(2, e ? 'Rate and decimals' : 'อัตราและทศนิยม', ImKit.gFin, [
+          kRow([
+            kTxt(e ? 'Default rate (vs base)' : 'อัตราตั้งต้น (ต่อสกุลหลัก)', _rate, numeric: true, editable: !ro && !_baseCurrencyFlag),
+            kDd<int>(e ? 'Decimals' : 'ทศนิยม', _numOfDecimal, [for (final d in [0, 1, 2, 3, 4]) DropdownMenuItem(value: d, child: Text('$d'))],
+                ro ? null : (v) => setState(() => _numOfDecimal = v ?? 2), auto: false),
+          ]),
+          kNote(_baseCurrencyFlag
+              ? (e ? 'The base currency always has rate 1' : 'สกุลเงินหลักมีอัตรา 1 เสมอ')
+              : (e
+                  ? '1 ${_currencyCodeController.text} = ${_rate.text} $base · used as the default when this currency is chosen on a document (editable there); no rate history is kept'
+                  : '1 ${_currencyCodeController.text} = ${_rate.text} $base · ใช้เป็นค่าตั้งต้นเมื่อเลือกสกุลนี้ในเอกสาร (แก้ในเอกสารได้) ระบบไม่เก็บประวัติอัตรา')),
+          kChecks([
+            kCk(e ? 'Base currency' : 'เป็นสกุลเงินหลัก', _baseCurrencyFlag, ro ? null : (v) => setState(() {
+                  _baseCurrencyFlag = v;
+                  if (v) _rate.text = '1';
+                })),
+            kCk(e ? 'Active' : 'ใช้งาน', _isActive, ro ? null : (v) => setState(() => _isActive = v)),
+          ]),
+          if (!ro) kNote(e ? 'Changing the base currency shows its impact before saving' : 'เปลี่ยนสกุลเงินหลัก ระบบแสดงผลกระทบให้ยืนยันก่อนบันทึก', color: ImKit.amber),
+        ]),
+      ]),
+    );
+  }
+
+  Widget? _kpis() {
+    final e = _isEnglish;
+    final u = widget.usage;
+    final f = NumberFormat('#,##0');
+    return kKpis([
+      ImKpi(e ? 'Default rate' : 'อัตราตั้งต้น', _rate.text, e ? 'per 1 ${_currencyCodeController.text} in ${CurrencyService.baseCode}' : 'ต่อ 1 ${_currencyCodeController.text} เป็น ${CurrencyService.baseCode}'),
+      ImKpi(e ? 'Documents this year' : 'เอกสารปีนี้', f.format(u?.docTotal ?? 0),
+          (u?.docs.isEmpty ?? true) ? (e ? 'none yet' : 'ยังไม่มี') : u!.docs.entries.map((x) => '${x.key} ${f.format(x.value)}').join(' · ')),
+      ImKpi(e ? 'Customers / vendors' : 'ลูกค้า / ผู้ขาย', '${f.format(u?.customerCount ?? 0)} / ${f.format(u?.vendorCount ?? 0)}', e ? 'with this default currency' : 'ตั้งสกุลนี้เป็นค่าตั้งต้น'),
+      ImKpi(e ? 'Bank accounts' : 'บัญชีธนาคาร', '${u?.bankAccounts.length ?? 0}',
+          (u?.bankAccounts.isEmpty ?? true) ? '—' : u!.bankAccounts.take(4).join(' · ') + (u.bankAccounts.length > 4 ? ' …' : '')),
+    ]);
   }
 
   @override
   Widget build(BuildContext context) {
     final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    final l = AppL10n(isEnglish);
-
+    _isEnglish = isEnglish;
+    final e = isEnglish;
     if (widget.isPlaceholder) {
-      return Center(
-        child: Text(isEnglish
-            ? 'Select a currency to edit or press + to add new'
-            : 'เลือกสกุลเงินเพื่อแก้ไข หรือ ลบ หรือ กดปุ่ม + เพื่อเพิ่มสกุลเงินใหม่'),
-      );
+      return kPlaceholder(Icons.currency_exchange, e ? 'Select a currency on the left, or press "Add currency"' : 'เลือกสกุลเงินจากรายการด้านซ้าย หรือกด "เพิ่มสกุลเงิน"');
     }
-
-    final bool readOnly = widget.mode == Mode.view;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16.0),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.mode == Mode.view
-                  ? (isEnglish ? 'View' : 'ดูข้อมูล')
-                  : widget.mode == Mode.edit
-                      ? (isEnglish ? 'Edit' : 'แก้ไขข้อมูล')
-                      : (isEnglish ? 'Add New' : 'เพิ่มข้อมูลใหม่'),
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(child:
-                  TextFormField(
-                    readOnly: widget.mode != Mode.add,
-                    controller: _currencyCodeController,
-                    style: const TextStyle(fontSize: 31, fontWeight: FontWeight.bold),
-                    textAlign: TextAlign.center,
-                    decoration: const InputDecoration(
-                      labelText: 'Currency Code (ISO 3-letter)',
-                      border: OutlineInputBorder(),
-                    ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty || value.length != 3) {
-                        return isEnglish ? 'Please enter a 3-letter code' : 'โปรดระบุรหัส 3 ตัวอักษร';
-                      }
-                      return null;
-                    },
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(child:
-                  TextFormField(
-                    readOnly: readOnly,
-                    controller: _symbolController,
-                    style: const TextStyle(fontSize: 31, fontWeight: FontWeight.bold),
-                    textAlign: TextAlign.center,
-                    decoration: InputDecoration(
-                      labelText: isEnglish ? 'Currency Symbol' : 'สัญลักษณ์สกุลเงิน',
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(child:
-                  TextFormField(
-                    readOnly: readOnly,
-                    controller: _currencyNameThaiController,
-                    decoration: const InputDecoration(
-                      labelText: 'ชื่อสกุลเงิน (ไทย)',
-                      border: OutlineInputBorder(),
-                    ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return isEnglish ? 'Please enter Thai name' : 'โปรดระบุชื่อสกุลเงินภาษาไทย';
-                      }
-                      return null;
-                    },
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(child:
-                  TextFormField(
-                    readOnly: readOnly,
-                    controller: _currencyNameEngController,
-                    decoration: const InputDecoration(
-                      labelText: 'Currency Name (EN)',
-                      border: OutlineInputBorder(),
-                    ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return isEnglish ? 'Please enter English name' : 'โปรดระบุชื่อสกุลเงินภาษาอังกฤษ';
-                      }
-                      return null;
-                    },
-                  ),
-                )
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: Text('${l.status}: ${_isActive ? l.active : l.inactive}'),
-                ),
-                Switch(
-                  value: _isActive,
-                  onChanged: readOnly ? null : (bool value) {
-                    setState(() {
-                      _isActive = value;
-                      if (!_isActive) {
-                        _baseCurrencyFlag = false;
-                      }
-                    });
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(isEnglish
-                      ? 'Base currency of system: ${_baseCurrencyFlag ? 'Yes' : 'No'}'
-                      : 'เป็นสกุลเงินหลักของระบบ: ${_baseCurrencyFlag ? 'เป็น' : 'ไม่เป็น'}'),
-                ),
-                Switch(
-                  value: _baseCurrencyFlag,
-                  onChanged: readOnly ? null : (bool value) {
-                    setState(() {
-                      _baseCurrencyFlag = value;
-                    });
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              readOnly: readOnly,
-              controller: _baseRateController,
-              textAlign: TextAlign.right,
-              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
-              decoration: InputDecoration(
-                labelText: isEnglish
-                    ? 'Base Exchange Rate (vs. base currency)'
-                    : 'อัตราแลกเปลี่ยนพื้นฐาน (เทียบกับสกุลเงินหลัก)',
-                border: const OutlineInputBorder(),
-              ),
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              validator: (value) {
-                if (_baseCurrencyFlag) {
-                  value = '1.00';
-                  return null;
-                } else if (value == null || double.tryParse(value) == null) {
-                  return isEnglish ? 'Please enter a valid rate' : 'โปรดระบุอัตราแลกเปลี่ยนที่ถูกต้อง';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<int>(
-              isExpanded: true,
-              value: _numOfDecimal,
-              alignment: Alignment.centerRight,
-              decoration: InputDecoration(
-                labelText: isEnglish ? 'Decimal places (0–6)' : 'เลือกจำนวนทศนิยม 0 - 6 ตำแหน่ง',
-                border: const OutlineInputBorder(),
-              ),
-              items: _numOfDecimals.map((val) {
-                return DropdownMenuItem(
-                  value: val,
-                  child: Text(val.toString()),
-                );
-              }).toList(),
-              onChanged: readOnly ? null : (value) {
-                if (value != null) {
-                  setState(() {
-                    _numOfDecimal = value;
-                  });
-                }
-              },
-            ),
-            const SizedBox(height: 48),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                widget.mode == Mode.view
-                    ? Container()
-                    : Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: _isSaving ? null : _submitForm,
-                          icon: _isSaving
-                              ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2, color: Colors.white))
-                              : const Icon(Icons.save),
-                          label: Text(_isSaving
-                              ? (isEnglish ? 'Saving...' : 'กำลังบันทึก...')
-                              : widget.mode == Mode.edit
-                                  ? l.save
-                                  : l.add),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.blue.shade700,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                          ),
-                        ),
-                      ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: widget.onCancel,
-                    icon: const Icon(Icons.cancel),
-                    label: Text(l.cancel),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.grey.shade600,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+    final ro = kitReadOnly;
+    final isAdd = widget.mode == Mode.add;
+    final saved = !isAdd && widget.selected?.id != null;
+    final base = CurrencyService.baseCode;
+    return kPage(
+      header: kHeaderBar(
+        code: isAdd ? null : widget.selected?.currencyCode,
+        title: isAdd ? (e ? 'New currency' : 'สกุลเงินใหม่') : cdName(_nameTh.text, _nameEn.text, e),
+        badges: [
+          if (!isAdd) ImKit.activeChip(_isActive, e),
+          if (_baseCurrencyFlag) ImKit.chip(e ? 'Base currency' : 'สกุลหลัก', ImKit.okSoft, ImKit.ok),
+          if (!_baseCurrencyFlag && _currencyCodeController.text.isNotEmpty)
+            Text('1 ${_currencyCodeController.text} = ${_rate.text} $base', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+          if (!ro) kEditingBadge(),
+        ],
+        busy: _isSaving,
+        acts: kStdActs(saving: _isSaving, onEdit: widget.onEdit, onDelete: widget.onDelete, onClose: widget.onCancel, onCancel: widget.onCancel, onSave: _submit),
       ),
+      top: saved ? _kpis() : null,
+      sections: [(0, e ? 'Main' : 'ข้อมูลหลัก', _mainCard())],
     );
   }
 }
