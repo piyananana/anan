@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../sa/utils/sa_menu_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -2833,7 +2834,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
               : Text(_isEnglish ? '— Not specified —' : '— ไม่ระบุ —', style: TextStyle(color: Colors.grey.shade600), maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
         if (onSearch != null)
-          IconButton(icon: const Icon(Icons.search, color: Colors.teal, size: 18), padding: EdgeInsets.zero, constraints: const BoxConstraints(), onPressed: onSearch),
+          IconButton(icon: Icon(Icons.search, color: ScreenTheme.of(context).ink, size: 18), padding: EdgeInsets.zero, constraints: const BoxConstraints(), onPressed: onSearch),
         if (trailing != null) ...[const SizedBox(width: 4), trailing],
       ]),
     );
@@ -3118,7 +3119,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
           editable: false,
           trailing: canAdd
               ? IconButton(
-                  icon: const Icon(Icons.playlist_add, size: 20, color: Colors.teal),
+                  icon: Icon(Icons.playlist_add, size: 20, color: ScreenTheme.of(context).ink),
                   tooltip: tip,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
@@ -3170,7 +3171,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
       Text(isEnglish ? 'Document Header' : 'ข้อมูลเอกสาร', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: _cardTitleSize)),
       if (_docNo.isNotEmpty && _docNo != 'AUTO') ...[
         const SizedBox(width: 10),
-        Text(_docNo, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: _cardTitleSize, color: Color(0xFF0F5C5C))),
+        Text(_docNo, style: TextStyle(fontWeight: FontWeight.bold, fontSize: _cardTitleSize, color: ScreenTheme.of(context).ink)),
       ],
       const SizedBox(width: 10),
       // ป้ายสถานะชิดซ้าย / วงเงินชิดขวา (spaceBetween) — ปุ่มย่ออยู่ขอบขวาสุดเหมือนการ์ดอื่น
@@ -3309,7 +3310,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
               onTap: _canEditBilling ? () => _editSalespersons(isEnglish) : null,
               child: InputDecorator(
                 decoration: _hDec(isEnglish ? 'Salespersons' : 'พนักงานขาย',
-                    auto: true, editable: _canEditBilling, suffixIcon: _canEditBilling ? const Icon(Icons.edit, size: 16, color: Colors.teal) : null),
+                    auto: true, editable: _canEditBilling, suffixIcon: _canEditBilling ? Icon(Icons.edit, size: 16, color: ScreenTheme.of(context).ink) : null),
                 child: Text(_salespersons.isEmpty ? (isEnglish ? '— Not specified —' : '— ไม่ระบุ —') : _salespersonNames(isEnglish),
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: _salespersons.isEmpty ? Colors.grey.shade600 : null)),
@@ -3545,7 +3546,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
     final addBtn = _isReadOnly
         ? null
         : OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: const Color(0xFF0F5C5C)),
+            style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: ScreenTheme.of(context).ink),
             onPressed: _isReturnSourceDocMode ? _pickReturnLines : _addLine,
             icon: const Icon(Icons.add, size: 18),
             label: Text(_isReturnSourceDocMode
@@ -3977,7 +3978,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
               child: Text((text ?? '').isEmpty ? '—' : text!,
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: (text ?? '').isEmpty ? Colors.grey.shade500 : Colors.black87)),
             ),
-            if (onTap != null) const Icon(Icons.search, size: 16, color: Color(0xFF0F6E6E)),
+            if (onTap != null) Icon(Icons.search, size: 16, color: ScreenTheme.of(context).bar),
           ]),
         ),
       );
@@ -4230,7 +4231,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
             icon: Icon(expanded ? Icons.expand_less : Icons.expand_more,
-                size: 20, color: hasMore ? const Color(0xFF0F6E6E) : Colors.blueGrey.shade600),
+                size: 20, color: hasMore ? ScreenTheme.of(context).bar : Colors.blueGrey.shade600),
             onPressed: () => setState(() => expanded ? _expandedLines.remove(line) : _expandedLines.add(line)),
           ),
           if (!_isReadOnly)
@@ -5442,7 +5443,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
             child: Row(children: [
               Expanded(child: Text(finalLabel!, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold))),
               Text('${_fmtMoney.format(finalAmt)} $cur',
-                  style: _numStyle.copyWith(fontSize: 17, fontWeight: FontWeight.bold, color: const Color(0xFF0F5C5C))),
+                  style: _numStyle.copyWith(fontSize: 17, fontWeight: FontWeight.bold, color: ScreenTheme.of(context).ink)),
             ]),
           ),
           const SizedBox(height: 6),

@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import '../../sa/utils/sa_menu_theme.dart';
 import '../../utils/vat_calc.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -2002,7 +2003,7 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
       context: context,
       builder: (ctx) => AlertDialog(
         title: Row(children: [
-          const Icon(Icons.business, size: 20, color: Colors.teal),
+          Icon(Icons.business, size: 20, color: ScreenTheme.of(context).ink),
           const SizedBox(width: 8),
           Text(isEnglish ? 'Select Branch' : 'เลือกสาขา'),
         ]),
@@ -2013,9 +2014,9 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
             children: branches.map((b) => ListTile(
               dense: true,
               selected: _selectedBranch?.branchId == b.branchId,
-              selectedTileColor: Colors.teal.shade50,
+              selectedTileColor: ScreenTheme.of(context).soft,
               leading: _selectedBranch?.branchId == b.branchId
-                  ? const Icon(Icons.check_circle, color: Colors.teal, size: 18)
+                  ? Icon(Icons.check_circle, color: ScreenTheme.of(context).ink, size: 18)
                   : const SizedBox(width: 18),
               title: Text('${b.branchCode}  ${_resolveBranchName(b.branchId, b.branchNameThai, isEnglish)}',
                   style: const TextStyle(fontSize: 14)),
@@ -2168,8 +2169,8 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
   static const double _hFieldH = 40;
   static const double _cellH = 36;
   static const _numStyle = TextStyle(fontSize: 13, fontFeatures: [FontFeature.tabularFigures()]);
-  static const _calIcon = Icon(Icons.calendar_today, size: 16, color: Color(0xFF0F6E6E));
-  static const _searchIcon = Icon(Icons.search, size: 18, color: Color(0xFF0F6E6E));
+  Icon get _calIcon => Icon(Icons.calendar_today, size: 16, color: ScreenTheme.of(context).bar);
+  Icon get _searchIcon => Icon(Icons.search, size: 18, color: ScreenTheme.of(context).bar);
 
   // ไม่ dense (กรอบขั้นต่ำ 48) + จำกัดความสูง → กรอบเท่ากันทุกช่อง; ข้อความผิดพลาดซ่อน (กรอบแดงแทน)
   InputDecoration _hDec(String label, {bool req = false, bool auto = false, bool forcedReadOnly = false, Widget? suffixIcon}) {
@@ -2265,8 +2266,8 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
   Widget _addButton(String label, VoidCallback? onPressed) => OutlinedButton.icon(
         style: OutlinedButton.styleFrom(
           visualDensity: VisualDensity.compact,
-          foregroundColor: const Color(0xFF0F6E6E),
-          side: const BorderSide(color: Color(0xFF0F6E6E)),
+          foregroundColor: ScreenTheme.of(context).bar,
+          side: BorderSide(color: ScreenTheme.of(context).bar),
         ),
         icon: const Icon(Icons.add, size: 16),
         label: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
@@ -2461,7 +2462,7 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
         child: Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
           Text(isEnglish ? 'Document Header' : 'ข้อมูลเอกสาร', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
           if (_docNo.isNotEmpty && _docNo != 'AUTO')
-            Text(_docNo, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF0F5C5C))),
+            Text(_docNo, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: ScreenTheme.of(context).ink)),
           docStatusBadge(_status, label: arTransactionStatusLabel(_status, isEnglish)),
           if (!_isReadOnly && !inOpenPeriod)
             _chip(isEnglish ? 'Date is not in an open period' : 'วันที่ไม่อยู่ในงวดที่เปิด', const Color(0xFFB71C1C), const Color(0xFFFDECEA)),
@@ -2670,7 +2671,7 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
             onTap: _isReadOnly ? null : () => _editSalespersons(isEnglish),
             child: InputDecorator(
               decoration: _hDec(isEnglish ? 'Salespersons' : 'พนักงานขาย', auto: true,
-                  suffixIcon: _isReadOnly ? null : const Icon(Icons.edit, size: 16, color: Color(0xFF0F6E6E))),
+                  suffixIcon: _isReadOnly ? null : Icon(Icons.edit, size: 16, color: ScreenTheme.of(context).bar)),
               child: Text(_salespersons.isEmpty ? (isEnglish ? '— Not specified —' : '— ไม่ระบุ —') : _salespersonNames(isEnglish),
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: _salespersons.isEmpty ? Colors.grey.shade600 : null)),
             ),
@@ -3175,7 +3176,7 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
         if (showBcBillingCol)
           Text(inv.billingDate != null ? _dateFmt.format(inv.billingDate!) : '—',
               style: _numStyle.copyWith(
-                  fontWeight: isBillingMatch ? FontWeight.bold : FontWeight.normal, color: isBillingMatch ? Colors.teal[800] : Colors.black54)),
+                  fontWeight: isBillingMatch ? FontWeight.bold : FontWeight.normal, color: isBillingMatch ? ScreenTheme.of(context).bar : Colors.black54)),
         inv.dueDate == null
             ? dash()
             : overdue
@@ -3309,9 +3310,9 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
           alignment: Alignment.centerRight,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(color: const Color(0xFFE8F3F2), borderRadius: BorderRadius.circular(6)),
+            decoration: BoxDecoration(color: ScreenTheme.of(context).soft, borderRadius: BorderRadius.circular(6)),
             child: Text('${isEnglish ? 'Net Cash Received' : 'รับเงินสุทธิ'}: ${_fmt.format(totalCash)} $currency',
-                style: _numStyle.copyWith(fontSize: 15, fontWeight: FontWeight.bold, color: const Color(0xFF0F5C5C))),
+                style: _numStyle.copyWith(fontSize: 15, fontWeight: FontWeight.bold, color: ScreenTheme.of(context).ink)),
           ),
         ),
       ],
@@ -3917,10 +3918,10 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
       const SizedBox(height: 6),
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(color: const Color(0xFFE8F3F2), borderRadius: BorderRadius.circular(6)),
+        decoration: BoxDecoration(color: ScreenTheme.of(context).soft, borderRadius: BorderRadius.circular(6)),
         child: Row(children: [
-          Expanded(child: Text('$finalLabel ($cur)', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF0F5C5C)))),
-          Text(_fmt.format(finalAmount), style: _numStyle.copyWith(fontSize: 17, fontWeight: FontWeight.bold, color: const Color(0xFF0F5C5C))),
+          Expanded(child: Text('$finalLabel ($cur)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: ScreenTheme.of(context).ink))),
+          Text(_fmt.format(finalAmount), style: _numStyle.copyWith(fontSize: 17, fontWeight: FontWeight.bold, color: ScreenTheme.of(context).ink)),
         ]),
       ),
       if (_exchangeRate != 1.0)
@@ -4246,7 +4247,7 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
         _showGlDialog(
           title: isEnglish ? 'GL Entry — Actual Posted Entries' : 'GL Entry — รายการลงบัญชีจริง',
           statusLabel: 'Posted',
-          statusColor: Colors.teal,
+          statusColor: ScreenTheme.of(context).ink,
           glDocNo: header.docNo,
           refDocNo: header.refDocNo?.isNotEmpty == true ? header.refDocNo! : _docNo,
           docDate: header.docDate,

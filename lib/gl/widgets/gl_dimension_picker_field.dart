@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../sa/utils/sa_menu_theme.dart';
 import 'package:provider/provider.dart';
 import '../models/gl_dimension.dart';
 import '../../sa/services/sa_language_provider.dart';
@@ -64,7 +65,7 @@ class GlDimensionPickerField extends StatelessWidget {
 
         return AlertDialog(
           title: Row(children: [
-            const Icon(Icons.tune, size: 20, color: Colors.teal),
+            Icon(Icons.tune, size: 20, color: ScreenTheme.of(context).ink),
             const SizedBox(width: 8),
             Text(isEnglish ? 'Select $typeLabel' : 'เลือก${dimType.nameThai}'),
           ]),
@@ -114,9 +115,9 @@ class GlDimensionPickerField extends StatelessWidget {
                               return ListTile(
                                 dense: true,
                                 selected: isSelected,
-                                selectedTileColor: Colors.teal.shade50,
+                                selectedTileColor: ScreenTheme.of(context).soft,
                                 leading: isSelected
-                                    ? const Icon(Icons.check_circle, color: Colors.teal, size: 18)
+                                    ? Icon(Icons.check_circle, color: ScreenTheme.of(context).ink, size: 18)
                                     : const SizedBox(width: 18),
                                 title: Text(
                                   '${v.valueCode}  ${_vName(v, isEnglish)}',
@@ -165,7 +166,7 @@ class GlDimensionPickerField extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(selected!.valueCode,
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.teal[700])),
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: ScreenTheme.of(context).ink)),
                   Text(_vName(selected!, isEnglish),
                       style: const TextStyle(fontSize: 11, color: Colors.grey),
                       overflow: TextOverflow.ellipsis),
@@ -175,7 +176,7 @@ class GlDimensionPickerField extends StatelessWidget {
                 hasValue ? '${selected!.valueCode} — ${_vName(selected!, isEnglish)}' : '—',
                 style: TextStyle(
                   fontSize: fontSize,
-                  color: hasValue ? Colors.teal[700] : Colors.grey,
+                  color: hasValue ? ScreenTheme.of(context).ink : Colors.grey,
                 ),
               ),
       );
@@ -187,8 +188,8 @@ class GlDimensionPickerField extends StatelessWidget {
         labelText: isDense ? null : dimType.nameThai,
         border: isDense ? const UnderlineInputBorder() : const OutlineInputBorder(),
         enabledBorder: isDense
-            ? const UnderlineInputBorder(
-                borderSide: BorderSide(color: Colors.teal, width: 1))
+            ? UnderlineInputBorder(
+                borderSide: BorderSide(color: ScreenTheme.of(context).ink, width: 1))
             : const OutlineInputBorder(),
         isDense: true,
         filled: isDense,
@@ -207,7 +208,7 @@ class GlDimensionPickerField extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(selected!.valueCode,
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.teal[700])),
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: ScreenTheme.of(context).ink)),
                       Text(_vName(selected!, isEnglish),
                           style: const TextStyle(fontSize: 11, color: Colors.grey),
                           overflow: TextOverflow.ellipsis),
@@ -217,7 +218,7 @@ class GlDimensionPickerField extends StatelessWidget {
                     hasValue ? '${selected!.valueCode} — ${_vName(selected!, isEnglish)}' : (isEnglish ? '— Not specified —' : '— ไม่ระบุ —'),
                     style: TextStyle(
                       fontSize: fontSize,
-                      color: hasValue ? Colors.teal[700] : Colors.grey[500],
+                      color: hasValue ? ScreenTheme.of(context).ink : Colors.grey[500],
                       fontWeight: hasValue ? FontWeight.w500 : FontWeight.normal,
                     ),
                     overflow: TextOverflow.ellipsis,
@@ -236,9 +237,9 @@ class GlDimensionPickerField extends StatelessWidget {
           InkWell(
             onTap: () => _openDialog(context),
             borderRadius: BorderRadius.circular(12),
-            child: const Padding(
+            child: Padding(
               padding: EdgeInsets.all(2),
-              child: Icon(Icons.search, size: 16, color: Colors.teal),
+              child: Icon(Icons.search, size: 16, color: ScreenTheme.of(context).ink),
             ),
           ),
         ],

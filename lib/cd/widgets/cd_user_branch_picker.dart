@@ -4,6 +4,7 @@
 //   - เลือกได้เฉพาะสาขาที่ผู้ใช้มีสิทธิ์ (sa_user_branch) — ผู้ใช้ที่ยังไม่ได้กำหนดสิทธิ์สาขา เลือกได้ทุกสาขาที่ใช้งาน
 //   - ไม่บังคับทุกเอกสาร: บังคับเฉพาะเมื่อบัญชีที่ลงรายการเปิด "ต้องระบุสาขา" (backend utils/glDims.js assertRequiredBranch)
 import 'package:flutter/material.dart';
+import '../../sa/utils/sa_menu_theme.dart';
 
 import '../../sa/services/sa_auth_service.dart';
 import '../models/cd_branch.dart';
@@ -93,9 +94,9 @@ Future<(bool, Branch?)?> showUserBranchPicker(
                         return ListTile(
                           dense: true,
                           selected: sel,
-                          selectedTileColor: Colors.teal.shade50,
+                          selectedTileColor: ScreenTheme.of(context).soft,
                           leading: sel
-                              ? const Icon(Icons.check_circle, color: Colors.teal, size: 18)
+                              ? Icon(Icons.check_circle, color: ScreenTheme.of(context).ink, size: 18)
                               : const SizedBox(width: 18),
                           title: Text(branchLabel(b, isEnglish), style: const TextStyle(fontSize: 14)),
                           onTap: () => Navigator.pop(ctx, (true, b)),

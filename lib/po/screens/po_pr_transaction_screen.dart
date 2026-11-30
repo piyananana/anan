@@ -2,6 +2,7 @@
 // ย้ายมารวมกับโฟลเดอร์ po (เดิมอยู่ lib/pr/) เพราะ PR เป็นส่วนหนึ่งของ workflow จัดซื้อเดียวกับ PO — ชื่อ class
 // (PrTransactionScreen) คงเดิม ตรงกับ target_path ที่ตั้งไว้ใน sa_menu แล้ว ไม่ต้องแก้ข้อมูลเมนูในฐานข้อมูล
 import 'package:flutter/material.dart';
+import '../../sa/utils/sa_menu_theme.dart';
 import 'package:provider/provider.dart';
 import '../../sa/utils/sa_menu_scope.dart';
 import '../../sa/services/sa_language_provider.dart';
@@ -113,7 +114,7 @@ class _PrTransactionScreenState extends State<PrTransactionScreen> with SingleTi
                 Text('  >  ${isEnglish ? 'PR Details' : 'รายละเอียดใบขอซื้อ'}'),
               ])
             : const MenuTitle(),
-        backgroundColor: Colors.teal[800],
+        backgroundColor: ScreenTheme.of(context).bar,
         foregroundColor: Colors.white,
         actions: [
           // ปุ่มของเอกสาร (บันทึก/Post/ถอย/ยกเลิก ...) — แสดงเฉพาะหน้ารายละเอียด (แทนแถบปุ่มเดิม)

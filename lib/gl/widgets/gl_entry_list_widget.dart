@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import '../../sa/utils/sa_menu_theme.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../sa/utils/sa_app_l10n.dart';
@@ -524,7 +525,7 @@ class _GlEntryListWidgetState extends State<GlEntryListWidget> {
   Widget _cell(GlEntryHeader item, String key, bool isEnglish) {
     switch (key) {
       case 'doc':
-        return docTwoLine(item.docNo, _rowDocName(item), aColor: DocListKit.docNoColor);
+        return docTwoLine(item.docNo, _rowDocName(item), aColor: ScreenTheme.of(context).ink);
       case 'date':
         return Text(_dateFmt.format(item.docDate), style: DocListKit.numStyle);
       case 'ref':
@@ -547,7 +548,7 @@ class _GlEntryListWidgetState extends State<GlEntryListWidget> {
         return Row(mainAxisSize: MainAxisSize.min, children: [
           Tooltip(
             message: editable ? (isEnglish ? 'Edit' : 'แก้ไข') : (isEnglish ? 'View' : 'ดู'),
-            child: Icon(editable ? Icons.edit_outlined : Icons.visibility_outlined, size: 18, color: DocListKit.accent),
+            child: Icon(editable ? Icons.edit_outlined : Icons.visibility_outlined, size: 18, color: ScreenTheme.of(context).bar),
           ),
           if (draft && widget.enableDeleteButton)
             IconButton(

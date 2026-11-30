@@ -3,6 +3,7 @@
 // ตารางแก้ไขในแถวได้เลย (ไม่มีหน้าต่างแก้ไขทีละบรรทัด), ความพร้อมวัตถุดิบ, แถบเบิก/รับแล้ว และการ์ดสรุปการผลิต
 // MO ไม่แตะ GL/สต็อกเอง (ดู moHeaderController.js) — Draft/Rejected เท่านั้นที่แก้ไขได้
 import 'package:flutter/material.dart';
+import '../../sa/utils/sa_menu_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -1016,12 +1017,12 @@ class _MoHeaderDetailWidgetState extends State<MoHeaderDetailWidget> implements 
   static const _hRo = Color(0xFFEEF0F2);
   static const _errRed = Color(0xFFC62828);
   static const _ink2 = Color(0xFF4A5562);
-  static const _teal = Color(0xFF0F6E6E);
+  Color get _teal => ScreenTheme.of(context).bar;
   static const double _hFieldH = 40;
   static const double _cellH = 36;
   static const _numStyle = TextStyle(fontSize: 13, fontFeatures: [FontFeature.tabularFigures()]);
-  static const _calIcon = Icon(Icons.calendar_today, size: 16, color: _teal);
-  static const _searchIcon = Icon(Icons.search, size: 18, color: _teal);
+  Icon get _calIcon => Icon(Icons.calendar_today, size: 16, color: _teal);
+  Icon get _searchIcon => Icon(Icons.search, size: 18, color: _teal);
 
   // ไม่ dense (กรอบขั้นต่ำ 48) + จำกัดความสูง → กรอบเท่ากันทุกช่อง; ข้อความผิดพลาดซ่อน (กรอบแดงแทน)
   InputDecoration _hDec(String label, {bool req = false, bool auto = false, bool forcedReadOnly = false, Widget? suffixIcon}) {
@@ -1099,7 +1100,7 @@ class _MoHeaderDetailWidgetState extends State<MoHeaderDetailWidget> implements 
           if (!ro && has && onClear != null)
             InkWell(onTap: onClear, child: const Icon(Icons.clear, size: 14, color: Colors.grey))
           else if (!ro)
-            const Icon(Icons.search, size: 16, color: _teal),
+            Icon(Icons.search, size: 16, color: _teal),
         ]),
       ),
     );
@@ -1148,7 +1149,7 @@ class _MoHeaderDetailWidgetState extends State<MoHeaderDetailWidget> implements 
         style: OutlinedButton.styleFrom(
           visualDensity: VisualDensity.compact,
           foregroundColor: _teal,
-          side: const BorderSide(color: _teal),
+          side: BorderSide(color: _teal),
         ),
         icon: const Icon(Icons.add, size: 16),
         label: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
@@ -1463,7 +1464,7 @@ class _MoHeaderDetailWidgetState extends State<MoHeaderDetailWidget> implements 
         child: Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
           Text(isEnglish ? 'Document Header' : 'ข้อมูลเอกสาร', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
           if (_docNo.isNotEmpty && _docNo != 'AUTO')
-            Text(_docNo, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF0F5C5C))),
+            Text(_docNo, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: ScreenTheme.of(context).ink)),
           docStatusBadge(_status, label: moHeaderStatusLabel(_status, isEnglish)),
           if (shortCount > 0)
             _chip(isEnglish ? '$shortCount material(s) short' : 'วัตถุดิบขาด $shortCount รายการ', _errRed, const Color(0xFFFDE7E7)),
@@ -1533,7 +1534,7 @@ class _MoHeaderDetailWidgetState extends State<MoHeaderDetailWidget> implements 
           IconButton(
             icon: _isLoadingBom
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.sync, color: _teal, size: 20),
+                : Icon(Icons.sync, color: _teal, size: 20),
             tooltip: isEnglish ? 'Reload lines from BOM' : 'โหลดรายการจากสูตรใหม่',
             visualDensity: VisualDensity.compact,
             onPressed: _isLoadingBom ? null : _loadFromBom,
@@ -1853,7 +1854,7 @@ class _MoHeaderDetailWidgetState extends State<MoHeaderDetailWidget> implements 
         if (_available != null || _id != null && !['Closed', 'Cancelled', 'Deleted'].contains(_status))
           IconButton(
             tooltip: isEnglish ? 'Refresh stock on hand' : 'ตรวจคงเหลือในคลังใหม่',
-            icon: const Icon(Icons.refresh, size: 18, color: _teal),
+            icon: Icon(Icons.refresh, size: 18, color: _teal),
             visualDensity: VisualDensity.compact,
             onPressed: _loadAvailability,
           ),
@@ -2053,12 +2054,12 @@ class _MoHeaderDetailWidgetState extends State<MoHeaderDetailWidget> implements 
       const SizedBox(height: 6),
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(color: const Color(0xFFE8F3F2), borderRadius: BorderRadius.circular(6)),
+        decoration: BoxDecoration(color: ScreenTheme.of(context).soft, borderRadius: BorderRadius.circular(6)),
         child: Row(children: [
           Expanded(
               child: Text(isEnglish ? 'WIP Balance' : 'WIP คงเหลือ',
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF0F5C5C)))),
-          Text(_fmt.format(_wipBalanceLc), style: _numStyle.copyWith(fontSize: 17, fontWeight: FontWeight.bold, color: const Color(0xFF0F5C5C))),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: ScreenTheme.of(context).ink))),
+          Text(_fmt.format(_wipBalanceLc), style: _numStyle.copyWith(fontSize: 17, fontWeight: FontWeight.bold, color: ScreenTheme.of(context).ink)),
         ]),
       ),
       if (c.avgUnitCost.abs() >= 0.00005)

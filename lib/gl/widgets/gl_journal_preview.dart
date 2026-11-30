@@ -4,6 +4,7 @@
 //   { account_code, account_name_th, account_name_en, description, debit, credit, branch_code }
 // คอลัมน์สาขาแสดงเมื่อมีบรรทัดที่มีสาขา (งานประมวลผลที่แยกตามสาขาของเอกสารต้นทาง)
 import 'package:flutter/material.dart';
+import '../../sa/utils/sa_menu_theme.dart';
 import 'package:intl/intl.dart';
 
 class GlJournalLine {
@@ -100,7 +101,7 @@ class GlJournalPreview extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Icon(Icons.account_balance_outlined, size: 16, color: Colors.teal.shade700),
+            Icon(Icons.account_balance_outlined, size: 16, color: ScreenTheme.of(context).ink),
             const SizedBox(width: 6),
             Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
             if (lines.isNotEmpty && !balanced) ...[
@@ -121,7 +122,7 @@ class GlJournalPreview extends StatelessWidget {
               columnWidths: widths,
               children: [
                 TableRow(
-                  decoration: BoxDecoration(color: Colors.teal.shade50),
+                  decoration: BoxDecoration(color: ScreenTheme.of(context).soft),
                   children: [
                     if (hasBranch) cell(isEnglish ? 'Branch' : 'สาขา', style: bold),
                     cell(isEnglish ? 'Account' : 'รหัสบัญชี', style: bold),

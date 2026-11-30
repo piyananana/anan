@@ -1,5 +1,6 @@
 // lib/po/screens/po_transaction_screen.dart — มิเรอร์ im_transaction_screen.dart (List/Detail tab shell)
 import 'package:flutter/material.dart';
+import '../../sa/utils/sa_menu_theme.dart';
 import 'package:provider/provider.dart';
 import '../../sa/utils/sa_menu_scope.dart';
 import '../../sa/services/sa_language_provider.dart';
@@ -110,7 +111,7 @@ class _PoTransactionScreenState extends State<PoTransactionScreen> with SingleTi
                 Text('  >  ${isEnglish ? 'PO Details' : 'รายละเอียดใบสั่งซื้อ'}'),
               ])
             : const MenuTitle(),
-        backgroundColor: Colors.teal[800],
+        backgroundColor: ScreenTheme.of(context).bar,
         foregroundColor: Colors.white,
         actions: [
           // ปุ่มของเอกสาร (บันทึก/Post/ถอย/ยกเลิก ...) — แสดงเฉพาะหน้ารายละเอียด (แทนแถบปุ่มเดิม)

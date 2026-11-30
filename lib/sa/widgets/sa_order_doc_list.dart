@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/sa_menu_theme.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../cd/services/cd_currency_service.dart';
@@ -439,7 +440,7 @@ class _OrderDocListWidgetState extends State<OrderDocListWidget> with AutomaticK
       case 'doc':
         // บรรทัดสอง = คลังสินค้า
         final wh = (r.warehouseCode ?? '').isEmpty ? '' : '${r.warehouseCode} ${_whName(r)}';
-        return docTwoLine(r.docNo, wh, aColor: DocListKit.docNoColor);
+        return docTwoLine(r.docNo, wh, aColor: ScreenTheme.of(context).ink);
       case 'date':
         return Text(_dateFmt.format(r.docDate), style: DocListKit.numStyle);
       case 'due':
@@ -463,7 +464,7 @@ class _OrderDocListWidgetState extends State<OrderDocListWidget> with AutomaticK
         final editable = _isEditable(r);
         return Tooltip(
           message: editable ? (isEnglish ? 'Edit' : 'แก้ไข') : (isEnglish ? 'View' : 'ดู'),
-          child: Icon(editable ? Icons.edit_outlined : Icons.visibility_outlined, size: 18, color: DocListKit.accent),
+          child: Icon(editable ? Icons.edit_outlined : Icons.visibility_outlined, size: 18, color: ScreenTheme.of(context).bar),
         );
     }
     return const SizedBox.shrink();

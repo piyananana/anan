@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../sa/utils/sa_menu_theme.dart';
 import 'package:provider/provider.dart';
 
 import '../../sa/services/sa_language_provider.dart';
@@ -139,7 +140,7 @@ Future<Account?> showGlLineAccountPicker(BuildContext context, List<Account> acc
                   trailing: a.dimRules.any((r) => r.isRequired)
                       ? Tooltip(
                           message: isEnglish ? 'Requires dimensions' : 'บัญชีนี้บังคับระบุมิติ',
-                          child: const Icon(Icons.tune, size: 16, color: Colors.teal))
+                          child: Icon(Icons.tune, size: 16, color: ScreenTheme.of(context).ink))
                       : null,
                   onTap: () => Navigator.pop(ctx, a),
                 );
@@ -196,7 +197,7 @@ class GlLineAccountCell extends StatelessWidget {
             style: TextStyle(fontSize: 12, color: readOnly || placeholder != null ? Colors.grey : Colors.red[400],
                 fontStyle: placeholder != null ? FontStyle.italic : FontStyle.normal))
         : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(acc.accountCode, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.teal[700])),
+            Text(acc.accountCode, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: ScreenTheme.of(context).ink)),
             Text(_accName(acc, isEnglish), style: const TextStyle(fontSize: 10, color: Colors.grey),
                 overflow: TextOverflow.ellipsis),
           ]);
@@ -211,12 +212,12 @@ class GlLineAccountCell extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 2),
           decoration: readOnly
               ? null
-              : const BoxDecoration(border: Border(bottom: BorderSide(color: Colors.teal, width: 1))),
+              : BoxDecoration(border: Border(bottom: BorderSide(color: ScreenTheme.of(context).ink, width: 1))),
           child: Row(children: [
             Expanded(child: content),
             if (!readOnly && acc != null && onClear != null)
               InkWell(onTap: onClear, child: const Icon(Icons.clear, size: 14, color: Colors.grey)),
-            if (!readOnly) const Icon(Icons.search, size: 14, color: Colors.teal),
+            if (!readOnly) Icon(Icons.search, size: 14, color: ScreenTheme.of(context).ink),
           ]),
         ),
       ),
@@ -233,7 +234,7 @@ class GlLineAccountCell extends StatelessWidget {
                 fontStyle: placeholder != null ? FontStyle.italic : FontStyle.normal))
         : Text.rich(
             TextSpan(children: [
-              TextSpan(text: acc.accountCode, style: TextStyle(fontWeight: FontWeight.bold, color: Colors.teal[700])),
+              TextSpan(text: acc.accountCode, style: TextStyle(fontWeight: FontWeight.bold, color: ScreenTheme.of(context).ink)),
               TextSpan(text: '  ${_accName(acc, isEnglish)}', style: const TextStyle(color: Color(0xFF4A5562))),
             ]),
             maxLines: 1,
@@ -254,7 +255,7 @@ class GlLineAccountCell extends StatelessWidget {
             Expanded(child: text),
             if (!readOnly && acc != null && onClear != null)
               InkWell(onTap: onClear, child: const Icon(Icons.clear, size: 14, color: Colors.grey)),
-            if (!readOnly) const Icon(Icons.search, size: 16, color: Color(0xFF0F6E6E)),
+            if (!readOnly) Icon(Icons.search, size: 16, color: ScreenTheme.of(context).bar),
           ]),
         ),
       ),
@@ -365,7 +366,7 @@ class GlLineDimsCell extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
               fontSize: 12,
-              color: own != null ? Colors.teal[700] : Colors.grey,
+              color: own != null ? ScreenTheme.of(context).ink : Colors.grey,
               fontStyle: own != null ? FontStyle.normal : FontStyle.italic,
               fontWeight: own != null ? FontWeight.bold : FontWeight.normal)));
     }
@@ -379,7 +380,7 @@ class GlLineDimsCell extends StatelessWidget {
           child: Icon(Icons.error_outline, size: 16, color: Colors.red[700]),
         )
       else if (!readOnly)
-        const Icon(Icons.tune, size: 14, color: Colors.teal),
+        Icon(Icons.tune, size: 14, color: ScreenTheme.of(context).ink),
     ]);
     return SizedBox(
       width: width,
@@ -390,7 +391,7 @@ class GlLineDimsCell extends StatelessWidget {
           decoration: readOnly
               ? null
               : BoxDecoration(border: Border(bottom: BorderSide(
-                  color: missing.isNotEmpty ? Colors.red : Colors.teal, width: 1))),
+                  color: missing.isNotEmpty ? Colors.red : ScreenTheme.of(context).ink, width: 1))),
           child: body,
         ),
       ),
@@ -409,7 +410,7 @@ class GlLineDimsCell extends StatelessWidget {
       spans.add(TextSpan(
           text: v.valueCode,
           style: TextStyle(
-              color: own != null ? Colors.teal[700] : Colors.grey.shade600,
+              color: own != null ? ScreenTheme.of(context).ink : Colors.grey.shade600,
               fontStyle: own != null ? FontStyle.normal : FontStyle.italic,
               fontWeight: own != null ? FontWeight.bold : FontWeight.normal)));
       final typeName = isEnglish && (t.nameEng ?? '').isNotEmpty ? t.nameEng! : t.nameThai;
@@ -436,7 +437,7 @@ class GlLineDimsCell extends StatelessWidget {
             if (missing.isNotEmpty)
               Icon(Icons.error_outline, size: 16, color: Colors.red[700])
             else if (!readOnly)
-              const Icon(Icons.tune, size: 16, color: Color(0xFF0F6E6E)),
+              Icon(Icons.tune, size: 16, color: ScreenTheme.of(context).bar),
           ]),
         ),
       ),

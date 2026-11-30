@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/sa_menu_theme.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -104,7 +105,8 @@ InputDecoration docFieldDec(String label, {bool auto = false, Widget? suffixIcon
       fillColor: DocListKit.fillAuto,
     );
 
-const _searchIcon = Icon(Icons.search, size: 18, color: DocListKit.accent);
+// สีตามธีมของเมนู — ฟังก์ชันระดับไฟล์ไม่มี context จึงใช้ Builder
+final _searchIcon = Builder(builder: (c) => Icon(Icons.search, size: 18, color: ScreenTheme.of(c).bar));
 
 Widget docGroupLabel(int no, String title, Color color) => Row(mainAxisSize: MainAxisSize.min, children: [
       Container(
@@ -205,7 +207,7 @@ Widget docNum(double v, NumberFormat fmt, {bool bold = false, bool dashZero = fa
 Widget docDateField(String label, DateTime value, VoidCallback onTap) => InkWell(
       onTap: onTap,
       child: InputDecorator(
-        decoration: docFieldDec(label, auto: true, suffixIcon: const Icon(Icons.calendar_today, size: 16, color: DocListKit.accent)),
+        decoration: docFieldDec(label, auto: true, suffixIcon: Builder(builder: (c) => Icon(Icons.calendar_today, size: 16, color: ScreenTheme.of(c).bar))),
         child: Text(DocListKit.dateFmt.format(value), maxLines: 1),
       ),
     );
@@ -420,7 +422,7 @@ class DocFilterCard extends StatelessWidget {
       ),
       if (hasActive)
         TextButton(
-          style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: DocListKit.accent),
+          style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: ScreenTheme.of(context).bar),
           onPressed: onClear,
           child: Text(isEnglish ? 'Clear filters' : 'ล้างเงื่อนไข', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
         ),
@@ -629,7 +631,7 @@ class _DocListCardState extends State<DocListCard> {
             Flexible(child: text),
             const SizedBox(width: 2),
             Icon(on ? (widget.sortAsc ? Icons.arrow_upward : Icons.arrow_downward) : Icons.unfold_more,
-                size: 14, color: on ? DocListKit.accent : Colors.grey.shade400),
+                size: 14, color: on ? ScreenTheme.of(context).bar : Colors.grey.shade400),
           ]),
         );
       }
@@ -645,7 +647,7 @@ class _DocListCardState extends State<DocListCard> {
           itemExtent: DocListKit.rowH + 1,
           itemBuilder: (context, n) => InkWell(
             onTap: () => widget.onTap(n),
-            hoverColor: const Color(0xFFEEF6F5),
+            hoverColor: ScreenTheme.of(context).soft,
             child: Container(
               decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: DocListKit.rowLine))),
               child: cells([

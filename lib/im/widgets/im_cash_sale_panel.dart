@@ -5,6 +5,7 @@
 // เลขที่ใบตั้งหนี้/ใบจ่าย AP (ไม่มีเงินที่รับมา/เงินทอน)
 // state (controller) อยู่กับหน้าเอกสาร IM — widget นี้แค่แสดงและแก้ค่าใน ImCashSaleController
 import 'package:flutter/material.dart';
+import '../../sa/utils/sa_menu_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../models/im_transaction.dart';
@@ -357,7 +358,7 @@ class _ImCashSalePanelState extends State<ImCashSalePanel> {
   Widget _smallButton(String label, VoidCallback onPressed) => OutlinedButton.icon(
         style: OutlinedButton.styleFrom(
           visualDensity: VisualDensity.compact,
-          foregroundColor: const Color(0xFF0F5C5C),
+          foregroundColor: ScreenTheme.of(context).ink,
           side: const BorderSide(color: Color(0xFF9CC5C5)),
           padding: const EdgeInsets.symmetric(horizontal: 10),
         ),
@@ -756,7 +757,7 @@ class _ImCashSalePanelState extends State<ImCashSalePanel> {
                 style: _numStyle.copyWith(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
-                    color: change < -0.005 ? Colors.red.shade700 : const Color(0xFF0F5C5C)),
+                    color: change < -0.005 ? Colors.red.shade700 : ScreenTheme.of(context).ink),
               ),
             ]),
           ),

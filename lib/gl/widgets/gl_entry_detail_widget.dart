@@ -5,6 +5,7 @@ import 'package:anan/cd/services/cd_currency_service.dart';
 import 'package:anan/gl/services/gl_account_service.dart';
 import 'package:anan/sa/services/sa_auth_service.dart';
 import 'package:flutter/material.dart';
+import '../../sa/utils/sa_menu_theme.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../sa/utils/sa_app_l10n.dart';
@@ -628,7 +629,7 @@ class _GlEntryDetailWidgetState extends State<GlEntryDetailWidget> implements Do
   // ── การ์ดข้อมูลเอกสาร: 4 กลุ่มสี (เหมือน IM) — fix ด้านบน, ย่อเป็นแถบสรุปได้ ─────────────────────
   Widget _buildHeaderCard(bool isEnglish) {
     final df = DateFormat('dd/MM/yyyy');
-    final calIcon = const Icon(Icons.calendar_today, size: 16, color: Color(0xFF0F6E6E));
+    final calIcon = Icon(Icons.calendar_today, size: 16, color: ScreenTheme.of(context).bar);
     final auto = _selectedDocType?.isAutoNumbering ?? false;
     final period = _docPeriod;
     final isBase = _selectedCurrency?.baseCurrencyFlag ?? true;
@@ -638,7 +639,7 @@ class _GlEntryDetailWidgetState extends State<GlEntryDetailWidget> implements Do
         child: Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
           Text(isEnglish ? 'Document Header' : 'ข้อมูลเอกสาร', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
           if (_header.docNo.isNotEmpty && _header.docNo != 'AUTO')
-            Text(_header.docNo, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF0F5C5C))),
+            Text(_header.docNo, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: ScreenTheme.of(context).ink)),
           docStatusBadge(_header.status, label: glEntryStatusLabel(_header.status, isEnglish)),
           // งวดบัญชีของวันที่เอกสาร — แจ้งตั้งแต่ก่อนบันทึกว่าโพสต์ได้หรือไม่
           if (!_isReadOnly)
@@ -783,7 +784,7 @@ class _GlEntryDetailWidgetState extends State<GlEntryDetailWidget> implements Do
         onTap: _isReadOnly ? null : _pickBranch,
         child: InputDecorator(
           decoration: _hDec(isEnglish ? 'Branch' : 'สาขา', auto: true,
-              suffixIcon: _isReadOnly ? null : const Icon(Icons.search, size: 18, color: Color(0xFF0F6E6E))),
+              suffixIcon: _isReadOnly ? null : Icon(Icons.search, size: 18, color: ScreenTheme.of(context).bar)),
           child: hasBranch
               ? Text.rich(
                   TextSpan(children: [
@@ -899,8 +900,8 @@ class _GlEntryDetailWidgetState extends State<GlEntryDetailWidget> implements Do
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   visualDensity: VisualDensity.compact,
-                  foregroundColor: const Color(0xFF0F6E6E),
-                  side: const BorderSide(color: Color(0xFF0F6E6E)),
+                  foregroundColor: ScreenTheme.of(context).bar,
+                  side: BorderSide(color: ScreenTheme.of(context).bar),
                 ),
                 icon: const Icon(Icons.add, size: 16),
                 label: Text(isEnglish ? 'Add Line' : 'เพิ่มบรรทัด', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
@@ -1127,7 +1128,7 @@ class _GlEntryDetailWidgetState extends State<GlEntryDetailWidget> implements Do
                 child: has
                     ? Text.rich(
                         TextSpan(children: [
-                          TextSpan(text: detail.accountCode, style: TextStyle(fontWeight: FontWeight.bold, color: Colors.teal[700])),
+                          TextSpan(text: detail.accountCode, style: TextStyle(fontWeight: FontWeight.bold, color: ScreenTheme.of(context).ink)),
                           TextSpan(text: '  $name', style: const TextStyle(color: _ink2)),
                         ]),
                         maxLines: 1,
@@ -1148,7 +1149,7 @@ class _GlEntryDetailWidgetState extends State<GlEntryDetailWidget> implements Do
                   }),
                   child: const Padding(padding: EdgeInsets.all(2), child: Icon(Icons.clear, size: 14, color: Colors.grey)),
                 ),
-              if (!_isReadOnly) const Icon(Icons.search, size: 16, color: Color(0xFF0F6E6E)),
+              if (!_isReadOnly) Icon(Icons.search, size: 16, color: ScreenTheme.of(context).bar),
             ]),
           ),
         );

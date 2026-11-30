@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import '../../sa/utils/sa_menu_theme.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../models/ar_transaction.dart';
@@ -482,7 +483,7 @@ class _ArTransactionListWidgetState extends State<ArTransactionListWidget> with 
   Widget _cell(ArTransactionHeader r, String key, bool isEnglish) {
     switch (key) {
       case 'doc':
-        return docTwoLine(r.docNo, _rowDocTypeName(r), aColor: DocListKit.docNoColor);
+        return docTwoLine(r.docNo, _rowDocTypeName(r), aColor: ScreenTheme.of(context).ink);
       case 'date':
         return Text(_dateFmt.format(r.docDate), style: DocListKit.numStyle);
       case 'due':
@@ -504,7 +505,7 @@ class _ArTransactionListWidgetState extends State<ArTransactionListWidget> with 
         final editable = r.status == 'Draft' && widget.enableEditButton;
         return Tooltip(
           message: editable ? (isEnglish ? 'Edit' : 'แก้ไข') : (isEnglish ? 'View' : 'ดู'),
-          child: Icon(editable ? Icons.edit_outlined : Icons.visibility_outlined, size: 18, color: DocListKit.accent),
+          child: Icon(editable ? Icons.edit_outlined : Icons.visibility_outlined, size: 18, color: ScreenTheme.of(context).bar),
         );
     }
     return const SizedBox.shrink();

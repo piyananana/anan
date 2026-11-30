@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../sa/utils/sa_menu_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -184,11 +185,11 @@ class _SalespersonSplitEditorState extends State<SalespersonSplitEditor> {
                           return ListTile(
                             dense: true,
                             leading: Icon(Icons.person_outline,
-                                color: preferred ? Colors.teal : Colors.grey, size: 20),
+                                color: preferred ? ScreenTheme.of(context).ink : Colors.grey, size: 20),
                             title: Text('${s.salespersonCode} — $name'),
                             subtitle: preferred
                                 ? Text(isEnglish ? 'In customer territory' : 'อยู่ในเขตการขายของลูกค้า',
-                                    style: const TextStyle(fontSize: 11, color: Colors.teal))
+                                    style: TextStyle(fontSize: 11, color: ScreenTheme.of(context).ink))
                                 : null,
                             onTap: () => Navigator.of(ctx).pop(s),
                           );

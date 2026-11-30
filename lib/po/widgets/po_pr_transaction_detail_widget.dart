@@ -4,6 +4,7 @@
 // แผงอนุมัติกลาง DocApprovalPanel (คิวที่ตาราง doc_approval) — ดู poPrTransactionController.js สำหรับ workflow เต็ม (ย้ายมา
 // รวมกับโฟลเดอร์ po เดิมอยู่ lib/pr/)
 import 'package:flutter/material.dart';
+import '../../sa/utils/sa_menu_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -704,8 +705,8 @@ class _PrTransactionDetailWidgetState extends State<PrTransactionDetailWidget> i
   static const double _hFieldH = 40;
   static const double _cellH = 36;
   static const _numStyle = TextStyle(fontSize: 13, fontFeatures: [FontFeature.tabularFigures()]);
-  static const _calIcon = Icon(Icons.calendar_today, size: 16, color: Color(0xFF0F6E6E));
-  static const _searchIcon = Icon(Icons.search, size: 18, color: Color(0xFF0F6E6E));
+  Icon get _calIcon => Icon(Icons.calendar_today, size: 16, color: ScreenTheme.of(context).bar);
+  Icon get _searchIcon => Icon(Icons.search, size: 18, color: ScreenTheme.of(context).bar);
 
   // ไม่ dense (กรอบขั้นต่ำ 48) + จำกัดความสูง → กรอบเท่ากันทุกช่อง; ข้อความผิดพลาดซ่อน (กรอบแดงแทน)
   InputDecoration _hDec(String label, {bool req = false, bool auto = false, bool forcedReadOnly = false, Widget? suffixIcon}) {
@@ -801,8 +802,8 @@ class _PrTransactionDetailWidgetState extends State<PrTransactionDetailWidget> i
   Widget _addButton(String label, VoidCallback? onPressed) => OutlinedButton.icon(
         style: OutlinedButton.styleFrom(
           visualDensity: VisualDensity.compact,
-          foregroundColor: const Color(0xFF0F6E6E),
-          side: const BorderSide(color: Color(0xFF0F6E6E)),
+          foregroundColor: ScreenTheme.of(context).bar,
+          side: BorderSide(color: ScreenTheme.of(context).bar),
         ),
         icon: const Icon(Icons.add, size: 16),
         label: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
@@ -1053,7 +1054,7 @@ class _PrTransactionDetailWidgetState extends State<PrTransactionDetailWidget> i
           if (value != null)
             InkWell(onTap: () => onChanged(null), child: const Icon(Icons.clear, size: 14, color: Colors.grey))
           else
-            const Icon(Icons.calendar_today, size: 14, color: Color(0xFF0F6E6E)),
+            Icon(Icons.calendar_today, size: 14, color: ScreenTheme.of(context).bar),
         ]),
       ),
     );
@@ -1113,7 +1114,7 @@ class _PrTransactionDetailWidgetState extends State<PrTransactionDetailWidget> i
         child: Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
           Text(isEnglish ? 'Document Header' : 'ข้อมูลเอกสาร', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
           if (_docNo.isNotEmpty && _docNo != 'AUTO')
-            Text(_docNo, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF0F5C5C))),
+            Text(_docNo, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: ScreenTheme.of(context).ink)),
           docStatusBadge(_status, label: prTransactionStatusLabel(_status, isEnglish)),
         ]),
       ),
@@ -1383,12 +1384,12 @@ class _PrTransactionDetailWidgetState extends State<PrTransactionDetailWidget> i
       const SizedBox(height: 6),
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(color: const Color(0xFFE8F3F2), borderRadius: BorderRadius.circular(6)),
+        decoration: BoxDecoration(color: ScreenTheme.of(context).soft, borderRadius: BorderRadius.circular(6)),
         child: Row(children: [
           Expanded(
               child: Text('${isEnglish ? 'Estimated Total' : 'มูลค่าประมาณรวม'} ($cur)',
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF0F5C5C)))),
-          Text(_fmt.format(total), style: _numStyle.copyWith(fontSize: 17, fontWeight: FontWeight.bold, color: const Color(0xFF0F5C5C))),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: ScreenTheme.of(context).ink))),
+          Text(_fmt.format(total), style: _numStyle.copyWith(fontSize: 17, fontWeight: FontWeight.bold, color: ScreenTheme.of(context).ink)),
         ]),
       ),
       if (_currency != null && !_currency!.baseCurrencyFlag)
@@ -1517,7 +1518,7 @@ class _PrItemPickerDialogState extends State<_PrItemPickerDialog> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            color: Colors.teal[800],
+            color: ScreenTheme.of(context).bar,
             child: Text(isEnglish ? 'Search Item' : 'ค้นหาสินค้า', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
           ),
           Padding(

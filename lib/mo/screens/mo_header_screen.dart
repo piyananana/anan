@@ -1,5 +1,6 @@
 // lib/mo/screens/mo_header_screen.dart — มิเรอร์ po_transaction_screen.dart (List/Detail tab shell)
 import 'package:flutter/material.dart';
+import '../../sa/utils/sa_menu_theme.dart';
 import 'package:provider/provider.dart';
 import '../../sa/utils/sa_menu_scope.dart';
 import '../../sa/services/sa_language_provider.dart';
@@ -108,7 +109,7 @@ class _MoHeaderScreenState extends State<MoHeaderScreen> with SingleTickerProvid
                 Text('  >  ${isEnglish ? 'MO Details' : 'รายละเอียดใบสั่งผลิต'}'),
               ])
             : const MenuTitle(),
-        backgroundColor: Colors.teal[800],
+        backgroundColor: ScreenTheme.of(context).bar,
         foregroundColor: Colors.white,
         actions: [
           // ปุ่มของเอกสาร (บันทึก/Post/ถอย/ยกเลิก ...) — แสดงเฉพาะหน้ารายละเอียด (แทนแถบปุ่มเดิม)
