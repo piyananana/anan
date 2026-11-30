@@ -342,6 +342,46 @@ class AccountService {
     );
   }
 
+  /// ปีบัญชีทั้งหมด (สำหรับเลือกปีของยอดคงเหลือในรายงานผังบัญชี) + ปีที่ใช้ + ยอดสุทธิ
+  Future<({GlFiscalYearRef? fiscalYear, List<GlFiscalYearRef> years, Map<int, double> net})> fetchBalancesWithYears({int? fiscalYearId}) async {
+    final headers = await authService.getAuthHeader();
+    final q = fiscalYearId == null ? '' : '?fiscal_year_id=$fiscalYearId';
+    final r = await http.get(Uri.parse('$baseUrl/gl_account/balances$q'), headers: headers);
+    if (r.statusCode != 200) throw Exception(_err(r));
+    final j = json.decode(r.body) as Map<String, dynamic>;
+    final fy = j['fiscal_year'] as Map<String, dynamic>?;
+    return (
+      fiscalYear: fy == null ? null : GlFiscalYearRef.fromJson(fy),
+      years: [for (final y in (j['fiscal_years'] as List? ?? const [])) GlFiscalYearRef.fromJson(Map<String, dynamic>.from(y))],
+      net: {
+        for (final x in (j['rows'] as List? ?? const []))
+          (x['account_id'] as num).toInt(): ((x['debit'] as num?) ?? 0).toDouble() - ((x['credit'] as num?) ?? 0).toDouble(),
+      },
+    );
+  }
+
+  /// ที่ที่ตั้งค่าใช้แต่ละบัญชี (ครั้งเดียวทุกบัญชี) — account_id → [(โมดูล, หน้าจอ ไทย, อังกฤษ, ช่อง ไทย, อังกฤษ, จำนวน)]
+  Future<Map<int, List<({String module, String screenTh, String screenEn, String fieldTh, String fieldEn, int count})>>> fetchUsageAll() async {
+    final headers = await authService.getAuthHeader();
+    final r = await http.get(Uri.parse('$baseUrl/gl_account/usage_all'), headers: headers);
+    if (r.statusCode != 200) throw Exception(_err(r));
+    final j = json.decode(r.body) as Map<String, dynamic>;
+    return {
+      for (final x in (j['rows'] as List? ?? const []))
+        (x['account_id'] as num).toInt(): [
+          for (final i in (x['items'] as List? ?? const []))
+            (
+              module: '${i['module'] ?? ''}',
+              screenTh: '${i['screen_th'] ?? ''}',
+              screenEn: '${i['screen_en'] ?? ''}',
+              fieldTh: '${i['field_th'] ?? ''}',
+              fieldEn: '${i['field_en'] ?? ''}',
+              count: (i['count'] as num?)?.toInt() ?? 0,
+            )
+        ],
+    };
+  }
+
   /// ยอดรายงวด / จำนวนบรรทัด / เคลื่อนไหวล่าสุด / ที่ตั้งค่าใช้บัญชี (หัวบัญชีรวมทั้งกิ่ง)
   Future<GlAccountSummary> fetchSummary(int id, {int? fiscalYearId}) async {
     final headers = await authService.getAuthHeader();
