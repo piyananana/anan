@@ -1,5 +1,6 @@
-﻿// File: screens/gl/gl_financial_report_screen.dart
-import 'dart:typed_data';
+// File: screens/gl/gl_financial_report_screen.dart — งบการเงินอื่นๆ บนชุดรายงานกลาง (user 2026-12-01, project_gl_reports_kit)
+//   คำนวณด้วย engine และจัดหน้า PDF ตามหน้าออกแบบงบการเงินเหมือนเดิม; เพิ่มแผงเงื่อนไขมาตรฐาน มิติ เงื่อนไขที่บันทึกไว้
+//   ตัวเลขสรุป รายการร่างค้าง และ Excel หัวมาตรฐาน — engine รับสาขาเดียว จึงเลือกได้ทีละสาขา
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -22,9 +23,13 @@ import '../../sa/models/sa_company.dart';
 import '../../sa/models/sa_user_branch.dart';
 import '../../sa/services/sa_company_service.dart';
 import '../../sa/services/sa_auth_service.dart';
-import 'package:excel/excel.dart';
+import 'package:excel/excel.dart' hide Border, TextSpan;
 import '../../utils/file_download.dart';
 import '../../utils/dot_matrix_pdf.dart';
+import '../../im/widgets/im_master_kit.dart';
+import '../../sa/utils/sa_menu_theme.dart';
+import '../../sa/widgets/sa_report_kit.dart';
+import '../widgets/gl_report_range.dart';
 
 class FinancialReportScreen extends StatefulWidget {
   const FinancialReportScreen({super.key});
@@ -42,9 +47,8 @@ class _FinancialReportScreenState extends State<FinancialReportScreen> {
 
   bool _isLoading = false;
   bool _isExporting = false;
-  bool _isFilterExpanded = true;
-  double _filterPanelWidth = 350.0;
-  bool _isDraggingDivider = false;
+  int _tab = 0;
+  int _pendingCount = 0;
   bool _isEnglish = false;
   bool _canPrint = true;
   Company? _company;
@@ -154,11 +158,21 @@ class _FinancialReportScreenState extends State<FinancialReportScreen> {
         );
         _pdfKey++;
       });
+      // รายการบัญชีที่ยังเป็นร่างตั้งแต่ต้นปีถึงงวดหลัก (ไม่อยู่ในยอดของงบ)
+      try {
+        final j = await glReportGet('gl_report/pending_drafts', {
+          'fiscal_year_id': '${_selectedYear?.id ?? ''}',
+          'period_to_id': '${_selectedPeriod!.id}',
+          if (_selectedBranchId != null) 'branch_ids': '$_selectedBranchId',
+        });
+        if (mounted) setState(() => _pendingCount = (j['count'] as num?)?.toInt() ?? 0);
+      } catch (_) {}
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(_isEnglish ? 'Error: $e' : 'เกิดข้อผิดพลาด: $e')));
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -394,19 +408,20 @@ String _replaceVars(String text, pw.Context? context) {
           .toList();
       final reportName = _reportData?['report_name']?.toString() ?? 'รายงานงบการเงิน';
 
-      final _periodLabel = _selectedPeriod?.periodName ?? _selectedYear?.fyCode ?? '';
-      final _ts = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
-      _xlCell(s, 0, 0, _company?.displayName(_isEnglish) ?? '', bold: true);
-      _xlCell(s, 1, 0, reportName, bold: true);
       // หน่วยของงบ (พันบาท/ล้านบาท) — ยอดใน Excel เป็นยอดหลังหารหน่วยแล้ว
       final int unit = (_reportData?['amount_unit'] as num?)?.toInt() ?? 1;
-      final String unitText = unit == 1
-          ? ''
-          : '  |  ${_isEnglish ? 'Unit' : 'หน่วย'}: ${_reportData?['variables']?['amountUnit'] ?? unit}';
-      _xlCell(s, 2, 0, '$_periodLabel$unitText  |  ${_isEnglish ? 'Printed: $_ts' : 'พิมพ์: $_ts'}');
+      final String unitText = unit == 1 ? '' : '  |  ${_isEnglish ? 'Unit' : 'หน่วย'}: ${_reportData?['variables']?['amountUnit'] ?? unit}';
       final int decimals = (_reportData?['decimal_places'] as num?)?.toInt() ?? 2;
-
-      int r = 3;
+      // หัวมาตรฐาน 3 บรรทัด (ชุดรายงานกลาง) — หัวคอลัมน์มาจากแถวหัวคอลัมน์อัตโนมัติของงบ
+      int r = reportExcelHeader(s,
+              isEnglish: _isEnglish,
+              company: _company?.displayName(_isEnglish) ?? '',
+              title: reportName,
+              condition: '${_condition(_isEnglish)}$unitText',
+              userName: _headers?['UserName'] ?? '',
+              columns: const []) -
+          1;
+      final bool firstIsHeader = bodyRows.isNotEmpty && bodyRows.first['auto_column_header'] == true;
       for (final rowData in bodyRows) {
         final List<dynamic> columns = (rowData['columns'] as List?) ?? [];
         int c = 0;
@@ -442,8 +457,7 @@ String _replaceVars(String text, pw.Context? context) {
 
       final bytes = ex.encode();
       if (bytes == null) return;
-      final ts = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
-      await downloadFile(bytes, '${reportName}_$ts.xlsx');
+      await downloadFile(reportExcelFreeze(bytes, firstIsHeader ? 5 : 4), reportFileName(reportName, reportName, _isEnglish));
     } finally {
       if (mounted) setState(() => _isExporting = false);
     }
@@ -509,348 +523,215 @@ String _replaceVars(String text, pw.Context? context) {
     return doc.save();
   }
 
+  // ── เงื่อนไขที่บันทึกไว้ ──
+  Map<String, dynamic> _presetNow() => {
+        'report': _selectedReport?['id'],
+        'branch': _selectedBranchId,
+        'dims': {for (final e in _dimSelections.entries) if (e.value != null) '${e.key}': e.value},
+      };
+
+  void _applyPreset(Map<String, dynamic> p) {
+    setState(() {
+      _selectedReport = _reportMasters.where((r) => r['id'] == p['report']).firstOrNull ?? _selectedReport;
+      final b = (p['branch'] as num?)?.toInt();
+      _selectedBranchId = _allowedBranches.any((x) => x.branchId == b) ? b : null;
+      _dimSelections = {for (final e in ((p['dims'] as Map?) ?? const {}).entries) int.parse('${e.key}'): (e.value as num?)?.toInt()};
+    });
+    _runReport();
+  }
+
+  String _condition(bool e) {
+    final parts = <String>[
+      if (_selectedReport != null) '${_selectedReport!['report_code']}',
+      '${e ? 'FY' : 'ปี'} ${_selectedYear?.fyCode ?? ''}',
+      if (_selectedPeriod != null) '${e ? 'period' : 'งวด'} ${_selectedPeriod!.periodName}',
+      _selectedBranchId == null
+          ? (e ? 'all branches' : 'ทุกสาขา')
+          : '${e ? 'branch' : 'สาขา'} ${_allowedBranches.where((b) => b.branchId == _selectedBranchId).firstOrNull?.branchCode ?? ''}',
+      for (final t in _dimTypes)
+        if (_dimSelections[t.slotNo] != null)
+          '${e && (t.nameEng ?? '').isNotEmpty ? t.nameEng : t.nameThai}: ${(_dimValues[t.typeCode] ?? const []).where((v) => v.id == _dimSelections[t.slotNo]).firstOrNull?.valueCode ?? ''}',
+    ];
+    return parts.join(' · ');
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
     final perm = MenuScope.of(context);
     final canExport = perm?.canExport ?? true;
     _canPrint = perm?.canPrint ?? true;
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const MenuTitle(),
-          backgroundColor: Colors.deepOrange[900],
-          foregroundColor: Colors.white,
-          actions: [
-            if (_isExporting)
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Center(child: SizedBox(width: 20, height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))),
-              )
-            else
-              IconButton(
-                icon: const Icon(Icons.table_chart_outlined),
-                tooltip: 'Export Excel',
-                onPressed: (_reportData == null || !canExport) ? null : _exportExcel,
-              ),
-            IconButton(
-              icon: const Icon(Icons.refresh),
-              tooltip: isEnglish ? 'Refresh' : 'รีเฟรชรายการ',
-              onPressed: _loadMasterData,
+    final th = ScreenTheme.of(context);
+    InputDecoration dec() => const InputDecoration(isDense: true, border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8));
+    const ddStyle = TextStyle(fontSize: 12.5, color: Colors.black87);
+    return Scaffold(
+      appBar: AppBar(
+        title: const MenuTitle(),
+        backgroundColor: th.bar,
+        foregroundColor: Colors.white,
+        actions: [IconButton(icon: const Icon(Icons.refresh), tooltip: e ? 'Reload' : 'โหลดใหม่', onPressed: _isLoading ? null : _loadMasterData), const SizedBox(width: 4)],
+      ),
+      body: _isLoading && _reportMasters.isEmpty
+          ? const Center(child: CircularProgressIndicator())
+          : ReportShell(
+              title: e ? 'Financial statements' : 'งบการเงิน',
+              condition: _condition(e),
+              generating: _isLoading,
+              onGenerate: _selectedReport == null || _selectedPeriod == null ? null : _runReport,
+              actions: [
+                if (_canPrint) ReportBarButton('PDF', Icons.picture_as_pdf_outlined, _reportData != null ? () => setState(() => _tab = 1) : null),
+                if (canExport) ReportBarButton('Excel', Icons.grid_on_outlined, _reportData != null && !_isExporting ? _exportExcel : null),
+              ],
+              filters: [
+                ReportFilterCard(no: 1, title: e ? 'Statement and period' : 'งบการเงินและงวด', color: ImKit.gDoc, children: [
+                  ReportLabel(e ? 'Financial statement (from the statement designer)' : 'งบการเงิน (จากหน้าออกแบบงบการเงิน)'),
+                  DropdownButtonFormField<int>(
+                    isExpanded: true,
+                    value: _selectedReport?['id'] as int?,
+                    decoration: dec(),
+                    style: ddStyle,
+                    items: [
+                      for (final r in _reportMasters)
+                        DropdownMenuItem(
+                            value: r['id'] as int,
+                            child: Text("${r['report_code']} - ${e ? (r['report_name_eng'] ?? r['report_name_thai']) : r['report_name_thai']}", overflow: TextOverflow.ellipsis)),
+                    ],
+                    onChanged: (id) => setState(() => _selectedReport = _reportMasters.where((r) => r['id'] == id).firstOrNull),
+                  ),
+                  ReportLabel(e ? 'Fiscal year' : 'ปีบัญชี'),
+                  DropdownButtonFormField<int>(
+                    isExpanded: true,
+                    value: _selectedYear?.id,
+                    decoration: dec(),
+                    style: ddStyle,
+                    items: [for (final y in _fiscalYears) DropdownMenuItem(value: y.id, child: Text(y.fyCode))],
+                    onChanged: (id) async {
+                      final y = _fiscalYears.where((x) => x.id == id).firstOrNull;
+                      if (y == null) return;
+                      setState(() => _selectedYear = y);
+                      await _loadPeriods(y.id);
+                    },
+                  ),
+                  ReportLabel(e ? 'Base period (columns are set in the designer)' : 'งวดหลัก (คอลัมน์ตั้งที่หน้าออกแบบ)'),
+                  DropdownButtonFormField<int>(
+                    isExpanded: true,
+                    value: _selectedPeriod?.id,
+                    decoration: dec(),
+                    style: ddStyle,
+                    items: [
+                      for (final p in _periods)
+                        DropdownMenuItem(value: p.id, child: Text('${p.periodName} ${DateFormat('dd/MM/yyyy').format(p.periodEndDate)}', overflow: TextOverflow.ellipsis)),
+                    ],
+                    onChanged: (id) => setState(() => _selectedPeriod = _periods.where((p) => p.id == id).firstOrNull),
+                  ),
+                  if (_allowedBranches.isNotEmpty) ...[
+                    ReportLabel(e ? 'Branch' : 'สาขา'),
+                    Wrap(spacing: 4, runSpacing: 4, children: [
+                      ReportChip(e ? 'All branches' : 'ทุกสาขา', _selectedBranchId == null, () => setState(() => _selectedBranchId = null)),
+                      for (final b in _allowedBranches)
+                        Tooltip(message: b.branchNameThai, child: ReportChip(b.branchCode, _selectedBranchId == b.branchId, () => setState(() => _selectedBranchId = b.branchId))),
+                    ]),
+                  ],
+                ]),
+                if (_dimTypes.isNotEmpty)
+                  ReportFilterCard(no: 2, title: e ? 'Dimensions' : 'มิติ', color: ImKit.gParty, children: [
+                    for (final t in _dimTypes)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: GlDimensionPickerField(
+                          dimType: t,
+                          values: _dimValues[t.typeCode] ?? const [],
+                          selected: (_dimValues[t.typeCode] ?? const <GlDimensionValue>[]).where((v) => v.id == _dimSelections[t.slotNo]).firstOrNull,
+                          isDense: true,
+                          onSelected: (val) => setState(() => _dimSelections[t.slotNo] = val?.id),
+                        ),
+                      ),
+                    Text(e ? 'Blank = all values' : 'ว่าง = ทุกค่า', style: const TextStyle(fontSize: 11, color: ImKit.ink3)),
+                  ]),
+                ReportFilterCard(no: _dimTypes.isNotEmpty ? 3 : 2, title: e ? 'Saved conditions' : 'เงื่อนไขที่บันทึกไว้', color: ImKit.gMore, children: [
+                  ReportPresetBar(reportKey: 'gl_fin', current: _presetNow, onApply: _applyPreset),
+                ]),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                      e
+                          ? 'Rows, columns, margins and paper size are set in the financial statement designer.'
+                          : 'แถว คอลัมน์ ระยะขอบ และขนาดกระดาษ ตั้งที่หน้าออกแบบงบการเงิน',
+                      style: const TextStyle(fontSize: 11.5, color: ImKit.ink2)),
+                ),
+              ],
+              body: _reportData == null
+                  ? Center(
+                      child: Text(_reportMasters.isEmpty ? (e ? 'No active financial statement in the designer' : 'ยังไม่มีงบการเงินที่เปิดใช้ในหน้าออกแบบ') : (e ? 'Choose conditions and press Generate' : 'เลือกเงื่อนไขแล้วกด "ประมวลผล"'),
+                          style: const TextStyle(color: ImKit.ink2)))
+                  : _result(e, canExport),
             ),
-          ],
+    );
+  }
+
+  Widget _result(bool e, bool canExport) {
+    final rows = ((_reportData?['data'] as List?) ?? const []).cast<Map<String, dynamic>>();
+    final body = rows.where((r) => r['row_type'] == 'BODY' && r['auto_column_header'] != true && r['line_row'] != true).length;
+    final cols = rows.where((r) => r['auto_column_header'] == true).map((r) => ((r['columns'] as List?) ?? const []).length).fold(0, (m, v) => v > m ? v : m);
+    final errs = ((_reportData?['formula_errors'] as List?) ?? const []).length;
+    final unit = _reportData?['variables']?['amountUnit'];
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ReportKpiRow([
+          ImKpi(e ? 'Statement' : 'งบการเงิน', '${_selectedReport?['report_code'] ?? ''}', '${_reportData?['report_name'] ?? ''}'),
+          ImKpi(e ? 'Rows' : 'แถว', '$body', cols > 0 ? (e ? '$cols columns' : '$cols คอลัมน์') : ''),
+          ImKpi(e ? 'Amount unit' : 'หน่วยยอดเงิน', '${unit ?? (e ? 'Baht' : 'บาท')}', e ? '${_reportData?['decimal_places'] ?? 2} decimals' : 'ทศนิยม ${_reportData?['decimal_places'] ?? 2} ตำแหน่ง'),
+          ImKpi(e ? 'Formula errors' : 'สูตรผิด', '$errs', errs > 0 ? (e ? 'shown as #ERR · fix in the designer' : 'แสดงเป็น #ERR · แก้ที่หน้าออกแบบ') : (e ? 'all formulas OK' : 'สูตรถูกต้องทั้งหมด'), warn: errs > 0),
+          ImKpi(e ? 'Draft entries' : 'รายการร่างค้าง', '$_pendingCount', e ? 'not posted · not in these figures' : 'ยังไม่ผ่านรายการ · ไม่อยู่ในยอด',
+              warn: _pendingCount > 0, onTap: _pendingCount > 0 ? () => ImKit.openMenu(context, 'GlEntryScreen', 'บันทึกรายการบัญชี', 'Journal entries', e) : null),
+        ]),
+        if (errs > 0) ...[const SizedBox(height: 8), _buildFormulaErrorBanner(e)],
+        const SizedBox(height: 12),
+        ReportTabs(
+            labels: [e ? 'On-screen (click amounts to drill down)' : 'ตารางบนจอ (คลิกยอดเพื่อดูรายละเอียด)', if (_canPrint) (e ? 'Print preview (PDF)' : 'ตัวอย่างพิมพ์ (PDF)'), if (canExport) 'Excel'],
+            index: _tab.clamp(0, (_canPrint ? 1 : 0) + (canExport ? 1 : 0)),
+            onChanged: (i) => setState(() => _tab = i)),
+        const SizedBox(height: 10),
+        Expanded(
+          child: Container(
+            decoration: BoxDecoration(color: Colors.white, border: Border.all(color: ImKit.line), borderRadius: BorderRadius.circular(10)),
+            clipBehavior: Clip.antiAlias,
+            child: switch ((_tab, _canPrint)) {
+              (0, _) => _buildTableTab(),
+              (1, true) => _buildPdfTab(),
+              _ => _excelTab(e),
+            },
+          ),
         ),
-        body: _isLoading && _reportMasters.isEmpty
-            ? const Center(child: CircularProgressIndicator())
-            : LayoutBuilder(
-                builder: (context, constraints) {
-                  final double maxFilterWidth =
-                      (constraints.maxWidth - 36 - 5 - 300).clamp(100.0, double.infinity);
-                  return Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(
-                    width: 36,
-                    color: Colors.deepOrange[900],
-                    child: IconButton(
-                      icon: Icon(
-                        _isFilterExpanded ? Icons.filter_list_off : Icons.filter_list,
-                        color: Colors.white,
-                        size: 20,
-                      ),
-                      padding: EdgeInsets.zero,
-                      onPressed: () => setState(() => _isFilterExpanded = !_isFilterExpanded),
-                      tooltip: _isFilterExpanded
-                          ? (isEnglish ? 'Collapse Filter' : 'ย่อเงื่อนไข')
-                          : (isEnglish ? 'Expand Filter' : 'ขยายเงื่อนไข'),
-                    ),
-                  ),
-                  AnimatedContainer(
-                    duration: _isDraggingDivider
-                        ? Duration.zero
-                        : const Duration(milliseconds: 200),
-                    width: _isFilterExpanded ? _filterPanelWidth : 0.0,
-                    child: ClipRect(
-                      child: OverflowBox(
-                        maxWidth: _filterPanelWidth,
-                        minWidth: _filterPanelWidth,
-                        alignment: Alignment.topLeft,
-                        child: Card(
-                      margin: const EdgeInsets.all(8),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(isEnglish ? 'Report Conditions' : 'เงื่อนไขรายงาน',
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold, fontSize: 16)),
-                            const SizedBox(height: 16),
-                            DropdownButtonFormField<Map<String, dynamic>>(
-                              isExpanded: true,
-                              value: _selectedReport,
-                              items: _reportMasters
-                                  .map((r) => DropdownMenuItem(
-                                      value: r,
-                                      child: Text(
-                                          "${r['report_code']} - ${isEnglish ? (r['report_name_eng'] ?? r['report_name_thai']) : r['report_name_thai']}",
-                                          overflow: TextOverflow.ellipsis)))
-                                  .toList(),
-                              decoration: InputDecoration(
-                                  labelText: isEnglish ? 'Financial Statement' : 'งบการเงิน',
-                                  border: const OutlineInputBorder(),
-                                  isDense: true),
-                              onChanged: (val) =>
-                                  setState(() => _selectedReport = val),
-                            ),
-                            const SizedBox(height: 16),
-                            DropdownButtonFormField<FiscalYear>(
-                              isExpanded: true,
-                              value: _selectedYear,
-                              items: _fiscalYears
-                                  .map((fy) => DropdownMenuItem(
-                                      value: fy, child: Text(fy.fyCode)))
-                                  .toList(),
-                              decoration: InputDecoration(
-                                  labelText: isEnglish ? 'Fiscal Year' : 'ปีบัญชี',
-                                  border: const OutlineInputBorder(),
-                                  isDense: true),
-                              onChanged: (val) async {
-                                if (val != null) {
-                                  setState(() => _selectedYear = val);
-                                  await _loadPeriods(val.id);
-                                }
-                              },
-                            ),
-                            const SizedBox(height: 16),
-                            DropdownButtonFormField<PostingPeriod>(
-                              isExpanded: true,
-                              value: _selectedPeriod,
-                              items: _periods
-                                  .map((p) => DropdownMenuItem(
-                                      value: p,
-                                      child: Text(
-                                          "${p.periodNumber} - ${p.periodName}")))
-                                  .toList(),
-                              decoration: InputDecoration(
-                                  labelText: isEnglish ? 'Period' : 'งวดเดือน',
-                                  border: const OutlineInputBorder(),
-                                  isDense: true),
-                              onChanged: (val) =>
-                                  setState(() => _selectedPeriod = val),
-                            ),
-                            if (_allowedBranches.isNotEmpty) ...[
-                              const SizedBox(height: 12),
-                              DropdownButtonFormField<int?>(
-                                value: _selectedBranchId,
-                                isExpanded: true,
-                                decoration: InputDecoration(
-                                    labelText: isEnglish ? 'Branch' : 'สาขา',
-                                    border: const OutlineInputBorder(),
-                                    isDense: true),
-                                items: [
-                                  DropdownMenuItem<int?>(value: null, child: Text(isEnglish ? '— All Branches —' : '— ทุกสาขา —')),
-                                  ..._allowedBranches.map((b) => DropdownMenuItem<int?>(
-                                      value: b.branchId,
-                                      child: Text('${b.branchCode}  ${b.branchNameThai}',
-                                          overflow: TextOverflow.ellipsis))),
-                                ],
-                                onChanged: (val) => setState(() => _selectedBranchId = val),
-                              ),
-                            ],
-                            ..._dimTypes.map((t) {
-                              final vals = _dimValues[t.typeCode] ?? [];
-                              final selectedId = _dimSelections[t.slotNo];
-                              final selectedVal = vals.cast<GlDimensionValue?>()
-                                  .firstWhere((v) => v?.id == selectedId, orElse: () => null);
-                              return Padding(
-                                padding: const EdgeInsets.only(top: 12),
-                                child: GlDimensionPickerField(
-                                  dimType: t,
-                                  values: vals,
-                                  selected: selectedVal,
-                                  isDense: false,
-                                  onSelected: (val) => setState(() =>
-                                      _dimSelections[t.slotNo] = val?.id),
-                                ),
-                              );
-                            }),
-                            const Spacer(),
-                            SizedBox(
-                              width: double.infinity,
-                              height: 50,
-                              child: ElevatedButton.icon(
-                                icon: const Icon(Icons.analytics),
-                                label: Text(isEnglish ? 'Generate Report' : 'ประมวลผลรายงาน'),
-                                style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.deepOrange[900],
-                                    foregroundColor: Colors.white),
-                                onPressed: _runReport,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                        ),
-                      ),
-                    ),
-                  // draggable divider
-                  if (_isFilterExpanded)
-                    MouseRegion(
-                      cursor: SystemMouseCursors.resizeColumn,
-                      child: GestureDetector(
-                        onHorizontalDragStart: (_) =>
-                            setState(() => _isDraggingDivider = true),
-                        onHorizontalDragUpdate: (details) {
-                          setState(() {
-                            _filterPanelWidth =
-                                (_filterPanelWidth + details.delta.dx)
-                                    .clamp(200.0, maxFilterWidth);
-                          });
-                        },
-                        onHorizontalDragEnd: (_) =>
-                            setState(() => _isDraggingDivider = false),
-                        child: Container(
-                          width: 5,
-                          color: Colors.grey[400],
-                        ),
-                      ),
-                    ),
-                  Expanded(
-                    child: Container(
-                      color: Colors.white,
-                      child: Column(
-                        children: [
-                          if (!_isLoading) _buildFormulaErrorBanner(isEnglish),
-                          TabBar(
-                            labelColor: Colors.deepOrange[900],
-                            indicatorColor: Colors.deepOrange[900],
-                            tabs: [
-                              // ตารางมาก่อน: คลิกยอดเพื่อแตกยอด (drill-down) ได้เหมือนตัวอย่างในหน้าจอสร้างงบ — PDF เป็นภาพ คลิกไม่ได้
-                              Tab(text: isEnglish ? 'Report (click amounts to drill down)' : 'รายงาน (คลิกยอดเพื่อดูรายละเอียด)'),
-                              Tab(text: isEnglish ? 'Print Preview (PDF)' : 'ตัวอย่างก่อนพิมพ์ (PDF)'),
-                            ],
-                          ),
-                          Expanded(
-                            child: _isLoading
-                                ? const Center(
-                                    child: CircularProgressIndicator())
-                                : _reportData == null
-                                    ? Center(
-                                        child: Text(isEnglish
-                                            ? 'Select conditions and click "Generate Report"'
-                                            : 'กรุณาเลือกเงื่อนไขและกด "ประมวลผลรายงาน"'))
-                                    : TabBarView(
-                                        children: [
-                                          _buildTableTab(),
-                                          _buildPdfTab(),
-                                        ],
-                                      ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              );
-                },
-              ),
+      ]),
+    );
+  }
+
+  Widget _excelTab(bool e) {
+    final name = _reportData?['report_name']?.toString() ?? '';
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.grid_on_outlined, size: 40, color: ImKit.ink3),
+          const SizedBox(height: 10),
+          Text(reportFileName(name, name, e), style: const TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          Text(
+              e
+                  ? 'Same rows and columns as the on-screen statement · standard 3-line header + frozen column header · amounts rounded to the statement decimals'
+                  : 'แถวและคอลัมน์เดียวกับงบบนจอ · หัวมาตรฐาน 3 บรรทัด + ตรึงแถวหัวคอลัมน์ · ยอดปัดตามทศนิยมของงบ',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12, color: ImKit.ink2)),
+          const SizedBox(height: 14),
+          FilledButton.icon(onPressed: _isExporting ? null : _exportExcel, icon: const Icon(Icons.download, size: 16), label: Text(e ? 'Download Excel' : 'ดาวน์โหลด Excel')),
+        ]),
       ),
     );
   }
 
-  // Widget _buildTableTab() {
-  //   final List<dynamic> rows = _reportData!['data'] ?? [];
-
-  //   return Container(
-  //     color: Colors.white,
-  //     child: ListView.builder(
-  //       padding: const EdgeInsets.all(16.0),
-  //       itemCount: rows.length,
-  //       itemBuilder: (context, index) {
-  //         final row = rows[index];
-  //         final List<dynamic> cols = row['columns'] ?? [];
-  //         final bool isHeaderOrFooter = row['row_type'] == 'HEADER' || row['row_type'] == 'FOOTER';
-
-  //         return Padding(
-  //           padding: const EdgeInsets.symmetric(vertical: 4.0),
-  //           child: Row(
-  //             crossAxisAlignment: CrossAxisAlignment.start,
-  //             children: cols.map((col) {
-  //               final int flex = col['flex'] ?? 1;
-  //               final String type = col['type'] ?? 'TEXT';
-  //               final String dataType = col['data_type']?.toString() ?? '-'; // ดึงค่า data_type
-  //               final style = col['style'] ?? {};
-  //               final dynamic rawValue = col['value'];
-
-  //               final int indent = int.tryParse(col['indent_level']?.toString() ?? '0') ?? 0;
-
-  //               // ==========================================
-  //               // 1. กรณีเป็นเส้นคั่น (DIVIDER) รองรับเส้นคู่
-  //               // ==========================================
-  //               if (type == 'DIVIDER') {
-  //                 return Expanded(
-  //                   flex: flex,
-  //                   child: Padding(
-  //                     padding: const EdgeInsets.symmetric(vertical: 8.0),
-  //                     child: dataType == '='
-  //                       ? const Column(
-  //                           mainAxisSize: MainAxisSize.min,
-  //                           children: [
-  //                             Divider(thickness: 1, color: Colors.black87, height: 2),
-  //                             SizedBox(height: 1), // ระยะห่างระหว่างเส้นคู่
-  //                             Divider(thickness: 2, color: Colors.black87, height: 2),
-  //                           ],
-  //                         )
-  //                       : const Divider(thickness: 1, color: Colors.black87, height: 2), // เส้นเดี่ยวปกติ
-  //                   ),
-  //                 );
-  //               }
-
-  //               // 2. กรณีเป็นข้อความหรือตัวเลข
-  //               String displayVal = "";
-  //               if (type == 'TEXT') {
-  //                 displayVal = _replaceVars(rawValue?.toString() ?? "", null);
-  //               } else {
-  //                 double val = double.tryParse(rawValue?.toString() ?? '0') ?? 0;
-  //                 displayVal = val == 0 ? '-' : _currencyFormat.format(val);
-  //               }
-
-  //               TextAlign align = TextAlign.left;
-  //               if (style['textAlign'] == 'CENTER') align = TextAlign.center;
-  //               if (style['textAlign'] == 'RIGHT') align = TextAlign.right;
-
-  //               FontWeight weight = (style['fontWeight'] == 'BOLD' || isHeaderOrFooter)
-  //                   ? FontWeight.bold
-  //                   : FontWeight.normal;
-
-  //               return Expanded(
-  //                 flex: flex,
-  //                 child: Padding(
-  //                   padding: EdgeInsets.only(left: indent * 20.0),
-  //                   child: Text(
-  //                     displayVal,
-  //                     textAlign: align,
-  //                     style: TextStyle(
-  //                       fontSize: (style['fontSize'] ?? 11).toDouble(),
-  //                       fontWeight: weight,
-  //                     ),
-  //                   ),
-  //                 ),
-  //               );
-  //             }).toList().cast<Widget>(),
-  //           ),
-  //         );
-  //       },
-  //     ),
-  //   );
-  // }
-
-  // แจ้งสูตรคำนวณที่ผิด (engine คืน formula_errors) — ช่องที่ผิดแสดงเป็น #ERR แทนค่า 0
   Widget _buildFormulaErrorBanner(bool isEnglish) {
     final errors = (_reportData?['formula_errors'] as List?) ?? const [];
     if (errors.isEmpty) return const SizedBox.shrink();
@@ -951,17 +832,16 @@ Widget _buildTableTab() {
   }
 
   Widget _buildPdfTab() {
-    return Container(
-      color: Colors.grey[200],
-      child: ZoomablePdfPreview(
-        documentVersion: _pdfKey,
-        build: (format) => _generatePdf(format),
-        initialPageFormat: PdfPageFormat.a4,
-        canChangeOrientation: false,
-        canDebug: false,
-        allowPrinting: _canPrint,
-        allowSharing: _canPrint,
-      ),
+    final name = _reportData?['report_name']?.toString() ?? '';
+    return ZoomablePdfPreview(
+      documentVersion: _pdfKey,
+      build: (format) => _generatePdf(format),
+      initialPageFormat: PdfPageFormat.a4,
+      canChangeOrientation: false,
+      canDebug: false,
+      allowPrinting: _canPrint,
+      allowSharing: _canPrint,
+      pdfFileName: reportFileName(name, name, _isEnglish, ext: 'pdf'),
     );
   }
 }

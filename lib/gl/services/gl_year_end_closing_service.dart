@@ -82,6 +82,28 @@ class YearEndClosingService {
 
   // ─── Year-End Closing Wizard ───────────────────────────────────────────────
 
+  /// ทุกปีบัญชี + สถานะการปิด (2026-12-01)
+  Future<List<ClosingYearRow>> fetchClosingList() async {
+    final headers = await authService.getAuthHeader();
+    final response = await http.get(Uri.parse('$baseUrl/gl_year_end_closing_list'), headers: headers);
+    if (response.statusCode == 200) {
+      return [for (final x in jsonDecode(response.body) as List) ClosingYearRow.fromJson(x as Map<String, dynamic>)];
+    }
+    throw Exception(jsonDecode(response.body)['message'] ?? 'Failed to load fiscal years');
+  }
+
+  /// ย้อนขั้นตอน 2-5 ก่อนล็อคปี — ขั้น 3/4/5 ยกเลิกเอกสารที่สร้าง (2026-12-01)
+  Future<YearEndClosing> undoStep(int closingId, int step, String reason, int userId) async {
+    final headers = await authService.getAuthHeader();
+    final response = await http.post(
+      Uri.parse('$baseUrl/gl_year_end_closing/$closingId/undo/$step'),
+      headers: headers,
+      body: jsonEncode({'reason': reason, 'user_id': userId}),
+    );
+    if (response.statusCode == 200) return YearEndClosing.fromJson(jsonDecode(response.body));
+    throw Exception(jsonDecode(response.body)['message'] ?? 'Undo failed');
+  }
+
   Future<YearEndClosing> getOrInitClosing(int fiscalYearId) async {
     final headers = await authService.getAuthHeader();
     final response = await http.get(

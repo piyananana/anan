@@ -25,6 +25,7 @@ import '../models/gl_account_summary.dart';
 import '../models/gl_dimension.dart';
 import '../services/gl_account_service.dart';
 import '../services/gl_dimension_service.dart';
+import '../widgets/gl_report_range.dart';
 
 typedef _Use = ({String module, String screenTh, String screenEn, String fieldTh, String fieldEn, int count});
 
@@ -322,7 +323,7 @@ class _ChartOfAccountsReportScreenState extends State<ChartOfAccountsReportScree
 
   Future<void> _pickAccount(bool from) async {
     final e = _isEnglish;
-    final picked = await showDialog<Account>(context: context, builder: (_) => _AccountPickDialog(accounts: _tree, level: _level, isEnglish: e));
+    final picked = await showDialog<Account>(context: context, builder: (_) => GlAccountPickDialog(accounts: _tree, level: _level, isEnglish: e));
     if (picked == null) return;
     setState(() => from ? _from = picked : _to = picked);
   }
@@ -535,21 +536,8 @@ class _ChartOfAccountsReportScreenState extends State<ChartOfAccountsReportScree
 
   List<Widget> _filters(bool e) {
     final depth = _maxDepth;
-    Widget rangeBtn(String label, Account? a, bool from) => InkWell(
-          onTap: () => _pickAccount(from),
-          child: InputDecorator(
-            decoration: InputDecoration(
-              isDense: true,
-              border: const OutlineInputBorder(),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              suffixIcon: a == null
-                  ? const Icon(Icons.search, size: 16)
-                  : InkWell(onTap: () => setState(() => from ? _from = null : _to = null), child: const Icon(Icons.close, size: 16)),
-              suffixIconConstraints: const BoxConstraints(minWidth: 26, minHeight: 20),
-            ),
-            child: Text(a?.accountCode ?? label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: a == null ? ImKit.ink3 : null)),
-          ),
-        );
+    Widget rangeBtn(String label, Account? a, bool from) =>
+        GlAccountRangeField(label: label, value: a, onPick: () => _pickAccount(from), onClear: () => setState(() => from ? _from = null : _to = null));
     int flagCount(String f) => _accounts.where((a) => switch (f) {
           'control' => a.isControlAccount,
           'branch' => a.branchRequired,
@@ -843,65 +831,5 @@ class _ChartOfAccountsReportScreenState extends State<ChartOfAccountsReportScree
               style: const TextStyle(fontSize: 11.5, color: ImKit.ink3)),
         ),
     ]);
-  }
-}
-
-/// ค้นหาบัญชีสำหรับช่วงรหัส (ทุกบัญชีรวมหัวบัญชี — เป็นช่วงของรายงาน ไม่ใช่การลงรายการ)
-class _AccountPickDialog extends StatefulWidget {
-  final List<Account> accounts;
-  final Map<int, int> level;
-  final bool isEnglish;
-  const _AccountPickDialog({required this.accounts, required this.level, required this.isEnglish});
-
-  @override
-  State<_AccountPickDialog> createState() => _AccountPickDialogState();
-}
-
-class _AccountPickDialogState extends State<_AccountPickDialog> {
-  String _q = '';
-
-  @override
-  Widget build(BuildContext context) {
-    final e = widget.isEnglish;
-    final q = _q.trim().toLowerCase();
-    final rows = widget.accounts
-        .where((a) => q.isEmpty || a.accountCode.toLowerCase().contains(q) || a.accountNameThai.toLowerCase().contains(q) || a.accountNameEng.toLowerCase().contains(q))
-        .toList();
-    return AlertDialog(
-      title: Text(e ? 'Select account' : 'เลือกบัญชี'),
-      content: SizedBox(
-        width: 520,
-        height: 480,
-        child: Column(children: [
-          TextField(
-            autofocus: true,
-            onChanged: (v) => setState(() => _q = v),
-            decoration: InputDecoration(hintText: e ? 'Search code / name' : 'ค้นหา รหัส / ชื่อ', prefixIcon: const Icon(Icons.search, size: 18), isDense: true, border: const OutlineInputBorder()),
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: ListView.builder(
-              itemCount: rows.length,
-              itemBuilder: (_, i) {
-                final a = rows[i];
-                return InkWell(
-                  onTap: () => Navigator.pop(context, a),
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(8 + (q.isEmpty ? (widget.level[a.id] ?? 0) * 14.0 : 0), 7, 8, 7),
-                    child: Row(children: [
-                      SizedBox(width: 90, child: Text(a.accountCode, style: TextStyle(fontWeight: FontWeight.w600, color: ScreenTheme.of(context).ink))),
-                      Expanded(
-                          child: Text(e && a.accountNameEng.isNotEmpty ? a.accountNameEng : a.accountNameThai,
-                              overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: a.isNormalAccount ? null : FontWeight.w600))),
-                    ]),
-                  ),
-                );
-              },
-            ),
-          ),
-        ]),
-      ),
-      actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(e ? 'Cancel' : 'ยกเลิก'))],
-    );
   }
 }

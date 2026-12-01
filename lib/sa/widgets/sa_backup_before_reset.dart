@@ -74,8 +74,14 @@ class SaBackupBeforeResetState extends State<SaBackupBeforeReset> {
     }
   }
 
-  Future<void> _backup() async {
+  bool get running => _running;
+
+  /// สำรองทันทีแล้วรอจนเสร็จ — true = สำเร็จ (ใช้กับ "สำรองข้อมูลก่อนล้าง" ของหน้าล้างข้อมูลหลัก 2026-12-01)
+  Future<bool> backupAndWait() => _backup();
+
+  Future<bool> _backup() async {
     final e = context.read<LanguageProvider>().isEnglish;
+    final done = Completer<bool>();
     setState(() => _running = true);
     try {
       await _svc.startInstantBackup();
@@ -86,9 +92,10 @@ class SaBackupBeforeResetState extends State<SaBackupBeforeReset> {
           if (s['isRunning'] == true) return;
           _poll?.cancel();
           await _load();
+          final ok = '${s['status']}' == 'สำเร็จ';
+          if (!done.isCompleted) done.complete(ok);
           if (!mounted) return;
           setState(() => _running = false);
-          final ok = '${s['status']}' == 'สำเร็จ';
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(ok ? (e ? 'Backup completed' : 'สำรองข้อมูลเรียบร้อย') : (e ? 'Backup failed: ${s['status']}' : 'สำรองไม่สำเร็จ: ${s['status']}')),
             backgroundColor: ok ? Colors.green : Colors.red,
@@ -96,10 +103,13 @@ class SaBackupBeforeResetState extends State<SaBackupBeforeReset> {
         } catch (_) {}
       });
     } catch (ex) {
-      if (!mounted) return;
-      setState(() => _running = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
+      if (!done.isCompleted) done.complete(false);
+      if (mounted) {
+        setState(() => _running = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
+      }
     }
+    return done.future;
   }
 
   @override

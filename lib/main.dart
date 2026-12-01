@@ -30,9 +30,7 @@ import 'cd/services/cd_bank_branch_service.dart';
 import 'gl/services/gl_account_service.dart';
 import 'gl/services/gl_entry_service.dart';
 import 'gl/services/gl_financial_report_service.dart';
-import 'gl/services/gl_general_ledger_report_service.dart';
 import 'gl/services/gl_period_service.dart';
-import 'gl/services/gl_trial_balance_report_service.dart';
 
 import 'ar/services/ar_customer_service.dart';
 import 'ar/services/ar_customer_group_service.dart';
@@ -82,9 +80,7 @@ class MyApp extends StatelessWidget {
         Provider<AccountService>(create: (_) => AccountService()),
         Provider<GlEntryService>(create: (_) => GlEntryService()),
         Provider<FinancialReportService>(create: (_) => FinancialReportService()),
-        Provider<GeneralLedgerReportService>(create: (_) => GeneralLedgerReportService()),
         Provider<PeriodService>(create: (_) => PeriodService()),
-        Provider<TrialBalanceReportService>(create: (_) => TrialBalanceReportService()),
 
         Provider<ArCustomerService>(create: (_) => ArCustomerService()),
         Provider<ArCustomerGroupService>(create: (_) => ArCustomerGroupService()),

@@ -125,6 +125,12 @@ class YearEndClosing {
   final int? step5EntryId;
   final int? nextFiscalYearId;
   final bool? step6LockOk;
+  // หน้าจอปิดบัญชีแบบใหม่ (user 2026-12-01): เลขที่เอกสารของขั้น 3/4/5 + กำไรสุทธิของปี (ไม่นับรายการปิดบัญชี)
+  final String? step3DocNo, step4DocNo, step5DocNo;
+  final String? step3DocDate, step4DocDate, step5DocDate;
+  final double step3Total, step4Total, step5Total;
+  final String? nextFyCode;
+  final double netIncome;
 
   YearEndClosing({
     required this.id,
@@ -141,6 +147,11 @@ class YearEndClosing {
     this.step5EntryId,
     this.nextFiscalYearId,
     this.step6LockOk,
+    this.step3DocNo, this.step4DocNo, this.step5DocNo,
+    this.step3DocDate, this.step4DocDate, this.step5DocDate,
+    this.step3Total = 0, this.step4Total = 0, this.step5Total = 0,
+    this.nextFyCode,
+    this.netIncome = 0,
   });
 
   factory YearEndClosing.fromJson(Map<String, dynamic> json) {
@@ -161,8 +172,29 @@ class YearEndClosing {
       step5EntryId: json['step5_entry_id'],
       nextFiscalYearId: json['next_fiscal_year_id'],
       step6LockOk: json['step6_lock_ok'],
+      step3DocNo: json['step3_doc_no']?.toString(),
+      step4DocNo: json['step4_doc_no']?.toString(),
+      step5DocNo: json['step5_doc_no']?.toString(),
+      step3DocDate: json['step3_doc_date']?.toString(),
+      step4DocDate: json['step4_doc_date']?.toString(),
+      step5DocDate: json['step5_doc_date']?.toString(),
+      step3Total: _ycD(json['step3_total']),
+      step4Total: _ycD(json['step4_total']),
+      step5Total: _ycD(json['step5_total']),
+      nextFyCode: json['next_fy_code']?.toString(),
+      netIncome: _ycD(json['net_income']),
     );
   }
+
+  bool stepDone(int step) => switch (step) {
+        1 => step1ChecklistOk == true,
+        2 => step2AdjustingOk == true,
+        3 => step3ClosingOk == true,
+        4 => step4TransferOk == true,
+        5 => step5CarryForwardOk == true,
+        _ => step6LockOk == true,
+      };
+  int get doneSteps => [1, 2, 3, 4, 5, 6].where(stepDone).length;
 
   // Current active step index (0-based)
   int get currentStep {
@@ -180,6 +212,7 @@ class ClosingPreviewLine {
   final int accountId;
   final String accountCode;
   final String accountName;
+  final String accountNameEng;
   final String accountType;
   final double netBalance; // positive = Dr balance, negative = Cr balance
   // สาขาของยอด (ปิดบัญชีแยกตามสาขา) — ว่าง = ไม่ระบุสาขา
@@ -189,6 +222,7 @@ class ClosingPreviewLine {
     required this.accountId,
     required this.accountCode,
     required this.accountName,
+    this.accountNameEng = '',
     required this.accountType,
     required this.netBalance,
     this.branchCode = '',
@@ -199,6 +233,7 @@ class ClosingPreviewLine {
       accountId: json['account_id'],
       accountCode: json['account_code'] ?? '',
       accountName: json['account_name_thai'] ?? '',
+      accountNameEng: json['account_name_eng']?.toString() ?? '',
       accountType: json['account_type'] ?? '',
       netBalance: double.tryParse(json['net_balance']?.toString() ?? '0') ?? 0,
       branchCode: json['branch_code']?.toString() ?? '',
@@ -207,6 +242,26 @@ class ClosingPreviewLine {
 
   double get debit => netBalance > 0 ? netBalance : 0;
   double get credit => netBalance < 0 ? -netBalance : 0;
+}
+
+/// ปีบัญชี + สถานะการปิด (GET /gl_year_end_closing_list, user 2026-12-01)
+class ClosingYearRow {
+  final int fiscalYearId;
+  final String fyCode;
+  final String description;
+  final bool isActive;
+  final DateTime? start, end;
+  final YearEndClosing? closing;
+  const ClosingYearRow({required this.fiscalYearId, required this.fyCode, required this.description, required this.isActive, this.start, this.end, this.closing});
+  factory ClosingYearRow.fromJson(Map<String, dynamic> j) => ClosingYearRow(
+        fiscalYearId: _ycI(j['fiscal_year_id']),
+        fyCode: j['fy_code']?.toString() ?? '',
+        description: j['description']?.toString() ?? '',
+        isActive: j['is_active'] == true,
+        start: j['year_start_date'] == null ? null : DateTime.tryParse(j['year_start_date'].toString()),
+        end: j['year_end_date'] == null ? null : DateTime.tryParse(j['year_end_date'].toString()),
+        closing: j['closing'] == null ? null : YearEndClosing.fromJson(Map<String, dynamic>.from(j['closing'] as Map)),
+      );
 }
 
 // ── สรุปของหน้าจอตั้งค่าปิดบัญชีสิ้นปี (GET /gl_closing_config/summary, user 2026-11-28) ──

@@ -1,4 +1,8 @@
-﻿import 'package:flutter/material.dart';
+// lib/gl/screens/gl_financial_report_builder_screen.dart — สร้างแบบงบการเงินอื่นๆ แบบ IM design B (user 2026-12-01, project_gl_rest_screens_mock)
+//   ซ้าย = การ์ดงบ + ค้นหา/กรอง (ใช้งาน/ปิดใช้/มีปัญหา); ขวา = ตัวเลขสรุป (บรรทัด/คอลัมน์/บัญชีไม่อยู่ในงบ/นับซ้ำ/สูตรผิด)
+//   + แท็บ บรรทัด/คอลัมน์/ตั้งค่างบ/ตัวอย่างงบ; แก้บรรทัดในแผงด้านขวาของตาราง (ไม่เด้ง dialog) พร้อมตัวอย่างยอดของบรรทัด
+//   คอลัมน์ของรายงาน/คอลัมน์เฉพาะบรรทัด/การแทนค่าเฉพาะช่องยังใช้ dialog เดิม; คัดลอกเป็นงบใหม่ = ส่งออก+นำเข้า JSON
+import 'package:flutter/material.dart';
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:intl/intl.dart';
@@ -6,6 +10,8 @@ import 'package:provider/provider.dart';
 import '../../sa/services/sa_language_provider.dart';
 import '../../sa/utils/sa_app_l10n.dart';
 import '../../sa/utils/sa_menu_scope.dart';
+import '../../sa/widgets/sa_doc_appbar_actions.dart';
+import '../../im/widgets/im_master_kit.dart';
 import '../../cd/models/cd_branch.dart';
 import '../../cd/services/cd_branch_service.dart';
 import '../models/gl_account.dart';
@@ -28,7 +34,7 @@ class FinancialReportBuilderScreen extends StatefulWidget {
   State<FinancialReportBuilderScreen> createState() => _FinancialReportBuilderScreenState();
 }
 
-class _FinancialReportBuilderScreenState extends State<FinancialReportBuilderScreen> {
+class _FinancialReportBuilderScreenState extends State<FinancialReportBuilderScreen> with ImMasterKit {
   final FinancialReportBuilderService _service = FinancialReportBuilderService();
   final AccountService _accountService = AccountService();
   final GlDimensionService _dimService = GlDimensionService();
@@ -47,7 +53,6 @@ class _FinancialReportBuilderScreenState extends State<FinancialReportBuilderScr
   bool _isLoadingRows = false;
 
   // ตัวอย่างงบ (เรียก engine จริงด้วยงวดที่เลือก) — รีเฟรชทุกครั้งที่บันทึกบรรทัด/คอลัมน์
-  bool _showPreview = false;
   List<FiscalYear> _previewYears = [];
   List<PostingPeriod> _previewPeriods = [];
   FiscalYear? _previewYear;
@@ -57,10 +62,21 @@ class _FinancialReportBuilderScreenState extends State<FinancialReportBuilderScr
   bool _previewLoading = false;
   int _previewSeq = 0; // กันผลของการเรียกเก่าทับผลใหม่
 
-  bool _isLeftPanelExpanded = true;
-  double _leftPanelWidth = 400.0;
-  bool _isDraggingDivider = false;
   bool _isEnglish = false;
+  @override
+  bool get kitEnglish => _isEnglish;
+  @override
+  bool get kitReadOnly => false;
+
+  // หน้าจอแบบใหม่ (2026-12-01)
+  final _searchCtrl = TextEditingController();
+  String _search = '';
+  String _filter = 'all'; // all / active / inactive / problem
+  int _tab = 0; // 0 บรรทัด, 1 คอลัมน์, 2 ตั้งค่างบ, 3 ตัวอย่างงบ
+  _RowDraft? _draft; // บรรทัดที่เปิดในแผงแก้ไข
+  bool _savingRow = false;
+  List<String>? _unmapped; // บัญชีลงรายการที่ไม่อยู่ในบรรทัดใด
+  List<String>? _multi; // บัญชีที่อยู่หลายบรรทัด (นับซ้ำ)
   bool _canCreate = true;
   bool _canEdit = true;
   bool _canDelete = true;
@@ -69,6 +85,13 @@ class _FinancialReportBuilderScreenState extends State<FinancialReportBuilderScr
   void initState() {
     super.initState();
     _loadReports();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    _draft?.dispose();
+    super.dispose();
   }
 
   Future<void> _loadReports() async {
@@ -124,13 +147,14 @@ class _FinancialReportBuilderScreenState extends State<FinancialReportBuilderScr
     } finally {
       setState(() => _isLoadingRows = false);
     }
-    if (_showPreview) _refreshPreview();
+    // ตัวอย่างงบ (ใช้กับสูตรผิด/ตัวอย่างยอดของบรรทัด/แท็บตัวอย่าง) + ตรวจผังบัญชี คำนวณทุกครั้งที่โหลดบรรทัด
+    _refreshPreview();
+    _loadMappingStats(reportId);
   }
 
   // ===== PREVIEW =====
-  Future<void> _togglePreview() async {
-    setState(() => _showPreview = !_showPreview);
-    if (!_showPreview) return;
+  /// ปี/งวดของตัวอย่างงบ — โหลดครั้งแรกที่เปิดงบ (ปีปัจจุบัน งวดของวันนี้)
+  Future<void> _ensurePreviewPeriod() async {
     if (_previewYears.isEmpty) {
       try {
         final years = (await _periodService.fetchFiscalYears())
@@ -145,7 +169,6 @@ class _FinancialReportBuilderScreenState extends State<FinancialReportBuilderScr
         setState(() => _previewError = '$e');
       }
     }
-    _refreshPreview();
   }
 
   Future<void> _selectPreviewYear(FiscalYear year, {bool refresh = true}) async {
@@ -485,7 +508,7 @@ class _FinancialReportBuilderScreenState extends State<FinancialReportBuilderScr
                 };
                 try {
                   if (isEdit) {
-                    final updated = await _service.updateReport(report!['id'], data);
+                    final updated = await _service.updateReport(report['id'], data);
                     if (_selectedReport?['id'] == report['id']) {
                       setState(() => _selectedReport = updated);
                     }
@@ -685,11 +708,7 @@ class _FinancialReportBuilderScreenState extends State<FinancialReportBuilderScr
     final isEnglish = _isEnglish;
     final report = Map<String, dynamic>.from(result['report']);
     await _loadReports();
-    setState(() {
-      _selectedReport = report;
-      _rows = [];
-    });
-    await _loadRows(report['id']);
+    await _selectReport(report);
     final warnings = (result['warnings'] as List?) ?? const [];
     final emptyRows = (result['empty_account_rows'] as List?) ?? const [];
     if (warnings.isEmpty && emptyRows.isEmpty) {
@@ -864,21 +883,6 @@ class _FinancialReportBuilderScreenState extends State<FinancialReportBuilderScr
         return isEnglish ? 'BLANK (empty line)' : 'BLANK (บรรทัดว่าง)';
       default:
         return isEnglish ? 'ACCOUNTS (balance of an account range)' : 'ACCOUNTS (ยอดจากช่วงบัญชี)';
-    }
-  }
-
-  Color _rowKindColor(String kind) {
-    switch (kind) {
-      case 'TOTAL':
-        return Colors.indigo;
-      case 'FORMULA':
-        return Colors.purple;
-      case 'HEADING':
-        return Colors.brown;
-      case 'BLANK':
-        return Colors.grey;
-      default:
-        return Colors.green[800]!;
     }
   }
 
@@ -1254,418 +1258,389 @@ class _FinancialReportBuilderScreenState extends State<FinancialReportBuilderScr
     );
   }
 
-  void _showRowDialog([Map<String, dynamic>? row]) {
-    final isEnglish = context.read<LanguageProvider>().isEnglish;
-    final l = AppL10n(isEnglish);
-    final isEdit = row != null;
-    final int nextSeq = _rows.isEmpty
-        ? 10
-        : (_rows.map((r) => (r['row_seq_no'] as int?) ?? 0).reduce((a, b) => a > b ? a : b) + 10);
-    final seqCtrl = TextEditingController(text: (isEdit ? row['row_seq_no'] : nextSeq)?.toString() ?? '');
-    final codeCtrl = TextEditingController(text: row?['row_code'] ?? '');
-    String rowKind = row?['row_kind'] ?? 'ACCOUNTS';
-    final labelThCtrl = TextEditingController(text: row?['label_thai'] ?? '');
-    final labelEnCtrl = TextEditingController(text: row?['label_eng'] ?? '');
-    final indentCtrl = TextEditingController(text: (row?['indent_level'] ?? 0).toString());
-    String? parentCode = row?['parent_row_code'];
-    String parentOp = row?['parent_op'] ?? 'ADD';
-    final rowFormulaCtrl = TextEditingController(text: row?['row_formula'] ?? '');
-    bool isBold = row?['is_bold'] ?? false;
-    bool hideIfZero = row?['hide_if_zero'] ?? false;
-    bool pageBreakBefore = row?['page_break_before'] ?? false;
-    // พิมพ์บรรทัดบัญชี: ใช้ชื่อบรรทัด (NONE) หรือแตกเป็นรายบัญชีย่อยพร้อมยอด (DETAIL / DETAIL_TOTAL)
-    String expandMode = row?['expand_mode'] ?? 'NONE';
-    String lineAbove = row?['line_above'] ?? 'NONE';
-    String lineBelow = row?['line_below'] ?? 'NONE';
-    // บรรทัด TOTAL อื่นที่บรรทัดนี้รวมเข้าได้
-    final totalRows = _rows
-        .where((r) => r['row_kind'] == 'TOTAL' && r['row_code'] != null && r['id'] != row?['id'])
-        .toList();
-    final otherRowCodes = _rows
-        .where((r) => r['row_code'] != null && r['id'] != row?['id'])
-        .map((r) => r['row_code'] as String)
-        .join('  ');
-    String rowType = row?['row_type'] ?? 'BODY';
-    // บรรทัดหัวงบ/ท้ายงบ = ข้อความเต็มความกว้างบรรทัดเดียว (ไม่มีคอลัมน์/ยอดเงิน) กำหนดขนาด/ตัวหนา/การจัดวางได้
-    bool isHeaderFooter() => rowType == 'HEADER' || rowType == 'FOOTER';
-    int fontSize = (row?['font_size'] as int?) ?? 10;
-    String textAlign = row?['text_align'] ?? 'CENTER';
-    // รวมเข้าบรรทัดยอดรวมได้เฉพาะบรรทัดที่มียอดเงิน
-    bool canAddIntoTotal() => !isHeaderFooter() && const ['ACCOUNTS', 'TOTAL', 'FORMULA'].contains(rowKind);
-    String printControl = row?['print_control'] ?? 'SHOW';
-    // เงื่อนไขเลือกบัญชี (หลายช่วง/ยกเว้น/ใต้หัวบัญชี/ประเภทบัญชี) บันทึกพร้อมบรรทัด
-    final List<Map<String, dynamic>> acctSels = _rowAcctSels(row);
-    String normalSign = row?['normal_sign'] ?? 'DEBIT';
-    // Branch filter (ป้อน id ตรงๆ ยังคงไว้ก่อน เพราะ branch มักไม่ได้ filter ใน report)
-    final branchCtrl = TextEditingController(
-        text: row?['branch_id'] != null ? row!['branch_id'].toString() : '');
-    // Dimension filters — ใช้ GlDimensionPickerField
-    final Map<int, GlDimensionValue?> dimPicks = {};
+  // ===== ROW EDITOR (แผงด้านขวาของตารางบรรทัด แทน dialog — user 2026-12-01) =====
+  int get _nextRowSeq => _rows.isEmpty
+      ? 10
+      : (_rows.map((r) => (r['row_seq_no'] as int?) ?? 0).reduce((a, b) => a > b ? a : b) + 10);
+
+  /// เปิดบรรทัดในแผงแก้ไข (row = null → บรรทัดใหม่) — มีการแก้ค้างอยู่ให้ยืนยันก่อน
+  Future<void> _openRow(Map<String, dynamic>? row) async {
+    if (_draft != null && _draft!.dirty(_dimTypes) && !await confirmDiscardChanges(context, _isEnglish)) return;
+    final dimPicks = <int, GlDimensionValue?>{};
     for (final t in _dimTypes) {
       final storedId = row?['dim${t.slotNo}_id'] as int?;
       if (storedId != null) {
-        final vals = _dimValues[t.typeCode] ?? [];
-        dimPicks[t.slotNo] = vals.cast<GlDimensionValue?>()
-            .firstWhere((v) => v?.id == storedId, orElse: () => null);
+        dimPicks[t.slotNo] = (_dimValues[t.typeCode] ?? []).cast<GlDimensionValue?>().firstWhere((v) => v?.id == storedId, orElse: () => null);
       }
     }
+    setState(() => _draft = _RowDraft(row, _nextRowSeq, _rowAcctSels(row), dimPicks)..snap(_dimTypes));
+  }
 
-    showDialog(
+  void _closeRow() {
+    _draft?.dispose();
+    setState(() => _draft = null);
+  }
+
+  Future<void> _saveRow() async {
+    final d = _draft;
+    if (d == null) return;
+    final isEnglish = _isEnglish;
+    setState(() => _savingRow = true);
+    try {
+      final data = d.toData(_dimTypes);
+      if (!d.isEdit) data['report_id'] = _selectedReport!['id'];
+      Map<String, dynamic>? saved;
+      if (d.isEdit) {
+        await _service.updateRow(d.row!['id'], data);
+      } else {
+        saved = await _service.createRow(data);
+      }
+      final keepId = d.isEdit ? d.row!['id'] : saved?['id'];
+      await _loadRows(_selectedReport!['id']);
+      _showSuccess(d.isEdit ? (isEnglish ? 'Row updated successfully' : 'แก้ไขบรรทัดเรียบร้อย') : (isEnglish ? 'Row added successfully' : 'เพิ่มบรรทัดเรียบร้อย'));
+      // เปิดบรรทัดเดิมต่อ (ข้อมูลใหม่จาก server) — บรรทัดใหม่ที่ไม่ทราบ id ปิดแผง
+      final again = keepId == null ? null : _rows.where((r) => r['id'] == keepId).firstOrNull;
+      _draft?.dispose();
+      _draft = null;
+      if (again != null) {
+        await _openRow(again);
+      } else if (mounted) {
+        setState(() {});
+      }
+    } on FinReportValidationException catch (e) {
+      _showError(e.localized(isEnglish, forRow: true));
+    } catch (e) {
+      _showError(isEnglish ? 'An error occurred: $e' : 'เกิดข้อผิดพลาด: $e');
+    } finally {
+      if (mounted) setState(() => _savingRow = false);
+    }
+  }
+
+  Future<void> _deleteRow(Map<String, dynamic> row) async {
+    final isEnglish = _isEnglish;
+    final l = AppL10n(isEnglish);
+    final seqNo = row['row_seq_no'] ?? 0;
+    final confirm = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Text(isEdit
-              ? (isEnglish ? 'Edit Row' : 'แก้ไขบรรทัด')
-              : (isEnglish ? 'Add New Row' : 'เพิ่มบรรทัดใหม่')),
-          content: SizedBox(
-            width: 560,
-            child: SingleChildScrollView(
-              // เว้นด้านบนให้ป้ายชื่อช่อง (floating label) ของช่องแรกไม่ถูกตัดตอนคลิก
-              padding: const EdgeInsets.only(top: 8),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(children: [
-                    Expanded(
-                      child: TextField(
-                        controller: seqCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(labelText: isEnglish ? 'Row Sequence (R no.)' : 'ลำดับบรรทัด (เลข R)', border: const OutlineInputBorder()),
-                      ),
-                    ),
-                    if (!isHeaderFooter()) ...[
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: codeCtrl,
-                          textCapitalization: TextCapitalization.characters,
-                          decoration: InputDecoration(
-                            labelText: isEnglish ? 'Row Code (used in formulas)' : 'รหัสบรรทัด (ใช้ในสูตร)',
-                            hintText: 'REV_TOTAL',
-                            border: const OutlineInputBorder(),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ]),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    value: rowType,
-                    decoration: InputDecoration(labelText: isEnglish ? 'Row Type (row_type)' : 'ประเภทบรรทัด (row_type)', border: const OutlineInputBorder()),
-                    items: [
-                      DropdownMenuItem(value: 'HEADER', child: Text(isEnglish ? 'HEADER (report heading text)' : 'HEADER (ข้อความหัวงบ)')),
-                      DropdownMenuItem(value: 'BODY', child: Text(isEnglish ? 'BODY' : 'BODY (เนื้อหา)')),
-                      DropdownMenuItem(value: 'FOOTER', child: Text(isEnglish ? 'FOOTER (report footer text)' : 'FOOTER (ข้อความท้ายงบ)')),
-                    ],
-                    onChanged: (v) => setDialogState(() => rowType = v!),
-                  ),
-                  const SizedBox(height: 10),
-                  if (!isHeaderFooter()) ...[
-                    DropdownButtonFormField<String>(
-                      isExpanded: true,
-                      value: rowKind,
-                      decoration: InputDecoration(labelText: isEnglish ? 'Row Kind' : 'ชนิดบรรทัด', border: const OutlineInputBorder()),
-                      items: ['ACCOUNTS', 'HEADING', 'TOTAL', 'FORMULA', 'BLANK']
-                          .map((k) => DropdownMenuItem(value: k, child: Text(_rowKindLabel(k, isEnglish))))
-                          .toList(),
-                      onChanged: (v) => setDialogState(() => rowKind = v!),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  if (isHeaderFooter() || rowKind != 'BLANK') ...[
-                    TextField(controller: labelThCtrl, decoration: InputDecoration(labelText: isHeaderFooter() ? (isEnglish ? 'Text (Thai)' : 'ข้อความ (ไทย)') : (isEnglish ? 'Row Label (Thai)' : 'ชื่อบรรทัด (ไทย)'), border: const OutlineInputBorder(), suffixIcon: _varsButton(ctx, labelThCtrl))),
-                    const SizedBox(height: 10),
-                    TextField(controller: labelEnCtrl, decoration: InputDecoration(labelText: isHeaderFooter() ? (isEnglish ? 'Text (English)' : 'ข้อความ (อังกฤษ)') : (isEnglish ? 'Row Label (English)' : 'ชื่อบรรทัด (อังกฤษ)'), border: const OutlineInputBorder(), suffixIcon: _varsButton(ctx, labelEnCtrl))),
-                    const SizedBox(height: 10),
-                  ],
-                  if (isHeaderFooter()) ...[
-                    Row(children: [
-                      SizedBox(
-                        width: 130,
-                        child: DropdownButtonFormField<int>(
-                          isExpanded: true,
-                          value: fontSize,
-                          decoration: InputDecoration(labelText: isEnglish ? 'Font size' : 'ขนาดตัวอักษร', border: const OutlineInputBorder()),
-                          items: {8, 9, 10, 11, 12, 14, 16, 18, 20, 24, fontSize}
-                              .toList()
-                              .map((s) => DropdownMenuItem(value: s, child: Text('$s')))
-                              .toList()
-                            ..sort((a, b) => a.value!.compareTo(b.value!)),
-                          onChanged: (v) => setDialogState(() => fontSize = v!),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      FilterChip(
-                        avatar: const Icon(Icons.format_bold, size: 18),
-                        label: Text(isEnglish ? 'Bold' : 'ตัวหนา'),
-                        selected: isBold,
-                        onSelected: (v) => setDialogState(() => isBold = v),
-                      ),
-                      const SizedBox(width: 12),
-                      SegmentedButton<String>(
-                        showSelectedIcon: false,
-                        segments: [
-                          ButtonSegment(value: 'LEFT', icon: const Icon(Icons.format_align_left, size: 18), tooltip: isEnglish ? 'Left' : 'ชิดซ้าย'),
-                          ButtonSegment(value: 'CENTER', icon: const Icon(Icons.format_align_center, size: 18), tooltip: isEnglish ? 'Center' : 'กึ่งกลาง'),
-                          ButtonSegment(value: 'RIGHT', icon: const Icon(Icons.format_align_right, size: 18), tooltip: isEnglish ? 'Right' : 'ชิดขวา'),
-                        ],
-                        selected: {textAlign},
-                        onSelectionChanged: (v) => setDialogState(() => textAlign = v.first),
-                      ),
-                    ]),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4, left: 4, bottom: 10),
-                      child: Text(
-                        isEnglish
-                            ? 'Heading/footer rows print as one full-width line of text — report columns are not used.'
-                            : 'บรรทัดหัวงบ/ท้ายงบพิมพ์เป็นข้อความเต็มความกว้างบรรทัดเดียว ไม่ใช้คอลัมน์ของรายงาน',
-                        style: TextStyle(fontSize: 11, color: Colors.grey[600]),
-                      ),
-                    ),
-                  ],
-                  if (!isHeaderFooter()) ...[
-                    Row(children: [
-                      SizedBox(
-                        width: 110,
-                        child: TextField(
-                          controller: indentCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(labelText: isEnglish ? 'Indent' : 'ย่อหน้า', border: const OutlineInputBorder()),
-                        ),
-                      ),
-                      if (canAddIntoTotal()) ...[
-                        if (totalRows.isNotEmpty) ...[
-                          const SizedBox(width: 8),
-                          // รวมเข้า หรือ หักจาก บรรทัดยอดรวม — เลือกอย่างใดอย่างหนึ่ง
-                          SizedBox(
-                            width: 120,
-                            child: DropdownButtonFormField<String>(
-                              isExpanded: true,
-                              value: parentOp,
-                              decoration: InputDecoration(labelText: isEnglish ? 'Total row' : 'บรรทัดยอดรวม', border: const OutlineInputBorder()),
-                              items: [
-                                DropdownMenuItem(value: 'ADD', child: Text(isEnglish ? 'Add into' : 'รวมเข้า')),
-                                DropdownMenuItem(value: 'SUBTRACT', child: Text(isEnglish ? 'Subtract from' : 'หักจาก')),
-                              ],
-                              onChanged: (v) => setDialogState(() => parentOp = v!),
-                            ),
-                          ),
-                        ],
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: totalRows.isEmpty
-                              // ยังไม่มีบรรทัดยอดรวมให้เลือก — บอกวิธีแทนการแสดง dropdown ที่มีแค่ "ไม่รวม"
-                              ? InputDecorator(
-                                  decoration: InputDecoration(labelText: isEnglish ? 'Add into total row' : 'รวมเข้าบรรทัดยอดรวม', border: const OutlineInputBorder()),
-                                  child: Text(
-                                    isEnglish
-                                        ? 'No TOTAL rows yet — add a TOTAL row with a row code first'
-                                        : 'ยังไม่มีบรรทัดยอดรวม — เพิ่มบรรทัดชนิด TOTAL ที่มีรหัสบรรทัดก่อน',
-                                    style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-                                  ),
-                                )
-                              : DropdownButtonFormField<String?>(
-                                  isExpanded: true,
-                                  value: totalRows.any((r) => r['row_code'] == parentCode) ? parentCode : null,
-                                  decoration: InputDecoration(
-                                    labelText: parentOp == 'SUBTRACT'
-                                        ? (isEnglish ? 'Subtract from total row' : 'หักจากบรรทัดยอดรวม')
-                                        : (isEnglish ? 'Add into total row' : 'รวมเข้าบรรทัดยอดรวม'),
-                                    border: const OutlineInputBorder(),
-                                  ),
-                                  items: [
-                                    DropdownMenuItem<String?>(value: null, child: Text(isEnglish ? '— None —' : '— ไม่รวม —')),
-                                    ...totalRows.map((r) => DropdownMenuItem<String?>(
-                                          value: r['row_code'],
-                                          child: Text('${r['row_code']}  ${_rowLabelOf(r, isEnglish)}', overflow: TextOverflow.ellipsis),
-                                        )),
-                                  ],
-                                  onChanged: (v) => setDialogState(() => parentCode = v),
-                                ),
-                        ),
-                      ],
-                    ]),
-                    const SizedBox(height: 10),
-                  ],
-                  if (!isHeaderFooter() && rowKind == 'FORMULA') ...[
-                    TextField(
-                      controller: rowFormulaCtrl,
-                      decoration: InputDecoration(
-                        labelText: isEnglish ? 'Row formula (every amount column)' : 'สูตรของบรรทัด (คำนวณทุกคอลัมน์ตัวเลข)',
-                        hintText: 'REV_TOTAL - COGS_TOTAL',
-                        helperText: otherRowCodes.isEmpty
-                            ? (isEnglish ? 'Give other rows a row code first' : 'ตั้งรหัสให้บรรทัดอื่นก่อน')
-                            : '${isEnglish ? 'Rows' : 'บรรทัด'}: $otherRowCodes   '
-                              '${isEnglish ? 'specific column' : 'ระบุคอลัมน์'}: REV_TOTAL[CUR]   ABS ROUND MIN MAX',
-                        helperMaxLines: 3,
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    value: printControl,
-                    decoration: InputDecoration(labelText: isEnglish ? 'Print Control (print_control)' : 'การแสดงผล (print_control)', border: const OutlineInputBorder()),
-                    items: [
-                      DropdownMenuItem(value: 'SHOW', child: Text(isEnglish ? 'SHOW' : 'SHOW (แสดง)')),
-                      DropdownMenuItem(value: 'HIDE', child: Text(isEnglish ? 'HIDE' : 'HIDE (ซ่อน)')),
-                    ],
-                    onChanged: (v) => setDialogState(() => printControl = v!),
-                  ),
-                  if (!isHeaderFooter() && rowKind == 'ACCOUNTS') ...[
-                  const SizedBox(height: 10),
-                  _buildAcctSelEditor(ctx, acctSels, isEnglish, () => setDialogState(() {})),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    value: expandMode,
-                    decoration: InputDecoration(
-                      labelText: isEnglish ? 'Print accounts as' : 'รูปแบบการพิมพ์บัญชี',
-                      helperText: isEnglish
-                          ? 'Accounts with zero in every column are not printed. Formulas/totals still use the row amount.'
-                          : 'บัญชีที่ยอดเป็นศูนย์ทุกคอลัมน์จะไม่พิมพ์ สูตร/บรรทัดยอดรวมยังใช้ยอดรวมของบรรทัดนี้',
-                      helperMaxLines: 2,
-                      border: const OutlineInputBorder(),
-                    ),
-                    items: [
-                      DropdownMenuItem(value: 'NONE', child: Text(isEnglish ? 'Row label only (one line, no breakdown)' : 'ใช้ชื่อบรรทัด (ไม่แตกย่อย)')),
-                      DropdownMenuItem(value: 'DETAIL', child: Text(isEnglish ? 'Break down into accounts with amounts' : 'แตกเป็นชื่อบัญชีย่อยพร้อมยอดเงิน')),
-                      DropdownMenuItem(value: 'DETAIL_TOTAL', child: Text(isEnglish ? 'Break down into accounts + total line' : 'แตกเป็นบัญชีย่อย + บรรทัดรวม')),
-                    ],
-                    onChanged: (v) => setDialogState(() => expandMode = v!),
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    value: normalSign,
-                    decoration: InputDecoration(labelText: isEnglish ? 'Normal Sign (normal_sign)' : 'เครื่องหมายปกติ (normal_sign)', border: const OutlineInputBorder()),
-                    items: [
-                      DropdownMenuItem(value: 'DEBIT', child: Text(isEnglish ? 'DEBIT' : 'DEBIT (เดบิต)')),
-                      DropdownMenuItem(value: 'CREDIT', child: Text(isEnglish ? 'CREDIT' : 'CREDIT (เครดิต)')),
-                    ],
-                    onChanged: (v) => setDialogState(() => normalSign = v!),
-                  ),
-                  if (_dimTypes.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(isEnglish ? 'Filter Dimension (select as needed)' : 'กรอง Dimension (เลือกเฉพาะที่ต้องการ)',
-                          style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                    ),
-                    const SizedBox(height: 6),
-                    ..._dimTypes.map((t) {
-                      final vals = _dimValues[t.typeCode] ?? [];
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: StatefulBuilder(
-                          builder: (ctx2, setPickState) => GlDimensionPickerField(
-                            dimType:  t,
-                            values:   vals,
-                            selected: dimPicks[t.slotNo],
-                            isDense:  false,
-                            onSelected: (val) {
-                              setPickState(() => dimPicks[t.slotNo] = val);
-                            },
-                          ),
-                        ),
-                      );
-                    }),
-                  ],
-                  ],
-                  if (!isHeaderFooter() && rowKind != 'BLANK') ...[
-                    const SizedBox(height: 10),
-                    Row(children: [
-                      Expanded(child: _lineStyleDropdown(isEnglish ? 'Line above amounts' : 'เส้นเหนือยอดเงิน', lineAbove, isEnglish, (v) => setDialogState(() => lineAbove = v))),
-                      const SizedBox(width: 8),
-                      Expanded(child: _lineStyleDropdown(isEnglish ? 'Line below amounts' : 'เส้นใต้ยอดเงิน', lineBelow, isEnglish, (v) => setDialogState(() => lineBelow = v))),
-                    ]),
-                    SwitchListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(isEnglish ? 'Bold row' : 'ตัวหนาทั้งบรรทัด'),
-                      value: isBold,
-                      onChanged: (v) => setDialogState(() => isBold = v),
-                    ),
-                    SwitchListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(isEnglish ? 'Hide row when all amounts are zero' : 'ไม่พิมพ์บรรทัดถ้ายอดทุกคอลัมน์เป็นศูนย์'),
-                      value: hideIfZero,
-                      onChanged: (v) => setDialogState(() => hideIfZero = v),
-                    ),
-                  ],
-                  if (!isHeaderFooter())
-                    SwitchListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(isEnglish ? 'Start a new page before this row' : 'ขึ้นหน้าใหม่ก่อนพิมพ์บรรทัดนี้'),
-                      subtitle: Text(isEnglish ? 'Applies to the PDF / printout' : 'มีผลกับ PDF / การพิมพ์', style: const TextStyle(fontSize: 11)),
-                      value: pageBreakBefore,
-                      onChanged: (v) => setDialogState(() => pageBreakBefore = v),
-                    ),
-                ],
-              ),
+      builder: (ctx) => AlertDialog(
+        title: Text(l.confirmDelete),
+        content: Text(isEnglish
+            ? 'Do you want to delete row $seqNo and all columns in this row?'
+            : 'ต้องการลบบรรทัดที่ $seqNo และคอลัมน์ทั้งหมดในบรรทัดนี้?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.cancel)),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l.delete),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    try {
+      await _service.deleteRow(row['id']);
+      if (_draft?.row?['id'] == row['id']) _closeRow();
+      await _loadRows(_selectedReport!['id']);
+      _showSuccess(isEnglish ? 'Row deleted successfully' : 'ลบบรรทัดเรียบร้อย');
+    } on FinReportValidationException catch (e) {
+      _showError(e.localized(isEnglish, forRow: true));
+    } catch (e) {
+      _showError(isEnglish ? 'Delete failed: $e' : 'ลบไม่สำเร็จ: $e');
+    }
+  }
+
+  /// ช่องกรอกของบรรทัด (ย้ายมาจาก dialog เดิม — ตรรกะเดิมทั้งหมด)
+  Widget _rowForm(BuildContext ctx, _RowDraft d, VoidCallback refresh) {
+    final isEnglish = _isEnglish;
+    final row = d.row;
+    final totalRows = _rows.where((r) => r['row_kind'] == 'TOTAL' && r['row_code'] != null && r['id'] != row?['id']).toList();
+    final otherRowCodes = _rows.where((r) => r['row_code'] != null && r['id'] != row?['id']).map((r) => r['row_code'] as String).join('  ');
+    final hf = d.isHeaderFooter;
+    InputDecoration dec(String label, {String? helper, String? hint, Widget? suffix}) => InputDecoration(
+        labelText: label, helperText: helper, hintText: hint, helperMaxLines: 3, suffixIcon: suffix, isDense: true, border: const OutlineInputBorder());
+    const gap = SizedBox(height: 10);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(children: [
+          Expanded(
+            child: TextField(
+              controller: d.seqCtrl,
+              keyboardType: TextInputType.number,
+              decoration: dec(isEnglish ? 'Row sequence (R no.)' : 'ลำดับบรรทัด (เลข R)'),
             ),
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.cancel)),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.deepOrange[900], foregroundColor: Colors.white),
-              onPressed: () async {
-                // บรรทัดหัวงบ/ท้ายงบเป็นข้อความล้วน — backend บังคับ HEADING และล้างบรรทัดยอดรวมเช่นกัน
-                if (isHeaderFooter()) rowKind = 'HEADING';
-                final data = {
-                  if (!isEdit) 'report_id': _selectedReport!['id'],
-                  'row_seq_no': int.tryParse(seqCtrl.text) ?? 0,
-                  'row_code': codeCtrl.text.trim().isEmpty ? null : codeCtrl.text.trim().toUpperCase(),
-                  'row_kind': rowKind,
-                  'label_thai': labelThCtrl.text.trim().isEmpty ? null : labelThCtrl.text.trim(),
-                  'label_eng': labelEnCtrl.text.trim().isEmpty ? null : labelEnCtrl.text.trim(),
-                  'indent_level': isHeaderFooter() ? 0 : (int.tryParse(indentCtrl.text.trim()) ?? 0),
-                  'parent_row_code': canAddIntoTotal() ? parentCode : null,
-                  'parent_op': canAddIntoTotal() && parentCode != null ? parentOp : 'ADD',
-                  'font_size': fontSize,
-                  'text_align': textAlign,
-                  'row_formula': rowKind == 'FORMULA' ? rowFormulaCtrl.text.trim() : null,
-                  'is_bold': isBold,
-                  'hide_if_zero': hideIfZero,
-                  'page_break_before': !isHeaderFooter() && pageBreakBefore,
-                  'expand_mode': rowKind == 'ACCOUNTS' ? expandMode : 'NONE',
-                  'line_above': lineAbove,
-                  'line_below': lineBelow,
-                  'row_type': rowType,
-                  'print_control': printControl,
-                  // เงื่อนไขบัญชี/Dimension ใช้เฉพาะบรรทัด ACCOUNTS (backend ล้างช่วงเดิม account_from/to ให้)
-                  'accounts': rowKind == 'ACCOUNTS' ? acctSels : const [],
-                  'normal_sign': normalSign,
-                  'branch_id': int.tryParse(branchCtrl.text.trim()),
-                  for (final t in _dimTypes)
-                    'dim${t.slotNo}_id': rowKind == 'ACCOUNTS' ? dimPicks[t.slotNo]?.id : null,
-                };
-                try {
-                  if (isEdit) {
-                    await _service.updateRow(row!['id'], data);
-                  } else {
-                    await _service.createRow(data);
-                  }
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  await _loadRows(_selectedReport!['id']);
-                  _showSuccess(isEdit
-                      ? (isEnglish ? 'Row updated successfully' : 'แก้ไขบรรทัดเรียบร้อย')
-                      : (isEnglish ? 'Row added successfully' : 'เพิ่มบรรทัดเรียบร้อย'));
-                } on FinReportValidationException catch (e) {
-                  _showError(e.localized(isEnglish, forRow: true));
-                } catch (e) {
-                  _showError(isEnglish ? 'An error occurred: $e' : 'เกิดข้อผิดพลาด: $e');
-                }
-              },
-              child: Text(isEdit ? l.save : l.add),
+          if (!hf) ...[
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                controller: d.codeCtrl,
+                textCapitalization: TextCapitalization.characters,
+                decoration: dec(isEnglish ? 'Row code (used in formulas)' : 'รหัสบรรทัด (ใช้ในสูตร)', hint: 'REV_TOTAL'),
+              ),
             ),
           ],
+        ]),
+        gap,
+        DropdownButtonFormField<String>(
+          isExpanded: true,
+          value: d.rowType,
+          decoration: dec(isEnglish ? 'Row type' : 'ประเภทบรรทัด'),
+          items: [
+            DropdownMenuItem(value: 'HEADER', child: Text(isEnglish ? 'Report heading text' : 'ข้อความหัวงบ')),
+            DropdownMenuItem(value: 'BODY', child: Text(isEnglish ? 'Body' : 'เนื้อหา')),
+            DropdownMenuItem(value: 'FOOTER', child: Text(isEnglish ? 'Report footer text' : 'ข้อความท้ายงบ')),
+          ],
+          onChanged: (v) {
+            d.rowType = v!;
+            refresh();
+          },
         ),
-      ),
+        gap,
+        if (!hf) ...[
+          DropdownButtonFormField<String>(
+            isExpanded: true,
+            value: d.rowKind,
+            decoration: dec(isEnglish ? 'Row kind' : 'ชนิดบรรทัด'),
+            items: ['ACCOUNTS', 'HEADING', 'TOTAL', 'FORMULA', 'BLANK'].map((k) => DropdownMenuItem(value: k, child: Text(_rowKindLabel(k, isEnglish)))).toList(),
+            onChanged: (v) {
+              d.rowKind = v!;
+              refresh();
+            },
+          ),
+          gap,
+        ],
+        if (hf || d.rowKind != 'BLANK') ...[
+          TextField(
+              controller: d.labelThCtrl,
+              decoration: dec(hf ? (isEnglish ? 'Text (Thai)' : 'ข้อความ (ไทย)') : (isEnglish ? 'Row label (Thai)' : 'ชื่อบรรทัด (ไทย)'), suffix: _varsButton(ctx, d.labelThCtrl))),
+          gap,
+          TextField(
+              controller: d.labelEnCtrl,
+              decoration: dec(hf ? (isEnglish ? 'Text (English)' : 'ข้อความ (อังกฤษ)') : (isEnglish ? 'Row label (English)' : 'ชื่อบรรทัด (อังกฤษ)'), suffix: _varsButton(ctx, d.labelEnCtrl))),
+          gap,
+        ],
+        if (hf) ...[
+          Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            SizedBox(
+              width: 120,
+              child: DropdownButtonFormField<int>(
+                isExpanded: true,
+                value: d.fontSize,
+                decoration: dec(isEnglish ? 'Font size' : 'ขนาดตัวอักษร'),
+                items: ({8, 9, 10, 11, 12, 14, 16, 18, 20, 24, d.fontSize}.toList()..sort()).map((s) => DropdownMenuItem(value: s, child: Text('$s'))).toList(),
+                onChanged: (v) {
+                  d.fontSize = v!;
+                  refresh();
+                },
+              ),
+            ),
+            FilterChip(
+              avatar: const Icon(Icons.format_bold, size: 18),
+              label: Text(isEnglish ? 'Bold' : 'ตัวหนา'),
+              selected: d.isBold,
+              onSelected: (v) {
+                d.isBold = v;
+                refresh();
+              },
+            ),
+            SegmentedButton<String>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(value: 'LEFT', icon: const Icon(Icons.format_align_left, size: 18), tooltip: isEnglish ? 'Left' : 'ชิดซ้าย'),
+                ButtonSegment(value: 'CENTER', icon: const Icon(Icons.format_align_center, size: 18), tooltip: isEnglish ? 'Center' : 'กึ่งกลาง'),
+                ButtonSegment(value: 'RIGHT', icon: const Icon(Icons.format_align_right, size: 18), tooltip: isEnglish ? 'Right' : 'ชิดขวา'),
+              ],
+              selected: {d.textAlign},
+              onSelectionChanged: (v) {
+                d.textAlign = v.first;
+                refresh();
+              },
+            ),
+          ]),
+          Padding(
+            padding: const EdgeInsets.only(top: 4, left: 4, bottom: 10),
+            child: Text(
+              isEnglish
+                  ? 'Heading/footer rows print as one full-width line of text — report columns are not used.'
+                  : 'บรรทัดหัวงบ/ท้ายงบพิมพ์เป็นข้อความเต็มความกว้างบรรทัดเดียว ไม่ใช้คอลัมน์ของรายงาน',
+              style: const TextStyle(fontSize: 11.5, color: ImKit.ink3),
+            ),
+          ),
+        ],
+        if (!hf) ...[
+          TextField(controller: d.indentCtrl, keyboardType: TextInputType.number, decoration: dec(isEnglish ? 'Indent' : 'ย่อหน้า')),
+          gap,
+          if (d.canAddIntoTotal) ...[
+            if (totalRows.isEmpty)
+              InputDecorator(
+                decoration: dec(isEnglish ? 'Add into total row' : 'รวมเข้าบรรทัดยอดรวม'),
+                child: Text(
+                  isEnglish ? 'No TOTAL rows yet — add a TOTAL row with a row code first' : 'ยังไม่มีบรรทัดยอดรวม — เพิ่มบรรทัดชนิด TOTAL ที่มีรหัสบรรทัดก่อน',
+                  style: const TextStyle(fontSize: 12, color: ImKit.ink3),
+                ),
+              )
+            else
+              Row(children: [
+                SizedBox(
+                  width: 120,
+                  child: DropdownButtonFormField<String>(
+                    isExpanded: true,
+                    value: d.parentOp,
+                    decoration: dec(isEnglish ? 'Total row' : 'บรรทัดยอดรวม'),
+                    items: [
+                      DropdownMenuItem(value: 'ADD', child: Text(isEnglish ? 'Add into' : 'รวมเข้า')),
+                      DropdownMenuItem(value: 'SUBTRACT', child: Text(isEnglish ? 'Subtract from' : 'หักจาก')),
+                    ],
+                    onChanged: (v) {
+                      d.parentOp = v!;
+                      refresh();
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: DropdownButtonFormField<String?>(
+                    isExpanded: true,
+                    value: totalRows.any((r) => r['row_code'] == d.parentCode) ? d.parentCode : null,
+                    decoration: dec(d.parentOp == 'SUBTRACT' ? (isEnglish ? 'Subtract from total row' : 'หักจากบรรทัดยอดรวม') : (isEnglish ? 'Add into total row' : 'รวมเข้าบรรทัดยอดรวม')),
+                    items: [
+                      DropdownMenuItem<String?>(value: null, child: Text(isEnglish ? '— None —' : '— ไม่รวม —')),
+                      ...totalRows.map((r) => DropdownMenuItem<String?>(
+                            value: r['row_code'],
+                            child: Text('${r['row_code']}  ${_rowLabelOf(r, isEnglish)}', overflow: TextOverflow.ellipsis),
+                          )),
+                    ],
+                    onChanged: (v) {
+                      d.parentCode = v;
+                      refresh();
+                    },
+                  ),
+                ),
+              ]),
+            gap,
+          ],
+        ],
+        if (!hf && d.rowKind == 'FORMULA') ...[
+          TextField(
+            controller: d.rowFormulaCtrl,
+            decoration: dec(
+              isEnglish ? 'Row formula (every amount column)' : 'สูตรของบรรทัด (คำนวณทุกคอลัมน์ตัวเลข)',
+              hint: 'REV_TOTAL - COGS_TOTAL',
+              helper: otherRowCodes.isEmpty
+                  ? (isEnglish ? 'Give other rows a row code first' : 'ตั้งรหัสให้บรรทัดอื่นก่อน')
+                  : '${isEnglish ? 'Rows' : 'บรรทัด'}: $otherRowCodes   ${isEnglish ? 'specific column' : 'ระบุคอลัมน์'}: REV_TOTAL[CUR]   ABS ROUND MIN MAX',
+            ),
+          ),
+          gap,
+        ],
+        DropdownButtonFormField<String>(
+          isExpanded: true,
+          value: d.printControl,
+          decoration: dec(isEnglish ? 'Print' : 'การแสดงผล'),
+          items: [
+            DropdownMenuItem(value: 'SHOW', child: Text(isEnglish ? 'Show' : 'แสดง')),
+            DropdownMenuItem(value: 'HIDE', child: Text(isEnglish ? 'Hide (helper row for formulas)' : 'ซ่อน (บรรทัดช่วยคำนวณ)')),
+          ],
+          onChanged: (v) {
+            d.printControl = v!;
+            refresh();
+          },
+        ),
+        if (!hf && d.rowKind == 'ACCOUNTS') ...[
+          gap,
+          _buildAcctSelEditor(ctx, d.acctSels, isEnglish, refresh),
+          gap,
+          DropdownButtonFormField<String>(
+            isExpanded: true,
+            value: d.expandMode,
+            decoration: dec(
+              isEnglish ? 'Print accounts as' : 'รูปแบบการพิมพ์บัญชี',
+              helper: isEnglish
+                  ? 'Accounts with zero in every column are not printed. Formulas/totals still use the row amount.'
+                  : 'บัญชีที่ยอดเป็นศูนย์ทุกคอลัมน์จะไม่พิมพ์ สูตร/บรรทัดยอดรวมยังใช้ยอดรวมของบรรทัดนี้',
+            ),
+            items: [
+              DropdownMenuItem(value: 'NONE', child: Text(isEnglish ? 'Row label only (no breakdown)' : 'ใช้ชื่อบรรทัด (ไม่แตกย่อย)')),
+              DropdownMenuItem(value: 'DETAIL', child: Text(isEnglish ? 'Break down into accounts' : 'แตกเป็นบัญชีย่อยพร้อมยอด')),
+              DropdownMenuItem(value: 'DETAIL_TOTAL', child: Text(isEnglish ? 'Break down + total line' : 'แตกเป็นบัญชีย่อย + บรรทัดรวม')),
+            ],
+            onChanged: (v) {
+              d.expandMode = v!;
+              refresh();
+            },
+          ),
+          gap,
+          DropdownButtonFormField<String>(
+            isExpanded: true,
+            value: d.normalSign,
+            decoration: dec(isEnglish ? 'Normal sign' : 'เครื่องหมายปกติ'),
+            items: [
+              DropdownMenuItem(value: 'DEBIT', child: Text(isEnglish ? 'Debit' : 'เดบิต')),
+              DropdownMenuItem(value: 'CREDIT', child: Text(isEnglish ? 'Credit' : 'เครดิต')),
+            ],
+            onChanged: (v) {
+              d.normalSign = v!;
+              refresh();
+            },
+          ),
+          if (_dimTypes.isNotEmpty) ...[
+            gap,
+            Text(isEnglish ? 'Filter by dimension (optional)' : 'กรองมิติ (เลือกเฉพาะที่ต้องการ)', style: const TextStyle(fontSize: 12, color: ImKit.ink3)),
+            const SizedBox(height: 6),
+            for (final t in _dimTypes)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: GlDimensionPickerField(
+                  dimType: t,
+                  values: _dimValues[t.typeCode] ?? [],
+                  selected: d.dimPicks[t.slotNo],
+                  isDense: false,
+                  onSelected: (val) {
+                    d.dimPicks[t.slotNo] = val;
+                    refresh();
+                  },
+                ),
+              ),
+          ],
+        ],
+        if (!hf && d.rowKind != 'BLANK') ...[
+          gap,
+          Row(children: [
+            Expanded(child: _lineStyleDropdown(isEnglish ? 'Line above amounts' : 'เส้นเหนือยอดเงิน', d.lineAbove, isEnglish, (v) {
+              d.lineAbove = v;
+              refresh();
+            })),
+            const SizedBox(width: 8),
+            Expanded(child: _lineStyleDropdown(isEnglish ? 'Line below amounts' : 'เส้นใต้ยอดเงิน', d.lineBelow, isEnglish, (v) {
+              d.lineBelow = v;
+              refresh();
+            })),
+          ]),
+          gap,
+          kChecks([
+            kCk(isEnglish ? 'Bold row' : 'ตัวหนาทั้งบรรทัด', d.isBold, (v) {
+              d.isBold = v;
+              refresh();
+            }),
+            kCk(isEnglish ? 'Hide when all amounts are zero' : 'ไม่พิมพ์ถ้ายอดเป็นศูนย์ทุกคอลัมน์', d.hideIfZero, (v) {
+              d.hideIfZero = v;
+              refresh();
+            }),
+          ]),
+        ],
+        if (!hf) ...[
+          const SizedBox(height: 6),
+          kChecks([
+            kCk(isEnglish ? 'Start a new page before this row (PDF)' : 'ขึ้นหน้าใหม่ก่อนบรรทัดนี้ (PDF)', d.pageBreakBefore, (v) {
+              d.pageBreakBefore = v;
+              refresh();
+            }),
+          ]),
+        ],
+      ],
     );
   }
 
@@ -1816,7 +1791,7 @@ class _FinancialReportBuilderScreenState extends State<FinancialReportBuilderScr
                 };
                 try {
                   if (isEdit) {
-                    await _service.updateColumn(col!['id'], data);
+                    await _service.updateColumn(col['id'], data);
                   } else {
                     await _service.createColumn(data);
                   }
@@ -2186,354 +2161,6 @@ class _FinancialReportBuilderScreenState extends State<FinancialReportBuilderScr
     );
   }
 
-  // ===== REPORT COLUMNS BAR =====
-  Widget _buildReportColsBar() {
-    final isEnglish = context.read<LanguageProvider>().isEnglish;
-    return Container(
-      color: Colors.deepOrange[50],
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      child: Row(
-        children: [
-          Tooltip(
-            message: isEnglish
-                ? 'Defined once, applied to every row. A row column with the same C number overrides it for that row.'
-                : 'กำหนดครั้งเดียว ใช้กับทุกบรรทัด ถ้าบรรทัดมีคอลัมน์ที่เลข C ตรงกัน จะใช้คอลัมน์ของบรรทัดนั้นแทน',
-            child: Text(
-              isEnglish ? 'Report columns:' : 'คอลัมน์ของรายงาน:',
-              style: TextStyle(fontWeight: FontWeight.bold, color: Colors.deepOrange[900]),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _reportCols.isEmpty
-                ? Text(
-                    isEnglish ? '(none — amounts are defined per row)' : '(ยังไม่มี — กำหนดยอดแยกทีละบรรทัด)',
-                    style: const TextStyle(color: Colors.grey, fontSize: 13),
-                  )
-                : SizedBox(
-                    height: 40,
-                    // ลากที่จุดจับหน้าชิปเพื่อสลับตำแหน่งคอลัมน์ (เหมือนการลากบรรทัด)
-                    child: ReorderableListView(
-                      scrollDirection: Axis.horizontal,
-                      buildDefaultDragHandles: false,
-                      onReorder: _onReorderReportCols,
-                      children: _reportCols.asMap().entries.map((e) {
-                        final int i = e.key;
-                        final rc = e.value;
-                        final bool hidden = rc['is_hidden'] == true;
-                        return Padding(
-                          key: ValueKey(rc['id']),
-                          padding: const EdgeInsets.only(right: 6),
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            if (_canEdit && _reportCols.length > 1)
-                              ReorderableDragStartListener(
-                                index: i,
-                                child: Tooltip(
-                                  message: isEnglish ? 'Drag to move column' : 'ลากเพื่อย้ายคอลัมน์',
-                                  child: const MouseRegion(
-                                    cursor: SystemMouseCursors.grab,
-                                    child: Icon(Icons.drag_indicator, size: 18, color: Colors.grey),
-                                  ),
-                                ),
-                              ),
-                            ActionChip(
-                            backgroundColor: rc['col_kind'] == 'CALC'
-                                ? Colors.purple[50]
-                                : (rc['col_kind'] == 'LABEL' ? Colors.orange[50] : Colors.blue[50]),
-                            avatar: hidden ? const Icon(Icons.visibility_off, size: 16) : null,
-                            label: Text(
-                              'C${rc['col_seq_no']} [${rc['col_code']}]  ${_reportColSummary(rc)}',
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                            tooltip: (isEnglish ? rc['header_eng'] : null) ?? rc['header_thai'] ?? '',
-                            onPressed: () => _showReportColDialog(rc),
-                          ),
-                          ]),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-          ),
-          if (_canCreate)
-            TextButton.icon(
-              icon: const Icon(Icons.view_column, size: 18),
-              label: Text(isEnglish ? 'Add Column' : 'เพิ่มคอลัมน์'),
-              style: TextButton.styleFrom(foregroundColor: Colors.deepOrange[900]),
-              onPressed: () => _showReportColDialog(),
-            ),
-        ],
-      ),
-    );
-  }
-
-  // ===== BUILD =====
-  @override
-  Widget build(BuildContext context) {
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
-    final l = AppL10n(isEnglish);
-    _canCreate = MenuScope.of(context)?.canCreate ?? true;
-    _canEdit = MenuScope.of(context)?.canEdit ?? true;
-    _canDelete = MenuScope.of(context)?.canDelete ?? true;
-    return Scaffold(
-      appBar: AppBar(
-        title: const MenuTitle(),
-        backgroundColor: Colors.deepOrange[900],
-        foregroundColor: Colors.white,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: isEnglish ? 'Refresh list' : 'รีเฟรชรายการ',
-            onPressed: _loadReports,
-          ),
-        ],
-      ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final double maxLeftWidth =
-              (constraints.maxWidth - 36 - 5 - 300).clamp(100.0, double.infinity);
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                width: 36,
-                color: Colors.deepOrange[900],
-                child: IconButton(
-                  icon: Icon(
-                    _isLeftPanelExpanded ? Icons.filter_list_off : Icons.filter_list,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                  padding: EdgeInsets.zero,
-                  onPressed: () =>
-                      setState(() => _isLeftPanelExpanded = !_isLeftPanelExpanded),
-                  tooltip: _isLeftPanelExpanded
-                      ? (isEnglish ? 'Collapse list' : 'ย่อรายการ')
-                      : (isEnglish ? 'Expand list' : 'ขยายรายการ'),
-                ),
-              ),
-              AnimatedContainer(
-                duration: _isDraggingDivider
-                    ? Duration.zero
-                    : const Duration(milliseconds: 200),
-                width: _isLeftPanelExpanded ? _leftPanelWidth : 0.0,
-                child: ClipRect(
-                  child: OverflowBox(
-                    maxWidth: _leftPanelWidth,
-                    minWidth: _leftPanelWidth,
-                    alignment: Alignment.topLeft,
-                    child: _buildLeftPanel(),
-                  ),
-                ),
-              ),
-              if (_isLeftPanelExpanded)
-                MouseRegion(
-                  cursor: SystemMouseCursors.resizeColumn,
-                  child: GestureDetector(
-                    onHorizontalDragStart: (_) =>
-                        setState(() => _isDraggingDivider = true),
-                    onHorizontalDragUpdate: (details) {
-                      setState(() {
-                        _leftPanelWidth = (_leftPanelWidth + details.delta.dx)
-                            .clamp(200.0, maxLeftWidth);
-                      });
-                    },
-                    onHorizontalDragEnd: (_) =>
-                        setState(() => _isDraggingDivider = false),
-                    child: Container(width: 5, color: Colors.grey[400]),
-                  ),
-                ),
-              Expanded(child: _buildRightPanel()),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  // ===== LEFT PANEL =====
-  Widget _buildLeftPanel() {
-    final isEnglish = context.read<LanguageProvider>().isEnglish;
-    final l = AppL10n(isEnglish);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          color: Colors.blueGrey.shade800,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            children: [
-              Text(isEnglish ? 'Financial Reports' : 'รายการงบการเงิน', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
-              const Spacer(),
-              if (_canCreate)
-                ElevatedButton.icon(
-                  icon: const Icon(Icons.add, size: 18),
-                  label: Text(l.add),
-                  style: ElevatedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.deepOrange[900]),
-                  onPressed: () => _showReportDialog(),
-                ),
-              if (_canCreate)
-                PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_vert, color: Colors.white),
-                  tooltip: isEnglish ? 'More ways to create' : 'สร้างงบแบบอื่น',
-                  onSelected: (v) => v == 'template' ? _showTemplatePicker() : _importFromFile(),
-                  itemBuilder: (_) => [
-                    PopupMenuItem(value: 'template', child: ListTile(
-                      leading: const Icon(Icons.article_outlined),
-                      title: Text(isEnglish ? 'Create from template…' : 'สร้างจากแม่แบบ…'),
-                      dense: true,
-                    )),
-                    PopupMenuItem(value: 'import', child: ListTile(
-                      leading: const Icon(Icons.upload_file),
-                      title: Text(isEnglish ? 'Import from JSON file…' : 'นำเข้าจากไฟล์ JSON…'),
-                      dense: true,
-                    )),
-                  ],
-                ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: _isLoadingReports
-              ? const Center(child: CircularProgressIndicator())
-              : _reports.isEmpty
-                  ? Center(child: Text(isEnglish ? 'No reports yet' : 'ยังไม่มีรายการ'))
-                  : ListView.separated(
-                      itemCount: _reports.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
-                      itemBuilder: (ctx, i) {
-                        final r = _reports[i];
-                        final isSelected = _selectedReport?['id'] == r['id'];
-                        return ListTile(
-                          selected: isSelected,
-                          selectedTileColor: Colors.deepOrange[50],
-                          title: Text(
-                            '${r['report_code']} - ${r['report_name_thai']}',
-                            style: const TextStyle(fontSize: 15),
-                          ),
-                          subtitle: Text(
-                            r['is_active'] == true ? l.active : l.inactive,
-                            style: TextStyle(fontSize: 13, color: r['is_active'] == true ? Colors.green : Colors.red),
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (_canEdit)
-                                IconButton(
-                                  icon: const Icon(Icons.edit, size: 18),
-                                  tooltip: l.edit,
-                                  onPressed: () => _showReportDialog(r),
-                                ),
-                              IconButton(
-                                icon: const Icon(Icons.download, size: 18),
-                                tooltip: isEnglish ? 'Export JSON (to copy to another database)' : 'ส่งออก JSON (ไปใช้ในฐานข้อมูลอื่น)',
-                                onPressed: () => _exportReport(r),
-                              ),
-                              IconButton(
-                                icon: Icon(Icons.design_services, size: 18, color: Colors.deepOrange[900]),
-                                tooltip: isEnglish ? 'Design' : 'ออกแบบ',
-                                onPressed: () {
-                                  setState(() {
-                                    _selectedReport = r;
-                                    _rows = [];
-                                  });
-                                  _loadRows(r['id']);
-                                },
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-        ),
-      ],
-    );
-  }
-
-  // ===== RIGHT PANEL =====
-  Widget _buildRightPanel() {
-    final isEnglish = context.read<LanguageProvider>().isEnglish;
-    if (_selectedReport == null) {
-      return Center(
-        child: Text(
-          isEnglish ? 'Please click "Design" to select a financial report' : 'กรุณากดปุ่ม "ออกแบบ" เพื่อเลือกงบการเงิน',
-          style: const TextStyle(color: Colors.grey, fontSize: 16),
-        ),
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          color: Colors.deepOrange[800],
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${isEnglish ? 'Design' : 'ออกแบบ'}: ${_selectedReport!['report_code']} - ${_selectedReport!['report_name_thai']}',
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              OutlinedButton.icon(
-                icon: Icon(_showPreview ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 18),
-                label: Text(_showPreview
-                    ? (isEnglish ? 'Hide Preview' : 'ซ่อนตัวอย่าง')
-                    : (isEnglish ? 'Preview' : 'ตัวอย่างงบ')),
-                style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white70)),
-                onPressed: _togglePreview,
-              ),
-              const SizedBox(width: 8),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.fact_check_outlined, size: 18),
-                label: Text(isEnglish ? 'Check Chart Mapping' : 'ตรวจผังบัญชี'),
-                style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white70)),
-                onPressed: _showAccountMappingDialog,
-              ),
-              const SizedBox(width: 8),
-              if (_canCreate)
-                ElevatedButton.icon(
-                  icon: const Icon(Icons.add, size: 18),
-                  label: Text(isEnglish ? 'Add Row' : 'เพิ่มบรรทัด'),
-                  style: ElevatedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.deepOrange[900]),
-                  onPressed: () => _showRowDialog(),
-                ),
-            ],
-          ),
-        ),
-        _buildReportColsBar(),
-        Expanded(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(flex: 5, child: _buildRowsList(isEnglish)),
-              if (_showPreview) Expanded(flex: 4, child: _buildPreviewPanel()),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildRowsList(bool isEnglish) {
-    return _isLoadingRows
-              ? const Center(child: CircularProgressIndicator())
-              : _rows.isEmpty
-                  ? Center(child: Text(isEnglish ? 'No rows yet — click "Add Row" to start' : 'ยังไม่มีบรรทัด กดปุ่ม "เพิ่มบรรทัด" เพื่อเริ่ม', style: const TextStyle(color: Colors.grey)))
-                  : ReorderableListView.builder(
-                      padding: const EdgeInsets.all(8),
-                      buildDefaultDragHandles: false,
-                      itemCount: _rows.length,
-                      onReorder: _onReorderRows,
-                      itemBuilder: (ctx, i) => Padding(
-                        key: ValueKey(_rows[i]['id']),
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: _buildRowItem(_rows[i], i),
-                      ),
-                    );
-  }
-
   /// ลากวางบรรทัด → backend ตั้งเลขบรรทัดใหม่ 10, 20, 30, ... และแก้ (Rn, Cm) ในสูตรให้ตรง
   Future<void> _onReorderRows(int oldIndex, int newIndex) async {
     final isEnglish = _isEnglish;
@@ -2574,261 +2201,6 @@ class _FinancialReportBuilderScreenState extends State<FinancialReportBuilderScr
       _showError(isEnglish ? 'Reorder failed: $e' : 'สลับตำแหน่งคอลัมน์ไม่สำเร็จ: $e');
     }
     await _loadRows(_selectedReport!['id']);
-  }
-
-  // ===== ROW ITEM =====
-  Widget _buildRowItem(Map<String, dynamic> row, int index) {
-    final isEnglish = context.read<LanguageProvider>().isEnglish;
-    final l = AppL10n(isEnglish);
-    final List<dynamic> columns = row['columns'] ?? [];
-    final String rowType = row['row_type'] ?? 'BODY';
-    final String rowKind = row['row_kind'] ?? 'ACCOUNTS';
-    final int seqNo = row['row_seq_no'] ?? 0;
-    final bool isHeaderFooter = rowType == 'HEADER' || rowType == 'FOOTER';
-
-    Color badgeColor;
-    switch (rowType) {
-      case 'HEADER':
-        badgeColor = Colors.blue[700]!;
-        break;
-      case 'FOOTER':
-        badgeColor = Colors.purple[700]!;
-        break;
-      default:
-        badgeColor = Colors.green[700]!;
-    }
-
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-        child: Row(
-          children: [
-            if (_canEdit)
-              ReorderableDragStartListener(
-                index: index,
-                child: Tooltip(
-                  message: isEnglish ? 'Drag to reorder' : 'ลากเพื่อย้ายบรรทัด',
-                  child: const MouseRegion(
-                    cursor: SystemMouseCursors.grab,
-                    child: Icon(Icons.drag_indicator, size: 20, color: Colors.grey),
-                  ),
-                ),
-              ),
-            // ปุ่มลบบรรทัด
-            if (_canDelete)
-              IconButton(
-              icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
-              tooltip: isEnglish ? 'Delete row' : 'ลบบรรทัด',
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-              onPressed: () async {
-                final confirm = await showDialog<bool>(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    title: Text(l.confirmDelete),
-                    content: Text(isEnglish
-                        ? 'Do you want to delete row $seqNo and all columns in this row?'
-                        : 'ต้องการลบบรรทัดที่ $seqNo และคอลัมน์ทั้งหมดในบรรทัดนี้?'),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.cancel)),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
-                        onPressed: () => Navigator.pop(ctx, true),
-                        child: Text(l.delete),
-                      ),
-                    ],
-                  ),
-                );
-                if (confirm == true) {
-                  try {
-                    await _service.deleteRow(row['id']);
-                    await _loadRows(_selectedReport!['id']);
-                    _showSuccess(isEnglish ? 'Row deleted successfully' : 'ลบบรรทัดเรียบร้อย');
-                  } on FinReportValidationException catch (e) {
-                    _showError(e.localized(isEnglish, forRow: true));
-                  } catch (e) {
-                    _showError(isEnglish ? 'Delete failed: $e' : 'ลบไม่สำเร็จ: $e');
-                  }
-                }
-              },
-            ),
-            const SizedBox(width: 4),
-            // ปุ่มเลขบรรทัด (คลิกแก้ไข)
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(40, 30),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                side: BorderSide(color: Colors.deepOrange[900]!),
-              ),
-              onPressed: () => _showRowDialog(row),
-              child: Text('$seqNo', style: TextStyle(color: Colors.deepOrange[900], fontWeight: FontWeight.bold, fontSize: 14)),
-            ),
-            const SizedBox(width: 6),
-            // Badge อักษรย่อ row_type
-            Container(
-              width: 26,
-              height: 26,
-              decoration: BoxDecoration(color: badgeColor, shape: BoxShape.circle),
-              alignment: Alignment.center,
-              child: Text(
-                rowType[0],
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-              ),
-            ),
-            const SizedBox(width: 6),
-            // รหัสบรรทัด + ชนิดบรรทัด (+ บรรทัดยอดรวมที่รวมเข้า)
-            Tooltip(
-              message: [
-                _rowKindLabel(rowKind, isEnglish),
-                if (row['parent_row_code'] != null)
-                  row['parent_op'] == 'SUBTRACT'
-                      ? '${isEnglish ? 'Subtracted from' : 'หักจาก'} ${row['parent_row_code']}'
-                      : '${isEnglish ? 'Added into' : 'รวมเข้า'} ${row['parent_row_code']}',
-                if (rowKind == 'FORMULA' && row['row_formula'] != null) '= ${row['row_formula']}',
-                if (row['print_control'] == 'HIDE') isEnglish ? 'Hidden (helper row)' : 'ซ่อน (บรรทัดช่วยคำนวณ)',
-                if (rowKind == 'ACCOUNTS')
-                  '${isEnglish ? 'Accounts' : 'บัญชี'}: ${_rowAcctSels(row).map((s) => _acctSelSummary(s, isEnglish)).join(', ')}',
-                if (rowKind == 'ACCOUNTS' && row['expand_mode'] == 'DETAIL')
-                  isEnglish ? 'Printed as account breakdown' : 'พิมพ์แตกเป็นรายบัญชี',
-                if (rowKind == 'ACCOUNTS' && row['expand_mode'] == 'DETAIL_TOTAL')
-                  isEnglish ? 'Printed as account breakdown + total line' : 'พิมพ์แตกเป็นรายบัญชี + บรรทัดรวม',
-                if (row['page_break_before'] == true) isEnglish ? 'Starts a new page' : 'ขึ้นหน้าใหม่ก่อนบรรทัดนี้',
-              ].join('\n'),
-              child: SizedBox(
-                width: 96,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(children: [
-                      if (row['page_break_before'] == true)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 2),
-                          child: Icon(Icons.insert_page_break, size: 12, color: Colors.deepOrange.shade700),
-                        ),
-                      Flexible(
-                        child: Text(
-                          row['row_code'] ?? '—',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: row['row_code'] == null ? Colors.grey : Colors.black87),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ]),
-                    Text(
-                      '$rowKind${rowKind == 'ACCOUNTS' && (row['expand_mode'] ?? 'NONE') != 'NONE' ? ' (+)' : ''}'
-                      '${row['parent_row_code'] != null ? ' > ${row['parent_op'] == 'SUBTRACT' ? '-' : ''}${row['parent_row_code']}' : ''}',
-                      style: TextStyle(fontSize: 10, color: _rowKindColor(rowKind)),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 6),
-            // พื้นที่คอลัมน์
-            Expanded(
-              child: isHeaderFooter && columns.isEmpty
-                  // หัวงบ/ท้ายงบ: ข้อความเต็มความกว้างบรรทัดเดียว (ไม่มีคอลัมน์)
-                  ? GestureDetector(
-                      onTap: () => _showRowDialog(row),
-                      child: _headerTextChip(row, isEnglish),
-                    )
-                  : columns.isEmpty && _reportCols.isEmpty && _rowLabelOf(row, isEnglish).isEmpty
-                  ? Container(
-                      height: 30,
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.grey[300]!),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(isEnglish ? '(No columns yet)' : '(ยังไม่มีคอลัมน์)', style: const TextStyle(color: Colors.grey, fontSize: 13)),
-                    )
-                  : _buildColumnsPreview(row, columns),
-            ),
-            const SizedBox(width: 6),
-            // ปุ่มเพิ่มคอลัมน์ (หัวงบ/ท้ายงบไม่มีคอลัมน์)
-            if (!isHeaderFooter)
-              IconButton(
-              icon: Icon(Icons.add_box_outlined, size: 22, color: Colors.deepOrange[900]),
-              tooltip: isEnglish ? 'Add column' : 'เพิ่มคอลัมน์',
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-              onPressed: () => _showColumnDialog(row['id']),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// ข้อความบรรทัดหัวงบ/ท้ายงบ — แสดงตามขนาด/ตัวหนา/การจัดวางที่ตั้งไว้ (ขนาดย่อลงไม่เกิน 16 ให้พอดีรายการ)
-  Widget _headerTextChip(Map<String, dynamic> row, bool isEnglish) {
-    final String label = _rowLabelOf(row, isEnglish);
-    final String align = row['text_align'] ?? 'CENTER';
-    final int fontSize = row['font_size'] ?? 10;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      decoration: BoxDecoration(
-        color: Colors.blue[50],
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: Colors.blue[100]!),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            label.isEmpty ? (isEnglish ? '(no text)' : '(ไม่มีข้อความ)') : label,
-            textAlign: align == 'LEFT' ? TextAlign.left : (align == 'RIGHT' ? TextAlign.right : TextAlign.center),
-            style: TextStyle(
-              fontSize: (fontSize + 2).clamp(10, 16).toDouble(),
-              fontWeight: row['is_bold'] == true ? FontWeight.bold : FontWeight.normal,
-              color: label.isEmpty ? Colors.grey : Colors.black87,
-            ),
-            overflow: TextOverflow.ellipsis,
-          ),
-          Text(
-            '${isEnglish ? 'size' : 'ขนาด'} $fontSize${row['is_bold'] == true ? (isEnglish ? ', bold' : ', ตัวหนา') : ''}',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 11, color: Colors.grey[500]),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// ช่องชื่อบรรทัดในตัวอย่าง (คลิกแล้วเปิดแก้ไขบรรทัด เพราะชื่อเก็บที่บรรทัด)
-  Widget _labelChip(String label, Map<String, dynamic> row, bool isEnglish, String ref) {
-    final int indent = row['indent_level'] ?? 0;
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 1),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-      decoration: BoxDecoration(
-        color: Colors.orange[50],
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: Colors.orange[200]!),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: EdgeInsets.only(left: indent * 8.0),
-            child: Text(
-              label.isEmpty ? (isEnglish ? '(no label)' : '(ไม่มีชื่อ)') : label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: row['is_bold'] == true ? FontWeight.bold : FontWeight.normal,
-                color: label.isEmpty ? Colors.grey : Colors.black87,
-              ),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          Text(ref, style: TextStyle(fontSize: 11, color: Colors.grey[500]), overflow: TextOverflow.ellipsis),
-        ],
-      ),
-    );
   }
 
   // ===== CELL OVERRIDE (คอลัมน์รายบรรทัดที่ seq ตรงกับคอลัมน์ของรายงาน) =====
@@ -2972,218 +2344,826 @@ class _FinancialReportBuilderScreenState extends State<FinancialReportBuilderScr
     );
   }
 
-  // ===== COLUMNS PREVIEW =====
-  Widget _buildColumnsPreview(Map<String, dynamic> row, List<dynamic> columns) {
-    final isEnglish = context.read<LanguageProvider>().isEnglish;
-    final int rowId = row['id'];
-    final int rowSeqNo = row['row_seq_no'] ?? 0;
-    final rowCols = List<Map<String, dynamic>>.from(columns);
-    final overrideSeqs = rowCols.map((c) => c['column_seq_no']).toSet();
-    final reportColSeqs = _reportCols.map((rc) => rc['col_seq_no']).toSet();
-    final String rowKind = row['row_kind'] ?? 'ACCOUNTS';
-    final bool hasAccounts = rowKind == 'ACCOUNTS' && _rowAcctSels(row).any((s) => s['is_exclude'] != true);
-    final bool hasAmounts = hasAccounts || rowKind == 'TOTAL' || rowKind == 'FORMULA';
-    final bool hasOverride = _reportCols.any((rc) => rc['col_kind'] != 'LABEL' && overrideSeqs.contains(rc['col_seq_no']));
-    final String rowLabel = rowKind == 'BLANK' ? '' : _rowLabelOf(row, isEnglish);
-    final String rowRef = row['row_code'] ?? 'R$rowSeqNo';
-    final String amountPrefix = rowKind == 'TOTAL' ? 'Σ ' : (rowKind == 'FORMULA' ? '= ' : '');
-    final bool hasLabelCol = _reportCols.any((rc) => rc['col_kind'] == 'LABEL');
+  // ===== KPI: ตรวจผังบัญชี (บัญชีไม่อยู่ในงบ / นับซ้ำ) — คำนวณตอนเปิดงบ =====
+  Future<void> _loadMappingStats(int reportId) async {
+    try {
+      final mapping = await _service.fetchAccountMapping(reportId);
+      if (!mounted || _selectedReport?['id'] != reportId) return;
+      List rowsOf(Map<String, dynamic> a) => a['rows'] as List? ?? const [];
+      final used = mapping.where((a) => rowsOf(a).isNotEmpty).map((a) => a['account_type'] as String).toSet();
+      final shown = used.isEmpty ? mapping : mapping.where((a) => used.contains(a['account_type'])).toList();
+      setState(() {
+        _unmapped = shown.where((a) => rowsOf(a).isEmpty).map((a) => '${a['account_code']}').toList();
+        _multi = shown.where((a) => rowsOf(a).length > 1).map((a) => '${a['account_code']}').toList();
+      });
+    } catch (_) {
+      if (mounted) setState(() => _unmapped = _multi = null);
+    }
+  }
 
-    // คอลัมน์ระดับรายงานที่บรรทัดนี้ไม่ได้ override — แสดงเหมือนผลจริง (บรรทัดหัวข้อไม่มีตัวเลข)
-    final cells = <Map<String, dynamic>>[
-      ...rowCols,
-      for (final rc in _reportCols)
-        if (!overrideSeqs.contains(rc['col_seq_no']) && rc['is_hidden'] != true)
-          {'_report_col': rc, 'column_seq_no': rc['col_seq_no'], 'column_flex': rc['column_flex'] ?? 1},
-      // ไม่มีคอลัมน์ LABEL → engine วางชื่อบรรทัดไว้หน้าสุด (seq 0, flex 3)
-      if (!hasLabelCol && rowLabel.isNotEmpty && !overrideSeqs.contains(0))
-        {'_fallback_label': true, 'column_seq_no': 0, 'column_flex': 3},
-    ]..sort((a, b) => (a['column_seq_no'] ?? 0).compareTo(b['column_seq_no'] ?? 0));
+  /// เลือกงบจากรายการซ้าย
+  Future<void> _selectReport(Map<String, dynamic> r) async {
+    if (_draft != null && _draft!.dirty(_dimTypes) && !await confirmDiscardChanges(context, _isEnglish)) return;
+    _draft?.dispose();
+    setState(() {
+      _draft = null;
+      _selectedReport = r;
+      _rows = [];
+      _reportCols = [];
+      _previewData = null;
+      _previewError = null;
+      _unmapped = _multi = null;
+    });
+    kScrollTop();
+    await _ensurePreviewPeriod();
+    await _loadRows(r['id']);
+  }
 
-    return Row(
-      children: cells.map((col) {
-        if (col['_fallback_label'] == true) {
-          return Expanded(
-            flex: 3,
-            child: Tooltip(
-              message: isEnglish
-                  ? 'Row label — add a LABEL report column to control its position and width'
-                  : 'ชื่อบรรทัด — เพิ่มคอลัมน์ของรายงานชนิด LABEL เพื่อกำหนดตำแหน่งและความกว้าง',
-              child: GestureDetector(
-                onTap: () => _showRowDialog(row),
-                child: _labelChip(rowLabel, row, isEnglish, '$rowRef, C0'),
-              ),
-            ),
-          );
-        }
-        final Map<String, dynamic>? rc = col['_report_col'];
-        if (rc != null && rc['col_kind'] == 'LABEL') {
-          return Expanded(
-            flex: rc['column_flex'] ?? 1,
-            child: GestureDetector(
-              onTap: () => _showRowDialog(row),
-              child: _labelChip(rowLabel, row, isEnglish, '$rowRef, C${rc['col_seq_no']}'),
-            ),
-          );
-        }
-        if (rc != null) {
-          final bool showsValue = rc['col_kind'] == 'CALC' ? (hasAmounts || hasOverride) : hasAmounts;
-          return Expanded(
-            flex: rc['column_flex'] ?? 1,
-            child: Tooltip(
-              message: isEnglish ? 'Report column (all rows) — click for options' : 'คอลัมน์ของรายงาน (ทุกบรรทัด) — คลิกเพื่อเลือก',
-              child: GestureDetector(
-                onTapDown: (d) async {
-                  final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
-                  final choice = await showMenu<String>(
-                    context: context,
-                    position: RelativeRect.fromRect(d.globalPosition & const Size(1, 1), Offset.zero & overlay.size),
-                    items: [
-                      PopupMenuItem(value: 'col', child: Text(isEnglish
-                          ? 'Edit report column [${rc['col_code']}] (all rows)'
-                          : 'แก้ไขคอลัมน์ของรายงาน [${rc['col_code']}] (ทุกบรรทัด)')),
-                      if (_canEdit)
-                        PopupMenuItem(value: 'override', child: Text(isEnglish
-                            ? 'Override this cell only ($rowRef[${rc['col_code']}])'
-                            : 'แทนค่าเฉพาะช่องนี้ ($rowRef[${rc['col_code']}])')),
-                    ],
-                  );
-                  if (choice == 'col') _showReportColDialog(rc);
-                  if (choice == 'override') _showOverrideDialog(row, rc);
-                },
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 1),
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: Colors.grey[50],
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: Colors.grey[300]!),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        showsValue ? '${rc['col_kind'] == 'CALC' ? '' : amountPrefix}[${rc['col_code']}]' : '',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontStyle: FontStyle.italic,
-                          fontWeight: row['is_bold'] == true ? FontWeight.bold : FontWeight.normal,
-                          color: Colors.grey[700],
-                        ),
-                        textAlign: TextAlign.right,
-                        overflow: TextOverflow.ellipsis,
+  /// คัดลอกงบเป็นงบใหม่ — ส่งออก JSON แล้วนำเข้าเป็นรหัสใหม่ (ใช้ API เดิม)
+  Future<void> _copyReport(Map<String, dynamic> report) async {
+    final isEnglish = _isEnglish;
+    try {
+      final data = await _service.exportReport(report['id']);
+      if (!mounted) return;
+      _showImportDialog(
+        title: isEnglish ? 'Copy as new report' : 'คัดลอกเป็นงบใหม่',
+        data: data,
+        code: '${report['report_code']}-COPY',
+        nameThai: '${report['report_name_thai'] ?? ''} (สำเนา)',
+        nameEng: (report['report_name_eng'] ?? '').toString().isEmpty ? '' : '${report['report_name_eng']} (copy)',
+      );
+    } catch (e) {
+      _showError(isEnglish ? 'Copy failed: $e' : 'คัดลอกไม่สำเร็จ: $e');
+    }
+  }
+
+  String _repName(Map<String, dynamic> r) {
+    final String en = r['report_name_eng'] ?? '';
+    return _isEnglish && en.isNotEmpty ? en : (r['report_name_thai'] ?? en);
+  }
+
+  String _unitLabel(dynamic u) => switch ((u as num?)?.toInt() ?? 1) {
+        1000 => _isEnglish ? 'thousand baht' : 'พันบาท',
+        1000000 => _isEnglish ? 'million baht' : 'ล้านบาท',
+        _ => _isEnglish ? 'baht' : 'บาท',
+      };
+
+  String _orientLabel(dynamic o) => o == 'LANDSCAPE' ? (_isEnglish ? 'landscape' : 'แนวนอน') : (_isEnglish ? 'portrait' : 'แนวตั้ง');
+
+  bool _hasProblem(Map<String, dynamic> r) =>
+      ((r['empty_account_rows'] as num?) ?? 0) > 0 ||
+      (_selectedReport?['id'] == r['id'] && ((_unmapped?.isNotEmpty ?? false) || (_multi?.isNotEmpty ?? false) || _formulaErrors.isNotEmpty));
+
+  List get _formulaErrors => (_previewData?['formula_errors'] as List?) ?? const [];
+
+  // ===== LEFT PANEL =====
+  Widget _buildLeftPanel() {
+    final e = _isEnglish;
+    final q = _search.trim().toLowerCase();
+    final shown = _reports.where((r) {
+      if (_filter == 'active' && r['is_active'] != true) return false;
+      if (_filter == 'inactive' && r['is_active'] == true) return false;
+      if (_filter == 'problem' && !_hasProblem(r)) return false;
+      if (q.isEmpty) return true;
+      return '${r['report_code']} ${r['report_name_thai'] ?? ''} ${r['report_name_eng'] ?? ''}'.toLowerCase().contains(q);
+    }).toList();
+    final nActive = _reports.where((r) => r['is_active'] == true).length;
+    final nProblem = _reports.where(_hasProblem).length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ImMasterListHeader(
+        searchCtrl: _searchCtrl,
+        hint: e ? 'Search code / name' : 'ค้นหา รหัส / ชื่องบ',
+        onSearch: (v) => setState(() => _search = v),
+        filters: [
+          ImMasterFilterChip(label: '${e ? 'All' : 'ทั้งหมด'} ${_reports.length}', on: _filter == 'all', onTap: () => setState(() => _filter = 'all')),
+          ImMasterFilterChip(label: '${e ? 'Active' : 'ใช้งาน'} $nActive', on: _filter == 'active', onTap: () => setState(() => _filter = 'active')),
+          ImMasterFilterChip(
+              label: '${e ? 'Inactive' : 'ปิดใช้'} ${_reports.length - nActive}', on: _filter == 'inactive', onTap: () => setState(() => _filter = 'inactive')),
+          ImMasterFilterChip(
+              label: '${e ? 'Issues' : 'มีปัญหา'} $nProblem', on: _filter == 'problem', fg: nProblem > 0 ? ImKit.red : null, onTap: () => setState(() => _filter = 'problem')),
+        ],
+        countText: e ? '${shown.length} reports' : '${shown.length} งบ',
+      ),
+      Expanded(
+        child: _isLoadingReports && _reports.isEmpty
+            ? const Center(child: CircularProgressIndicator())
+            : shown.isEmpty
+                ? Center(child: Text(e ? 'No reports' : 'ไม่พบงบ', style: const TextStyle(color: ImKit.ink3)))
+                : ListView(children: [
+                    for (final r in shown)
+                      ImMasterListCard(
+                        code: '${r['report_code']}',
+                        chips: [
+                          ImKit.activeChip(r['is_active'] == true, e),
+                          if (((r['empty_account_rows'] as num?) ?? 0) > 0)
+                            ImKit.chip(e ? '${r['empty_account_rows']} rows w/o accounts' : 'ไม่มีบัญชี ${r['empty_account_rows']}', ImKit.redSoft, ImKit.red),
+                          if (_selectedReport?['id'] == r['id'] && _formulaErrors.isNotEmpty)
+                            ImKit.chip(e ? 'Formula errors ${_formulaErrors.length}' : 'สูตรผิด ${_formulaErrors.length}', ImKit.redSoft, ImKit.red),
+                        ],
+                        name: _repName(r),
+                        meta: TextSpan(
+                            text: [
+                          _orientLabel(r['page_orientation']),
+                          _unitLabel(r['amount_unit']),
+                          if (r['row_count'] != null) e ? '${r['row_count']} rows' : '${r['row_count']} บรรทัด',
+                          if (r['col_count'] != null) e ? '${r['col_count']} columns' : '${r['col_count']} คอลัมน์',
+                        ].join(' · ')),
+                        selected: _selectedReport?['id'] == r['id'],
+                        active: r['is_active'] == true,
+                        onTap: () => _selectReport(r),
                       ),
-                      Text('$rowRef, C${rc['col_seq_no']}', style: TextStyle(fontSize: 11, color: Colors.grey[500]), textAlign: TextAlign.right, overflow: TextOverflow.ellipsis),
-                    ],
-                  ),
-                ),
-              ),
+                  ]),
+      ),
+    ]);
+  }
+
+  // ===== RIGHT PANEL =====
+  List<ImKpi> _kpis() {
+    final e = _isEnglish;
+    int n(String t) => _rows.where((r) => (r['row_type'] ?? 'BODY') == t).length;
+    final codes = _reportCols.where((c) => c['is_hidden'] != true).map((c) => '${c['col_code']}').join(' · ');
+    final errs = _formulaErrors;
+    return [
+      ImKpi(e ? 'Rows' : 'บรรทัด', '${_rows.length}',
+          e ? 'header ${n('HEADER')} · body ${n('BODY')} · footer ${n('FOOTER')}' : 'หัว ${n('HEADER')} · เนื้อหา ${n('BODY')} · ท้าย ${n('FOOTER')}',
+          onTap: () => setState(() => _tab = 0)),
+      ImKpi(e ? 'Columns' : 'คอลัมน์', '${_reportCols.length}', codes.isEmpty ? '-' : codes, onTap: () => setState(() => _tab = 1)),
+      ImKpi(e ? 'Accounts not in report' : 'บัญชีที่ไม่อยู่ในงบ', _unmapped == null ? '-' : '${_unmapped!.length}',
+          _unmapped == null ? (e ? 'checking…' : 'กำลังตรวจ…') : (_unmapped!.isEmpty ? (e ? 'every account is in a row' : 'ทุกบัญชีอยู่ในงบ') : _unmapped!.take(4).join(', ')),
+          warn: (_unmapped?.isNotEmpty ?? false), onTap: _showAccountMappingDialog),
+      ImKpi(e ? 'Accounts counted twice' : 'บัญชีนับซ้ำ', _multi == null ? '-' : '${_multi!.length}',
+          _multi == null ? '' : (_multi!.isEmpty ? (e ? 'no account in two rows' : 'ไม่มีบัญชีอยู่หลายบรรทัด') : _multi!.take(4).join(', ')),
+          warn: (_multi?.isNotEmpty ?? false), onTap: _showAccountMappingDialog),
+      ImKpi(e ? 'Formula errors' : 'สูตรผิด', _previewData == null ? '-' : '${errs.length}',
+          _previewData == null
+              ? (_previewPeriod == null ? (e ? 'no period to test' : 'ไม่มีงวดให้ทดสอบ') : (e ? 'calculating…' : 'กำลังคำนวณ…'))
+              : (errs.isEmpty
+                  ? '${e ? 'tested with' : 'ทดสอบกับงวด'} ${_previewPeriod?.periodName ?? ''}'
+                  : errs.take(2).map((x) => '${x['row_code'] ?? 'R${x['row_seq_no']}'} ${x['code']}').join(', ')),
+          warn: errs.isNotEmpty, onTap: () => setState(() => _tab = 3)),
+    ];
+  }
+
+  Widget _tabs() {
+    final e = _isEnglish;
+    final labels = [
+      '${e ? 'Rows' : 'บรรทัด'} ${_rows.length}',
+      '${e ? 'Columns' : 'คอลัมน์'} ${_reportCols.length}',
+      e ? 'Report settings' : 'ตั้งค่างบ',
+      e ? 'Preview' : 'ตัวอย่างงบ',
+    ];
+    return Wrap(spacing: 6, runSpacing: 6, children: [
+      for (var i = 0; i < labels.length; i++)
+        InkWell(
+          onTap: () {
+            setState(() => _tab = i);
+            if (i == 3 && _previewData == null) _refreshPreview();
+          },
+          borderRadius: BorderRadius.circular(999),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 5),
+            decoration: BoxDecoration(
+              color: _tab == i ? kTheme.soft : Colors.white,
+              border: Border.all(color: _tab == i ? Color.lerp(kTheme.soft, kInk, 0.3)! : ImKit.line),
+              borderRadius: BorderRadius.circular(999),
             ),
-          );
-        }
-        final int flex = col['column_flex'] ?? 1;
-        final String colType = col['column_type'] ?? 'TEXT';
-        final String? desc = col['description_thai'];
-        final String? dataType = col['data_type'];
-        final int offset = col['period_offset'] ?? 0;
-        final String? formula = col['formula_text'];
-        final int colSeqNo = col['column_seq_no'] ?? 0;
-        final int indent = col['indent_level'] ?? 0;
-        final String align = col['text_align'] ?? 'LEFT';
-        final bool overridesReportCol = reportColSeqs.contains(colSeqNo);
-        final String ref = 'flex:$flex, R$rowSeqNo, C$colSeqNo'
-            '${overridesReportCol ? (isEnglish ? ' (override)' : ' (แทนคอลัมน์รายงาน)') : ''}';
-
-        Color chipColor;
-        switch (colType) {
-          case 'MTD':
-            chipColor = Colors.blue[100]!;
-            break;
-          case 'YTD':
-            chipColor = Colors.teal[100]!;
-            break;
-          case 'FORMULA':
-            chipColor = Colors.purple[100]!;
-            break;
-          case 'DIVIDER':
-            chipColor = Colors.grey[300]!;
-            break;
-          default:
-            chipColor = Colors.orange[100]!;
-        }
-
-        // สร้าง widget แสดงเนื้อหาตาม column_type
-        Widget contentWidget;
-        if (colType == 'DIVIDER') {
-          contentWidget = Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: dataType == '='
-                ? Column(mainAxisSize: MainAxisSize.min, children: [
-                    Divider(thickness: 1, height: 1, color: Colors.grey[600]),
-                    const SizedBox(height: 2),
-                    Divider(thickness: 1, height: 1, color: Colors.grey[600]),
-                  ])
-                : Divider(thickness: 1, height: 1, color: Colors.grey[600]),
-          );
-        } else {
-          TextAlign textAlignVal = TextAlign.left;
-          if (align == 'CENTER') textAlignVal = TextAlign.center;
-          if (align == 'RIGHT') textAlignVal = TextAlign.right;
-
-          String label;
-          if (colType == 'TEXT') {
-            final String? descEn = col['description_eng'];
-            label = (isEnglish && descEn != null && descEn.isNotEmpty) ? descEn : (desc ?? (overridesReportCol ? (isEnglish ? '(blank)' : '(ว่าง)') : colType));
-          } else if (colType == 'MTD' || colType == 'YTD') {
-            label = offset == 0 ? colType : '$colType($offset)';
-          } else if (colType == 'FORMULA') {
-            label = formula ?? colType;
-          } else {
-            label = colType;
-          }
-
-          contentWidget = Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: EdgeInsets.only(left: indent * 8.0),
-                child: Text(
-                  label,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 2,
-                  textAlign: textAlignVal,
-                ),
-              ),
-              Text(ref, style: TextStyle(fontSize: 11, color: Colors.grey[600])),
-            ],
-          );
-        }
-
-        final Map<String, dynamic>? overriddenRc = overridesReportCol && (colType == 'FORMULA' || colType == 'TEXT')
-            ? _reportCols.firstWhere((rc) => rc['col_seq_no'] == colSeqNo)
-            : null;
-        return Expanded(
-          flex: flex,
-          child: GestureDetector(
-            onTap: () => overriddenRc != null && overriddenRc['col_kind'] != 'LABEL'
-                ? _showOverrideDialog(row, overriddenRc, col)
-                : _showColumnDialog(rowId, col),
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 1),
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-              decoration: BoxDecoration(
-                color: chipColor,
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: Colors.grey[400]!),
-              ),
-              child: contentWidget,
-            ),
+            child: Text(labels[i], style: TextStyle(fontSize: 12.5, color: _tab == i ? kInk : ImKit.ink2, fontWeight: _tab == i ? FontWeight.w600 : null)),
           ),
-        );
-      }).toList(),
+        ),
+    ]);
+  }
+
+  Widget _buildRightPanel() {
+    final e = _isEnglish;
+    final rep = _selectedReport;
+    if (rep == null) {
+      return kPlaceholder(Icons.description_outlined, e ? 'Select a financial report from the list' : 'เลือกงบการเงินจากรายการด้านซ้าย');
+    }
+    final cond = [
+      _orientLabel(rep['page_orientation']),
+      '${e ? 'unit' : 'หน่วย'} ${_unitLabel(rep['amount_unit'])}',
+      '${e ? 'decimals' : 'ทศนิยม'} ${rep['decimal_places'] ?? 2}',
+      if (rep['parenthesis_for_minus'] != false) e ? 'negatives in ( )' : 'ค่าติดลบในวงเล็บ',
+    ].join(' · ');
+    return kPage(
+      header: kHeaderBar(
+        code: '${rep['report_code']}',
+        title: _repName(rep),
+        badges: [
+          ImKit.activeChip(rep['is_active'] == true, e),
+          Text(cond, style: const TextStyle(color: Colors.white, fontSize: 12)),
+        ],
+        acts: [
+          DocBarAction(e ? 'Check chart' : 'ตรวจผังบัญชี', _showAccountMappingDialog, fg: kInk),
+          DocBarAction(e ? 'Export JSON' : 'ส่งออก JSON', () => _exportReport(rep), fg: kInk),
+          if (_canCreate) DocBarAction(e ? 'Copy as new' : 'คัดลอกเป็นงบใหม่', () => _copyReport(rep), fg: kInk),
+          if (_canEdit) DocBarAction(e ? 'Edit settings' : 'แก้ไขการตั้งค่า', () => _showReportDialog(rep), fg: Colors.white, bg: kInk, primary: true),
+        ],
+      ),
+      top: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        kKpis(_kpis(), loading: _isLoadingRows),
+        const SizedBox(height: 12),
+        _tabs(),
+      ]),
+      sections: [
+        (0, '', switch (_tab) {
+          0 => _rowsTab(),
+          1 => _colsTab(),
+          2 => _settingsTab(rep),
+          _ => _previewTab(),
+        }),
+      ],
     );
+  }
+
+  // ----- แท็บบรรทัด: ตารางจัดกลุ่ม หัวงบ/เนื้อหา/ท้ายงบ + แผงแก้ไขด้านขวา -----
+  String _rowSource(Map<String, dynamic> row) {
+    final e = _isEnglish;
+    final kind = row['row_kind'] ?? 'ACCOUNTS';
+    final type = row['row_type'] ?? 'BODY';
+    final parts = <String>[];
+    if (type != 'BODY') {
+      parts.add('${{'LEFT': e ? 'left' : 'ชิดซ้าย', 'RIGHT': e ? 'right' : 'ชิดขวา'}[row['text_align']] ?? (e ? 'center' : 'กลาง')} · ${e ? 'size' : 'ขนาด'} ${row['font_size'] ?? 10}${row['is_bold'] == true ? (e ? ' · bold' : ' · ตัวหนา') : ''}');
+    } else if (kind == 'ACCOUNTS') {
+      final s = _rowAcctSels(row).map((x) => _acctSelSummary(x, e)).join(', ');
+      parts.add(s.isEmpty ? (e ? 'no accounts yet' : 'ยังไม่ได้เลือกบัญชี') : s);
+    } else if (kind == 'TOTAL') {
+      final n = _rows.where((r) => r['parent_row_code'] != null && r['parent_row_code'] == row['row_code']).length;
+      parts.add(e ? 'sum of $n rows' : 'รวม $n บรรทัด');
+    } else if (kind == 'FORMULA') {
+      parts.add('= ${row['row_formula'] ?? ''}');
+    }
+    if (row['parent_row_code'] != null) {
+      parts.add(row['parent_op'] == 'SUBTRACT' ? '${e ? 'subtract from' : 'หักจาก'} ${row['parent_row_code']}' : '${e ? 'into' : 'รวมเข้า'} ${row['parent_row_code']}');
+    }
+    final ov = (row['columns'] as List? ?? const []).length;
+    if (ov > 0) parts.add(e ? '$ov cell overrides' : 'แทนค่า $ov ช่อง');
+    return parts.join(' · ');
+  }
+
+  (String, Color, Color) _kindChip(String kind) {
+    final e = _isEnglish;
+    return switch (kind) {
+      'HEADING' => (e ? 'Heading' : 'หัวข้อ', ImKit.ro, ImKit.ink2),
+      'TOTAL' => (e ? 'Total' : 'รวม', ImKit.okSoft, ImKit.ok),
+      'FORMULA' => (e ? 'Formula' : 'สูตร', ImKit.purSoft, ImKit.pur),
+      'BLANK' => (e ? 'Blank' : 'ว่าง', Colors.white, ImKit.ink3),
+      _ => (e ? 'Accounts' : 'บัญชี', ImKit.blueSoft, ImKit.blue),
+    };
+  }
+
+  Widget _rowTile(Map<String, dynamic> row, int index) {
+    final e = _isEnglish;
+    final type = row['row_type'] ?? 'BODY';
+    final kind = type == 'BODY' ? (row['row_kind'] ?? 'ACCOUNTS') : 'TEXT';
+    final chip = kind == 'TEXT' ? (e ? 'Text' : 'ข้อความ', ImKit.ro, ImKit.ink2) : _kindChip(kind);
+    final selected = _draft?.row?['id'] == row['id'];
+    final label = _rowLabelOf(row, e);
+    final hidden = row['print_control'] == 'HIDE';
+    final emptyAcc = kind == 'ACCOUNTS' && !_rowAcctSels(row).any((s) => s['is_exclude'] != true);
+    final flags = <String>[
+      if (hidden) e ? 'hidden' : 'ซ่อน',
+      if (kind == 'ACCOUNTS' && row['expand_mode'] == 'DETAIL') e ? 'breakdown' : 'แตกรายบัญชี',
+      if (kind == 'ACCOUNTS' && row['expand_mode'] == 'DETAIL_TOTAL') e ? 'breakdown + total' : 'แตก + รวม',
+      if (row['line_above'] != null && row['line_above'] != 'NONE') e ? 'line above' : 'เส้นเหนือ',
+      if (row['line_below'] == 'DOUBLE') e ? 'double line below' : 'เส้นคู่ใต้' else if (row['line_below'] == 'SINGLE') e ? 'line below' : 'เส้นใต้',
+      if (row['page_break_before'] == true) e ? 'new page' : 'ขึ้นหน้าใหม่',
+    ];
+    return Material(
+      color: selected ? kTheme.soft : Colors.white,
+      child: InkWell(
+        onTap: () => _openRow(row),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(4, 6, 10, 6),
+          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFEEF1F4)))),
+          child: Row(children: [
+            if (_canEdit)
+              ReorderableDragStartListener(
+                index: index,
+                child: const MouseRegion(cursor: SystemMouseCursors.grab, child: Padding(padding: EdgeInsets.all(4), child: Icon(Icons.drag_indicator, size: 18, color: ImKit.ink3))),
+              )
+            else
+              const SizedBox(width: 26),
+            SizedBox(width: 38, child: Text('${row['row_seq_no'] ?? ''}', style: const TextStyle(fontSize: 12.5, color: ImKit.ink2, fontFeatures: [FontFeature.tabularFigures()]))),
+            SizedBox(
+              width: 110,
+              child: Text(row['row_code'] ?? '', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: kInk)),
+            ),
+            SizedBox(
+              width: 74,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(color: chip.$2, borderRadius: BorderRadius.circular(5), border: kind == 'BLANK' ? Border.all(color: ImKit.line) : null),
+                  child: Text(chip.$1, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: chip.$3)),
+                ),
+              ),
+            ),
+            Expanded(
+              flex: 4,
+              child: Padding(
+                padding: EdgeInsets.only(left: ((row['indent_level'] as int?) ?? 0) * 12.0),
+                child: Text(
+                  kind == 'BLANK' ? '' : (label.isEmpty ? (e ? '(no label)' : '(ไม่มีชื่อ)') : label),
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: row['is_bold'] == true || kind == 'HEADING' ? FontWeight.w600 : null,
+                      color: hidden || label.isEmpty ? ImKit.ink3 : null),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 4,
+              child: Text(_rowSource(row), overflow: TextOverflow.ellipsis, maxLines: 1, style: TextStyle(fontSize: 11.5, color: emptyAcc ? ImKit.red : ImKit.ink2)),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 2,
+              child: Text(flags.join(' · '), overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: ImKit.ink3)),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _rowsTable() {
+    final e = _isEnglish;
+    // จัดกลุ่มตามประเภทบรรทัด — ลากย้ายได้ภายในรายการทั้งหมด (เลขบรรทัดใหม่ตามลำดับ)
+    final groups = <String, String>{'HEADER': e ? 'Report heading' : 'หัวงบ', 'BODY': e ? 'Body' : 'เนื้อหา', 'FOOTER': e ? 'Report footer' : 'ท้ายงบ'};
+    // หัวกลุ่มอยู่ในแถวแรกของกลุ่ม — ลำดับในรายการลากตรงกับบรรทัดจริง 1:1
+    final items = <Widget>[];
+    for (var i = 0; i < _rows.length; i++) {
+      final t = (_rows[i]['row_type'] ?? 'BODY') as String;
+      final first = i == 0 || (_rows[i - 1]['row_type'] ?? 'BODY') != t;
+      final tile = _rowTile(_rows[i], i);
+      if (!first) {
+        items.add(KeyedSubtree(key: ValueKey(_rows[i]['id']), child: tile));
+        continue;
+      }
+      final cnt = _rows.where((r) => (r['row_type'] ?? 'BODY') == t).length;
+      items.add(Column(key: ValueKey(_rows[i]['id']), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(
+          color: const Color(0xFFF3F5F6),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Text('${groups[t] ?? t}  ·  ${e ? '$cnt rows' : '$cnt บรรทัด'}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ImKit.ink2)),
+        ),
+        tile,
+      ]));
+    }
+    final head = Container(
+      padding: const EdgeInsets.fromLTRB(30, 8, 10, 8),
+      decoration: const BoxDecoration(color: Color(0xFFF6F8FA), border: Border(bottom: BorderSide(color: Color(0xFFDDE3EA)))),
+      child: Row(children: [
+        SizedBox(width: 38, child: Text('R', style: _th)),
+        SizedBox(width: 110, child: Text(e ? 'Code' : 'รหัส', style: _th)),
+        SizedBox(width: 74, child: Text(e ? 'Kind' : 'ชนิด', style: _th)),
+        Expanded(flex: 4, child: Text(e ? 'Label' : 'ชื่อบรรทัด', style: _th)),
+        const SizedBox(width: 8),
+        Expanded(flex: 4, child: Text(e ? 'Amount from' : 'ที่มาของยอด', style: _th)),
+        const SizedBox(width: 8),
+        Expanded(flex: 2, child: Text(e ? 'Print' : 'การพิมพ์', style: _th)),
+      ]),
+    );
+    return kCard(
+      title: e ? 'Report rows' : 'บรรทัดของงบ',
+      count: e ? 'Drag to move · click to edit on the right' : 'ลากเพื่อย้าย · คลิกเพื่อแก้ในแผงด้านขวา',
+      trailing: _canCreate ? kGhost(e ? 'Add row' : 'เพิ่มบรรทัด', Icons.add, () => _openRow(null)) : null,
+      padding: EdgeInsets.zero,
+      child: _isLoadingRows && _rows.isEmpty
+          ? const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
+          : _rows.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(e ? 'No rows yet — click "Add row" to start' : 'ยังไม่มีบรรทัด กด "เพิ่มบรรทัด" เพื่อเริ่ม', style: const TextStyle(color: ImKit.ink3)),
+                )
+              : LayoutBuilder(
+                  builder: (c, cons) {
+                    final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      head,
+                      ReorderableListView(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        buildDefaultDragHandles: false,
+                        onReorder: _onReorderRows,
+                        children: items,
+                      ),
+                    ]);
+                    return cons.maxWidth >= 720 ? body : ImHScroll(width: 720, child: body);
+                  },
+                ),
+    );
+  }
+
+  static const _th = TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ImKit.ink2);
+
+  /// ตัวอย่างยอดของบรรทัดนี้จากผลคำนวณล่าสุด (engine ด้วยงวดที่เลือกในแท็บตัวอย่าง)
+  Widget _rowMiniPreview(Map<String, dynamic> row) {
+    final e = _isEnglish;
+    final data = (_previewData?['data'] as List?) ?? const [];
+    final lines = data.where((x) => x is Map && x['row_id'] == row['id']).take(8).toList();
+    if (_previewData == null) {
+      return kNote(e ? 'Amounts appear after the preview is calculated.' : 'ยอดจะแสดงเมื่อคำนวณตัวอย่างแล้ว');
+    }
+    if (lines.isEmpty) return kNote(e ? 'This row is not printed in the preview.' : 'บรรทัดนี้ไม่ได้พิมพ์ในตัวอย่าง');
+    final fmt = FinReportTableView.numberFormat(_previewData);
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: ImKit.line), borderRadius: BorderRadius.circular(8)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('${e ? 'Preview' : 'ตัวอย่าง'} · ${_previewPeriod?.periodName ?? ''}', style: const TextStyle(fontSize: 11, color: ImKit.ink3)),
+        const SizedBox(height: 4),
+        for (final l in lines)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(children: [
+              for (final c in (l['columns'] as List? ?? const []))
+                if (c['type'] != 'DIVIDER')
+                  Expanded(
+                    flex: (c['flex'] as int?) ?? 1,
+                    child: Text(
+                      c['type'] == 'TEXT'
+                          ? _previewText(c['value']?.toString() ?? '')
+                          : (c['error'] != null ? '#ERR' : fmt.format(double.tryParse('${c['value'] ?? 0}') ?? 0)),
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: c['type'] == 'TEXT' ? TextAlign.left : TextAlign.right,
+                      style: TextStyle(fontSize: 12, color: c['error'] != null ? ImKit.red : null, fontFeatures: const [FontFeature.tabularFigures()]),
+                    ),
+                  ),
+            ]),
+          ),
+      ]),
+    );
+  }
+
+  /// ช่องของบรรทัด: คอลัมน์ของรายงาน (แทนค่าเฉพาะช่องได้) + คอลัมน์เฉพาะบรรทัดแบบเดิม
+  Widget _rowCells(Map<String, dynamic> row) {
+    final e = _isEnglish;
+    final own = [for (final c in (row['columns'] as List? ?? const [])) Map<String, dynamic>.from(c)];
+    final rcSeqs = _reportCols.map((c) => c['col_seq_no']).toSet();
+    final legacy = own.where((c) => !rcSeqs.contains(c['column_seq_no'])).toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(e ? 'Cells of this row' : 'ช่องของบรรทัดนี้', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 4),
+      for (final rc in _reportCols.where((c) => c['col_kind'] != 'LABEL'))
+        Builder(builder: (_) {
+          final ov = own.where((c) => c['column_seq_no'] == rc['col_seq_no']).firstOrNull;
+          final what = ov == null
+              ? (e ? 'uses report column' : 'ใช้คอลัมน์ของรายงาน')
+              : (ov['column_type'] == 'TEXT'
+                  ? '${e ? 'text' : 'ข้อความ'}: ${ov['description_thai'] ?? (e ? '(blank)' : '(ว่าง)')}'
+                  : '= ${ov['formula_text'] ?? ''}');
+          return InkWell(
+            onTap: _canEdit ? () => _showOverrideDialog(row, rc, ov) : null,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(children: [
+                SizedBox(width: 70, child: Text('[${rc['col_code']}]', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: kInk))),
+                Expanded(child: Text(what, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: ov == null ? ImKit.ink3 : ImKit.amber))),
+                if (_canEdit) Text(ov == null ? (e ? 'override' : 'แทนค่า') : (e ? 'edit' : 'แก้'), style: TextStyle(fontSize: 11.5, color: kInk, decoration: TextDecoration.underline)),
+              ]),
+            ),
+          );
+        }),
+      for (final c in legacy)
+        InkWell(
+          onTap: () => _showColumnDialog(row['id'], c),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(children: [
+              SizedBox(width: 70, child: Text('C${c['column_seq_no']}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+              Expanded(
+                child: Text('${c['column_type']}${c['formula_text'] != null ? ' = ${c['formula_text']}' : (c['description_thai'] != null ? ' ${c['description_thai']}' : '')}',
+                    overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: ImKit.ink2)),
+              ),
+              Text(e ? 'row column' : 'คอลัมน์เฉพาะบรรทัด', style: const TextStyle(fontSize: 11, color: ImKit.ink3)),
+            ]),
+          ),
+        ),
+      if (_canCreate)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => _showColumnDialog(row['id']),
+            icon: const Icon(Icons.add, size: 16),
+            label: Text(e ? 'Add a column for this row only' : 'เพิ่มคอลัมน์เฉพาะบรรทัดนี้', style: const TextStyle(fontSize: 12)),
+            style: TextButton.styleFrom(foregroundColor: kInk, visualDensity: VisualDensity.compact),
+          ),
+        ),
+    ]);
+  }
+
+  Widget _rowPanel() {
+    final e = _isEnglish;
+    final d = _draft!;
+    final row = d.row;
+    final title = row == null ? (e ? 'New row' : 'เพิ่มบรรทัดใหม่') : '${e ? 'Edit row' : 'แก้ไขบรรทัด'} R${row['row_seq_no']}${row['row_code'] != null ? ' ${row['row_code']}' : ''}';
+    final canSave = row == null ? _canCreate : _canEdit;
+    return kCard(
+      title: title,
+      trailing: IconButton(
+        icon: const Icon(Icons.close, size: 18),
+        tooltip: e ? 'Close' : 'ปิด',
+        visualDensity: VisualDensity.compact,
+        onPressed: () async {
+          if (d.dirty(_dimTypes) && !await confirmDiscardChanges(context, e)) return;
+          _closeRow();
+        },
+      ),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _rowForm(context, d, () => setState(() {})),
+        if (row != null && !d.isHeaderFooter) ...[
+          const SizedBox(height: 12),
+          _rowMiniPreview(row),
+          const SizedBox(height: 10),
+          _rowCells(row),
+        ],
+        const SizedBox(height: 12),
+        Row(children: [
+          if (row != null && _canDelete)
+            TextButton(onPressed: _savingRow ? null : () => _deleteRow(row), child: Text(e ? 'Delete' : 'ลบ', style: const TextStyle(color: ImKit.red))),
+          const Spacer(),
+          TextButton(
+            onPressed: _savingRow
+                ? null
+                : () async {
+                    if (d.dirty(_dimTypes) && !await confirmDiscardChanges(context, e)) return;
+                    _closeRow();
+                  },
+            child: Text(e ? 'Cancel' : 'ยกเลิก'),
+          ),
+          const SizedBox(width: 6),
+          if (canSave)
+            ElevatedButton(
+              onPressed: _savingRow ? null : _saveRow,
+              style: ElevatedButton.styleFrom(backgroundColor: kInk, foregroundColor: Colors.white),
+              child: Text(_savingRow ? (e ? 'Saving...' : 'กำลังบันทึก...') : (row == null ? (e ? 'Add' : 'เพิ่ม') : (e ? 'Save' : 'บันทึก'))),
+            ),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _rowsTab() => LayoutBuilder(builder: (c, cons) {
+        final table = _rowsTable();
+        if (_draft == null) return table;
+        final panel = _rowPanel();
+        if (cons.maxWidth < 1000) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [panel, const SizedBox(height: 12), table]);
+        }
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: table),
+          const SizedBox(width: 12),
+          SizedBox(width: 400, child: panel),
+        ]);
+      });
+
+  // ----- แท็บคอลัมน์ของรายงาน -----
+  Widget _colsTab() {
+    final e = _isEnglish;
+    (String, Color, Color) kindChip(String k) => switch (k) {
+          'LABEL' => (e ? 'Label' : 'ชื่อบรรทัด', ImKit.goldSoft, ImKit.amber),
+          'CALC' => (e ? 'Formula' : 'สูตร', ImKit.purSoft, ImKit.pur),
+          _ => (e ? 'Amount' : 'ยอดเงิน', ImKit.blueSoft, ImKit.blue),
+        };
+    String header(Map<String, dynamic> rc) {
+      final String en = rc['header_eng'] ?? '';
+      return e && en.isNotEmpty ? en : (rc['header_thai'] ?? en);
+    }
+
+    return kCard(
+      title: e ? 'Report columns' : 'คอลัมน์ของรายงาน',
+      count: e ? 'Used by every row · drag to reorder · click to edit' : 'ใช้กับทุกบรรทัด · ลากเพื่อสลับตำแหน่ง · คลิกเพื่อแก้ไข',
+      trailing: _canCreate ? kGhost(e ? 'Add column' : 'เพิ่มคอลัมน์', Icons.view_column_outlined, () => _showReportColDialog()) : null,
+      padding: EdgeInsets.zero,
+      child: _reportCols.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(e ? 'No report columns yet — amounts are defined per row' : 'ยังไม่มีคอลัมน์ของรายงาน — กำหนดยอดแยกทีละบรรทัด', style: const TextStyle(color: ImKit.ink3)),
+            )
+          : LayoutBuilder(builder: (c, cons) {
+              final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(30, 8, 12, 8),
+                  decoration: const BoxDecoration(color: Color(0xFFF6F8FA), border: Border(bottom: BorderSide(color: Color(0xFFDDE3EA)))),
+                  child: Row(children: [
+                    SizedBox(width: 44, child: Text('C', style: _th)),
+                    SizedBox(width: 90, child: Text(e ? 'Code' : 'รหัส', style: _th)),
+                    SizedBox(width: 84, child: Text(e ? 'Kind' : 'ชนิด', style: _th)),
+                    Expanded(flex: 3, child: Text(e ? 'Header' : 'หัวคอลัมน์', style: _th)),
+                    Expanded(flex: 3, child: Text(e ? 'Amount' : 'ยอด/สูตร', style: _th)),
+                    SizedBox(width: 60, child: Text(e ? 'Width' : 'กว้าง', style: _th, textAlign: TextAlign.right)),
+                    SizedBox(width: 70, child: Text(e ? 'Shown' : 'แสดง', style: _th, textAlign: TextAlign.right)),
+                  ]),
+                ),
+                ReorderableListView(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  buildDefaultDragHandles: false,
+                  onReorder: _onReorderReportCols,
+                  children: [
+                    for (var i = 0; i < _reportCols.length; i++)
+                      Material(
+                        key: ValueKey(_reportCols[i]['id']),
+                        color: Colors.white,
+                        child: InkWell(
+                          onTap: () => _showReportColDialog(_reportCols[i]),
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
+                            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFEEF1F4)))),
+                            child: Builder(builder: (_) {
+                              final rc = _reportCols[i];
+                              final k = kindChip(rc['col_kind'] ?? 'AMOUNT');
+                              return Row(children: [
+                                if (_canEdit && _reportCols.length > 1)
+                                  ReorderableDragStartListener(
+                                    index: i,
+                                    child: const MouseRegion(
+                                        cursor: SystemMouseCursors.grab, child: Padding(padding: EdgeInsets.all(4), child: Icon(Icons.drag_indicator, size: 18, color: ImKit.ink3))),
+                                  )
+                                else
+                                  const SizedBox(width: 26),
+                                SizedBox(width: 44, child: Text('${rc['col_seq_no']}', style: const TextStyle(fontSize: 12.5, color: ImKit.ink2))),
+                                SizedBox(width: 90, child: Text('${rc['col_code']}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: kInk))),
+                                SizedBox(width: 84, child: Align(alignment: Alignment.centerLeft, child: ImKit.chip(k.$1, k.$2, k.$3))),
+                                Expanded(flex: 3, child: Text(header(rc), overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5))),
+                                Expanded(flex: 3, child: Text(_reportColSummary(rc), overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: ImKit.ink2))),
+                                SizedBox(width: 60, child: Text('${rc['column_flex'] ?? 1}', textAlign: TextAlign.right, style: const TextStyle(fontSize: 12.5))),
+                                SizedBox(
+                                  width: 70,
+                                  child: Text(rc['is_hidden'] == true ? (e ? 'hidden' : 'ซ่อน') : (e ? 'yes' : 'แสดง'),
+                                      textAlign: TextAlign.right, style: TextStyle(fontSize: 12, color: rc['is_hidden'] == true ? ImKit.ink3 : ImKit.ok)),
+                                ),
+                              ]);
+                            }),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ]);
+              return cons.maxWidth >= 720 ? body : ImHScroll(width: 720, child: body);
+            }),
+    );
+  }
+
+  // ----- แท็บตั้งค่างบ (ดูอย่างเดียว แก้ผ่านปุ่มแก้ไขการตั้งค่า) -----
+  Widget _settingsTab(Map<String, dynamic> rep) {
+    final e = _isEnglish;
+    Widget kv(String k, String v) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: 170, child: Text(k, style: const TextStyle(fontSize: 12.5, color: ImKit.ink2))),
+            Expanded(child: Text(v.isEmpty ? '—' : v, style: const TextStyle(fontSize: 12.5))),
+          ]),
+        );
+    return kCard(
+      title: e ? 'Report settings' : 'ตั้งค่างบ',
+      trailing: _canEdit ? kGhost(e ? 'Edit settings' : 'แก้ไขการตั้งค่า', Icons.edit_outlined, () => _showReportDialog(rep)) : null,
+      child: kGroups([
+        kGroup(1, e ? 'Report' : 'งบ', ImKit.gDoc, [
+          kv(e ? 'Code' : 'รหัส', '${rep['report_code']}'),
+          kv(e ? 'Name (Thai)' : 'ชื่อ (ไทย)', '${rep['report_name_thai'] ?? ''}'),
+          kv(e ? 'Name (English)' : 'ชื่อ (อังกฤษ)', '${rep['report_name_eng'] ?? ''}'),
+          kv(e ? 'Status' : 'สถานะ', rep['is_active'] == true ? (e ? 'Active' : 'ใช้งาน') : (e ? 'Inactive' : 'ปิดใช้')),
+        ]),
+        kGroup(2, e ? 'Amounts and page' : 'ตัวเลขและหน้ากระดาษ', ImKit.gFin, [
+          kv(e ? 'Amount unit' : 'หน่วยจำนวนเงิน', _unitLabel(rep['amount_unit'])),
+          kv(e ? 'Decimals' : 'ทศนิยม', '${rep['decimal_places'] ?? 2}'),
+          kv(e ? 'Negative numbers' : 'ค่าติดลบ', rep['parenthesis_for_minus'] != false ? (e ? 'in parentheses' : 'ในวงเล็บ') : (e ? 'with minus sign' : 'เครื่องหมายลบ')),
+          kv(e ? 'Orientation' : 'แนวกระดาษ', _orientLabel(rep['page_orientation'])),
+          kv(e ? 'Margins (T R B L)' : 'ขอบกระดาษ (บน ขวา ล่าง ซ้าย)',
+              '${rep['margin_top'] ?? 30} · ${rep['margin_right'] ?? 30} · ${rep['margin_bottom'] ?? 30} · ${rep['margin_left'] ?? 30}'),
+        ]),
+      ]),
+    );
+  }
+
+  // ----- แท็บตัวอย่างงบ -----
+  Widget _previewTab() {
+    final e = _isEnglish;
+    return kCard(
+      title: e ? 'Preview' : 'ตัวอย่างงบ',
+      count: e ? 'Calculated with real balances · click an amount to see its accounts' : 'คำนวณจากยอดจริง · คลิกตัวเลขเพื่อดูรายบัญชี',
+      padding: EdgeInsets.zero,
+      child: SizedBox(height: 620, child: _buildPreviewPanel()),
+    );
+  }
+
+  // ===== BUILD =====
+  @override
+  Widget build(BuildContext context) {
+    final isEnglish = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = isEnglish;
+    _canCreate = MenuScope.of(context)?.canCreate ?? true;
+    _canEdit = MenuScope.of(context)?.canEdit ?? true;
+    _canDelete = MenuScope.of(context)?.canDelete ?? true;
+    return ImMasterShell(
+      isEnglish: isEnglish,
+      initialListWidth: 320,
+      barActions: [
+        if (_canCreate) ...[
+          ImKit.barButton(context, isEnglish ? 'From template' : 'สร้างจากแม่แบบ', Icons.article_outlined, _showTemplatePicker),
+          ImKit.barButton(context, isEnglish ? 'Import JSON' : 'นำเข้า JSON', Icons.upload_file, _importFromFile),
+          ImKit.barButton(context, isEnglish ? 'Add report' : 'เพิ่มงบ', Icons.add, () => _showReportDialog(), primary: true),
+        ],
+        IconButton(
+          icon: const Icon(Icons.refresh),
+          tooltip: isEnglish ? 'Refresh list' : 'รีเฟรชรายการ',
+          onPressed: () async {
+            await _loadReports();
+            if (_selectedReport != null) await _loadRows(_selectedReport!['id']);
+          },
+        ),
+      ],
+      list: _buildLeftPanel(),
+      detail: _buildRightPanel(),
+    );
+  }
+}
+
+/// ค่าที่กำลังแก้ของบรรทัด (แผงแก้ไขบรรทัด) — ตรรกะ/ค่าตั้งต้นเดียวกับ dialog เดิม
+class _RowDraft {
+  final Map<String, dynamic>? row;
+  final TextEditingController seqCtrl, codeCtrl, labelThCtrl, labelEnCtrl, indentCtrl, rowFormulaCtrl;
+  String rowKind, parentOp, rowType, textAlign, printControl, normalSign, expandMode, lineAbove, lineBelow;
+  String? parentCode;
+  bool isBold, hideIfZero, pageBreakBefore;
+  int fontSize;
+  final List<Map<String, dynamic>> acctSels;
+  final Map<int, GlDimensionValue?> dimPicks;
+  final int? branchId;
+  String _snapshot = '';
+
+  _RowDraft(this.row, int nextSeq, this.acctSels, this.dimPicks)
+      : seqCtrl = TextEditingController(text: '${row?['row_seq_no'] ?? nextSeq}'),
+        codeCtrl = TextEditingController(text: row?['row_code'] ?? ''),
+        labelThCtrl = TextEditingController(text: row?['label_thai'] ?? ''),
+        labelEnCtrl = TextEditingController(text: row?['label_eng'] ?? ''),
+        indentCtrl = TextEditingController(text: '${row?['indent_level'] ?? 0}'),
+        rowFormulaCtrl = TextEditingController(text: row?['row_formula'] ?? ''),
+        rowKind = row?['row_kind'] ?? 'ACCOUNTS',
+        parentOp = row?['parent_op'] ?? 'ADD',
+        rowType = row?['row_type'] ?? 'BODY',
+        textAlign = row?['text_align'] ?? 'CENTER',
+        printControl = row?['print_control'] ?? 'SHOW',
+        normalSign = row?['normal_sign'] ?? 'DEBIT',
+        expandMode = row?['expand_mode'] ?? 'NONE',
+        lineAbove = row?['line_above'] ?? 'NONE',
+        lineBelow = row?['line_below'] ?? 'NONE',
+        parentCode = row?['parent_row_code'],
+        isBold = row?['is_bold'] ?? false,
+        hideIfZero = row?['hide_if_zero'] ?? false,
+        pageBreakBefore = row?['page_break_before'] ?? false,
+        fontSize = (row?['font_size'] as int?) ?? 10,
+        branchId = row?['branch_id'] as int?;
+
+  bool get isEdit => row != null;
+  bool get isHeaderFooter => rowType == 'HEADER' || rowType == 'FOOTER';
+  bool get canAddIntoTotal => !isHeaderFooter && const ['ACCOUNTS', 'TOTAL', 'FORMULA'].contains(rowKind);
+
+  Map<String, dynamic> toData(List<GlDimensionType> dimTypes) {
+    // บรรทัดหัวงบ/ท้ายงบเป็นข้อความล้วน — backend บังคับ HEADING และล้างบรรทัดยอดรวมเช่นกัน
+    final kind = isHeaderFooter ? 'HEADING' : rowKind;
+    String? nz(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
+    return {
+      'row_seq_no': int.tryParse(seqCtrl.text) ?? 0,
+      'row_code': nz(codeCtrl)?.toUpperCase(),
+      'row_kind': kind,
+      'label_thai': nz(labelThCtrl),
+      'label_eng': nz(labelEnCtrl),
+      'indent_level': isHeaderFooter ? 0 : (int.tryParse(indentCtrl.text.trim()) ?? 0),
+      'parent_row_code': canAddIntoTotal ? parentCode : null,
+      'parent_op': canAddIntoTotal && parentCode != null ? parentOp : 'ADD',
+      'font_size': fontSize,
+      'text_align': textAlign,
+      'row_formula': kind == 'FORMULA' ? rowFormulaCtrl.text.trim() : null,
+      'is_bold': isBold,
+      'hide_if_zero': hideIfZero,
+      'page_break_before': !isHeaderFooter && pageBreakBefore,
+      'expand_mode': kind == 'ACCOUNTS' ? expandMode : 'NONE',
+      'line_above': lineAbove,
+      'line_below': lineBelow,
+      'row_type': rowType,
+      'print_control': printControl,
+      // เงื่อนไขบัญชี/มิติ ใช้เฉพาะบรรทัด ACCOUNTS (backend ล้างช่วงเดิม account_from/to ให้)
+      'accounts': kind == 'ACCOUNTS' ? acctSels : const [],
+      'normal_sign': normalSign,
+      'branch_id': branchId,
+      for (final t in dimTypes) 'dim${t.slotNo}_id': kind == 'ACCOUNTS' ? dimPicks[t.slotNo]?.id : null,
+    };
+  }
+
+  void snap(List<GlDimensionType> dimTypes) => _snapshot = jsonEncode(toData(dimTypes));
+  bool dirty(List<GlDimensionType> dimTypes) => jsonEncode(toData(dimTypes)) != _snapshot;
+
+  void dispose() {
+    for (final c in [seqCtrl, codeCtrl, labelThCtrl, labelEnCtrl, indentCtrl, rowFormulaCtrl]) {
+      c.dispose();
+    }
   }
 }

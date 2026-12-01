@@ -1,11 +1,21 @@
+// lib/sa/widgets/sa_master_reset_view.dart — หน้าจอกลางล้างข้อมูลหลักรายโมดูล (GL/AR/AP/CM/IM) แบบ IM design B
+// (user 2026-12-01, project_gl_rest_screens_mock): แถบหัวสีธีม + คำเตือน + ตัวเลขสรุป + สำรองล่าสุด,
+//   การ์ดตัวเลือกพร้อมจำนวนรายการและผลกระทบ, ตัวเลือกที่ต้องล้างคู่กันเลือกให้อัตโนมัติ (requires),
+//   สำรองข้อมูลก่อนล้าง (ติ๊กไว้ตั้งต้น) และพิมพ์ชื่อฐานข้อมูลเพื่อยืนยัน
+// ยังบังคับว่าต้องไม่มีธุรกรรมเหมือนเดิม — ธุรกรรมล้างที่หน้าจอ "ล้างธุรกรรมทุกโมดูล" (SaSystemResetScreen)
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../im/widgets/im_master_kit.dart';
+import '../screens/sa_doc_number_reset_screen.dart' show SaTypeConfirmDialog;
 import '../services/sa_auth_service.dart';
 import '../services/sa_language_provider.dart';
 import '../utils/sa_app_l10n.dart';
 import '../utils/sa_menu_scope.dart';
+import '../utils/sa_menu_theme.dart';
+import 'sa_backup_before_reset.dart';
 
 /// ตัวเลือกหนึ่งรายการบนหน้าจอล้างข้อมูลหลักรายโมดูล — [bodyKey] คือชื่อ flag ที่ส่งไป backend
 class MasterResetOption {
@@ -21,6 +31,12 @@ class MasterResetOption {
   /// คำอธิบายที่แสดงเมื่อเลือก — (ไทย, อังกฤษ)
   final List<(String, String)> details;
 
+  /// ผลกระทบที่ควรรู้ก่อนเลือก (แสดงตลอด สีส้ม) — null = ไม่มี
+  final String? Function(Map<String, dynamic>? counts, bool isEnglish)? impact;
+
+  /// ตัวเลือกที่ต้องล้างคู่กัน (เลือกให้อัตโนมัติเมื่อเลือกข้อนี้) — ตาม counts ปัจจุบัน
+  final List<String> Function(Map<String, dynamic>? counts)? requires;
+
   const MasterResetOption({
     required this.bodyKey,
     required this.icon,
@@ -29,6 +45,8 @@ class MasterResetOption {
     required this.titleEn,
     required this.subtitle,
     this.details = const [],
+    this.impact,
+    this.requires,
   });
 }
 
@@ -42,6 +60,9 @@ class MasterResetView extends StatefulWidget {
   final String descriptionEn;
   final List<MasterResetOption> options;
 
+  /// ตัวเลขสรุปเพิ่มเติมของโมดูล (ต่อจาก "ธุรกรรมในระบบ")
+  final List<ImKpi> Function(Map<String, dynamic>? counts, bool isEnglish)? kpis;
+
   const MasterResetView({
     super.key,
     required this.countsUrl,
@@ -49,22 +70,29 @@ class MasterResetView extends StatefulWidget {
     required this.descriptionTh,
     required this.descriptionEn,
     required this.options,
+    this.kpis,
   });
 
   @override
   State<MasterResetView> createState() => _MasterResetViewState();
 }
 
-class _MasterResetViewState extends State<MasterResetView> {
-  static const String _confirmWord = 'ยืนยัน';
-
-  final _confirmCtrl = TextEditingController();
+class _MasterResetViewState extends State<MasterResetView> with ImMasterKit {
+  final GlobalKey<SaBackupBeforeResetState> _bkKey = GlobalKey();
   final Set<String> _selected = {};
+  final Set<String> _auto = {}; // ที่เลือกให้อัตโนมัติ (ยกเลิกเองไม่ได้จนกว่าจะยกเลิกข้อที่ต้องการ)
+  bool _backupFirst = true;
   bool _isLoadingCounts = false;
   bool _isExecuting = false;
+  bool _backingUp = false;
   Map<String, dynamic>? _counts;
   String? _error;
   bool _isEnglish = false;
+
+  @override
+  bool get kitEnglish => _isEnglish;
+  @override
+  bool get kitReadOnly => false;
 
   @override
   void initState() {
@@ -72,17 +100,11 @@ class _MasterResetViewState extends State<MasterResetView> {
     _loadCounts();
   }
 
-  @override
-  void dispose() {
-    _confirmCtrl.dispose();
-    super.dispose();
-  }
-
   String _t(String th, String en) => _isEnglish ? en : th;
 
   int get _transactionsTotal => (_counts?['transactions_total'] as num?)?.toInt() ?? 0;
-
   bool get _blocked => _transactionsTotal > 0;
+  String get _dbName => AuthService().selectedDatabase ?? '';
 
   Future<void> _loadCounts() async {
     setState(() {
@@ -104,74 +126,72 @@ class _MasterResetViewState extends State<MasterResetView> {
     }
   }
 
+  /// คำนวณตัวเลือกที่ต้องล้างคู่กันใหม่ทุกครั้งที่เปลี่ยนการเลือก
+  void _toggle(MasterResetOption o) {
+    setState(() {
+      if (_selected.contains(o.bodyKey)) {
+        if (_auto.contains(o.bodyKey)) return; // ยังมีข้อที่ต้องการอยู่
+        _selected.remove(o.bodyKey);
+      } else {
+        _selected.add(o.bodyKey);
+      }
+      // ล้างที่เลือกอัตโนมัติเดิมแล้วคิดใหม่
+      _selected.removeAll(_auto);
+      _auto.clear();
+      for (final x in widget.options.where((x) => _selected.contains(x.bodyKey))) {
+        for (final k in x.requires?.call(_counts) ?? const <String>[]) {
+          if (!_selected.contains(k)) _auto.add(k);
+        }
+      }
+      _selected.addAll(_auto);
+    });
+  }
+
   bool get _canExecute =>
-      (MenuScope.of(context)?.canDelete ?? true) &&
-      _counts != null &&
-      !_blocked &&
-      _selected.isNotEmpty &&
-      _confirmCtrl.text.trim() == _confirmWord &&
-      !_isExecuting;
+      (MenuScope.of(context)?.canDelete ?? true) && _counts != null && !_blocked && _selected.isNotEmpty && !_isExecuting && !_backingUp && _dbName.isNotEmpty;
 
   Future<void> _execute() async {
-    final l = AppL10n(context.read<LanguageProvider>().isEnglish);
+    final e = _isEnglish;
     final chosen = widget.options.where((o) => _selected.contains(o.bodyKey)).toList();
-
-    final confirm = await showDialog<bool>(
+    final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(children: [
-          const Icon(Icons.warning_amber_rounded, color: Colors.red, size: 28),
-          const SizedBox(width: 8),
-          Text(_t('ยืนยันการลบข้อมูล', 'Confirm Delete')),
-        ]),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _t('การดำเนินการนี้ไม่สามารถยกเลิกได้!\nข้อมูลที่ลบจะหายไปถาวร',
-                  'This action cannot be undone!\nDeleted data will be permanently lost.'),
-              style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            for (final o in chosen)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(children: [
-                  Icon(o.icon, size: 16, color: Colors.red[700]),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(_t(o.titleTh, o.titleEn), style: const TextStyle(fontWeight: FontWeight.w500)),
-                  ),
-                ]),
-              ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.cancel)),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
-            child: Text(_t('ยืนยัน ลบข้อมูล', 'Confirm Delete')),
-          ),
-        ],
+      builder: (_) => SaTypeConfirmDialog(
+        title: _t('ล้างข้อมูลหลัก', 'Clear master data'),
+        message: [
+          _t('ลบถาวร กู้คืนไม่ได้ ในฐานข้อมูล $_dbName:', 'Permanent, cannot be undone, in database $_dbName:'),
+          for (final o in chosen) '• ${_t(o.titleTh, o.titleEn)}',
+        ].join('\n'),
+        extra: Text(
+            _backupFirst ? _t('ระบบจะสำรองข้อมูลก่อน แล้วจึงล้าง', 'A backup runs first, then the data is cleared.') : _t('จะล้างโดยไม่สำรองข้อมูลก่อน', 'Clearing without a backup first.'),
+            style: TextStyle(color: _backupFirst ? ImKit.ok : ImKit.amber)),
+        word: _dbName,
+        action: _t('ล้างข้อมูล', 'Clear'),
       ),
     );
+    if (ok != true || !mounted) return;
 
-    if (confirm != true || !mounted) return;
+    if (_backupFirst) {
+      setState(() => _backingUp = true);
+      final done = await (_bkKey.currentState?.backupAndWait() ?? Future.value(false));
+      if (!mounted) return;
+      setState(() => _backingUp = false);
+      if (!done) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_t('สำรองข้อมูลไม่สำเร็จ — ยังไม่ได้ล้างข้อมูล', 'Backup failed — nothing was cleared')),
+          backgroundColor: Colors.red,
+        ));
+        return;
+      }
+    }
 
     setState(() => _isExecuting = true);
     try {
-      final headers = {
-        ...await AuthService().getAuthHeader(),
-        'Content-Type': 'application/json',
-      };
+      final headers = {...await AuthService().getAuthHeader(), 'Content-Type': 'application/json'};
       final res = await http.delete(
         Uri.parse(widget.resetUrl),
         headers: headers,
         body: json.encode({for (final o in widget.options) o.bodyKey: _selected.contains(o.bodyKey)}),
       );
-
       if (!mounted) return;
       final data = json.decode(res.body);
       if (res.statusCode == 200) {
@@ -185,24 +205,21 @@ class _MasterResetViewState extends State<MasterResetView> {
         } else {
           await _showErrors(errors);
         }
-        _confirmCtrl.clear();
         _selected.clear();
+        _auto.clear();
         await _loadCounts();
       } else {
         final msg = data['message'] ?? _t('เกิดข้อผิดพลาด', 'An error occurred');
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(_t('ล้มเหลว: $msg', 'Failed: $msg')),
+          content: Text(e ? 'Failed: $msg' : 'ล้มเหลว: $msg'),
           backgroundColor: Colors.red,
           duration: const Duration(seconds: 6),
         ));
         if (res.statusCode == 409) await _loadCounts();
       }
-    } catch (e) {
+    } catch (ex) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(_t('เกิดข้อผิดพลาด: $e', 'Error: $e')),
-          backgroundColor: Colors.red,
-        ));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_t('เกิดข้อผิดพลาด: $ex', 'Error: $ex')), backgroundColor: Colors.red));
       }
     } finally {
       if (mounted) setState(() => _isExecuting = false);
@@ -221,19 +238,12 @@ class _MasterResetViewState extends State<MasterResetView> {
           Text(_t('บางรายการล้างไม่สำเร็จ', 'Some items were not cleared')),
         ]),
         content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(_t('รายการอื่นที่เลือกล้างเรียบร้อยแล้ว', 'The other selected items were cleared.')),
-              const SizedBox(height: 8),
-              for (final e in errors.entries)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Text('• ${e.key}: ${e.value}', style: const TextStyle(fontSize: 12)),
-                ),
-            ],
-          ),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_t('รายการอื่นที่เลือกล้างเรียบร้อยแล้ว', 'The other selected items were cleared.')),
+            const SizedBox(height: 8),
+            for (final e in errors.entries)
+              Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('• ${e.key}: ${e.value}', style: const TextStyle(fontSize: 12))),
+          ]),
         ),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.close))],
       ),
@@ -241,38 +251,42 @@ class _MasterResetViewState extends State<MasterResetView> {
   }
 
   Widget _optionCard(MasterResetOption o) {
-    final value = _selected.contains(o.bodyKey);
-    return Card(
-      elevation: 1,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          CheckboxListTile(
-            secondary: Icon(o.icon, color: _blocked ? Colors.grey : o.color),
-            title: Text(_t(o.titleTh, o.titleEn), style: const TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: Text(o.subtitle(_counts, _isEnglish), style: const TextStyle(fontSize: 12)),
-            value: value,
-            activeColor: o.color,
-            controlAffinity: ListTileControlAffinity.leading,
-            onChanged: _blocked
-                ? null
-                : (v) => setState(() => v == true ? _selected.add(o.bodyKey) : _selected.remove(o.bodyKey)),
+    final on = _selected.contains(o.bodyKey);
+    final auto = _auto.contains(o.bodyKey);
+    final impact = o.impact?.call(_counts, _isEnglish);
+    return InkWell(
+      onTap: _blocked ? null : () => _toggle(o),
+      borderRadius: BorderRadius.circular(9),
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: on ? const Color(0xFFFFF8F7) : Colors.white,
+          border: Border.all(color: on ? ImKit.red : ImKit.line, width: on ? 1.4 : 1),
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(on ? Icons.check_box : Icons.check_box_outline_blank, size: 18, color: _blocked ? Colors.grey : (on ? ImKit.red : ImKit.ink3)),
+          const SizedBox(width: 8),
+          Icon(o.icon, size: 18, color: _blocked ? Colors.grey : o.color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_t(o.titleTh, o.titleEn), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 2),
+              Text(o.subtitle(_counts, _isEnglish), style: const TextStyle(fontSize: 11.5, color: ImKit.ink2)),
+              if (auto) ...[
+                const SizedBox(height: 3),
+                Text(_t('เลือกให้อัตโนมัติ เพราะต้องล้างคู่กับข้อที่เลือก', 'Selected automatically — required by another selection'),
+                    style: const TextStyle(fontSize: 11, color: ImKit.red, fontWeight: FontWeight.w600)),
+              ],
+              if (impact != null) ...[const SizedBox(height: 3), Text(impact, style: const TextStyle(fontSize: 11, color: ImKit.amber))],
+              if (on && o.details.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                for (final d in o.details) Text('• ${_t(d.$1, d.$2)}', style: TextStyle(fontSize: 11.5, color: o.color)),
+              ],
+            ]),
           ),
-          if (value && o.details.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(56, 0, 16, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final d in o.details)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 2),
-                      child: Text('• ${_t(d.$1, d.$2)}', style: TextStyle(fontSize: 12, color: o.color)),
-                    ),
-                ],
-              ),
-            ),
-        ],
+        ]),
       ),
     );
   }
@@ -280,157 +294,105 @@ class _MasterResetViewState extends State<MasterResetView> {
   @override
   Widget build(BuildContext context) {
     _isEnglish = context.watch<LanguageProvider>().isEnglish;
+    final e = _isEnglish;
+    final n = NumberFormat('#,##0');
+    final busyText = _backingUp ? _t('กำลังสำรองข้อมูล...', 'Backing up...') : (_isExecuting ? _t('กำลังล้างข้อมูล...', 'Clearing...') : null);
     return Scaffold(
       appBar: AppBar(
         title: const MenuTitle(),
-        backgroundColor: Colors.red[900],
+        backgroundColor: ScreenTheme.of(context).bar,
         foregroundColor: Colors.white,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: _t('รีเฟรช', 'Refresh'),
-            onPressed: _loadCounts,
-          ),
+          IconButton(icon: const Icon(Icons.refresh), tooltip: _t('นับใหม่', 'Recount'), onPressed: _isExecuting || _backingUp ? null : _loadCounts),
+          const SizedBox(width: 4),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 700),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.red[50],
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.red[300]!),
-                  ),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Icon(Icons.warning_amber_rounded, color: Colors.red[700], size: 32),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          _t('เครื่องมือสำหรับผู้พัฒนาระบบเท่านั้น', 'For System Developers Only'),
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.red[800]),
-                        ),
-                      ),
-                    ]),
-                    const SizedBox(height: 8),
-                    Text(
-                      _t(widget.descriptionTh, widget.descriptionEn),
-                      style: TextStyle(color: Colors.red[900], fontSize: 13),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
+      body: kPage(
+        header: kHeaderBar(
+          title: _t('ล้างข้อมูลหลัก', 'Clear master data'),
+          badges: [
+            ImKit.chip(_t('ผู้พัฒนาระบบเท่านั้น', 'Developers only'), ImKit.redSoft, ImKit.red),
+            if (_dbName.isNotEmpty) Text('${_t('ฐานข้อมูล', 'database')} $_dbName', style: const TextStyle(color: Colors.white, fontSize: 12)),
+          ],
+          acts: const [],
+          busy: _isExecuting || _backingUp,
+        ),
+        top: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: ImKit.redSoft, border: Border.all(color: const Color(0xFFF3C0BB)), borderRadius: BorderRadius.circular(9)),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.warning_amber_rounded, color: ImKit.red),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(_t('ลบถาวร กู้คืนไม่ได้', 'Permanent — cannot be undone'), style: const TextStyle(fontWeight: FontWeight.bold, color: ImKit.red)),
+                  const SizedBox(height: 2),
+                  Text(_t(widget.descriptionTh, widget.descriptionEn), style: const TextStyle(fontSize: 12.5, color: ImKit.red)),
+                  const SizedBox(height: 2),
+                  Text(
                       _t('ธุรกรรมทุกโมดูลล้างที่หน้าจอ "ล้างธุรกรรมทุกโมดูล" — ต้องล้างธุรกรรมก่อน จึงจะล้างข้อมูลหลักที่หน้าจอนี้ได้',
                           'Transactions are cleared on the "Reset All Transactions" screen — clear them first before clearing master data here.'),
-                      style: TextStyle(color: Colors.grey[800], fontSize: 12),
-                    ),
-                  ]),
-                ),
-
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(_error!, style: const TextStyle(color: Colors.red)),
-                  ),
-
-                if (_blocked) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.orange[50],
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: Colors.orange[300]!),
-                    ),
-                    child: Row(children: [
-                      Icon(Icons.block, color: Colors.orange[800]),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _t('ยังมีธุรกรรมในระบบ $_transactionsTotal รายการ — ล้างข้อมูลหลักไม่ได้จนกว่าจะล้างธุรกรรมที่หน้าจอ "ล้างธุรกรรมทุกโมดูล"',
-                              '$_transactionsTotal transaction rows remain — master data cannot be cleared until transactions are cleared on the "Reset All Transactions" screen'),
-                          style: TextStyle(color: Colors.orange[900], fontSize: 13),
-                        ),
-                      ),
-                    ]),
-                  ),
-                ],
-
-                const SizedBox(height: 20),
-                Row(children: [
-                  Expanded(
-                    child: Text(_t('เลือกข้อมูลหลักที่ต้องการลบ/รีเซ็ต', 'Select master data to delete/reset'),
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                  ),
-                  if (_isLoadingCounts)
-                    const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                      style: const TextStyle(fontSize: 12, color: ImKit.ink2)),
                 ]),
-                const SizedBox(height: 8),
-
-                for (final o in widget.options) ...[
-                  _optionCard(o),
-                  const SizedBox(height: 6),
-                ],
-
-                const SizedBox(height: 18),
-
-                TextFormField(
-                  controller: _confirmCtrl,
-                  enabled: !_blocked,
-                  decoration: InputDecoration(
-                    labelText: _t('พิมพ์ "$_confirmWord" เพื่อเปิดใช้ปุ่มลบ',
-                        'Type "$_confirmWord" to enable the delete button'),
-                    border: const OutlineInputBorder(),
-                    filled: true,
-                    fillColor: Colors.grey[50],
-                    prefixIcon: const Icon(Icons.keyboard),
-                  ),
-                  onChanged: (_) => setState(() {}),
-                ),
-
-                const SizedBox(height: 20),
-
-                SizedBox(
-                  height: 52,
-                  child: ElevatedButton.icon(
-                    onPressed: _canExecute ? _execute : null,
-                    icon: _isExecuting
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : const Icon(Icons.delete_forever),
-                    label: Text(
-                      _isExecuting ? _t('กำลังลบข้อมูล...', 'Deleting...') : _t('ลบข้อมูลที่เลือก', 'Delete Selected'),
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.red[800],
-                      foregroundColor: Colors.white,
-                      disabledBackgroundColor: Colors.grey[300],
-                    ),
-                  ),
-                ),
-
+              ),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          kKpis([
+            ImKpi(_t('ธุรกรรมในระบบ', 'Transactions in the system'), _counts == null ? '-' : n.format(_transactionsTotal),
+                _blocked ? _t('ต้องเป็น 0 จึงล้างได้', 'must be 0 to clear') : _t('ล้างข้อมูลหลักได้', 'master data can be cleared'),
+                warn: _blocked),
+            ...?widget.kpis?.call(_counts, e),
+          ], loading: _isLoadingCounts),
+          const SizedBox(height: 8),
+          SaBackupBeforeReset(key: _bkKey),
+          if (_error != null) ...[const SizedBox(height: 8), Text(_error!, style: const TextStyle(color: ImKit.red))],
+          if (_blocked) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: ImKit.goldSoft, border: Border.all(color: const Color(0xFFF1D58F)), borderRadius: BorderRadius.circular(8)),
+              child: Text(
+                _t('ยังมีธุรกรรมในระบบ ${n.format(_transactionsTotal)} รายการ — ล้างข้อมูลหลักไม่ได้จนกว่าจะล้างธุรกรรมที่หน้าจอ "ล้างธุรกรรมทุกโมดูล"',
+                    '${n.format(_transactionsTotal)} transaction rows remain — master data cannot be cleared until transactions are cleared on the "Reset All Transactions" screen'),
+                style: const TextStyle(color: ImKit.amber, fontSize: 12.5),
+              ),
+            ),
+          ],
+        ]),
+        sections: [
+          (
+            0,
+            '',
+            kCard(
+              title: _t('เลือกข้อมูลที่จะล้าง', 'Select data to clear'),
+              count: _t('เรียงจากผลกระทบน้อยไปมาก', 'Ordered from least to most impact'),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                LayoutBuilder(builder: (c, cons) {
+                  final cols = cons.maxWidth >= 1000 ? 3 : (cons.maxWidth >= 620 ? 2 : 1);
+                  final w = (cons.maxWidth - 8 * (cols - 1)) / cols;
+                  return Wrap(spacing: 8, runSpacing: 8, children: [for (final o in widget.options) SizedBox(width: w, child: _optionCard(o))]);
+                }),
+                const SizedBox(height: 14),
+                const Divider(height: 1, color: ImKit.line),
                 const SizedBox(height: 12),
-                Center(
-                  child: Text(
-                    _t('ปุ่มจะพร้อมใช้งานเมื่อพิมพ์ "$_confirmWord" และเลือกอย่างน้อย 1 รายการ',
-                        'The button activates when you type "$_confirmWord" and select at least one item'),
-                    style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 8, children: [
+                  kCk(_t('สำรองข้อมูลก่อนล้าง', 'Back up before clearing'), _backupFirst, _blocked ? null : (v) => setState(() => _backupFirst = v)),
+                  Text(_t('ยืนยันโดยพิมพ์ชื่อฐานข้อมูล "$_dbName"', 'Confirm by typing the database name "$_dbName"'), style: const TextStyle(fontSize: 12, color: ImKit.ink2)),
+                  ElevatedButton.icon(
+                    onPressed: _canExecute ? _execute : null,
+                    icon: busyText != null
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : const Icon(Icons.delete_forever, size: 18),
+                    label: Text(busyText ?? _t('ล้าง ${_selected.length} รายการ', 'Clear ${_selected.length} items')),
+                    style: ElevatedButton.styleFrom(backgroundColor: ImKit.red, foregroundColor: Colors.white, disabledBackgroundColor: Colors.grey[300], minimumSize: const Size(0, 40)),
                   ),
-                ),
-                const SizedBox(height: 40),
-              ],
+                ]),
+              ]),
             ),
           ),
-        ),
+        ],
       ),
     );
   }

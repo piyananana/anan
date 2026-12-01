@@ -1,1164 +1,839 @@
-﻿import 'dart:typed_data';
-import 'package:flutter/services.dart';
-import 'package:anan/sa/models/sa_company.dart';
-import 'package:anan/sa/services/sa_company_service.dart';
-import 'package:excel/excel.dart';
-import '../../utils/file_download.dart';
-import '../../sa/utils/sa_menu_scope.dart';
+﻿// lib/gl/screens/gl_trial_balance_report_screen.dart — งบทดลอง แบบ B บนชุดรายงานกลาง (user 2026-12-01, project_gl_reports_kit)
+//   ซ้าย: ช่วงเวลาและสาขา (งวดตั้งแต่–ถึง, หลายสาขา) / บัญชีและรูปแบบ / เงื่อนไขที่บันทึกไว้
+//   ขวา: ตัวเลขสรุป (ตรวจเดบิต = เครดิต, กำไรขาดทุน, รายการร่างค้าง) + แท็บ ตารางบนจอ / PDF / Excel
+//   กดบัญชีในตาราง → หน้าต่างรายการเคลื่อนไหวของบัญชีนั้นในช่วงเดียวกัน
+//   backend: GET /gl_trial_balance (period_from_id, period_to_id, branch_ids) — ดึงครบทุกบัญชีแล้วกรองบนเครื่อง
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:excel/excel.dart' hide Border, TextSpan;
+import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import '../../widgets/zoomable_pdf_preview.dart';
-import 'package:intl/intl.dart';
-
-import '../../gl/models/gl_period.dart';
-import '../../gl/services/gl_period_service.dart';
-import '../../gl/services/gl_trial_balance_report_service.dart';
-
-// Master Data Services
-import '../../cd/services/cd_branch_service.dart';
-import '../../gl/models/gl_dimension.dart';
-import '../../gl/services/gl_dimension_service.dart';
-import '../../sa/models/sa_user_branch.dart';
-import '../../sa/services/sa_auth_service.dart';
 import 'package:provider/provider.dart';
+import '../../im/widgets/im_master_kit.dart';
+import '../../sa/models/sa_company.dart';
+import '../../sa/services/sa_auth_service.dart';
+import '../../sa/services/sa_company_service.dart';
 import '../../sa/services/sa_language_provider.dart';
+import '../../sa/utils/sa_menu_scope.dart';
+import '../../sa/utils/sa_menu_theme.dart';
+import '../../sa/widgets/sa_report_kit.dart';
 import '../../utils/dot_matrix_pdf.dart';
+import '../../utils/file_download.dart';
+import '../../widgets/zoomable_pdf_preview.dart';
+import '../models/gl_account.dart';
+import '../services/gl_account_service.dart';
+import '../services/gl_dimension_service.dart';
+import '../widgets/gl_report_range.dart';
+
+/// แถวงบทดลองจาก backend
+class _R {
+  final int id;
+  final String code, nameTh, nameEn, type, normal;
+  final int? parentId;
+  final bool header, direct;
+  final List<double> v; // ยกมา Dr, Cr, ในงวด Dr, Cr, ยกไป Dr, Cr
+  final List<Map<String, dynamic>> dims;
+  _R(Map<String, dynamic> j)
+      : id = (j['account_id'] as num).toInt(),
+        code = '${j['account_code'] ?? ''}',
+        nameTh = '${j['account_name_thai'] ?? ''}',
+        nameEn = '${j['account_name_eng'] ?? ''}',
+        type = '${j['account_type'] ?? ''}',
+        normal = '${j['normal_balance'] ?? 'DR'}',
+        parentId = (j['parent_id'] as num?)?.toInt(),
+        header = j['is_header'] == true,
+        direct = j['direct_on_header'] == true,
+        v = [for (final k in ['beg_dr', 'beg_cr', 'mvmt_dr', 'mvmt_cr', 'end_dr', 'end_cr']) glNum(j[k])],
+        dims = ((j['dimension_rows'] as List?) ?? const []).map((x) => Map<String, dynamic>.from(x as Map)).toList();
+  bool get zero => v.every((x) => x.abs() < 0.005);
+  String name(bool e) => e && nameEn.trim().isNotEmpty ? nameEn : nameTh;
+}
+
+/// รายการที่แสดง: หัวหมวด / บัญชี / แถวสาขา-มิติ / รวมหมวด / รวมทั้งสิ้น
+class _It {
+  final String kind; // type, row, dim, sub, total
+  final _R? r;
+  final Map<String, dynamic>? dim;
+  final String? type;
+  final List<double>? sum;
+  const _It(this.kind, {this.r, this.dim, this.type, this.sum});
+}
 
 class TrialBalanceReportScreen extends StatefulWidget {
   const TrialBalanceReportScreen({super.key});
 
   @override
-  State<TrialBalanceReportScreen> createState() =>
-      _TrialBalanceReportScreenState();
+  State<TrialBalanceReportScreen> createState() => _TrialBalanceReportScreenState();
 }
 
 class _TrialBalanceReportScreenState extends State<TrialBalanceReportScreen> {
-  // Services
-  final CompanyService _companyService = CompanyService();
-  final PeriodService _periodService = PeriodService();
-  final TrialBalanceReportService _reportService = TrialBalanceReportService();
-  final BranchService _branchService = BranchService();
-  final GlDimensionService _dimService = GlDimensionService();
-  final AuthService authService = AuthService();
-  late Map<String, String> headers;
+  static const _types = ['ASSET', 'LIABILITY', 'EQUITY', 'REVENUE', 'EXPENSE'];
+  final _range = GlRange();
+  final _money = NumberFormat('#,##0.00');
 
-  // Data
   Company? _company;
-  // ชื่อรายงาน — ใช้ชื่อเมนู (จาก AppBar/MenuTitle) แทนข้อความ hardcode เพื่อให้ตรงกับที่ผู้ใช้เห็นบนแท็บเสมอ
-  String _reportTitle = '';
-  List<FiscalYear> _fiscalYears = [];
-  List<PostingPeriod> _periods = [];
-  List<Map<String, dynamic>> _reportData = [];
-  int _pdfKey = 0;
-  List<dynamic> _branchList = [];
-  List<UserBranch> _allowedBranches = [];
-  int? _selectedBranchId;
+  String _userName = '';
+  List<Account> _accounts = [];
+  List<Account> _tree = [];
+  final Map<int, int> _level = {};
+  bool _hasDims = false;
+  bool _loading = true;
+  bool _generating = false;
+  String? _error;
 
-  // Master Data Maps
-  Map<int, String> _branchMap = {};
-  List<GlDimensionType> _activeDimTypes = [];
-
-  // Hierarchy Helper
-  Map<int, int> _accountLevels = {};
-
-  // Filter States
-  FiscalYear? _selectedYear;
-  PostingPeriod? _selectedPeriod;
-
-  bool _showDimensions = false;
+  // เงื่อนไข
+  Set<String> _typeSel = {..._types};
+  Account? _from, _to;
+  bool _hierarchy = false;
+  bool _headerTotals = true;
+  bool _onlyHeaders = false;
+  int _maxLevel = 0;
   bool _hideZero = true;
-  bool _showHierarchy = false;
-  bool _showHeaderTotals = false;
-  bool _showOnlyHeaders = false;
+  bool _showDims = false;
+  bool _groupByType = true;
 
-  bool _isLoading = false;
-  bool _isExporting = false;
-  bool _isFilterExpanded = true;
-  double _filterPanelWidth = 350.0;
-  bool _isDraggingDivider = false;
+  // ผลลัพธ์
+  List<_R> _data = [];
+  ({int count, double debit}) _pending = (count: 0, debit: 0.0);
+  String _runLabel = '';
+  Map<String, String> _runParams = {};
+  bool _generated = false;
+  int _tab = 0;
+  int _pdfKey = 0;
+  final Set<String> _collapsed = {};
   bool _isEnglish = false;
+  String _title = '';
 
   @override
   void initState() {
     super.initState();
-    _allowedBranches = authService.allowedBranches;
-    _loadMasterData();
+    _load();
   }
 
-  Future<void> _loadMasterData() async {
-    setState(() => _isLoading = true);
-
-    headers = await authService.getAuthHeader();
-    _company = await _companyService.fetchCompany();
-
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
-      _fiscalYears = await _periodService.fetchActiveFiscalYears();
-      if (_fiscalYears.isNotEmpty) {
-        final now = DateTime.now();
-        try {
-          _selectedYear = _fiscalYears.firstWhere((fy) =>
-              now.isAfter(fy.yearStartDate) && now.isBefore(fy.yearEndDate));
-        } catch (_) {
-          _selectedYear = _fiscalYears.first;
+      final headers = await AuthService().getAuthHeader();
+      _userName = headers['UserName'] ?? '';
+      _company = await CompanyService().fetchCompany();
+      await _range.init();
+      final accs = await AccountService().fetchAllRows();
+      _hasDims = (await GlDimensionService().fetchActiveTypes()).isNotEmpty;
+      _accounts = accs;
+      final byId = {for (final a in accs) a.id: a};
+      _level.clear();
+      for (final a in accs) {
+        var lv = 0;
+        int? p = a.parentId;
+        while (p != null && byId.containsKey(p) && lv < 20) {
+          lv++;
+          p = byId[p]!.parentId;
         }
-        await _loadPeriods(_selectedYear!.id);
+        _level[a.id] = lv;
+      }
+      final kids = <int?, List<Account>>{};
+      for (final a in accs) {
+        kids.putIfAbsent(byId.containsKey(a.parentId) ? a.parentId : null, () => []).add(a);
+      }
+      for (final l in kids.values) {
+        l.sort((a, b) => a.accountCode.compareTo(b.accountCode));
+      }
+      final tree = <Account>[];
+      void walk(int? p) {
+        for (final a in kids[p] ?? const <Account>[]) {
+          tree.add(a);
+          walk(a.id);
+        }
       }
 
-      final branches = await _branchService.fetchRows();
-      _branchList = branches
-          .map((b) => {'id': b.id, 'code': b.branchCode, 'name': b.branchNameThai})
-          .toList()
-        ..sort((a, b) => (a['code'] as String).compareTo(b['code'] as String));
-      _branchMap = {for (var e in branches) e.id!: e.branchCode};
-
-      // โหลด Dimension Types (แสดง _showDimensions เฉพาะเมื่อมีการตั้งค่า)
-      _activeDimTypes = await _dimService.fetchActiveTypes();
-    } catch (e) {
+      walk(null);
+      _tree = tree;
+      if (mounted) setState(() => _loading = false);
+    } catch (ex) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(_isEnglish ? 'Error loading master data: $e' : 'เกิดข้อผิดพลาดในการโหลดข้อมูลหลัก: $e')));
+        setState(() {
+          _loading = false;
+          _error = ex.toString().replaceFirst('Exception: ', '');
+        });
       }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  Future<void> _loadPeriods(int yearId) async {
-    final ps = await _periodService.fetchPostingPeriodsByFiscalYearId(yearId);
-    setState(() {
-      _periods = ps;
-      _selectedPeriod = null;
-    });
-  }
+  int get _maxDepth => _level.values.fold(0, (m, v) => v + 1 > m ? v + 1 : m);
+  int _lv(_R r) => r.direct ? (_level[r.id] ?? 0) + 1 : (_level[r.id] ?? 0);
 
-  Future<void> _generateReport() async {
-    if (_selectedYear == null) return;
-    setState(() { _isLoading = true; _reportData = []; });
+  // ── ประมวลผล ──
+  Future<void> _generate() async {
+    if (_range.year == null) return;
+    setState(() => _generating = true);
     try {
-      final data = await _reportService.getTrialBalance(
-        fiscalYearId: _selectedYear!.id,
-        periodId: _selectedPeriod?.id,
-        showDimensions: _showDimensions,
-        hideZero: _hideZero,
-        showHeaderTotals: _showHeaderTotals,
-        branchId: _selectedBranchId,
-      );
-
-      if (data.isEmpty) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(_isEnglish ? 'No data found for selected fiscal year' : 'ไม่พบข้อมูลในปีบัญชีที่เลือก')),
-          );
-        }
-        return;
-      }
-
-      _calculateAccountLevels(data);
-
+      final params = {..._range.params(), 'show_dimensions': '$_showDims', 'hide_zero': 'false'};
+      final j = await glReportGet('gl_trial_balance', params);
+      final pend = await _range.pendingDrafts();
+      if (!mounted) return;
       setState(() {
-        _reportData = data;
+        _data = (j as List).map((x) => _R(Map<String, dynamic>.from(x as Map))).toList();
+        _pending = pend;
+        _runParams = _range.params();
+        _runLabel = _range.label(_isEnglish);
+        _generated = true;
         _pdfKey++;
       });
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(_isEnglish ? 'Error: $e' : 'เกิดข้อผิดพลาด: $e')));
-      }
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) setState(() => _generating = false);
     }
   }
 
-  void _calculateAccountLevels(List<Map<String, dynamic>> data) {
-    _accountLevels.clear();
-    Map<int, int?> parentMap = {};
-    for (var row in data) {
-      if (row['account_id'] != null) {
-        parentMap[row['account_id']] = row['parent_id'];
-      }
-    }
+  bool get _filtered => _typeSel.length != _types.length || _from != null || _to != null;
+  bool _inScope(_R r) =>
+      _typeSel.contains(r.type) && (_from == null || r.code.compareTo(_from!.accountCode) >= 0) && (_to == null || r.code.compareTo(_to!.accountCode) <= 0);
+  bool get _headerValues => _headerTotals || _onlyHeaders || _maxLevel > 0;
 
-    for (var row in data) {
-      int id = row['account_id'];
-      int level = 0;
-      int? currentId = id;
-      int safeguard = 0;
-      while (parentMap[currentId] != null && safeguard < 10) {
-        level++;
-        currentId = parentMap[currentId];
-        safeguard++;
-      }
-      _accountLevels[id] = level;
+  bool _visible(_R r) {
+    if (!_inScope(r)) return false;
+    if (_hierarchy) {
+      if (_onlyHeaders && !r.header) return false;
+      if (_maxLevel > 0 && _lv(r) >= _maxLevel) return false;
+    } else if (r.header) {
+      return false;
     }
+    if (_hideZero && r.zero) return false;
+    return true;
   }
 
-  // --- Excel Export ---
+  List<double> _sum(Iterable<_R> l) {
+    final s = List<double>.filled(6, 0);
+    for (final r in l) {
+      for (var i = 0; i < 6; i++) {
+        s[i] += r.v[i];
+      }
+    }
+    return s;
+  }
 
-  // แถวสาขา/มิติของงบทดลอง — backend ส่งมาเฉพาะบัญชีที่ผังบัญชีบังคับสาขา/มิติ และเฉพาะช่องที่บังคับ
-  // (user-approved 2026-11-17) — แถวที่ข้อมูลไม่ครบ (missing) = รายการเก่าที่ลงก่อนตั้งบังคับ
-  String _tbDimText(Map d, bool isEnglish) {
+  /// บัญชีลงรายการได้ในขอบเขต (ใช้รวมยอด) — รวมแถวยอดที่ลงบัญชีคุมโดยตรง
+  Iterable<_R> get _posting => _data.where((r) => !r.header && _inScope(r));
+
+  List<_It> _items({bool collapse = false}) {
+    final out = <_It>[];
+    final shown = _data.where(_visible).toList();
+    if (_groupByType) {
+      String? cur;
+      for (final r in shown) {
+        if (r.type != cur) {
+          if (cur != null) out.add(_It('sub', type: cur, sum: _sum(_posting.where((x) => x.type == cur))));
+          cur = r.type;
+          out.add(_It('type', type: cur));
+        }
+        if (collapse && _collapsed.contains(cur)) continue;
+        out.add(_It('row', r: r));
+        if (_showDims && !r.header) out.addAll(r.dims.map((d) => _It('dim', r: r, dim: d)));
+      }
+      if (cur != null) out.add(_It('sub', type: cur, sum: _sum(_posting.where((x) => x.type == cur))));
+    } else {
+      for (final r in shown) {
+        out.add(_It('row', r: r));
+        if (_showDims && !r.header) out.addAll(r.dims.map((d) => _It('dim', r: r, dim: d)));
+      }
+    }
+    out.add(_It('total', sum: _sum(_posting)));
+    return out;
+  }
+
+  List<double> _dimVals(Map d) {
+    double n(String k) => glNum(d[k]);
+    final end = n('beg_dr') - n('beg_cr') + n('mvmt_dr') - n('mvmt_cr');
+    return [n('beg_dr'), n('beg_cr'), n('mvmt_dr'), n('mvmt_cr'), end > 0 ? end : 0.0, end < 0 ? -end : 0.0];
+  }
+
+  // แถวสาขา/มิติ — backend ส่งเฉพาะบัญชีที่ผังบัญชีบังคับ (missing = รายการเก่าที่ลงก่อนตั้งบังคับ)
+  String _dimText(Map d, bool e) {
     final parts = <String>[];
-    final br = d['branch_code'] as String? ?? '';
+    final br = '${d['branch_code'] ?? ''}';
     if (br.isNotEmpty) parts.add(br);
-    for (int slot = 1; slot <= 5; slot++) {
-      final code = d['dim${slot}_code'] as String? ?? '';
+    for (var s = 1; s <= 5; s++) {
+      final code = '${d['dim${s}_code'] ?? ''}';
       if (code.isEmpty) continue;
-      final name = d['dim${slot}_name'] as String? ?? '';
+      final name = '${d['dim${s}_name'] ?? ''}';
       parts.add(name.isEmpty ? code : '$code $name');
     }
-    final text = parts.join(' / ');
+    final t = parts.join(' / ');
     if (d['missing'] == true) {
-      final ns = isEnglish ? '(not specified)' : '(ไม่ระบุ)';
-      return text.isEmpty ? ns : '$text $ns';
+      final ns = e ? '(not specified)' : '(ไม่ระบุ)';
+      return t.isEmpty ? ns : '$t $ns';
     }
-    return text;
+    return t;
   }
 
-  Future<void> _exportExcel() async {
-    _isExporting = true;
-    setState(() {});
-    final bool isEnglish = _isEnglish;
-    final reportTitle = _reportTitle;
+  String _fmt(double v) => v.abs() < 0.005 ? '' : _money.format(v);
+  String _typeName(String t, bool e) => accountTypeLabel(t, e);
+  String _rowName(_R r, bool e) => r.direct
+      ? (e ? '${r.name(e)} (posted directly to header account - check account setup)' : '${r.name(e)} (ยอดที่ลงบัญชีคุมโดยตรง - ตรวจการตั้งค่าบัญชี)')
+      : r.name(e);
+
+  String _condition(bool e) {
+    final all = e ? 'All' : 'ทั้งหมด';
+    return [
+      _runLabel.isEmpty ? _range.label(e) : _runLabel,
+      if (_typeSel.length != _types.length) '${e ? 'Type' : 'หมวด'}: ${_typeSel.map((t) => _typeName(t, e)).join(', ')}',
+      if (_from != null || _to != null) '${e ? 'Code' : 'รหัส'}: ${_from?.accountCode ?? all} - ${_to?.accountCode ?? all}',
+      _hierarchy ? (e ? 'Chart of accounts layout' : 'แสดงแบบผังบัญชี') : (e ? 'Posting accounts only' : 'เฉพาะบัญชีลงรายการได้'),
+      if (_hierarchy && _maxLevel > 0) '${e ? 'Level' : 'ระดับ'} 1-$_maxLevel',
+      if (_hierarchy && _onlyHeaders) e ? 'Header accounts only' : 'เฉพาะหัวบัญชี',
+      if (_hideZero) e ? 'Hide zero balances' : 'ซ่อนยอดเป็นศูนย์',
+      if (_showDims) e ? 'Branch/dimension of required accounts' : 'แยกสาขา/มิติเฉพาะบัญชีที่บังคับ',
+    ].join('  |  ');
+  }
+
+  String _summary(bool e) {
+    final t = _sum(_posting);
+    final ok = (t[4] - t[5]).abs() < 0.005;
+    final pend = _pending.count > 0 ? (e ? ' · ${_pending.count} draft entries not included' : ' · รายการร่างค้าง ${_pending.count} รายการ (ไม่รวมในยอด)') : '';
+    return e
+        ? 'Closing debit ${_money.format(t[4])} / credit ${_money.format(t[5])} ${ok ? '(balanced)' : '(NOT balanced)'}$pend'
+        : 'ยอดยกไป เดบิต ${_money.format(t[4])} / เครดิต ${_money.format(t[5])} ${ok ? '(สมดุล)' : '(ไม่สมดุล)'}$pend';
+  }
+
+  // ── เงื่อนไขที่บันทึกไว้ ──
+  Map<String, dynamic> _presetNow() => {
+        ..._range.toPreset(),
+        'types': _typeSel.toList(),
+        'from': _from?.accountCode,
+        'to': _to?.accountCode,
+        'hier': _hierarchy,
+        'hdrTot': _headerTotals,
+        'onlyHdr': _onlyHeaders,
+        'level': _maxLevel,
+        'hideZero': _hideZero,
+        'dims': _showDims,
+        'group': _groupByType,
+      };
+
+  void _applyPreset(Map<String, dynamic> p) {
+    Account? byCode(dynamic c) => c == null ? null : _accounts.where((a) => a.accountCode == '$c').firstOrNull;
+    setState(() {
+      _range.applyPreset(p);
+      _typeSel = ((p['types'] as List?) ?? _types).map((x) => '$x').toSet();
+      _from = byCode(p['from']);
+      _to = byCode(p['to']);
+      _hierarchy = p['hier'] == true;
+      _headerTotals = p['hdrTot'] != false;
+      _onlyHeaders = p['onlyHdr'] == true;
+      _maxLevel = (p['level'] as num?)?.toInt() ?? 0;
+      _hideZero = p['hideZero'] != false;
+      _showDims = p['dims'] == true && _hasDims;
+      _groupByType = p['group'] != false;
+    });
+    _generate();
+  }
+
+  Future<void> _pickAccount(bool from) async {
+    final picked = await showDialog<Account>(context: context, builder: (_) => GlAccountPickDialog(accounts: _tree, level: _level, isEnglish: _isEnglish));
+    if (picked == null) return;
+    setState(() => from ? _from = picked : _to = picked);
+  }
+
+  void _drill(_R r) {
+    showDialog(
+        context: context,
+        builder: (_) => GlAccountDrillDialog(
+            accountId: r.id, title: '${r.code}  ${r.name(_isEnglish)}', creditNormal: r.normal == 'CR', params: _runParams, rangeLabel: _runLabel, isEnglish: _isEnglish));
+  }
+
+  // ── PDF ──
+  Future<Uint8List> _pdf(PdfPageFormat format) async {
+    final e = _isEnglish;
+    final title = _title;
+    final doc = pw.Document();
+    final font = pw.Font.ttf(await rootBundle.load('assets/fonts/THSarabun.ttf'));
+    final bold = pw.Font.ttf(await rootBundle.load('assets/fonts/THSarabun Bold.ttf'));
+    final italic = pw.Font.ttf(await rootBundle.load('assets/fonts/THSarabun Italic.ttf'));
+    const widths = {0: pw.FlexColumnWidth(4.6), 1: pw.FlexColumnWidth(1.5), 2: pw.FlexColumnWidth(1.5), 3: pw.FlexColumnWidth(1.5), 4: pw.FlexColumnWidth(1.5), 5: pw.FlexColumnWidth(1.5), 6: pw.FlexColumnWidth(1.5)};
+    pw.Widget cell(String t, {bool b = false, bool right = false, bool center = false, double left = 0, double size = 11, bool it = false}) => pw.Padding(
+          padding: pw.EdgeInsets.fromLTRB(3 + left, 2.5, 3, 2.5),
+          child: pw.Text(t,
+              textAlign: center ? pw.TextAlign.center : (right ? pw.TextAlign.right : pw.TextAlign.left),
+              style: pw.TextStyle(fontSize: size, fontWeight: b ? pw.FontWeight.bold : null, fontStyle: it ? pw.FontStyle.italic : null)),
+        );
+    const line = pw.BorderSide(color: PdfColors.grey700, width: 0.6);
+    final header = pw.Column(children: [
+      pw.Table(columnWidths: const {0: pw.FlexColumnWidth(4.6), 1: pw.FlexColumnWidth(3), 2: pw.FlexColumnWidth(3), 3: pw.FlexColumnWidth(3)}, children: [
+        pw.TableRow(decoration: const pw.BoxDecoration(color: PdfColors.grey300, border: pw.Border(top: line)), children: [
+          cell(e ? 'Code / account' : 'รหัส / ชื่อบัญชี', b: true),
+          cell(e ? 'Opening balance' : 'ยอดยกมา', b: true, center: true),
+          cell(e ? 'Movement' : 'ยอดในงวด', b: true, center: true),
+          cell(e ? 'Closing balance' : 'ยอดยกไป', b: true, center: true),
+        ]),
+      ]),
+      pw.Table(columnWidths: widths, children: [
+        pw.TableRow(decoration: const pw.BoxDecoration(color: PdfColors.grey300, border: pw.Border(bottom: line)), children: [
+          cell(_showDims ? (e ? '   branch / dimension' : '   สาขา / มิติ') : ''),
+          for (var i = 0; i < 3; i++) ...[cell(e ? 'Debit' : 'เดบิต', b: true, right: true), cell(e ? 'Credit' : 'เครดิต', b: true, right: true)],
+        ]),
+      ]),
+    ]);
+    pw.Widget row(List<pw.Widget> cells, {PdfColor? bg, bool topLine = false}) => pw.Table(columnWidths: widths, children: [
+          pw.TableRow(
+              decoration: pw.BoxDecoration(color: bg, border: pw.Border(top: topLine ? line : pw.BorderSide.none, bottom: const pw.BorderSide(color: PdfColors.grey300, width: 0.4))),
+              children: cells),
+        ]);
+    final items = _items();
+    doc.addPage(pw.MultiPage(
+      pageFormat: dotMatrixPage(PdfPageFormat.a4.landscape),
+      theme: pw.ThemeData.withFont(base: font, bold: bold, italic: italic),
+      margin: const pw.EdgeInsets.all(20),
+      header: (ctx) => reportPdfHeader(ctx,
+          isEnglish: e,
+          company: _company?.displayName(e) ?? '',
+          title: title,
+          condition: _condition(e),
+          summary: _summary(e),
+          userName: _userName,
+          printedAt: reportPrintedAt(),
+          tableHeader: header),
+      footer: (ctx) => reportPdfFooter(ctx, isEnglish: e, title: title),
+      build: (ctx) => [
+        for (final it in items)
+          switch (it.kind) {
+            'type' => pw.Padding(
+                padding: const pw.EdgeInsets.only(top: 5, bottom: 1),
+                child: pw.Text('${_typeName(it.type!, e)} (${it.type})', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 11.5))),
+            'row' => () {
+                final r = it.r!;
+                final b = r.header;
+                final show = !b || _headerValues;
+                return row([
+                  cell('${r.code} ${_rowName(r, e)}', b: b, left: _hierarchy ? _lv(r) * 9.0 : 0),
+                  for (final x in r.v) cell(show ? _fmt(x) : '', right: true, b: b),
+                ]);
+              }(),
+            'dim' => row([
+                cell(_dimText(it.dim!, e), it: true, size: 10, left: (_hierarchy ? _lv(it.r!) * 9.0 : 0) + 16),
+                for (final x in _dimVals(it.dim!)) cell(_fmt(x), right: true, it: true, size: 10),
+              ]),
+            'sub' => row([
+                cell(e ? 'Total ${_typeName(it.type!, e)}' : 'รวม${_typeName(it.type!, e)}', b: true),
+                for (final x in it.sum!) cell(_fmt(x), right: true, b: true),
+              ], bg: PdfColors.grey100),
+            _ => row([
+                cell(e ? 'Grand total' : 'รวมทั้งสิ้น', b: true),
+                for (final x in it.sum!) cell(_money.format(x), right: true, b: true),
+              ], bg: PdfColors.grey200, topLine: true),
+          },
+      ],
+    ));
+    return doc.save();
+  }
+
+  // ── Excel ──
+  List<String> _xlCols(bool e) => [
+        e ? 'Type' : 'หมวด',
+        e ? 'Level' : 'ระดับ',
+        e ? 'Account code' : 'รหัสบัญชี',
+        e ? 'Account name' : 'ชื่อบัญชี',
+        e ? 'Kind' : 'ชนิด',
+        if (_showDims) e ? 'Branch / dimension' : 'สาขา / มิติ',
+        e ? 'Opening Dr' : 'ยอดยกมา เดบิต',
+        e ? 'Opening Cr' : 'ยอดยกมา เครดิต',
+        e ? 'Movement Dr' : 'ยอดในงวด เดบิต',
+        e ? 'Movement Cr' : 'ยอดในงวด เครดิต',
+        e ? 'Closing Dr' : 'ยอดยกไป เดบิต',
+        e ? 'Closing Cr' : 'ยอดยกไป เครดิต',
+      ];
+
+  List<List<Object>> _xlRows(bool e) {
+    final out = <List<Object>>[];
+    for (final it in _items()) {
+      final r = it.r;
+      switch (it.kind) {
+        case 'row':
+          final show = !r!.header || _headerValues;
+          out.add([
+            r.type,
+            _lv(r) + 1,
+            r.code,
+            _rowName(r, e),
+            r.header ? (e ? 'Header' : 'หัวบัญชี') : (e ? 'Posting' : 'ลงรายการได้'),
+            if (_showDims) '',
+            for (final x in r.v) show ? x : '',
+          ]);
+        case 'dim':
+          out.add([r!.type, _lv(r) + 1, r.code, _rowName(r, e), e ? 'Branch/dim' : 'สาขา/มิติ', _dimText(it.dim!, e), ..._dimVals(it.dim!)]);
+        case 'total':
+          out.add([e ? 'Grand total' : 'รวมทั้งสิ้น', '', '', '', '', if (_showDims) '', ...it.sum!]);
+      }
+    }
+    return out;
+  }
+
+  Future<void> _excel() async {
+    final e = _isEnglish;
     try {
       final ex = Excel.createExcel();
       ex.rename('Sheet1', 'TrialBalance');
       final s = ex['TrialBalance'];
-      final hdrBg = ExcelColor.fromHexString('#92D050');
-      final totBg = ExcelColor.fromHexString('#BDD7EE');
-
-      final _periodLabel = _selectedPeriod != null
-          ? 'งวด ${_selectedPeriod!.periodNumber} - ${_selectedPeriod!.periodName}'
-          : 'ปี ${_selectedYear?.fyCode ?? ''}';
-      final _ts = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
-      _xlCell(s, 0, 0, _company?.displayName(_isEnglish) ?? '', bold: true);
-      _xlCell(s, 1, 0, reportTitle, bold: true);
-      _xlCell(s, 2, 0, '$_periodLabel  |  ${isEnglish ? 'Printed:' : 'พิมพ์:'} $_ts');
-
-      int r = 3;
-      _xlCell(s, r, 0, isEnglish ? 'Code/Account' : 'รหัส/ชื่อบัญชี', bg: hdrBg, bold: true);
-      _xlCell(s, r, 1, isEnglish ? 'Opening-Dr' : 'ยอดยกมา-Dr', bg: hdrBg, bold: true, align: HorizontalAlign.Right);
-      _xlCell(s, r, 2, isEnglish ? 'Opening-Cr' : 'ยอดยกมา-Cr', bg: hdrBg, bold: true, align: HorizontalAlign.Right);
-      _xlCell(s, r, 3, isEnglish ? 'Period-Dr' : 'ยอดในงวด-Dr', bg: hdrBg, bold: true, align: HorizontalAlign.Right);
-      _xlCell(s, r, 4, isEnglish ? 'Period-Cr' : 'ยอดในงวด-Cr', bg: hdrBg, bold: true, align: HorizontalAlign.Right);
-      _xlCell(s, r, 5, isEnglish ? 'Closing-Dr' : 'ยอดยกไป-Dr', bg: hdrBg, bold: true, align: HorizontalAlign.Right);
-      _xlCell(s, r, 6, isEnglish ? 'Closing-Cr' : 'ยอดยกไป-Cr', bg: hdrBg, bold: true, align: HorizontalAlign.Right);
-      r++;
-
-      double sumBegDr = 0, sumBegCr = 0;
-      double sumMvmtDr = 0, sumMvmtCr = 0;
-      double sumEndDr = 0, sumEndCr = 0;
-
-      for (final row in _reportData) {
-        final isHeader = row['is_header'] == true;
-        final code = row['account_code']?.toString() ?? '';
-        final name = isEnglish ? (row['account_name_eng']?.toString().isNotEmpty == true ? row['account_name_eng'].toString() : row['account_name_thai'].toString()) : row['account_name_thai'].toString();
-        final begDr  = double.tryParse(row['beg_dr'].toString())  ?? 0;
-        final begCr  = double.tryParse(row['beg_cr'].toString())  ?? 0;
-        final mvmtDr = double.tryParse(row['mvmt_dr'].toString()) ?? 0;
-        final mvmtCr = double.tryParse(row['mvmt_cr'].toString()) ?? 0;
-        final endDr  = double.tryParse(row['end_dr'].toString())  ?? 0;
-        final endCr  = double.tryParse(row['end_cr'].toString())  ?? 0;
-
-        if (!isHeader) {
-          sumBegDr += begDr; sumBegCr += begCr;
-          sumMvmtDr += mvmtDr; sumMvmtCr += mvmtCr;
-          sumEndDr += endDr; sumEndCr += endCr;
+      final cols = _xlCols(e);
+      var r = reportExcelHeader(s,
+          isEnglish: e,
+          company: _company?.displayName(e) ?? '',
+          title: _title,
+          condition: _condition(e),
+          userName: _userName,
+          columns: cols,
+          widths: [11, 7, 13, 44, 12, if (_showDims) 30, 16, 16, 16, 16, 16, 16]);
+      for (final v in _xlRows(e)) {
+        for (var c = 0; c < v.length; c++) {
+          final x = v[c];
+          s.cell(CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r)).value =
+              x is int ? IntCellValue(x) : (x is double ? DoubleCellValue(x) : TextCellValue('$x'));
         }
-
-        _xlCell(s, r, 0, '$code $name', bold: isHeader);
-        _xlCell(s, r, 1, begDr  == 0 ? TextCellValue('') : DoubleCellValue(begDr),  align: HorizontalAlign.Right, bold: isHeader);
-        _xlCell(s, r, 2, begCr  == 0 ? TextCellValue('') : DoubleCellValue(begCr),  align: HorizontalAlign.Right, bold: isHeader);
-        _xlCell(s, r, 3, mvmtDr == 0 ? TextCellValue('') : DoubleCellValue(mvmtDr), align: HorizontalAlign.Right, bold: isHeader);
-        _xlCell(s, r, 4, mvmtCr == 0 ? TextCellValue('') : DoubleCellValue(mvmtCr), align: HorizontalAlign.Right, bold: isHeader);
-        _xlCell(s, r, 5, endDr  == 0 ? TextCellValue('') : DoubleCellValue(endDr),  align: HorizontalAlign.Right, bold: isHeader);
-        _xlCell(s, r, 6, endCr  == 0 ? TextCellValue('') : DoubleCellValue(endCr),  align: HorizontalAlign.Right, bold: isHeader);
         r++;
-        if (_showDimensions && !isHeader && row['dimension_rows'] is List) {
-          for (final d in row['dimension_rows'] as List) {
-            double n(String k) => double.tryParse(d[k].toString()) ?? 0;
-            final end = n('beg_dr') - n('beg_cr') + n('mvmt_dr') - n('mvmt_cr');
-            final vals = [n('beg_dr'), n('beg_cr'), n('mvmt_dr'), n('mvmt_cr'), end > 0 ? end : 0.0, end < 0 ? -end : 0.0];
-            _xlCell(s, r, 0, '      ${_tbDimText(d as Map, isEnglish)}');
-            for (int c = 0; c < 6; c++) {
-              _xlCell(s, r, c + 1, vals[c] == 0 ? TextCellValue('') : DoubleCellValue(vals[c]), align: HorizontalAlign.Right);
-            }
-            r++;
-          }
-        }
       }
-
-      // Grand total row
-      _xlCell(s, r, 0, isEnglish ? 'Grand Total' : 'รวมทั้งสิ้น', bg: totBg, bold: true);
-      _xlCell(s, r, 1, DoubleCellValue(sumBegDr),  bg: totBg, bold: true, align: HorizontalAlign.Right);
-      _xlCell(s, r, 2, DoubleCellValue(sumBegCr),  bg: totBg, bold: true, align: HorizontalAlign.Right);
-      _xlCell(s, r, 3, DoubleCellValue(sumMvmtDr), bg: totBg, bold: true, align: HorizontalAlign.Right);
-      _xlCell(s, r, 4, DoubleCellValue(sumMvmtCr), bg: totBg, bold: true, align: HorizontalAlign.Right);
-      _xlCell(s, r, 5, DoubleCellValue(sumEndDr),  bg: totBg, bold: true, align: HorizontalAlign.Right);
-      _xlCell(s, r, 6, DoubleCellValue(sumEndCr),  bg: totBg, bold: true, align: HorizontalAlign.Right);
-
       final bytes = ex.encode();
       if (bytes == null) return;
-      final ts = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
-      await downloadFile(bytes, 'งบทดลอง_$ts.xlsx');
-    } finally {
-      if (mounted) setState(() => _isExporting = false);
+      await downloadFile(reportExcelFreeze(bytes, 5), reportFileName('งบทดลอง', 'TrialBalance', e));
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$ex'), backgroundColor: Colors.red));
     }
   }
 
-  void _xlCell(Sheet s, int r, int c, dynamic v,
-      {ExcelColor? bg, HorizontalAlign? align, bool bold = false}) {
-    final cell = s.cell(CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r));
-    cell.value = v is CellValue ? v : (v is double ? DoubleCellValue(v) : TextCellValue(v?.toString() ?? ''));
-    cell.cellStyle = CellStyle(
-      backgroundColorHex: bg ?? ExcelColor.none,
-      horizontalAlign: align ?? HorizontalAlign.Left,
-      bold: bold,
-    );
-  }
-
-  // --- PDF Generation Logic ---
-  Future<Uint8List> _generatePdf(PdfPageFormat format) async {
-    final doc = pw.Document();
-
-    final fontData = await rootBundle.load('assets/fonts/THSarabun.ttf');
-    final fontBoldData = await rootBundle.load('assets/fonts/THSarabun Bold.ttf');
-    final fontItalicData = await rootBundle.load('assets/fonts/THSarabun Italic.ttf');
-    final font = pw.Font.ttf(fontData);
-    final fontBold = pw.Font.ttf(fontBoldData);
-    final fontItalic = pw.Font.ttf(fontItalicData);
-
-    final bool isEnglish = _isEnglish;
-    final reportTitle = _reportTitle;
-    String companyName = _company != null
-        ? _company!.displayName(isEnglish)
-        : (isEnglish ? '(No company name)' : '(ไม่ระบุชื่อบริษัท)');
-    final String userName = headers['UserName'] ?? (isEnglish ? '(Unknown user)' : '(ไม่ระบุชื่อ)');
-    final String printDateStr =
-        DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
-
-    String periodLine = _selectedPeriod != null
-        ? "${isEnglish ? "As of" : "วันที่"} ${_selectedPeriod!.periodEndDate.day} ${_selectedPeriod!.periodName} ${_selectedYear!.fyCode}"
-        : "${isEnglish ? "Year" : "ปี"} ${_selectedYear?.fyCode}";
-
-    List<String> conditions = [];
-    conditions.add(_showDimensions
-        ? (isEnglish ? "Branch/Dim for required accounts only" : "แสดงสาขา/มิติเฉพาะบัญชีที่บังคับ")
-        : (isEnglish ? "No Branch/Dim" : "ไม่แสดงสาขา/มิติ"));
-    if (_hideZero) {
-      conditions.add(isEnglish ? "Hide zero-balance accounts" : "ซ่อนบัญชีที่ยอดเป็นศูนย์");
-    }
-    if (_showHierarchy) {
-      conditions.add(isEnglish ? "Show as Chart of Accounts" : "แสดงแบบโครงสร้างบัญชี");
-    } else {
-      conditions.add(isEnglish ? "Detail accounts only" : "แสดงเฉพาะบัญชีที่ใช้ทำรายการ");
-    }
-    if (_showHierarchy && _showOnlyHeaders) conditions.add(isEnglish ? "Header accounts only" : "เฉพาะหัวบัญชี");
-    if (_showHierarchy && _showHeaderTotals) conditions.add(isEnglish ? "Show header totals" : "ยอดรวมหัวบัญชี");
-
-    String conditionLine = "* ${conditions.join(", ")}";
-
-    final fmt = NumberFormat("#,##0.00", "en_US");
-    String formatNum(dynamic val) {
-      double v = double.tryParse(val.toString()) ?? 0.0;
-      if (v == 0) return "";
-      return fmt.format(v);
-    }
-
-    // 1. Prepare Display Data (Apply Filters)
-    List<Map<String, dynamic>> displayData = [];
-
-    if (_showHierarchy) {
-      if (_showOnlyHeaders) {
-        displayData =
-            _reportData.where((row) => row['is_header'] == true).toList();
-      } else {
-        displayData = List.from(_reportData);
-      }
-    } else {
-      // Flat (Details only)
-      displayData =
-          _reportData.where((row) => row['is_header'] == false).toList();
-    }
-
-    // 2. Apply Hide Zero Filter
-    if (_hideZero) {
-      displayData = displayData.where((row) {
-        double begDr = double.tryParse(row['beg_dr'].toString()) ?? 0;
-        double begCr = double.tryParse(row['beg_cr'].toString()) ?? 0;
-        double mvmtDr = double.tryParse(row['mvmt_dr'].toString()) ?? 0;
-        double mvmtCr = double.tryParse(row['mvmt_cr'].toString()) ?? 0;
-        double endDr = double.tryParse(row['end_dr'].toString()) ?? 0;
-        double endCr = double.tryParse(row['end_cr'].toString()) ?? 0;
-
-        bool isZero = (begDr.abs() < 0.001 &&
-            begCr.abs() < 0.001 &&
-            mvmtDr.abs() < 0.001 &&
-            mvmtCr.abs() < 0.001 &&
-            endDr.abs() < 0.001 &&
-            endCr.abs() < 0.001);
-
-        return !isZero;
-      }).toList();
-    }
-
-    // Calculate Grand Total
-    double sumBegDr = 0, sumBegCr = 0;
-    double sumMvmtDr = 0, sumMvmtCr = 0;
-    double sumEndDr = 0, sumEndCr = 0;
-
-    for (var row in _reportData) {
-      if (row['is_header'] == false) {
-        sumBegDr += double.tryParse(row['beg_dr'].toString()) ?? 0;
-        sumBegCr += double.tryParse(row['beg_cr'].toString()) ?? 0;
-        sumMvmtDr += double.tryParse(row['mvmt_dr'].toString()) ?? 0;
-        sumMvmtCr += double.tryParse(row['mvmt_cr'].toString()) ?? 0;
-        sumEndDr += double.tryParse(row['end_dr'].toString()) ?? 0;
-        sumEndCr += double.tryParse(row['end_cr'].toString()) ?? 0;
-      }
-    }
-
-    doc.addPage(pw.MultiPage(
-      pageFormat: dotMatrixPage(PdfPageFormat.a4.landscape),
-      theme: pw.ThemeData.withFont(base: font, bold: fontBold, italic: fontItalic),
-      margin: const pw.EdgeInsets.all(20),
-      header: (context) {
-        return pw.Column(
-          children: [
-            // Top Details
-            pw.Row(
-              crossAxisAlignment: pw.CrossAxisAlignment.end,
-              children: [
-                pw.Expanded(
-                    flex: 3,
-                    child: pw.Text(companyName,
-                        style: const pw.TextStyle(fontSize: 12))),
-                pw.Expanded(
-                    flex: 7,
-                    child: pw.Text(reportTitle,
-                        textAlign: pw.TextAlign.center,
-                        style: pw.TextStyle(
-                            fontSize: 16, fontWeight: pw.FontWeight.bold))),
-                pw.Expanded(
-                    flex: 3,
-                    child: pw.Text(
-                        isEnglish ? "Page ${context.pageNumber}/${context.pagesCount}" : "หน้า ${context.pageNumber}/${context.pagesCount}",
-                        textAlign: pw.TextAlign.right,
-                        style: const pw.TextStyle(fontSize: 12)))
-              ],
-            ),
-            pw.SizedBox(height: 4),
-            pw.Row(
-              crossAxisAlignment: pw.CrossAxisAlignment.end,
-              children: [
-                pw.Expanded(
-                    flex: 3,
-                    child:
-                        pw.Text("", style: const pw.TextStyle(fontSize: 12))),
-                pw.Expanded(
-                    flex: 7,
-                    child: pw.Text(periodLine,
-                        textAlign: pw.TextAlign.center,
-                        style: const pw.TextStyle(fontSize: 12))),
-                pw.Expanded(
-                    flex: 3,
-                    child: pw.Text(isEnglish ? "Printed by $userName" : "พิมพ์โดย $userName",
-                        textAlign: pw.TextAlign.right,
-                        style: const pw.TextStyle(fontSize: 12)))
-              ],
-            ),
-            pw.SizedBox(height: 4),
-            pw.Row(
-              crossAxisAlignment: pw.CrossAxisAlignment.end,
-              children: [
-                pw.Expanded(
-                    flex: 10,
-                    child: pw.Text(conditionLine,
-                        textAlign: pw.TextAlign.left,
-                        style: const pw.TextStyle(fontSize: 10))),
-                pw.Expanded(
-                    flex: 3,
-                    child: pw.Text(isEnglish ? "Printed: $printDateStr" : "พิมพ์เมื่อ $printDateStr",
-                        textAlign: pw.TextAlign.right,
-                        style: const pw.TextStyle(fontSize: 12)))
-              ],
-            ),
-            pw.SizedBox(height: 4),
-
-            // Table Header 
-            pw.Table(columnWidths: {
-              0: const pw.FlexColumnWidth(4),
-              1: const pw.FlexColumnWidth(3),
-              2: const pw.FlexColumnWidth(3),
-              3: const pw.FlexColumnWidth(3),
-            }, children: [
-              pw.TableRow(children: [
-                pw.Expanded(
-                    child: pw.Container(
-                        padding: const pw.EdgeInsets.fromLTRB(1, 3, 1, 3),
-                        decoration: const pw.BoxDecoration(
-                            border: pw.Border(
-                          top: pw.BorderSide(color: PdfColors.grey800),
-                          left: pw.BorderSide(color: PdfColors.grey800),
-                        )),
-                        alignment: pw.Alignment.center,
-                        child: pw.Text(isEnglish ? 'Code/Account' : 'รหัส/ชื่อบัญชี',
-                            style: pw.TextStyle(
-                                fontWeight: pw.FontWeight.bold,
-                                fontSize: 12)))),
-                pw.Expanded(
-                    child: pw.Container(
-                        padding: const pw.EdgeInsets.fromLTRB(1, 3, 1, 3),
-                        decoration: const pw.BoxDecoration(
-                            border: pw.Border(
-                          top: pw.BorderSide(color: PdfColors.grey800),
-                          left: pw.BorderSide(color: PdfColors.grey800),
-                        )),
-                        alignment: pw.Alignment.center,
-                        child: pw.Text(isEnglish ? 'Opening Balance' : 'ยอดยกมา',
-                            style: pw.TextStyle(
-                                fontWeight: pw.FontWeight.bold,
-                                fontSize: 12)))),
-                pw.Expanded(
-                    child: pw.Container(
-                        padding: const pw.EdgeInsets.fromLTRB(1, 3, 1, 3),
-                        decoration: const pw.BoxDecoration(
-                            border: pw.Border(
-                          top: pw.BorderSide(color: PdfColors.grey800),
-                          left: pw.BorderSide(color: PdfColors.grey800),
-                        )),
-                        alignment: pw.Alignment.center,
-                        child: pw.Text(isEnglish ? 'Period Movement' : 'ยอดในงวด',
-                            style: pw.TextStyle(
-                                fontWeight: pw.FontWeight.bold,
-                                fontSize: 12)))),
-                pw.Expanded(
-                    child: pw.Container(
-                        padding: const pw.EdgeInsets.fromLTRB(1, 3, 1, 3),
-                        decoration: const pw.BoxDecoration(
-                            border: pw.Border(
-                                top: pw.BorderSide(color: PdfColors.grey800),
-                                left: pw.BorderSide(color: PdfColors.grey800),
-                                right:
-                                    pw.BorderSide(color: PdfColors.grey800))),
-                        alignment: pw.Alignment.center,
-                        child: pw.Text(isEnglish ? 'Closing Balance' : 'ยอดยกไป',
-                            style: pw.TextStyle(
-                                fontWeight: pw.FontWeight.bold,
-                                fontSize: 12)))),
-              ]),
-            ]),
-
-            // Table Sub-Header (Dr/Cr)
-            pw.Table(columnWidths: {
-              0: const pw.FlexColumnWidth(4),
-              1: const pw.FlexColumnWidth(1.5),
-              2: const pw.FlexColumnWidth(1.5),
-              3: const pw.FlexColumnWidth(1.5),
-              4: const pw.FlexColumnWidth(1.5),
-              5: const pw.FlexColumnWidth(1.5),
-              6: const pw.FlexColumnWidth(1.5),
-            }, children: [
-              pw.TableRow(children: [
-                pw.Expanded(
-                    child: pw.Container(
-                        padding: const pw.EdgeInsets.fromLTRB(1, 3, 1, 3),
-                        decoration: const pw.BoxDecoration(
-                            border: pw.Border(
-                          left: pw.BorderSide(color: PdfColors.grey800),
-                          bottom: pw.BorderSide(color: PdfColors.grey800),
-                        )),
-                        alignment: pw.Alignment.center,
-                        child: pw.Text(
-                            _showDimensions ? (isEnglish ? "Branch/Dim" : "สาขา/มิติ") : "-",
-                            style: pw.TextStyle(
-                                fontWeight: pw.FontWeight.bold,
-                                fontSize: 12)))),
-                pw.Expanded(
-                    child: pw.Container(
-                        padding: const pw.EdgeInsets.fromLTRB(1, 3, 1, 3),
-                        decoration: const pw.BoxDecoration(
-                            border: pw.Border(
-                          top: pw.BorderSide(color: PdfColors.grey800),
-                          left: pw.BorderSide(color: PdfColors.grey800),
-                          bottom: pw.BorderSide(color: PdfColors.grey800),
-                        )),
-                        alignment: pw.Alignment.center,
-                        child: pw.Text(isEnglish ? 'Debit' : 'เดบิต',
-                            style: pw.TextStyle(
-                                fontWeight: pw.FontWeight.bold,
-                                fontSize: 12)))),
-                pw.Expanded(
-                    child: pw.Container(
-                        padding: const pw.EdgeInsets.fromLTRB(1, 3, 1, 3),
-                        decoration: const pw.BoxDecoration(
-                            border: pw.Border(
-                          top: pw.BorderSide(color: PdfColors.grey800),
-                          left: pw.BorderSide(color: PdfColors.grey800),
-                          bottom: pw.BorderSide(color: PdfColors.grey800),
-                        )),
-                        alignment: pw.Alignment.center,
-                        child: pw.Text(isEnglish ? 'Credit' : 'เครดิต',
-                            style: pw.TextStyle(
-                                fontWeight: pw.FontWeight.bold,
-                                fontSize: 12)))),
-                pw.Expanded(
-                    child: pw.Container(
-                        padding: const pw.EdgeInsets.fromLTRB(1, 3, 1, 3),
-                        decoration: const pw.BoxDecoration(
-                            border: pw.Border(
-                          top: pw.BorderSide(color: PdfColors.grey800),
-                          left: pw.BorderSide(color: PdfColors.grey800),
-                          bottom: pw.BorderSide(color: PdfColors.grey800),
-                        )),
-                        alignment: pw.Alignment.center,
-                        child: pw.Text(isEnglish ? 'Debit' : 'เดบิต',
-                            style: pw.TextStyle(
-                                fontWeight: pw.FontWeight.bold,
-                                fontSize: 12)))),
-                pw.Expanded(
-                    child: pw.Container(
-                        padding: const pw.EdgeInsets.fromLTRB(1, 3, 1, 3),
-                        decoration: const pw.BoxDecoration(
-                            border: pw.Border(
-                          top: pw.BorderSide(color: PdfColors.grey800),
-                          left: pw.BorderSide(color: PdfColors.grey800),
-                          bottom: pw.BorderSide(color: PdfColors.grey800),
-                        )),
-                        alignment: pw.Alignment.center,
-                        child: pw.Text(isEnglish ? 'Credit' : 'เครดิต',
-                            style: pw.TextStyle(
-                                fontWeight: pw.FontWeight.bold,
-                                fontSize: 12)))),
-                pw.Expanded(
-                    child: pw.Container(
-                        padding: const pw.EdgeInsets.fromLTRB(1, 3, 1, 3),
-                        decoration: const pw.BoxDecoration(
-                            border: pw.Border(
-                          top: pw.BorderSide(color: PdfColors.grey800),
-                          left: pw.BorderSide(color: PdfColors.grey800),
-                          bottom: pw.BorderSide(color: PdfColors.grey800),
-                        )),
-                        alignment: pw.Alignment.center,
-                        child: pw.Text(isEnglish ? 'Debit' : 'เดบิต',
-                            style: pw.TextStyle(
-                                fontWeight: pw.FontWeight.bold,
-                                fontSize: 12)))),
-                pw.Expanded(
-                    child: pw.Container(
-                        padding: const pw.EdgeInsets.fromLTRB(1, 3, 1, 3),
-                        decoration: const pw.BoxDecoration(
-                            border: pw.Border(
-                                top: pw.BorderSide(color: PdfColors.grey800),
-                                left: pw.BorderSide(color: PdfColors.grey800),
-                                bottom: pw.BorderSide(color: PdfColors.grey800),
-                                right:
-                                    pw.BorderSide(color: PdfColors.grey800))),
-                        alignment: pw.Alignment.center,
-                        child: pw.Text(isEnglish ? 'Credit' : 'เครดิต',
-                            style: pw.TextStyle(
-                                fontWeight: pw.FontWeight.bold,
-                                fontSize: 12)))),
-              ]),
-            ]),
-            pw.SizedBox(height: 8),
-          ],
-        );
-      },
-
-      footer: (context) {
-        return pw.Column(children: [
-          pw.Divider(thickness: 0.5),
-        ]);
-      },
-
-      build: (context) {
-        // Prepare list of table rows (Data rows)
-        List<pw.Widget> rows = [];
-        
-        rows.addAll(displayData.map((row) {
-          final isHeader = row['is_header'] == true;
-          final showValue = !isHeader || _showHeaderTotals || _showOnlyHeaders;
-          final textStyle = isHeader
-              ? pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)
-              : const pw.TextStyle(fontSize: 12);
-          final int level = _accountLevels[row['account_id']] ?? 0;
-          final double indent = level * 12.0;
-
-          final mainRow = pw.TableRow(
-              verticalAlignment: pw.TableCellVerticalAlignment.middle,
-              children: [
-                pw.Padding(
-                  padding: pw.EdgeInsets.only(
-                      left: indent, right: 8, top: 4, bottom: 4),
-                  child: pw.Text(
-                      "${row['account_code']} ${isEnglish ? (row['account_name_eng']?.toString().isNotEmpty == true ? row['account_name_eng'].toString() : row['account_name_thai'].toString()) : row['account_name_thai'].toString()}",
-                      style: textStyle),
-                ),
-                pw.Padding(
-                    padding: const pw.EdgeInsets.symmetric(vertical: 4),
-                    child: pw.Align(
-                        alignment: pw.Alignment.centerRight,
-                        child: pw.Text(
-                            showValue ? formatNum(row['beg_dr']) : "",
-                            style: textStyle))),
-                pw.Padding(
-                    padding: const pw.EdgeInsets.symmetric(vertical: 4),
-                    child: pw.Align(
-                        alignment: pw.Alignment.centerRight,
-                        child: pw.Text(
-                            showValue ? formatNum(row['beg_cr']) : "",
-                            style: textStyle))),
-                pw.Padding(
-                    padding: const pw.EdgeInsets.symmetric(vertical: 4),
-                    child: pw.Align(
-                        alignment: pw.Alignment.centerRight,
-                        child: pw.Text(
-                            showValue ? formatNum(row['mvmt_dr']) : "",
-                            style: textStyle))),
-                pw.Padding(
-                    padding: const pw.EdgeInsets.symmetric(vertical: 4),
-                    child: pw.Align(
-                        alignment: pw.Alignment.centerRight,
-                        child: pw.Text(
-                            showValue ? formatNum(row['mvmt_cr']) : "",
-                            style: textStyle))),
-                pw.Padding(
-                    padding: const pw.EdgeInsets.symmetric(vertical: 4),
-                    child: pw.Align(
-                        alignment: pw.Alignment.centerRight,
-                        child: pw.Text(
-                            showValue ? formatNum(row['end_dr']) : "",
-                            style: textStyle))),
-                pw.Padding(
-                    padding: const pw.EdgeInsets.symmetric(vertical: 4),
-                    child: pw.Align(
-                        alignment: pw.Alignment.centerRight,
-                        child: pw.Text(
-                            showValue ? formatNum(row['end_cr']) : "",
-                            style: textStyle))),
-              ]);
-
-          List<pw.TableRow> dimRows = [];
-          if (_showDimensions &&
-              row['dimension_rows'] != null &&
-              row['dimension_rows'].isNotEmpty &&
-              !isHeader &&
-              !_showOnlyHeaders) {
-            final dims = row['dimension_rows'] as List;
-            for (var d in dims) {
-              final String dimText = _tbDimText(d, isEnglish);
-              {
-                double dEnd = (double.tryParse(d['beg_dr'].toString()) ?? 0) -
-                    (double.tryParse(d['beg_cr'].toString()) ?? 0) +
-                    (double.tryParse(d['mvmt_dr'].toString()) ?? 0) -
-                    (double.tryParse(d['mvmt_cr'].toString()) ?? 0);
-                double dEndDr = dEnd > 0 ? dEnd : 0;
-                double dEndCr = dEnd < 0 ? dEnd.abs() : 0;
-
-                dimRows.add(pw.TableRow(
-                    verticalAlignment: pw.TableCellVerticalAlignment.middle,
-                    children: [
-                      pw.Padding(
-                        padding: pw.EdgeInsets.only(left: indent + 20),
-                        child: pw.Text(dimText,
-                            style: pw.TextStyle(fontStyle: pw.FontStyle.italic, fontSize: 12)),
-                      ),
-                      pw.Align(
-                          alignment: pw.Alignment.centerRight,
-                          child: pw.Text(formatNum(d['beg_dr']),
-                              style: pw.TextStyle(fontStyle: pw.FontStyle.italic,
-                                  fontSize: 10, color: PdfColors.grey700))),
-                      pw.Align(
-                          alignment: pw.Alignment.centerRight,
-                          child: pw.Text(formatNum(d['beg_cr']),
-                              style: pw.TextStyle(fontStyle: pw.FontStyle.italic,
-                                  fontSize: 10, color: PdfColors.grey700))),
-                      pw.Align(
-                          alignment: pw.Alignment.centerRight,
-                          child: pw.Text(formatNum(d['mvmt_dr']),
-                              style: pw.TextStyle(fontStyle: pw.FontStyle.italic,
-                                  fontSize: 10, color: PdfColors.grey700))),
-                      pw.Align(
-                          alignment: pw.Alignment.centerRight,
-                          child: pw.Text(formatNum(d['mvmt_cr']),
-                              style: pw.TextStyle(fontStyle: pw.FontStyle.italic,
-                                  fontSize: 10, color: PdfColors.grey700))),
-                      pw.Align(
-                          alignment: pw.Alignment.centerRight,
-                          child: pw.Text(formatNum(dEndDr),
-                              style: pw.TextStyle(fontStyle: pw.FontStyle.italic,
-                                  fontSize: 10, color: PdfColors.grey700))),
-                      pw.Align(
-                          alignment: pw.Alignment.centerRight,
-                          child: pw.Text(formatNum(dEndCr),
-                              style: pw.TextStyle(fontStyle: pw.FontStyle.italic,
-                                  fontSize: 10, color: PdfColors.grey700))),
-                    ]));
-              }
-            }
-          }
-          
-          return pw.Table(columnWidths: {
-            0: const pw.FlexColumnWidth(4),
-            1: const pw.FlexColumnWidth(1.5),
-            2: const pw.FlexColumnWidth(1.5),
-            3: const pw.FlexColumnWidth(1.5),
-            4: const pw.FlexColumnWidth(1.5),
-            5: const pw.FlexColumnWidth(1.5),
-            6: const pw.FlexColumnWidth(1.5),
-          }, children: [
-            mainRow,
-            ...dimRows
-          ]);
-        }).toList());
-
-        // Add Grand Total Row at the end of the list
-        rows.add(pw.Column(children: [
-          // pw.Divider(thickness: 0.5),
-          pw.SizedBox(height: 8),
-          pw.Table(columnWidths: {
-            0: const pw.FlexColumnWidth(4),
-            1: const pw.FlexColumnWidth(1.5),
-            2: const pw.FlexColumnWidth(1.5),
-            3: const pw.FlexColumnWidth(1.5),
-            4: const pw.FlexColumnWidth(1.5),
-            5: const pw.FlexColumnWidth(1.5),
-            6: const pw.FlexColumnWidth(1.5),
-          }, children: [
-            pw.TableRow(children: [
-              pw.Expanded(
-                  child: pw.Container(
-                      padding: const pw.EdgeInsets.fromLTRB(1, 3, 1, 3),
-                      decoration: const pw.BoxDecoration(
-                          border: pw.Border(
-                        top: pw.BorderSide(color: PdfColors.grey800),
-                        left: pw.BorderSide(color: PdfColors.grey800),
-                        bottom: pw.BorderSide(color: PdfColors.grey800),
-                      )),
-                      alignment: pw.Alignment.center,
-                      child: pw.Text(isEnglish ? 'Grand Total' : 'ยอดรวม',
-                          style: pw.TextStyle(
-                              fontWeight: pw.FontWeight.bold, fontSize: 12)))),
-              pw.Expanded(
-                  child: pw.Container(
-                      padding: const pw.EdgeInsets.fromLTRB(1, 3, 1, 3),
-                      decoration: const pw.BoxDecoration(
-                          border: pw.Border(
-                        top: pw.BorderSide(color: PdfColors.grey800),
-                        left: pw.BorderSide(color: PdfColors.grey800),
-                        bottom: pw.BorderSide(color: PdfColors.grey800),
-                      )),
-                      alignment: pw.Alignment.centerRight,
-                      child: pw.Text(fmt.format(sumBegDr),
-                          style: pw.TextStyle(
-                              fontWeight: pw.FontWeight.bold, fontSize: 12)))),
-              pw.Expanded(
-                  child: pw.Container(
-                      padding: const pw.EdgeInsets.fromLTRB(1, 3, 1, 3),
-                      decoration: const pw.BoxDecoration(
-                          border: pw.Border(
-                        top: pw.BorderSide(color: PdfColors.grey800),
-                        left: pw.BorderSide(color: PdfColors.grey800),
-                        bottom: pw.BorderSide(color: PdfColors.grey800),
-                      )),
-                      alignment: pw.Alignment.centerRight,
-                      child: pw.Text(fmt.format(sumBegCr),
-                          style: pw.TextStyle(
-                              fontWeight: pw.FontWeight.bold, fontSize: 12)))),
-              pw.Expanded(
-                  child: pw.Container(
-                      padding: const pw.EdgeInsets.fromLTRB(1, 3, 1, 3),
-                      decoration: const pw.BoxDecoration(
-                          border: pw.Border(
-                        top: pw.BorderSide(color: PdfColors.grey800),
-                        left: pw.BorderSide(color: PdfColors.grey800),
-                        bottom: pw.BorderSide(color: PdfColors.grey800),
-                      )),
-                      alignment: pw.Alignment.centerRight,
-                      child: pw.Text(fmt.format(sumMvmtDr),
-                          style: pw.TextStyle(
-                              fontWeight: pw.FontWeight.bold, fontSize: 12)))),
-              pw.Expanded(
-                  child: pw.Container(
-                      padding: const pw.EdgeInsets.fromLTRB(1, 3, 1, 3),
-                      decoration: const pw.BoxDecoration(
-                          border: pw.Border(
-                        top: pw.BorderSide(color: PdfColors.grey800),
-                        left: pw.BorderSide(color: PdfColors.grey800),
-                        bottom: pw.BorderSide(color: PdfColors.grey800),
-                      )),
-                      alignment: pw.Alignment.centerRight,
-                      child: pw.Text(fmt.format(sumMvmtCr),
-                          style: pw.TextStyle(
-                              fontWeight: pw.FontWeight.bold, fontSize: 12)))),
-              pw.Expanded(
-                  child: pw.Container(
-                      padding: const pw.EdgeInsets.fromLTRB(1, 3, 1, 3),
-                      decoration: const pw.BoxDecoration(
-                          border: pw.Border(
-                        top: pw.BorderSide(color: PdfColors.grey800),
-                        left: pw.BorderSide(color: PdfColors.grey800),
-                        bottom: pw.BorderSide(color: PdfColors.grey800),
-                      )),
-                      alignment: pw.Alignment.centerRight,
-                      child: pw.Text(fmt.format(sumEndDr),
-                          style: pw.TextStyle(
-                              fontWeight: pw.FontWeight.bold, fontSize: 12)))),
-              pw.Expanded(
-                  child: pw.Container(
-                      padding: const pw.EdgeInsets.fromLTRB(1, 3, 1, 3),
-                      decoration: const pw.BoxDecoration(
-                          border: pw.Border(
-                              top: pw.BorderSide(color: PdfColors.grey800),
-                              left: pw.BorderSide(color: PdfColors.grey800),
-                              bottom: pw.BorderSide(color: PdfColors.grey800),
-                              right: pw.BorderSide(color: PdfColors.grey800))),
-                      alignment: pw.Alignment.centerRight,
-                      child: pw.Text(fmt.format(sumEndCr),
-                          style: pw.TextStyle(
-                              fontWeight: pw.FontWeight.bold, fontSize: 12)))),
-            ])
-          ]),
-          // pw.Divider(thickness: 0.5),
-        ]));
-
-        return rows;
-      },
-    ));
-
-    return doc.save();
-  }
-
+  // ── หน้าจอ ──
   @override
   Widget build(BuildContext context) {
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
-    final perm = MenuScope.of(context);
-    final canExport = perm?.canExport ?? true;
-    final canPrint = perm?.canPrint ?? true;
-    _reportTitle = isEnglish && perm != null && perm.menuNameEn.isNotEmpty
-        ? perm.menuNameEn
-        : (perm?.menuName ?? (isEnglish ? 'Trial Balance' : 'งบทดลอง (Trial Balance)'));
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final menu = MenuScope.of(context);
+    final canPrint = menu?.canPrint ?? true;
+    final canExport = menu?.canExport ?? true;
+    _title = e && menu != null && menu.menuNameEn.isNotEmpty ? menu.menuNameEn : (menu?.menuName ?? (e ? 'Trial Balance' : 'งบทดลอง'));
+    final th = ScreenTheme.of(context);
     return Scaffold(
       appBar: AppBar(
         title: const MenuTitle(),
-        backgroundColor: Colors.deepOrange[900],
+        backgroundColor: th.bar,
         foregroundColor: Colors.white,
-        actions: [
-          if (_isExporting)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Center(child: SizedBox(width: 20, height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))),
-            )
-          else
-            IconButton(
-              icon: const Icon(Icons.table_chart_outlined),
-              tooltip: 'Export Excel',
-              onPressed: (_reportData.isEmpty || !canExport) ? null : _exportExcel,
-            ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: isEnglish ? 'Refresh' : 'รีเฟรชรายการ',
-            onPressed: _loadMasterData,
-          ),
-        ],
+        actions: [IconButton(icon: const Icon(Icons.refresh), tooltip: e ? 'Reload' : 'โหลดใหม่', onPressed: _loading ? null : _load), const SizedBox(width: 4)],
       ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final double maxFilterWidth =
-              (constraints.maxWidth - 36 - 5 - 300).clamp(100.0, double.infinity);
-          return Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            width: 36,
-            color: Colors.deepOrange[900],
-            child: IconButton(
-              icon: Icon(
-                _isFilterExpanded ? Icons.filter_list_off : Icons.filter_list,
-                color: Colors.white,
-                size: 20,
-              ),
-              padding: EdgeInsets.zero,
-              onPressed: () => setState(() => _isFilterExpanded = !_isFilterExpanded),
-              tooltip: _isFilterExpanded
-                  ? (isEnglish ? 'Collapse filter' : 'ย่อเงื่อนไข')
-                  : (isEnglish ? 'Expand filter' : 'ขยายเงื่อนไข'),
-            ),
-          ),
-          AnimatedContainer(
-            duration: _isDraggingDivider
-                ? Duration.zero
-                : const Duration(milliseconds: 200),
-            width: _isFilterExpanded ? _filterPanelWidth : 0.0,
-            child: ClipRect(
-              child: OverflowBox(
-                maxWidth: _filterPanelWidth,
-                minWidth: _filterPanelWidth,
-                alignment: Alignment.topLeft,
-                child: Card(
-              margin: const EdgeInsets.all(8),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(isEnglish ? 'Report Conditions' : 'เงื่อนไขรายงาน', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                    const SizedBox(height: 16),
-                    DropdownButtonFormField<FiscalYear>(
-                      isExpanded: true,
-                      value: _selectedYear,
-                      items: _fiscalYears.map((fy) => DropdownMenuItem(value: fy, child: Text(fy.fyCode))).toList(),
-                      decoration: InputDecoration(labelText: isEnglish ? 'Fiscal Year' : 'ปีบัญชี', border: const OutlineInputBorder()),
-                      onChanged: (val) async {
-                        if (val != null) {
-                           setState(() => _selectedYear = val);
-                           await _loadPeriods(val.id);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    DropdownButtonFormField<PostingPeriod>(
-                      isExpanded: true,
-                      value: _selectedPeriod,
-                      items: [
-                        DropdownMenuItem<PostingPeriod>(value: null, child: Text(isEnglish ? 'All Periods (From Year Start)' : 'ทุกงวด (ตั้งแต่ต้นปี)')),
-                        ..._periods.skip(1).map((p) => DropdownMenuItem(value: p, child: Text("${p.periodNumber} - ${p.periodName}"))),
-                      ],
-                      decoration: InputDecoration(labelText: isEnglish ? 'Period' : 'งวดเดือน', border: const OutlineInputBorder()),
-                      onChanged: (val) => setState(() => _selectedPeriod = val),
-                    ),
-                    if (_allowedBranches.isNotEmpty) ...[
-                      const SizedBox(height: 16),
-                      DropdownButtonFormField<int?>(
-                        value: _selectedBranchId,
-                        isExpanded: true,
-                        decoration: InputDecoration(labelText: isEnglish ? 'Branch' : 'สาขา', border: const OutlineInputBorder()),
-                        items: [
-                          DropdownMenuItem<int?>(value: null, child: Text(isEnglish ? '— All Branches —' : '— ทุกสาขา —')),
-                          ..._allowedBranches.map((b) => DropdownMenuItem<int?>(
-                            value: b.branchId,
-                            child: Text('${b.branchCode}  ${b.branchNameThai}', overflow: TextOverflow.ellipsis),
-                          )),
-                        ],
-                        onChanged: (val) => setState(() => _selectedBranchId = val),
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                    // แสดงเฉพาะเมื่อมี dimension type ที่ active
-                    if (_activeDimTypes.isNotEmpty)
-                      SwitchListTile(
-                        title: Text(isEnglish ? 'Show Branch/Dimension' : 'แสดงสาขา/มิติ'),
-                        subtitle: Text(isEnglish
-                            ? 'Only accounts whose chart of accounts requires a branch/dimension, by the required ones'
-                            : 'เฉพาะบัญชีที่ผังบัญชีบังคับสาขา/มิติ แยกตามที่บังคับ บัญชีอื่นแสดงยอดรวม'),
-                        value: _showDimensions,
-                        onChanged: (v) => setState(() => _showDimensions = v),
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    SwitchListTile(
-                      title: Text(isEnglish ? 'Hide zero-balance accounts' : 'ซ่อนบัญชีที่ยอดเป็นศูนย์'),
-                      value: _hideZero,
-                      onChanged: (v) => setState(() => _hideZero = v),
-                      contentPadding: EdgeInsets.zero,
-                    ),
-
-                    const Divider(),
-                    SwitchListTile(
-                      title: Text(isEnglish ? 'Show as Chart of Accounts (Hierarchy)' : 'แสดงแบบผังบัญชี (Hierarchy)'),
-                      subtitle: Text(isEnglish ? 'Show header accounts with indentation' : 'แสดงบัญชีคุมและย่อหน้า'),
-                      value: _showHierarchy,
-                      onChanged: (v) {
-                        setState(() {
-                          _showHierarchy = v;
-                          if (!v) {
-                            _showHeaderTotals = false;
-                            _showOnlyHeaders = false;
-                          }
-                        });
-                      },
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                    SwitchListTile(
-                      title: Text(isEnglish ? 'Show header accounts only' : 'แสดงเฉพาะหัวบัญชี'),
-                      value: _showOnlyHeaders,
-                      onChanged: _showHierarchy
-                        ? (v) => setState(() => _showOnlyHeaders = v)
-                        : null,
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                    SwitchListTile(
-                      title: Text(isEnglish ? 'Show totals at header accounts' : 'แสดงยอดรวมที่หัวบัญชี'),
-                      value: _showHeaderTotals,
-                      onChanged: _showHierarchy
-                        ? (v) => setState(() => _showHeaderTotals = v)
-                        : null,
-                      contentPadding: EdgeInsets.zero,
-                    ),
-
-                    const Spacer(),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 50,
-                      child: ElevatedButton.icon(
-                        icon: const Icon(Icons.picture_as_pdf),
-                        label: Text(isEnglish ? 'Generate Report' : 'ประมวลผลรายงาน'),
-                        style: ElevatedButton.styleFrom(backgroundColor: Colors.deepOrange[900], foregroundColor: Colors.white),
-                        onPressed: _generateReport,
-                      ),
-                    ),
+      body: _loading && _accounts.isEmpty
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(child: Text(_error!, style: const TextStyle(color: ImKit.red)))
+              : ReportShell(
+                  title: e ? 'Trial balance' : 'งบทดลอง',
+                  condition: _generated ? (_runLabel) : _range.label(e),
+                  generating: _generating,
+                  onGenerate: _range.year == null ? null : _generate,
+                  actions: [
+                    if (canPrint) ReportBarButton('PDF', Icons.picture_as_pdf_outlined, _generated ? () => setState(() => _tab = 1) : null),
+                    if (canExport) ReportBarButton('Excel', Icons.grid_on_outlined, _generated && _data.isNotEmpty ? _excel : null),
                   ],
+                  filters: _filters(e),
+                  body: !_generated
+                      ? Center(
+                          child: Text(_range.year == null ? (e ? 'No active fiscal year' : 'ไม่พบปีบัญชีที่เปิดใช้') : (e ? 'Choose conditions and press Generate' : 'เลือกเงื่อนไขแล้วกด "ประมวลผล"'),
+                              style: const TextStyle(color: ImKit.ink2)))
+                      : _result(e, canPrint, canExport),
                 ),
-              ),
-            ),
-                ),
-              ),
-            ),
-          // draggable divider
-          if (_isFilterExpanded)
-            MouseRegion(
-              cursor: SystemMouseCursors.resizeColumn,
-              child: GestureDetector(
-                onHorizontalDragStart: (_) =>
-                    setState(() => _isDraggingDivider = true),
-                onHorizontalDragUpdate: (details) {
-                  setState(() {
-                    _filterPanelWidth =
-                        (_filterPanelWidth + details.delta.dx)
-                            .clamp(200.0, maxFilterWidth);
-                  });
-                },
-                onHorizontalDragEnd: (_) =>
-                    setState(() => _isDraggingDivider = false),
-                child: Container(
-                  width: 5,
-                  color: Colors.grey[400],
-                ),
-              ),
-            ),
-          // Preview Panel
-          Expanded(
-            child: Container(
-              color: Colors.grey[200],
-              child: _reportData.isEmpty
-                  ? Center(child: Text(isEnglish ? 'Select filter conditions and click Generate Report' : 'กรุณาเลือกเงื่อนไขและกดประมวลผล'))
-                  : ZoomablePdfPreview(
-                      documentVersion: _pdfKey,
-                      build: (format) => _generatePdf(format),
-                      initialPageFormat: PdfPageFormat.a4.landscape,
-                      canChangeOrientation: false,
-                      canDebug: false,
-                      allowPrinting: canPrint,
-                      allowSharing: canPrint,
-                    ),
-            ),
-          ),
-        ],
-      );
-        },
-      ),
     );
   }
+
+  List<Widget> _filters(bool e) {
+    final depth = _maxDepth;
+    return [
+      GlRangeCard(range: _range, isEnglish: e, onChanged: () => setState(() {})),
+      ReportFilterCard(no: 2, title: e ? 'Accounts and layout' : 'บัญชีและรูปแบบ', color: ImKit.gParty, children: [
+        ReportLabel(e ? 'Account type' : 'หมวดบัญชี'),
+        Wrap(spacing: 4, runSpacing: 4, children: [
+          for (final t in _types)
+            ReportChip(_typeName(t, e), _typeSel.contains(t), () => setState(() => _typeSel.contains(t) ? (_typeSel.length > 1 ? _typeSel.remove(t) : null) : _typeSel.add(t))),
+        ]),
+        ReportLabel(e ? 'Account code' : 'รหัสบัญชี'),
+        Row(children: [
+          Expanded(
+              child: GlAccountRangeField(label: e ? 'From' : 'ตั้งแต่', value: _from, onPick: () => _pickAccount(true), onClear: () => setState(() => _from = null))),
+          const SizedBox(width: 6),
+          Expanded(child: GlAccountRangeField(label: e ? 'To' : 'ถึง', value: _to, onPick: () => _pickAccount(false), onClear: () => setState(() => _to = null))),
+        ]),
+        ReportCheck(e ? 'Chart of accounts layout' : 'แสดงแบบผังบัญชี', _hierarchy, (v) => setState(() => _hierarchy = v), hint: e ? 'header accounts + indent' : 'หัวบัญชี + ย่อหน้า'),
+        if (_hierarchy) ...[
+          ReportLabel(e ? 'Show down to level' : 'แสดงถึงระดับ'),
+          ReportSeg<int>(options: [for (var i = 1; i < depth; i++) (i, '$i'), (0, e ? 'All' : 'ทุกระดับ')], value: _maxLevel, onChanged: (v) => setState(() => _maxLevel = v)),
+          ReportCheck(e ? 'Totals on header accounts' : 'ยอดรวมที่หัวบัญชี', _headerTotals, (v) => setState(() => _headerTotals = v)),
+          ReportCheck(e ? 'Header accounts only' : 'เฉพาะหัวบัญชี', _onlyHeaders, (v) => setState(() => _onlyHeaders = v)),
+        ],
+        ReportCheck(e ? 'Hide zero balances' : 'ซ่อนบัญชียอดเป็นศูนย์', _hideZero, (v) => setState(() => _hideZero = v)),
+        if (_hasDims)
+          ReportCheck(e ? 'Branch / dimension' : 'แยกสาขา/มิติ', _showDims, (v) => setState(() => _showDims = v),
+              hint: e ? 'accounts the chart requires · press Generate' : 'เฉพาะบัญชีที่ผังบังคับ · กดประมวลผลใหม่'),
+        ReportCheck(e ? 'Subtotal by account type' : 'รวมย่อยตามหมวด', _groupByType, (v) => setState(() => _groupByType = v)),
+      ]),
+      ReportFilterCard(no: 3, title: e ? 'Saved conditions' : 'เงื่อนไขที่บันทึกไว้', color: ImKit.gMore, children: [
+        ReportPresetBar(reportKey: 'gl_tb', current: _presetNow, onApply: _applyPreset),
+      ]),
+    ];
+  }
+
+  Widget _result(bool e, bool canPrint, bool canExport) {
+    final post = _posting.toList();
+    final t = _sum(post);
+    final withBal = post.where((r) => !r.zero).length;
+    bool ok(int i) => (t[i] - t[i + 1]).abs() < 0.005;
+    double side(String type, bool cr) => _sum(_data.where((r) => !r.header && r.type == type)).let((s) => cr ? s[5] - s[4] : s[4] - s[5]);
+    final profit = side('REVENUE', true) - side('EXPENSE', false);
+    final filt = _filtered;
+    ImKpi check(String label, int i) {
+      final good = ok(i);
+      return ImKpi(
+        label,
+        _money.format(t[i]),
+        filt ? (e ? 'filtered accounts only' : 'เฉพาะบัญชีตามเงื่อนไข') : (good ? (e ? 'debit = credit · balanced' : 'เดบิต = เครดิต · สมดุล') : (e ? 'difference ${_money.format(t[i] - t[i + 1])}' : 'ผลต่าง ${_money.format(t[i] - t[i + 1])}')),
+        warn: !filt && !good,
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ReportKpiRow([
+          ImKpi(e ? 'Accounts with balance' : 'บัญชีที่มียอด', '$withBal', e ? 'of ${post.length} posting accounts' : 'จาก ${post.length} บัญชีลงรายการได้',
+              onTap: () => setState(() => _hideZero = !_hideZero)),
+          check(e ? 'Opening balance' : 'ยอดยกมา', 0),
+          check(e ? 'Movement' : 'ยอดในงวด', 2),
+          check(e ? 'Closing balance' : 'ยอดยกไป', 4),
+          ImKpi(e ? 'Profit (loss) to date' : 'กำไร (ขาดทุน) สะสม', _money.format(profit), e ? 'revenue − expenses (closing)' : 'รายได้ − ค่าใช้จ่าย (ยอดยกไป)', warn: profit < 0),
+          ImKpi(e ? 'Draft entries' : 'รายการร่างค้าง', '${_pending.count}', e ? 'not posted · not in these figures' : 'ยังไม่ผ่านรายการ · ไม่อยู่ในยอด',
+              warn: _pending.count > 0, onTap: _pending.count > 0 ? () => ImKit.openMenu(context, 'GlEntryScreen', 'บันทึกรายการบัญชี', 'Journal entries', e) : null),
+        ]),
+        const SizedBox(height: 12),
+        ReportTabs(
+            labels: [e ? 'On-screen table' : 'ตารางบนจอ', if (canPrint) (e ? 'Print preview (PDF)' : 'ตัวอย่างพิมพ์ (PDF)'), if (canExport) 'Excel'],
+            index: _tab.clamp(0, (canPrint ? 1 : 0) + (canExport ? 1 : 0)),
+            onChanged: (i) => setState(() => _tab = i)),
+        const SizedBox(height: 10),
+        Expanded(
+          child: Container(
+            decoration: BoxDecoration(color: Colors.white, border: Border.all(color: ImKit.line), borderRadius: BorderRadius.circular(10)),
+            clipBehavior: Clip.antiAlias,
+            child: switch ((_tab, canPrint)) {
+              (0, _) => _table(e),
+              (1, true) => ZoomablePdfPreview(
+                  documentVersion: _pdfKey,
+                  build: _pdf,
+                  initialPageFormat: PdfPageFormat.a4.landscape,
+                  canChangeOrientation: false,
+                  canDebug: false,
+                  allowPrinting: canPrint,
+                  allowSharing: canPrint,
+                  pdfFileName: reportFileName('งบทดลอง', 'TrialBalance', e, ext: 'pdf'),
+                ),
+              _ => _excelPreview(e),
+            },
+          ),
+        ),
+      ]),
+    );
+  }
+
+  // ตารางบนจอ: หัวหมวดย่อ/ขยายได้ · กดบัญชีเพื่อดูรายการเคลื่อนไหว
+  Widget _table(bool e) {
+    final th = ScreenTheme.of(context);
+    const nameW = 380.0, numW = 128.0;
+    const width = nameW + numW * 6 + 28;
+    final items = _items(collapse: true);
+    Widget num(String s, {bool b = false, Color? color, bool it = false}) => SizedBox(
+        width: numW,
+        child: Text(s,
+            textAlign: TextAlign.right,
+            maxLines: 1,
+            style: TextStyle(fontSize: 12.5, fontWeight: b ? FontWeight.w600 : null, color: color, fontStyle: it ? FontStyle.italic : null, fontFeatures: const [FontFeature.tabularFigures()])));
+    Widget hdr(String s, {double w = numW, TextAlign a = TextAlign.right}) =>
+        SizedBox(width: w, child: Text(s, textAlign: a, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ImKit.ink2)));
+    Widget content(ScrollController v) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(
+            color: const Color(0xFFF6F8FA),
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 2),
+            child: Row(children: [
+              hdr(e ? 'Code / account' : 'รหัส / ชื่อบัญชี', w: nameW, a: TextAlign.left),
+              for (final g in [e ? 'Opening balance' : 'ยอดยกมา', e ? 'Movement' : 'ยอดในงวด', e ? 'Closing balance' : 'ยอดยกไป']) hdr(g, w: numW * 2, a: TextAlign.center),
+            ]),
+          ),
+          Container(
+            color: const Color(0xFFF6F8FA),
+            padding: const EdgeInsets.fromLTRB(14, 2, 14, 8),
+            child: Row(children: [
+              hdr(_showDims ? (e ? '   branch / dimension' : '   สาขา / มิติ') : '', w: nameW, a: TextAlign.left),
+              for (var i = 0; i < 3; i++) ...[hdr(e ? 'Debit' : 'เดบิต'), hdr(e ? 'Credit' : 'เครดิต')],
+            ]),
+          ),
+          const Divider(height: 1, color: Color(0xFFDDE3EA)),
+          Expanded(
+            child: ListView.builder(
+              controller: v,
+              itemCount: items.length,
+              itemBuilder: (_, i) {
+                final it = items[i];
+                switch (it.kind) {
+                  case 'type':
+                    final col = _collapsed.contains(it.type);
+                    final n = _data.where((r) => r.type == it.type && _visible(r)).length;
+                    return InkWell(
+                      onTap: () => setState(() => col ? _collapsed.remove(it.type) : _collapsed.add(it.type!)),
+                      child: Container(
+                        color: const Color(0xFFF3F5F6),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        child: Row(children: [
+                          Icon(col ? Icons.chevron_right : Icons.expand_more, size: 18, color: ImKit.ink2),
+                          const SizedBox(width: 4),
+                          Text('${_typeName(it.type!, e)} (${it.type})', style: TextStyle(fontWeight: FontWeight.w600, color: th.ink, fontSize: 13)),
+                          const SizedBox(width: 8),
+                          Text(e ? '$n accounts' : '$n บัญชี', style: const TextStyle(fontSize: 12, color: ImKit.ink3)),
+                        ]),
+                      ),
+                    );
+                  case 'row':
+                    final r = it.r!;
+                    final h = r.header;
+                    final show = !h || _headerValues;
+                    final lv = _hierarchy ? _lv(r) : 0;
+                    return InkWell(
+                      onTap: h ? null : () => _drill(r),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 32),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+                        decoration: BoxDecoration(color: r.direct ? ImKit.redSoft : null, border: const Border(bottom: BorderSide(color: Color(0xFFEEF1F4)))),
+                        child: Row(children: [
+                          SizedBox(
+                            width: nameW,
+                            child: Padding(
+                              padding: EdgeInsets.only(left: lv * 16.0),
+                              child: Text.rich(
+                                TextSpan(children: [
+                                  TextSpan(text: '${r.code}  ', style: TextStyle(fontWeight: FontWeight.w600, color: th.ink)),
+                                  TextSpan(text: _rowName(r, e), style: TextStyle(fontWeight: h ? FontWeight.w600 : null, color: r.direct ? ImKit.red : null)),
+                                ]),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12.5),
+                              ),
+                            ),
+                          ),
+                          for (final x in r.v) num(show ? _fmt(x) : '', b: h),
+                        ]),
+                      ),
+                    );
+                  case 'dim':
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+                      decoration: const BoxDecoration(color: Color(0xFFFBFCFD), border: Border(bottom: BorderSide(color: Color(0xFFEEF1F4)))),
+                      child: Row(children: [
+                        SizedBox(
+                          width: nameW,
+                          child: Padding(
+                            padding: EdgeInsets.only(left: (_hierarchy ? _lv(it.r!) * 16.0 : 0) + 22),
+                            child: Text(_dimText(it.dim!, e),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: it.dim!['missing'] == true ? ImKit.red : ImKit.ink2)),
+                          ),
+                        ),
+                        for (final x in _dimVals(it.dim!)) num(_fmt(x), color: ImKit.ink2, it: true),
+                      ]),
+                    );
+                  case 'sub':
+                    return Container(
+                      color: th.soft,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                      child: Row(children: [
+                        SizedBox(
+                            width: nameW,
+                            child: Text(e ? 'Total ${_typeName(it.type!, e)}' : 'รวม${_typeName(it.type!, e)}', style: TextStyle(fontWeight: FontWeight.w700, color: th.ink, fontSize: 12.5))),
+                        for (final x in it.sum!) num(_fmt(x), b: true, color: th.ink),
+                      ]),
+                    );
+                  default:
+                    final s = it.sum!;
+                    Color? c(int k) => !_filtered && (s[k - k % 2] - s[k - k % 2 + 1]).abs() >= 0.005 ? ImKit.red : th.ink;
+                    return Container(
+                      decoration: BoxDecoration(color: const Color(0xFFF6F8FA), border: Border(top: BorderSide(color: th.ink, width: 1.2))),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                      child: Row(children: [
+                        SizedBox(width: nameW, child: Text(e ? 'Grand total' : 'รวมทั้งสิ้น', style: TextStyle(fontWeight: FontWeight.w700, color: th.ink, fontSize: 12.5))),
+                        for (var k = 0; k < 6; k++) num(_money.format(s[k]), b: true, color: c(k)),
+                      ]),
+                    );
+                }
+              },
+            ),
+          ),
+        ]);
+    return ReportScroll2D(minWidth: width, builder: content);
+  }
+
+  // ตัวอย่าง Excel (30 แถวแรก) + ปุ่มดาวน์โหลด
+  Widget _excelPreview(bool e) {
+    final cols = _xlCols(e);
+    final all = _xlRows(e);
+    final rows = all.take(30).toList();
+    final fn = reportFileName('งบทดลอง', 'TrialBalance', e);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        child: Row(children: [
+          Expanded(
+            child: Text(
+                e
+                    ? '$fn · ${all.length} rows · header 3 lines + frozen column header · type and level columns for filtering'
+                    : '$fn · ${all.length} แถว · หัว 3 บรรทัด + ตรึงแถวหัวตาราง · มีหมวดและระดับไว้กรองต่อ',
+                style: const TextStyle(fontSize: 12, color: ImKit.ink2)),
+          ),
+          FilledButton.icon(onPressed: _excel, icon: const Icon(Icons.download, size: 16), label: Text(e ? 'Download Excel' : 'ดาวน์โหลด Excel')),
+        ]),
+      ),
+      const Divider(height: 1, color: ImKit.line),
+      Expanded(
+        child: ReportScroll2D(
+          builder: (v) => SingleChildScrollView(
+            controller: v,
+            padding: const EdgeInsets.all(10),
+            child: Table(
+              defaultColumnWidth: const IntrinsicColumnWidth(),
+              border: TableBorder.all(color: const Color(0xFFD4D4D4)),
+              children: [
+                TableRow(decoration: const BoxDecoration(color: Color(0xFFD9E2EC)), children: [
+                  for (final c in cols) Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3), child: Text(c, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
+                ]),
+                for (final r in rows)
+                  TableRow(children: [
+                    for (final v in r)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                        child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 320),
+                            child: Text(v is double ? _money.format(v) : '$v',
+                                textAlign: v is double ? TextAlign.right : TextAlign.left, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
+                      ),
+                  ]),
+              ],
+            ),
+          ),
+        ),
+      ),
+      if (all.length > 30)
+        Padding(
+          padding: const EdgeInsets.all(8),
+          child: Text(e ? 'Showing the first 30 of ${all.length} rows — the file has them all' : 'แสดง 30 แถวแรกจาก ${all.length} แถว — ในไฟล์มีครบทุกแถว',
+              style: const TextStyle(fontSize: 11.5, color: ImKit.ink3)),
+        ),
+    ]);
+  }
+}
+
+extension _Let<T> on T {
+  R let<R>(R Function(T) f) => f(this);
 }
