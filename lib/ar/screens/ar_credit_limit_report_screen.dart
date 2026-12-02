@@ -1,935 +1,255 @@
-﻿import 'package:flutter/services.dart';
+﻿// lib/ar/screens/ar_credit_limit_report_screen.dart — รายงานวงเงินลูกหนี้ บนชุดรายงานกลาง (user 2026-12-01, project_ar_redesign_parts)
+//   สถานะ: เกินวงเงิน / ใกล้เต็ม (ใช้ไป ≥ x% ตั้งได้) / ปกติ / ไม่ระบุวงเงิน — กรองตามสถานะได้
+//   รวมเอกสารรออนุมัติวงเงิน (เอกสารร่าง credit_status = Pending) ในยอดใช้ไปได้; กดลูกค้า = รายการเคลื่อนไหว
+//   backend: GET /ar_credit_limit_report (ระดับลูกค้า: กลุ่ม ช่วงรหัส สกุลเงิน พนักงานขายคนหลัก/คนร่วม + pending_approval)
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
-import '../../widgets/zoomable_pdf_preview.dart';
-
-import '../../sa/utils/sa_menu_scope.dart';
-import '../models/ar_customer.dart';
-import '../models/ar_customer_group.dart';
-import '../services/ar_credit_limit_report_service.dart';
-import '../services/ar_customer_service.dart';
-import '../services/ar_customer_group_service.dart';
-import '../../cd/models/cd_salesperson.dart';
-import '../../cd/services/cd_salesperson_service.dart';
+import 'package:provider/provider.dart';
+import '../../im/widgets/im_master_kit.dart';
 import '../../sa/models/sa_company.dart';
 import '../../sa/services/sa_auth_service.dart';
 import '../../sa/services/sa_company_service.dart';
 import '../../sa/services/sa_language_provider.dart';
-import 'package:excel/excel.dart';
-import 'package:provider/provider.dart';
-import '../../utils/file_download.dart';
-import '../widgets/ar_customer_group_multi_picker.dart';
-import '../../utils/dot_matrix_pdf.dart';
+import '../../sa/utils/sa_menu_scope.dart';
+import '../../sa/utils/sa_menu_theme.dart';
+import '../../sa/widgets/sa_report_kit.dart';
+import '../widgets/ar_report_kit.dart';
 
 class ArCreditLimitReportScreen extends StatefulWidget {
   const ArCreditLimitReportScreen({super.key});
 
   @override
-  State<ArCreditLimitReportScreen> createState() =>
-      _ArCreditLimitReportScreenState();
+  State<ArCreditLimitReportScreen> createState() => _ArCreditLimitReportScreenState();
 }
 
-class _ArCreditLimitReportScreenState
-    extends State<ArCreditLimitReportScreen> {
-  final _reportService      = ArCreditLimitReportService();
-  final _companyService     = CompanyService();
-  final _authService        = AuthService();
-  final _groupService       = ArCustomerGroupService();
-  final _salespersonService = SalespersonService();
-
-  bool   _isLoading         = false;
-  bool   _isFilterExpanded  = true;
-  double _filterPanelWidth  = 320.0;
-  bool   _isDraggingDivider = false;
-  int    _pdfKey            = 0;
-  bool   _isExporting       = false;
-  bool   _isEnglish         = false;
-
+class _ArCreditLimitReportScreenState extends State<ArCreditLimitReportScreen> {
+  final _f = ArFilter();
   Company? _company;
-  Map<String, String>? _headers;
-  // ชื่อรายงาน — ใช้ชื่อเมนู (จาก AppBar/MenuTitle) แทนข้อความ hardcode เพื่อให้ตรงกับที่ผู้ใช้เห็นบนแท็บเสมอ
-  String _reportTitle = '';
+  String _userName = '';
+  bool _loading = true, _generating = false, _generated = false;
+  String? _error;
+  bool _isEnglish = false;
 
-  List<ArCustomerGroup> _customerGroups = [];
-  List<Salesperson>     _salespersons   = [];
+  final Set<String> _status = {'over', 'near', 'normal'};
+  int _near = 80;
+  bool _pending = true;
+  bool _hideUnused = false;
+  String _sort = 'code'; // code / used / remaining
 
-  // Filters
-  List<int> _selectedGroupIds = [];
-  int?    _selectedSalespersonId;
-  String? _customerCodeFrom;
-  String? _customerCodeTo;
-  String  _fromLabel    = '';
-  String  _toLabel      = '';
-  String  _creditStatus = '';          // '' | 'over' | 'remaining' | 'full'
-  String  _sortBy       = 'customer'; // 'customer' | 'remaining_asc' | 'remaining_desc'
-
-  List<Map<String, dynamic>> _reportData = [];
+  List<Map<String, dynamic>> _data = [];
+  String _runCond = '';
+  int _version = 0;
 
   @override
   void initState() {
     super.initState();
-    _loadMasterData();
-  }
-
-  Future<void> _loadMasterData() async {
-    _headers = await _authService.getAuthHeader();
-    final results = await Future.wait([
-      _companyService.fetchCompany(),
-      _groupService.fetchActiveRows(),
-      _salespersonService.fetchRows(),
-    ]);
-    _company        = results[0] as Company?;
-    _customerGroups = results[1] as List<ArCustomerGroup>;
-    _salespersons   = (results[2] as List<Salesperson>)
-        .where((s) => s.isActive).toList();
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _generateReport() async {
-    setState(() { _isLoading = true; _reportData = []; });
-    try {
-      final raw = await _reportService.getCreditLimitReport(
-        customerGroupIds: _selectedGroupIds,
-        salespersonId:    _selectedSalespersonId,
-        customerCodeFrom: _customerCodeFrom,
-        customerCodeTo:   _customerCodeTo,
-        creditStatus:     _creditStatus,
-        sortBy:           _sortBy,
-      );
-      if (raw.isEmpty && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(_isEnglish ? 'No data found for the selected conditions' : 'ไม่พบข้อมูลตามเงื่อนไขที่เลือก')));
-      }
-      setState(() { _reportData = raw; _pdfKey++; });
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(_isEnglish ? 'Error: $e' : 'เกิดข้อผิดพลาด: $e')));
-      }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  void _onSettingChanged() {
-    if (_reportData.isNotEmpty) setState(() => _pdfKey++);
-  }
-
-  // ─── PDF ──────────────────────────────────────────────────────────────────
-
-  Future<Uint8List> _generatePdf(PdfPageFormat format) async {
-    final isEnglish = _isEnglish;
-    final reportTitle = _reportTitle;
-    final doc            = pw.Document();
-    final fontData       = await rootBundle.load('assets/fonts/THSarabun.ttf');
-    final fontBoldData   = await rootBundle.load('assets/fonts/THSarabun Bold.ttf');
-    final font     = pw.Font.ttf(fontData);
-    final fontBold = pw.Font.ttf(fontBoldData);
-
-    final companyName  = _company?.displayName(isEnglish) ?? (isEnglish ? '(No company name)' : '(ไม่ระบุชื่อบริษัท)');
-    final userName     = _headers?['UserName'] ?? '';
-    final printDateStr = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
-
-    // Conditions line
-    final conditions = <String>[];
-    if (_selectedGroupIds.isNotEmpty) {
-      final names = _selectedGroupIds.map((id) {
-        final g = _customerGroups.firstWhere((g) => g.id == id,
-            orElse: () => _customerGroups.first);
-        return '${g.groupCode} ${isEnglish && g.groupNameEng.isNotEmpty ? g.groupNameEng : g.groupNameThai}';
-      }).join(', ');
-      conditions.add('${isEnglish ? 'Group' : 'กลุ่ม'}: $names');
-    }
-    if (_selectedSalespersonId != null) {
-      final s = _salespersons.firstWhere((s) => s.id == _selectedSalespersonId,
-          orElse: () => _salespersons.first);
-      conditions.add('${isEnglish ? 'Salesperson' : 'พนักงานขาย'}: ${s.salespersonCode} ${s.salespersonNameThai}');
-    }
-    if ((_customerCodeFrom ?? '').isNotEmpty ||
-        (_customerCodeTo   ?? '').isNotEmpty) {
-      final all = isEnglish ? '(All)' : '(ทั้งหมด)';
-      final f = (_customerCodeFrom ?? '').isEmpty ? all : _customerCodeFrom!;
-      final t = (_customerCodeTo   ?? '').isEmpty ? all : _customerCodeTo!;
-      conditions.add('${isEnglish ? 'Customer code' : 'รหัสลูกค้า'}: $f – $t');
-    }
-    if (_creditStatus.isNotEmpty) {
-      conditions.add('${isEnglish ? 'Status' : 'สถานะ'}: ${_statusLabel(_creditStatus, isEnglish)}');
-    }
-    switch (_sortBy) {
-      case 'remaining_asc':  conditions.add(isEnglish ? 'Sort by remaining limit, low to high' : 'เรียงวงเงินคงเหลือน้อยไปมาก'); break;
-      case 'remaining_desc': conditions.add(isEnglish ? 'Sort by remaining limit, high to low' : 'เรียงวงเงินคงเหลือมากไปน้อย'); break;
-      default:               conditions.add(isEnglish ? 'Sort by customer code' : 'เรียงรหัสลูกหนี้');
-    }
-    final conditionLine = conditions.join(' | ');
-
-    // ─── Page header ─────────────────────────────────────────────────────────
-    pw.Widget Function(pw.Context) pageHeader() => (ctx) => pw.Column(children: [
-      pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-        pw.Expanded(flex: 3,
-            child: pw.Text(companyName,
-                style: const pw.TextStyle(fontSize: 11))),
-        pw.Expanded(flex: 6,
-            child: pw.Text(reportTitle,
-                textAlign: pw.TextAlign.center,
-                style: pw.TextStyle(fontSize: 15,
-                    fontWeight: pw.FontWeight.bold))),
-        pw.Expanded(flex: 3,
-            child: pw.Text(isEnglish ? 'Page ${ctx.pageNumber}/${ctx.pagesCount}' : 'หน้า ${ctx.pageNumber}/${ctx.pagesCount}',
-                textAlign: pw.TextAlign.right,
-                style: const pw.TextStyle(fontSize: 10))),
-      ]),
-      pw.SizedBox(height: 3),
-      pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-        pw.Expanded(flex: 3, child: pw.SizedBox()),
-        pw.Expanded(flex: 6,
-            child: pw.Text(
-                '${isEnglish ? 'As of' : 'ณ วันที่'} ${DateFormat('dd/MM/yyyy').format(DateTime.now())}',
-                textAlign: pw.TextAlign.center,
-                style: const pw.TextStyle(fontSize: 10))),
-        pw.Expanded(flex: 3,
-            child: pw.Text(isEnglish ? 'Printed by $userName' : 'พิมพ์โดย $userName',
-                textAlign: pw.TextAlign.right,
-                style: const pw.TextStyle(fontSize: 10))),
-      ]),
-      pw.SizedBox(height: 3),
-      pw.Row(children: [
-        pw.Expanded(flex: 9,
-            child: pw.Text('* $conditionLine',
-                style: const pw.TextStyle(fontSize: 9))),
-        pw.Expanded(flex: 3,
-            child: pw.Text(isEnglish ? 'Printed: $printDateStr' : 'พิมพ์เมื่อ $printDateStr',
-                textAlign: pw.TextAlign.right,
-                style: const pw.TextStyle(fontSize: 10))),
-      ]),
-      pw.SizedBox(height: 4),
-    ]);
-
-    // ─── Column widths (5 columns, portrait A4) ───────────────────────────────
-    // 0: รหัส-ชื่อลูกหนี้  1: วงเงินรวม  2: หนี้คงค้าง
-    // 3: วงเงินคงเหลือ      4: สถานะวงเงิน
-    const colW = {
-      0: pw.FlexColumnWidth(14),
-      1: pw.FlexColumnWidth(6),
-      2: pw.FlexColumnWidth(6),
-      3: pw.FlexColumnWidth(6),
-      4: pw.FlexColumnWidth(6),
-    };
-
-    final fmt = NumberFormat('#,##0.00', 'en_US');
-
-    pw.TextStyle tNormal(double fs) => pw.TextStyle(font: font,     fontSize: fs);
-    pw.TextStyle tBold(double fs)   => pw.TextStyle(font: fontBold, fontSize: fs);
-
-    const cGreen  = PdfColor(0.87, 0.94, 0.92);
-    const cRed    = PdfColor(1.0,  0.90, 0.90);
-
-    pw.Widget hCell(String t, {pw.TextAlign a = pw.TextAlign.center}) =>
-        pw.Container(
-          padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 3),
-          child: pw.Text(t, style: tBold(9), textAlign: a));
-
-    pw.Widget dCell(String t, pw.TextStyle s,
-            {pw.TextAlign a = pw.TextAlign.left}) =>
-        pw.Container(
-          padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-          child: pw.Text(t, style: s, textAlign: a));
-
-    pw.Widget amtCell(double v, pw.TextStyle s) =>
-        pw.Container(
-          padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-          child: pw.Text(
-              v == 0 ? '' : fmt.format(v),
-              style: s, textAlign: pw.TextAlign.right));
-
-    pw.Widget amtCellDash(double v, pw.TextStyle s) =>
-        pw.Container(
-          padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-          child: pw.Text(
-              v == 0 ? '–' : fmt.format(v),
-              style: s, textAlign: pw.TextAlign.right));
-
-    // ─── Column header row ────────────────────────────────────────────────────
-    final headerRow = pw.TableRow(
-      decoration: const pw.BoxDecoration(color: cGreen),
-      children: [
-        hCell(isEnglish ? 'Code – Customer Name' : 'รหัส – ชื่อลูกหนี้', a: pw.TextAlign.left),
-        hCell(isEnglish ? 'Credit Limit' : 'วงเงินรวม'),
-        hCell(isEnglish ? 'Outstanding' : 'หนี้คงค้าง'),
-        hCell(isEnglish ? 'Remaining Limit' : 'วงเงินคงเหลือ'),
-        hCell(isEnglish ? 'Status' : 'สถานะวงเงิน'),
-      ],
-    );
-
-    final tableRows = <pw.TableRow>[headerRow];
-
-    double grandLimit       = 0;
-    double grandOutstanding = 0;
-    double grandRemaining   = 0;
-    int    totalCustomers   = 0;
-    int    overCount        = 0;
-
-    for (final row in _reportData) {
-      totalCustomers++;
-      final code        = row['customer_code']    as String? ?? '';
-      final nameEn      = row['customer_name_en'] as String?;
-      final name        = isEnglish && (nameEn ?? '').isNotEmpty ? nameEn! : (row['customer_name_th'] as String? ?? '');
-      final limit       = (row['credit_limit']    as num?)?.toDouble() ?? 0;
-      final outstanding = (row['outstanding']     as num?)?.toDouble() ?? 0;
-      final remaining   = (row['remaining']       as num?)?.toDouble() ?? 0;
-      final status      = row['credit_status']    as String? ?? '';
-
-      grandLimit       += limit;
-      grandOutstanding += outstanding;
-      grandRemaining   += remaining;
-      if (status == 'over') overCount++;
-
-      // สีพื้น row ตามสถานะ
-      PdfColor? rowColor;
-      if (status == 'over')     rowColor = cRed;
-      if (status == 'full')     rowColor = const PdfColor(0.93, 0.98, 0.93);
-      if (status == 'no_limit') rowColor = const PdfColor(0.97, 0.97, 0.97);
-
-      final statusStyle = status == 'over'
-          ? tBold(9)
-          : tNormal(9);
-
-      tableRows.add(pw.TableRow(
-        decoration: rowColor != null
-            ? pw.BoxDecoration(color: rowColor)
-            : null,
-        children: [
-          dCell('$code  $name', tNormal(9)),
-          amtCell(limit,       tNormal(9)),
-          amtCell(outstanding, tNormal(9)),
-          dCell(
-            limit <= 0 ? '–' : fmt.format(remaining),
-            remaining < 0 ? tBold(9) : tNormal(9),
-            a: pw.TextAlign.right,
-          ),
-          dCell(_statusLabel(status, isEnglish), statusStyle,
-              a: pw.TextAlign.center),
-        ],
-      ));
-    }
-
-    // ─── Grand total row ──────────────────────────────────────────────────────
-    tableRows.add(pw.TableRow(
-      decoration: const pw.BoxDecoration(
-          color: PdfColor(0.75, 0.88, 0.83)),
-      children: [
-        dCell(isEnglish
-            ? 'Total $totalCustomers customers${overCount > 0 ? ' (over limit: $overCount)' : ''}'
-            : 'รวม $totalCustomers ลูกหนี้'
-                '${overCount > 0 ? ' (เกินวงเงิน $overCount ราย)' : ''}',
-            tBold(9)),
-        amtCellDash(grandLimit,       tBold(9)),
-        amtCellDash(grandOutstanding, tBold(9)),
-        amtCellDash(grandRemaining,   tBold(9)),
-        dCell('', tBold(9)),
-      ],
-    ));
-
-    // ─── Build page ───────────────────────────────────────────────────────────
-    doc.addPage(
-      pw.MultiPage(
-        pageFormat: dotMatrixPage(PdfPageFormat.a4),
-        theme: pw.ThemeData.withFont(base: font, bold: fontBold),
-        margin: const pw.EdgeInsets.all(20),
-        header: pageHeader(),
-        build: (ctx) => [
-          pw.Table(
-            border: pw.TableBorder.all(width: 0.3, color: PdfColors.grey400),
-            columnWidths: colW,
-            children: tableRows,
-          ),
-        ],
-      ),
-    );
-
-    return doc.save();
-  }
-
-  static String _statusLabel(String status, bool isEnglish) {
-    if (isEnglish) {
-      switch (status) {
-        case 'over':      return 'Over Limit';
-        case 'remaining': return 'Within Limit';
-        case 'full':      return 'Full Limit Remaining';
-        case 'no_limit':  return 'No Limit Specified';
-        default:          return status;
-      }
-    }
-    switch (status) {
-      case 'over':      return 'เกินวงเงิน';
-      case 'remaining': return 'ยังเหลือวงเงิน';
-      case 'full':      return 'เหลือเต็มวงเงิน';
-      case 'no_limit':  return 'ไม่ระบุวงเงิน';
-      default:          return status;
-    }
-  }
-
-  // ─── build ────────────────────────────────────────────────────────────────
-
-  @override
-  Widget build(BuildContext context) {
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
-    final perm = MenuScope.of(context);
-    final canExport = perm?.canExport ?? true;
-    final canPrint = perm?.canPrint ?? true;
-    _reportTitle = isEnglish && perm != null && perm.menuNameEn.isNotEmpty
-        ? perm.menuNameEn
-        : (perm?.menuName ?? (isEnglish ? 'AR Credit Limit Report' : 'รายงานวงเงินคงเหลือลูกหนี้'));
-    return Scaffold(
-      appBar: AppBar(
-        title: const MenuTitle(),
-        backgroundColor: Colors.teal[800],
-        foregroundColor: Colors.white,
-        actions: [
-          if (_isExporting)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Center(child: SizedBox(width: 20, height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))),
-            )
-          else
-            IconButton(
-              icon: const Icon(Icons.table_chart_outlined),
-              tooltip: 'Export Excel',
-              onPressed: (_reportData.isEmpty || !canExport) ? null : _exportExcel,
-            ),
-        ],
-      ),
-      body: _isLoading && _company == null
-          ? const Center(child: CircularProgressIndicator())
-          : LayoutBuilder(builder: (context, constraints) {
-              final maxFilterWidth =
-                  (constraints.maxWidth - 36 - 5 - 300)
-                      .clamp(100.0, double.infinity);
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // toggle
-                  Container(
-                    width: 36,
-                    color: Colors.teal[800],
-                    child: IconButton(
-                      icon: Icon(
-                          _isFilterExpanded
-                              ? Icons.filter_list_off
-                              : Icons.filter_list,
-                          color: Colors.white, size: 20),
-                      padding: EdgeInsets.zero,
-                      tooltip: _isFilterExpanded
-                          ? (isEnglish ? 'Collapse filter' : 'ย่อเงื่อนไข')
-                          : (isEnglish ? 'Expand filter' : 'ขยายเงื่อนไข'),
-                      onPressed: () => setState(
-                          () => _isFilterExpanded = !_isFilterExpanded),
-                    ),
-                  ),
-                  // filter panel
-                  AnimatedContainer(
-                    duration: _isDraggingDivider
-                        ? Duration.zero
-                        : const Duration(milliseconds: 200),
-                    width: _isFilterExpanded ? _filterPanelWidth : 0.0,
-                    child: ClipRect(
-                      child: OverflowBox(
-                        maxWidth: _filterPanelWidth,
-                        minWidth: _filterPanelWidth,
-                        alignment: Alignment.topLeft,
-                        child: Card(
-                          margin: const EdgeInsets.all(8),
-                          child: Column(children: [
-                            Expanded(
-                              child: SingleChildScrollView(
-                                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(isEnglish ? 'Report Conditions' : 'เงื่อนไขรายงาน',
-                                        style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 16)),
-                                    const SizedBox(height: 16),
-
-                                    // กลุ่มลูกหนี้
-                                    ArCustomerGroupMultiPicker(
-                                      groups: _customerGroups,
-                                      selectedIds: _selectedGroupIds,
-                                      label: isEnglish ? 'Customer Groups' : 'กลุ่มลูกหนี้',
-                                      onChanged: (v) =>
-                                          setState(() => _selectedGroupIds = v),
-                                    ),
-                                    const SizedBox(height: 12),
-
-                                    // พนักงานขาย
-                                    DropdownButtonFormField<int?>(
-                                      isExpanded: true,
-                                      value: _selectedSalespersonId,
-                                      decoration: InputDecoration(
-                                          labelText: isEnglish ? 'Salesperson' : 'พนักงานขาย',
-                                          border: const OutlineInputBorder(),
-                                          isDense: true),
-                                      items: [
-                                        DropdownMenuItem<int?>(
-                                            value: null,
-                                            child: Text(isEnglish ? '— All —' : '— ทั้งหมด —')),
-                                        ..._salespersons.map((s) =>
-                                            DropdownMenuItem<int?>(
-                                              value: s.id,
-                                              child: Text(
-                                                  '${s.salespersonCode}  ${s.salespersonNameThai}',
-                                                  overflow: TextOverflow.ellipsis),
-                                            )),
-                                      ],
-                                      onChanged: (v) =>
-                                          setState(() => _selectedSalespersonId = v),
-                                    ),
-                                    const SizedBox(height: 12),
-
-                                    // รหัสลูกหนี้ ตั้งแต่ / ถึง
-                                    _buildCustomerCodeField(
-                                        label: isEnglish ? 'Customer Code From' : 'รหัสลูกหนี้ ตั้งแต่',
-                                        displayText: _fromLabel,
-                                        onPick: () =>
-                                            _pickCustomer(isFrom: true),
-                                        onClear: () => setState(() {
-                                          _customerCodeFrom = null;
-                                          _fromLabel = '';
-                                        })),
-                                    const SizedBox(height: 8),
-                                    _buildCustomerCodeField(
-                                        label: isEnglish ? 'Customer Code To' : 'รหัสลูกหนี้ ถึง',
-                                        displayText: _toLabel,
-                                        onPick: () =>
-                                            _pickCustomer(isFrom: false),
-                                        onClear: () => setState(() {
-                                          _customerCodeTo = null;
-                                          _toLabel = '';
-                                        })),
-
-                                    const SizedBox(height: 12),
-                                    const Divider(height: 1),
-                                    const SizedBox(height: 12),
-
-                                    // สถานะวงเงิน
-                                    DropdownButtonFormField<String>(
-                                      value: _creditStatus,
-                                      decoration: InputDecoration(
-                                          labelText: isEnglish ? 'Credit Status' : 'สถานะวงเงิน',
-                                          border: const OutlineInputBorder(),
-                                          isDense: true),
-                                      items: [
-                                        DropdownMenuItem(
-                                            value: '',
-                                            child: Text(isEnglish ? '— All —' : '— ทั้งหมด —')),
-                                        DropdownMenuItem(
-                                            value: 'over',
-                                            child: Text(isEnglish ? 'Over Limit' : 'เกินวงเงิน')),
-                                        DropdownMenuItem(
-                                            value: 'remaining',
-                                            child: Text(isEnglish ? 'Within Limit' : 'ยังเหลือวงเงิน')),
-                                        DropdownMenuItem(
-                                            value: 'full',
-                                            child: Text(isEnglish ? 'Full Limit Remaining' : 'เหลือเต็มวงเงิน')),
-                                        DropdownMenuItem(
-                                            value: 'no_limit',
-                                            child: Text(isEnglish ? 'No Limit Specified' : 'ไม่ระบุวงเงิน')),
-                                      ],
-                                      onChanged: (v) {
-                                        if (v != null) {
-                                          setState(() => _creditStatus = v);
-                                        }
-                                      },
-                                    ),
-                                    const SizedBox(height: 12),
-
-                                    // จัดเรียงข้อมูล
-                                    DropdownButtonFormField<String>(
-                                      value: _sortBy,
-                                      decoration: InputDecoration(
-                                          labelText: isEnglish ? 'Sort By' : 'จัดเรียงข้อมูล',
-                                          border: const OutlineInputBorder(),
-                                          isDense: true),
-                                      items: [
-                                        DropdownMenuItem(
-                                            value: 'customer',
-                                            child: Text(isEnglish ? 'Customer Code' : 'รหัสลูกหนี้')),
-                                        DropdownMenuItem(
-                                            value: 'remaining_asc',
-                                            child: Text(isEnglish ? 'Remaining Limit, Low to High' : 'วงเงินคงเหลือ น้อยไปมาก')),
-                                        DropdownMenuItem(
-                                            value: 'remaining_desc',
-                                            child: Text(isEnglish ? 'Remaining Limit, High to Low' : 'วงเงินคงเหลือ มากไปน้อย')),
-                                      ],
-                                      onChanged: (v) {
-                                        if (v != null) {
-                                          setState(() => _sortBy = v);
-                                          _onSettingChanged();
-                                        }
-                                      },
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                              child: SizedBox(
-                                width: double.infinity,
-                                height: 50,
-                                child: ElevatedButton.icon(
-                                  icon: const Icon(Icons.picture_as_pdf),
-                                  label: Text(isEnglish ? 'Generate Report' : 'ประมวลผลรายงาน'),
-                                  style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.teal[800],
-                                      foregroundColor: Colors.white),
-                                  onPressed: _isLoading ? null : _generateReport,
-                                ),
-                              ),
-                            ),
-                          ]),
-                        ),
-                      ),
-                    ),
-                  ),
-                  // draggable divider
-                  if (_isFilterExpanded)
-                    MouseRegion(
-                      cursor: SystemMouseCursors.resizeColumn,
-                      child: GestureDetector(
-                        onHorizontalDragStart: (_) =>
-                            setState(() => _isDraggingDivider = true),
-                        onHorizontalDragUpdate: (d) => setState(() {
-                          _filterPanelWidth =
-                              (_filterPanelWidth + d.delta.dx)
-                                  .clamp(200.0, maxFilterWidth);
-                        }),
-                        onHorizontalDragEnd: (_) =>
-                            setState(() => _isDraggingDivider = false),
-                        child: Container(width: 5, color: Colors.grey[400]),
-                      ),
-                    ),
-                  // PDF preview
-                  Expanded(
-                    child: Container(
-                      color: Colors.grey[200],
-                      child: _isLoading
-                          ? const Center(child: CircularProgressIndicator())
-                          : _reportData.isEmpty
-                              ? Center(
-                                  child: Text(isEnglish ? 'Please select filter conditions and click Generate Report' : 'กรุณาเลือกเงื่อนไขและกดประมวลผล'))
-                              : ZoomablePdfPreview(
-                                  documentVersion: _pdfKey,
-                                  build: (fmt) => _generatePdf(fmt),
-                                  initialPageFormat: PdfPageFormat.a4,
-                                  canChangeOrientation: false,
-                                  canDebug: false,
-                                  allowPrinting: canPrint,
-                                  allowSharing: canPrint,
-                                ),
-                    ),
-                  ),
-                ],
-              );
-            }),
-    );
-  }
-
-  // ─── filter helpers ───────────────────────────────────────────────────────
-
-  Future<void> _pickCustomer({required bool isFrom}) async {
-    final result = await showDialog<ArCustomer>(
-      context: context,
-      builder: (_) => const _CreditLimitCustomerSearchDialog(),
-    );
-    if (result != null && mounted) {
-      setState(() {
-        final label = '${result.customerCode}  ${result.customerNameTh}';
-        if (isFrom) {
-          _customerCodeFrom = result.customerCode;
-          _fromLabel        = label;
-        } else {
-          _customerCodeTo = result.customerCode;
-          _toLabel        = label;
-        }
-      });
-    }
-  }
-
-  // ─── Excel Export ─────────────────────────────────────────────────────────
-
-  Future<void> _exportExcel() async {
-    final isEnglish = _isEnglish;
-    final reportTitle = _reportTitle;
-    _isExporting = true;
-    setState(() {});
-    try {
-      final ex    = Excel.createExcel();
-      const sheet = 'CreditLimit';
-      ex.rename('Sheet1', sheet);
-      final s = ex[sheet];
-
-      final hdrBg = ExcelColor.fromHexString('#92D050');
-      final totBg = ExcelColor.fromHexString('#BDD7EE');
-
-      final _tsLabel = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
-      _xlCell(s, 0, 0, _company?.displayName(isEnglish) ?? '', bold: true);
-      _xlCell(s, 1, 0, reportTitle, bold: true);
-      _xlCell(s, 2, 0, '${isEnglish ? 'Printed: ' : 'พิมพ์วันที่: '}$_tsLabel');
-
-      final hdrs = isEnglish
-          ? ['Code – Customer Name', 'Credit Limit', 'Outstanding', 'Remaining Limit', 'Status']
-          : ['รหัส – ชื่อลูกหนี้', 'วงเงินรวม', 'หนี้คงค้าง', 'วงเงินคงเหลือ', 'สถานะวงเงิน'];
-      for (int i = 0; i < hdrs.length; i++) {
-        _xlCell(s, 3, i, hdrs[i], bg: hdrBg, bold: true, align: HorizontalAlign.Center);
-      }
-
-      int row = 4;
-      double grandLimit = 0, grandOutstanding = 0, grandRemaining = 0;
-      int totalCustomers = 0, overCount = 0;
-
-      for (final r in _reportData) {
-        totalCustomers++;
-        final code        = r['customer_code']    as String? ?? '';
-        final nameEn      = r['customer_name_en'] as String?;
-        final name        = isEnglish && (nameEn ?? '').isNotEmpty ? nameEn! : (r['customer_name_th'] as String? ?? '');
-        final limit       = (r['credit_limit']    as num?)?.toDouble() ?? 0;
-        final outstanding = (r['outstanding']     as num?)?.toDouble() ?? 0;
-        final remaining   = (r['remaining']       as num?)?.toDouble() ?? 0;
-        final status      = r['credit_status']    as String? ?? '';
-
-        grandLimit       += limit;
-        grandOutstanding += outstanding;
-        grandRemaining   += remaining;
-        if (status == 'over') overCount++;
-
-        _xlCell(s, row, 0, '$code  $name');
-        _xlCell(s, row, 1, limit,       align: HorizontalAlign.Right);
-        _xlCell(s, row, 2, outstanding, align: HorizontalAlign.Right);
-        _xlCell(s, row, 3, limit <= 0 ? '-' : remaining, align: HorizontalAlign.Right);
-        _xlCell(s, row, 4, _statusLabel(status, isEnglish), align: HorizontalAlign.Center);
-        row++;
-      }
-
-      final totalLabel = isEnglish
-          ? 'Total $totalCustomers customers${overCount > 0 ? ' (over limit: $overCount)' : ''}'
-          : 'รวม $totalCustomers ลูกหนี้'
-              '${overCount > 0 ? ' (เกินวงเงิน $overCount ราย)' : ''}';
-      _xlCell(s, row, 0, totalLabel,       bg: totBg, bold: true);
-      _xlCell(s, row, 1, grandLimit,       bg: totBg, bold: true, align: HorizontalAlign.Right);
-      _xlCell(s, row, 2, grandOutstanding, bg: totBg, bold: true, align: HorizontalAlign.Right);
-      _xlCell(s, row, 3, grandRemaining,   bg: totBg, bold: true, align: HorizontalAlign.Right);
-      _xlCell(s, row, 4, '',              bg: totBg);
-
-      final bytes = ex.encode();
-      if (bytes == null) return;
-      final title = isEnglish ? 'AR_Credit_Limit_Report' : 'รายงานวงเงินคงเหลือลูกหนี้';
-      final ts    = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
-      await downloadFile(bytes, '${title}_$ts.xlsx');
-    } finally {
-      if (mounted) setState(() => _isExporting = false);
-    }
-  }
-
-  void _xlCell(Sheet s, int r, int c, dynamic v,
-      {ExcelColor? bg, HorizontalAlign? align, bool bold = false}) {
-    final cell = s.cell(CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r));
-    cell.value = v is double
-        ? DoubleCellValue(v)
-        : TextCellValue(v?.toString() ?? '');
-    cell.cellStyle = CellStyle(
-      backgroundColorHex: bg ?? ExcelColor.none,
-      horizontalAlign: align ?? HorizontalAlign.Left,
-      bold: bold,
-    );
-  }
-
-  Widget _buildCustomerCodeField({
-    required String label,
-    required String displayText,
-    required VoidCallback onPick,
-    required VoidCallback onClear,
-  }) {
-    final isEnglish = _isEnglish;
-    final hasValue = displayText.isNotEmpty;
-    return InputDecorator(
-      decoration: InputDecoration(
-        labelText: label,
-        border: const OutlineInputBorder(),
-        isDense: true,
-        suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (hasValue)
-            InkWell(
-                onTap: onClear,
-                child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 4),
-                    child: Icon(Icons.clear, size: 16, color: Colors.grey))),
-          InkWell(
-              onTap: onPick,
-              child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Icon(Icons.search, size: 18, color: Colors.teal[800]))),
-        ]),
-      ),
-      child: InkWell(
-        onTap: onPick,
-        child: Text(
-          hasValue ? displayText : (isEnglish ? '— All —' : '— ทั้งหมด —'),
-          style: TextStyle(
-              fontSize: 13,
-              color: hasValue ? Colors.black87 : Colors.black38),
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Customer search dialog ────────────────────────────────────────────────────
-
-class _CreditLimitCustomerSearchDialog extends StatefulWidget {
-  const _CreditLimitCustomerSearchDialog();
-
-  @override
-  State<_CreditLimitCustomerSearchDialog> createState() =>
-      _CreditLimitCustomerSearchDialogState();
-}
-
-class _CreditLimitCustomerSearchDialogState
-    extends State<_CreditLimitCustomerSearchDialog> {
-  final _ctrl   = TextEditingController();
-  final _scroll = ScrollController();
-  final _svc    = ArCustomerService();
-  List<ArCustomer> _list = [];
-  bool _loading = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _search('');
+    _load();
   }
 
   @override
   void dispose() {
-    _ctrl.dispose();
-    _scroll.dispose();
+    _f.dispose();
     super.dispose();
   }
 
-  Future<void> _search(String q) async {
-    setState(() => _loading = true);
+  Future<void> _load() async {
     try {
-      final list = await _svc.fetchRows(
-          search: q.trim().isEmpty ? null : q.trim());
-      if (mounted) setState(() => _list = list);
-    } catch (_) {
-      if (mounted) setState(() => _list = []);
+      _userName = (await AuthService().getAuthHeader())['UserName'] ?? '';
+      _company = await CompanyService().fetchCompany();
+      await ArFilter.loadLookups();
+    } catch (ex) {
+      _error = ex.toString().replaceFirst('Exception: ', '');
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _generate() async {
+    setState(() => _generating = true);
+    try {
+      final j = await arReportGet('ar_credit_limit_report', {..._f.params(branch: false), 'sort_by': 'customer'}) as List;
+      if (!mounted) return;
+      setState(() {
+        _data = [for (final x in j) Map<String, dynamic>.from(x as Map)];
+        _generated = true;
+        _runCond = [
+          '${_isEnglish ? 'As of' : 'ณ วันที่'} ${arDmy.format(DateTime.now())}',
+          _f.label(_isEnglish, branch: false),
+        ].join('  |  ');
+        _version++;
+      });
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() => _generating = false);
     }
   }
 
+  double _used(Map<String, dynamic> c) => arNum(c['outstanding']) + (_pending ? arNum(c['pending_approval']) : 0);
+
+  String _st(Map<String, dynamic> c) {
+    final lim = arNum(c['credit_limit']);
+    if (lim <= 0) return 'none';
+    final u = _used(c);
+    if (u > lim + 0.005) return 'over';
+    if (u >= lim * _near / 100) return 'near';
+    return 'normal';
+  }
+
+  String _stName(String s) => switch (s) {
+        'over' => _isEnglish ? 'Over limit' : 'เกินวงเงิน',
+        'near' => _isEnglish ? 'Near limit' : 'ใกล้เต็ม',
+        'none' => _isEnglish ? 'No limit set' : 'ไม่ระบุวงเงิน',
+        _ => _isEnglish ? 'Normal' : 'ปกติ',
+      };
+
+  Map<String, dynamic> _presetNow() => {..._f.toPreset(), 'status': _status.toList(), 'near': _near, 'pend': _pending, 'unused': _hideUnused, 'sort': _sort};
+
+  void _applyPreset(Map<String, dynamic> p) {
+    setState(() {
+      _f.applyPreset(p);
+      _status
+        ..clear()
+        ..addAll(((p['status'] as List?) ?? const ['over', 'near', 'normal']).map((x) => '$x'));
+      _near = (p['near'] as num?)?.toInt() ?? 80;
+      _pending = p['pend'] != false;
+      _hideUnused = p['unused'] == true;
+      _sort = '${p['sort'] ?? 'code'}';
+    });
+    _generate();
+  }
+
+  void _bump(VoidCallback f) => setState(() {
+        f();
+        _version++;
+      });
+
+  List<Widget> _filters(bool e) => [
+        ArFilterCard(filter: _f, no: 1, isEnglish: e, onChanged: () => setState(() {}), showBranch: false, salespersonLabel: e ? 'Salesperson (main or co-seller)' : 'พนักงานขาย (คนหลักหรือคนร่วม)'),
+        ReportFilterCard(no: 2, title: e ? 'Credit status' : 'สถานะวงเงิน', color: ImKit.gFin, children: [
+          Wrap(spacing: 4, runSpacing: 4, children: [
+            for (final s in const ['over', 'near', 'normal', 'none'])
+              ReportChip(_stName(s), _status.contains(s), () => _bump(() {
+                    _status.contains(s) ? _status.remove(s) : _status.add(s);
+                    if (_status.isEmpty) _status.add('over');
+                  })),
+          ]),
+          ReportLabel(e ? 'Near limit when used ≥' : 'ใกล้เต็มเมื่อใช้ไป ≥'),
+          ReportSeg<int>(options: const [(70, '70%'), (80, '80%'), (90, '90%')], value: _near, onChanged: (v) => _bump(() => _near = v)),
+          ReportCheck(e ? 'Count documents awaiting credit approval' : 'นับเอกสารรออนุมัติวงเงินด้วย', _pending, (v) => _bump(() => _pending = v), hint: e ? 'drafts in the approval queue' : 'เอกสารร่างในคิวอนุมัติ'),
+          ReportCheck(e ? 'Hide customers with nothing outstanding' : 'ซ่อนลูกค้าที่ไม่มีหนี้คงค้าง', _hideUnused, (v) => _bump(() => _hideUnused = v)),
+          ReportLabel(e ? 'Sort by' : 'เรียงตาม'),
+          ReportSeg<String>(
+              options: [('code', e ? 'Code' : 'รหัส'), ('used', e ? '% used' : '% ใช้ไป'), ('remaining', e ? 'Remaining' : 'คงเหลือน้อย')],
+              value: _sort,
+              onChanged: (v) => _bump(() => _sort = v)),
+        ]),
+        ReportFilterCard(no: 3, title: e ? 'Saved conditions' : 'เงื่อนไขที่บันทึกไว้', color: ImKit.gMore, children: [
+          ReportPresetBar(reportKey: 'ar_credit', current: _presetNow, onApply: _applyPreset),
+        ]),
+      ];
+
   @override
   Widget build(BuildContext context) {
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    return Dialog(
-      child: SizedBox(
-        width: 520, height: 480,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              color: Colors.teal[800],
-              child: Text(isEnglish ? 'Search Customer' : 'ค้นหาลูกหนี้',
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15)),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-              child: TextField(
-                controller: _ctrl,
-                autofocus: true,
-                decoration: InputDecoration(
-                    hintText: isEnglish ? 'Search by customer code or name' : 'ค้นหาจากรหัสหรือชื่อลูกหนี้',
-                    prefixIcon: const Icon(Icons.search, size: 18),
-                    border: const OutlineInputBorder(),
-                    isDense: true),
-                onChanged: _search,
-              ),
-            ),
-            Container(
-              color: Colors.grey[200],
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              child: Row(children: [
-                SizedBox(width: 100,
-                    child: Text(isEnglish ? 'Code' : 'รหัส',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 12))),
-                Expanded(child: Text(isEnglish ? 'Customer Name' : 'ชื่อลูกหนี้',
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 12))),
-              ]),
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _list.isEmpty
-                      ? Center(
-                          child: Text(isEnglish ? 'No data found' : 'ไม่พบข้อมูล',
-                              style: const TextStyle(color: Colors.grey)))
-                      : ListView.separated(
-                          controller: _scroll,
-                          itemCount: _list.length,
-                          separatorBuilder: (_, __) =>
-                              const Divider(height: 1, indent: 12),
-                          itemBuilder: (ctx, i) {
-                            final c = _list[i];
-                            return InkWell(
-                              onTap: () => Navigator.pop(ctx, c),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 16, vertical: 8),
-                                child: Row(children: [
-                                  SizedBox(width: 100,
-                                      child: Text(c.customerCode,
-                                          style: const TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w500))),
-                                  Expanded(
-                                      child: Text(
-                                          isEnglish && (c.customerNameEn?.isNotEmpty ?? false)
-                                              ? c.customerNameEn!
-                                              : c.customerNameTh,
-                                          style: const TextStyle(fontSize: 13),
-                                          overflow: TextOverflow.ellipsis)),
-                                ]),
-                              ),
-                            );
-                          }),
-            ),
-            const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text(isEnglish ? 'Cancel' : 'ยกเลิก')),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final menu = MenuScope.of(context);
+    final title = e && menu != null && menu.menuNameEn.isNotEmpty ? menu.menuNameEn : (menu?.menuName ?? (e ? 'AR Credit Limit Report' : 'รายงานวงเงินลูกหนี้'));
+    return Scaffold(
+      appBar: AppBar(title: const MenuTitle(), backgroundColor: ScreenTheme.of(context).bar, foregroundColor: Colors.white),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(child: Text(_error!, style: const TextStyle(color: ImKit.red)))
+              : ReportShell(
+                  title: title,
+                  condition: _generated ? _runCond : '',
+                  generating: _generating,
+                  onGenerate: _generate,
+                  filters: _filters(e),
+                  body: !_generated
+                      ? Center(child: Text(e ? 'Choose conditions and press Generate' : 'เลือกเงื่อนไขแล้วกด "ประมวลผล"', style: const TextStyle(color: ImKit.ink2)))
+                      : _result(e, title, menu?.canPrint ?? true, menu?.canExport ?? true),
+                ),
+    );
+  }
+
+  Widget _result(bool e, String title, bool canPrint, bool canExport) {
+    double pct(Map<String, dynamic> c) => arNum(c['credit_limit']) <= 0 ? 0 : _used(c) / arNum(c['credit_limit']) * 100;
+    final list = _data.where((c) => _status.contains(_st(c))).where((c) => !_hideUnused || _used(c) > 0.005).toList();
+    switch (_sort) {
+      case 'used':
+        list.sort((a, b) => pct(b).compareTo(pct(a)));
+      case 'remaining':
+        list.sort((a, b) => (arNum(a['credit_limit']) - _used(a)).compareTo(arNum(b['credit_limit']) - _used(b)));
+      default:
+        list.sort((a, b) => '${a['customer_code']}'.compareTo('${b['customer_code']}'));
+    }
+    double lim = 0, out = 0, pend = 0;
+    final rows = <ArRow>[];
+    for (final c in list) {
+      final name = e && '${c['customer_name_en'] ?? ''}'.trim().isNotEmpty ? '${c['customer_name_en']}' : '${c['customer_name_th'] ?? ''}';
+      final st = _st(c);
+      final l = arNum(c['credit_limit']);
+      lim += l;
+      out += arNum(c['outstanding']);
+      pend += arNum(c['pending_approval']);
+      rows.add(ArRow(ArRowKind.detail, [
+        '${c['customer_code']}  $name',
+        l,
+        arNum(c['outstanding']),
+        arNum(c['pending_approval']),
+        st == 'none' ? null : l - _used(c),
+        st == 'none' ? null : pct(c),
+        _stName(st),
+      ], customerCode: '${c['customer_code']}', customerName: name, color: st == 'over' ? ImKit.red : (st == 'near' ? ImKit.amber : null)));
+    }
+    rows.add(ArRow(ArRowKind.total, [e ? 'Total (${list.length})' : 'รวม (${list.length} ลูกค้า)', lim, out, pend, null, lim <= 0 ? null : (out + (_pending ? pend : 0)) / lim * 100, '']));
+    int n(String s) => _data.where((c) => _st(c) == s).length;
+    final overAmt = _data.where((c) => _st(c) == 'over').fold(0.0, (s, c) => s + _used(c) - arNum(c['credit_limit']));
+    final pendCount = _data.fold(0, (s, c) => s + ((c['pending_count'] as num?)?.toInt() ?? 0));
+    final allLim = _data.fold(0.0, (s, c) => s + arNum(c['credit_limit']));
+    final allUsed = _data.fold(0.0, (s, c) => s + _used(c));
+    final kpis = [
+      ImKpi(e ? 'Customers with a limit' : 'ลูกค้ามีวงเงิน', '${_data.length - n('none')}', e ? 'of ${_data.length} active customers' : 'จาก ${_data.length} ลูกค้าที่ใช้งาน'),
+      ImKpi(_stName('over'), '${n('over')}', e ? 'over by ${arMoney.format(overAmt)}' : 'เกินรวม ${arMoney.format(overAmt)}', warn: n('over') > 0, onTap: () => _bump(() {
+            _status
+              ..clear()
+              ..add('over');
+          })),
+      ImKpi(_stName('near'), '${n('near')}', e ? 'used ≥ $_near%' : 'ใช้ไป ≥ $_near%', onTap: () => _bump(() {
+            _status
+              ..clear()
+              ..add('near');
+          })),
+      ImKpi(e ? 'Total limit / used' : 'วงเงินรวม / ใช้ไป', '${arMoney.format(allLim)} / ${arMoney.format(allUsed)}', allLim <= 0 ? '' : '${(allUsed / allLim * 100).toStringAsFixed(1)}%'),
+      ImKpi(e ? 'Awaiting credit approval' : 'รออนุมัติวงเงิน', '$pendCount', e ? 'draft documents' : 'เอกสารร่าง',
+          onTap: pendCount > 0 ? () => ImKit.openMenu(context, 'ArTransactionScreen', 'ธุรกรรมลูกหนี้', 'AR Transaction', e) : null),
+    ];
+    return ArReportResult(
+      key: const ValueKey('credit'),
+      kpis: kpis,
+      cols: [
+        ArCol(e ? 'Customer' : 'ลูกค้า', 11),
+        ArCol(e ? 'Credit limit' : 'วงเงิน', 4.4, fmt: ArFmt.money),
+        ArCol(e ? 'Outstanding' : 'หนี้คงค้าง', 4.4, fmt: ArFmt.money),
+        ArCol(e ? 'Awaiting approval' : 'รออนุมัติ', 4, fmt: ArFmt.money),
+        ArCol(e ? 'Remaining' : 'คงเหลือ', 4.4, fmt: ArFmt.money),
+        ArCol(e ? '% used' : 'ใช้ไป', 2.8, fmt: ArFmt.pct),
+        ArCol(e ? 'Status' : 'สถานะ', 3.8),
+      ],
+      rows: rows,
+      title: title,
+      fileTh: 'รายงานวงเงินลูกหนี้',
+      fileEn: 'ArCreditLimit',
+      condition: '$_runCond  |  ${_status.map(_stName).join(', ')}  |  ${e ? 'near' : 'ใกล้เต็ม'} >= $_near%${_pending ? (e ? '  |  incl. awaiting approval' : '  |  รวมรออนุมัติ') : ''}',
+      summary: e ? '${list.length} customers · outstanding ${arMoney.format(out)}' : '${list.length} ลูกค้า · หนี้คงค้าง ${arMoney.format(out)}',
+      company: _company,
+      userName: _userName,
+      isEnglish: e,
+      version: _version,
+      landscape: false,
+      canPrint: canPrint,
+      canExport: canExport,
+      onCustomer: (code, name) => showArCustomerMovement(context, code: code, name: name, from: DateTime(DateTime.now().year, 1, 1), to: DateTime.now(), isEnglish: e),
     );
   }
 }

@@ -1,17 +1,21 @@
+// lib/ar/screens/ar_fx_revaluation_screen.dart — ปรับมูลค่าหนี้ตามอัตราแลกเปลี่ยน แบบ IM design B (user 2026-12-02, project_ar_redesign_parts ส่วนที่ 2)
+//   ซ้าย: รายการปรับมูลค่า (ค้นหา กรองสถานะ แสดงที่ลบแล้ว) · ขวา: แถบหัวพร้อมปุ่มตามสถานะ + ตัวเลขสรุป + แท็บ เอกสาร/รายการบัญชี/ประวัติ
+//   สร้างใหม่: วันที่ วิธี (กลับรายการ/เกิดจริง) วันกลับรายการ หมายเหตุ + ตารางอัตราแยกสกุลเงิน (ค่าตั้งต้น = อัตราปัจจุบันในระบบ แก้ได้)
+//   ถอยเป็นร่าง → โพสต์ใหม่ด้วยเลขที่รายการบัญชีเดิม หรือลบ; ยกเลิกใช้เมื่อถอยไม่ได้ — ทุกการกระทำต้องมีเหตุผล (ตรรกะเดิม)
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import '../../sa/utils/sa_menu_scope.dart';
-import '../../sa/services/sa_language_provider.dart';
+import '../../gl/widgets/gl_journal_preview.dart';
+import '../../im/widgets/im_master_kit.dart';
 import '../../sa/models/sa_document_reverse_log.dart';
+import '../../sa/services/sa_language_provider.dart';
+import '../../sa/utils/sa_menu_scope.dart';
+import '../../sa/widgets/sa_doc_appbar_actions.dart';
 import '../../sa/widgets/sa_document_reverse_widgets.dart';
 import '../models/ar_year_end.dart';
 import '../services/ar_year_end_service.dart';
-import '../../cd/services/cd_currency_service.dart';
-import '../../gl/widgets/gl_journal_preview.dart';
+import '../widgets/ar_report_kit.dart';
 
-// ถอยเป็นร่าง (งวดเปิด + แบบ realized ใบแจ้งหนี้ยังไม่เปลี่ยน) → โพสต์ใหม่ด้วยเลขที่รายการบัญชีเดิม หรือลบ
-// ยกเลิกใช้เมื่อถอยไม่ได้ (ลงรายการกลับวันนี้) ทุกการกระทำต้องมีเหตุผล — ปุ่มที่ทำไม่ได้ล็อกพร้อมเหตุผล
 class ArFxRevaluationScreen extends StatefulWidget {
   const ArFxRevaluationScreen({super.key});
 
@@ -19,63 +23,43 @@ class ArFxRevaluationScreen extends StatefulWidget {
   State<ArFxRevaluationScreen> createState() => _ArFxRevaluationScreenState();
 }
 
-class _ArFxRevaluationScreenState extends State<ArFxRevaluationScreen>
-    with AutomaticKeepAliveClientMixin {
-  final ArYearEndService _svc     = ArYearEndService();
-  final _fmt     = NumberFormat('#,##0.00', 'en_US');
-  final _rateFmt = NumberFormat('#,##0.000000', 'en_US');
-  final _dateFmt = DateFormat('dd/MM/yyyy');
-
+class _ArFxRevaluationScreenState extends State<ArFxRevaluationScreen> with ImMasterKit {
+  final _svc = ArYearEndService();
+  static final _rate = NumberFormat('#,##0.0000##', 'en_US');
   bool _isEnglish = false;
+  @override
+  bool get kitEnglish => _isEnglish;
+  @override
+  bool get kitReadOnly => false;
 
+  final _search = TextEditingController();
+  String _filter = 'all';
+  bool _showDeleted = false;
   List<ArFxRevaluationHeader> _rows = [];
-  bool _isLoading = true;
+  bool _loading = true, _busy = false;
 
-  ArFxRevaluationHeader?      _selectedRow;
+  ArFxRevaluationHeader? _sel;
   List<ArFxRevaluationDetail> _details = [];
   DocActions _actions = const DocActions();
-  bool _isDetailLoading = false;
-  bool _showDeleted = false;
-  bool _isActing = false;
+  List<GlJournalLine> _journal = [];
+  bool _journalPosted = false;
+  String? _journalError;
 
-  // Panel state — matches ar_gl_account_setup_screen pattern
-  bool   _isLeftPanelExpanded = true;
-  bool   _isDraggingDivider   = false;
-  double _leftPanelWidth      = 280.0;
-
-  // Form state
-  bool      _isCreating   = false;
-  DateTime  _revalDate    = DateTime(DateTime.now().year, 12, 31);
-  DateTime? _reversalDate = DateTime(DateTime.now().year + 1, 1, 1);
-  String    _method       = 'reversing';
-  int       _periodYear   = DateTime.now().year;
-  final _noteCtrl = TextEditingController();
-
-  // Outstanding currencies (loaded on demand by reval_date)
-  List<Map<String, dynamic>> _outstandingCurrencies = [];
-  bool _isFetchingCurrencies = false;
+  // สร้างใหม่
+  bool _creating = false;
+  DateTime _date = DateTime(DateTime.now().year, 12, 31);
+  DateTime? _revDate = DateTime(DateTime.now().year + 1, 1, 1);
+  String _method = 'reversing';
+  final _note = TextEditingController();
+  List<Map<String, dynamic>> _curs = [];
   final Map<int, TextEditingController> _rateCtrl = {};
-
-  // Preview state
-  List<Map<String, dynamic>> _previewDetails = [];
+  List<Map<String, dynamic>> _preview = [];
   double _previewTotal = 0;
-  bool   _isPreviewing = false;
   List<GlJournalLine> _previewJournal = [];
   String? _previewJournalError;
 
-  // รายการบัญชีของรายการที่เลือก (ร่าง = ที่จะเกิดเมื่อโพสต์, โพสต์แล้ว = รายการจริง)
-  List<GlJournalLine> _journal = [];
-  bool    _journalPosted = false;
-  String? _journalError;
-  final ScrollController _previewVertCtrl  = ScrollController();
-  final ScrollController _previewHorizCtrl = ScrollController();
-
-  // Detail table scroll controllers
-  final ScrollController _detailVertCtrl  = ScrollController();
-  final ScrollController _detailHorizCtrl = ScrollController();
-
-  @override
-  bool get wantKeepAlive => true;
+  int _tab = 0;
+  final Set<String> _collapsed = {};
 
   @override
   void initState() {
@@ -85,1008 +69,517 @@ class _ArFxRevaluationScreenState extends State<ArFxRevaluationScreen>
 
   @override
   void dispose() {
-    for (final c in _rateCtrl.values) c.dispose();
-    _noteCtrl.dispose();
-    _previewVertCtrl.dispose();
-    _previewHorizCtrl.dispose();
-    _detailVertCtrl.dispose();
-    _detailHorizCtrl.dispose();
+    _search.dispose();
+    _note.dispose();
+    for (final c in _rateCtrl.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
+  void _err(Object e) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'.replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
+  }
+
   Future<void> _loadAll() async {
-    setState(() => _isLoading = true);
+    setState(() => _loading = true);
     try {
       _rows = await _svc.fetchRevaluations(showDeleted: _showDeleted);
     } catch (e) {
-      if (mounted) _showError(e.toString());
+      _err(e);
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _select(ArFxRevaluationHeader r) async {
+    setState(() {
+      _sel = r;
+      _creating = false;
+      _busy = true;
+      _tab = 0;
+      _collapsed.clear();
+    });
+    kScrollTop();
+    try {
+      final d = await _svc.fetchRevaluationDetail(r.id);
+      if (!mounted) return;
+      setState(() {
+        _sel = ArFxRevaluationHeader.fromJson(d['header'] as Map<String, dynamic>);
+        _details = [for (final x in (d['details'] as List)) ArFxRevaluationDetail.fromJson(x as Map<String, dynamic>)];
+        _actions = DocActions.fromJson(d);
+        _journal = GlJournalLine.listFromJson(d['journal']);
+        _journalPosted = d['journal_posted'] == true;
+        _journalError = d['journal_error']?.toString();
+      });
+    } catch (e) {
+      _err(e);
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _loadOutstandingCurrencies() async {
-    setState(() { _isFetchingCurrencies = true; _outstandingCurrencies = []; _previewDetails = []; });
+  Future<void> _startNew() async {
+    setState(() {
+      _creating = true;
+      _sel = null;
+      _preview = [];
+      _previewJournal = [];
+      _tab = 0;
+    });
+    await _loadCurrencies();
+  }
+
+  Future<void> _loadCurrencies() async {
+    setState(() => _busy = true);
     try {
-      final list = await _svc.fetchOutstandingCurrencies(
-          _revalDate.toIso8601String().substring(0, 10));
-      // dispose controllers for currencies no longer in list
-      final newIds = list.map((c) => c['currency_id'] as int).toSet();
-      _rateCtrl.removeWhere((id, ctrl) {
-        if (!newIds.contains(id)) { ctrl.dispose(); return true; }
-        return false;
-      });
-      // create controllers for new currencies (keep existing values)
-      for (final c in list) {
-        _rateCtrl[c['currency_id'] as int] ??= TextEditingController();
+      final l = await _svc.fetchOutstandingCurrencies(arYmd.format(_date));
+      for (final c in l) {
+        final id = (c['currency_id'] as num).toInt();
+        _rateCtrl[id] ??= TextEditingController(text: arNum(c['system_rate']) > 0 ? _rate.format(arNum(c['system_rate'])) : '');
       }
-      setState(() { _outstandingCurrencies = list; _isFetchingCurrencies = false; });
+      if (mounted) {
+        setState(() {
+          _curs = l;
+          _preview = [];
+        });
+      }
     } catch (e) {
-      setState(() => _isFetchingCurrencies = false);
-      if (mounted) _showError(e.toString());
+      _err(e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _selectRow(ArFxRevaluationHeader row) async {
-    setState(() { _selectedRow = row; _isDetailLoading = true; _isCreating = false; });
+  Map<String, double> get _rates => {
+        for (final c in _curs)
+          if ((double.tryParse(_rateCtrl[(c['currency_id'] as num).toInt()]?.text.replaceAll(',', '') ?? '') ?? 0) > 0)
+            '${c['currency_id']}': double.parse(_rateCtrl[(c['currency_id'] as num).toInt()]!.text.replaceAll(',', '')),
+      };
+
+  Future<void> _runPreview() async {
+    final e = _isEnglish;
+    if (_rates.isEmpty) return _err(e ? 'Enter the new rate for at least one currency' : 'กรุณาใส่อัตราใหม่อย่างน้อย 1 สกุล');
+    setState(() => _busy = true);
     try {
-      final data = await _svc.fetchRevaluationDetail(row.id);
-      final dtlList = (data['details'] as List)
-          .map((e) => ArFxRevaluationDetail.fromJson(e as Map<String, dynamic>)).toList();
-      final header = ArFxRevaluationHeader.fromJson(data['header'] as Map<String, dynamic>);
+      final d = await _svc.previewReval(revalDate: arYmd.format(_date), yearEndRates: _rates, method: _method);
+      if (!mounted) return;
       setState(() {
-        _selectedRow = header;
-        _details = dtlList;
-        _actions = DocActions.fromJson(data);
-        _journal = GlJournalLine.listFromJson(data['journal']);
-        _journalPosted = data['journal_posted'] == true;
-        _journalError = data['journal_error']?.toString();
-        _isDetailLoading = false;
+        _preview = [for (final x in (d['details'] as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
+        _previewTotal = arNum(d['total_fx_gain_loss']);
+        _previewJournal = GlJournalLine.listFromJson(d['journal']);
+        _previewJournalError = d['journal_error']?.toString();
       });
-    } catch (e) {
-      setState(() => _isDetailLoading = false);
-      if (mounted) _showError(e.toString());
+    } catch (ex) {
+      _err(ex);
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
-  }
-
-  Map<String, double> _buildRates() {
-    final m = <String, double>{};
-    for (final c in _outstandingCurrencies) {
-      final id = c['currency_id'] as int;
-      final v = double.tryParse(_rateCtrl[id]?.text.replaceAll(',', '') ?? '');
-      if (v != null && v > 0) m[id.toString()] = v;
-    }
-    return m;
-  }
-
-  Future<void> _preview() async {
-    final isEnglish = _isEnglish;
-    final rates = _buildRates();
-    if (rates.isEmpty) { _showError(isEnglish ? 'Please enter the year-end exchange rate for at least 1 currency' : 'กรุณาใส่อัตราแลกเปลี่ยน ณ สิ้นปีอย่างน้อย 1 สกุล'); return; }
-    setState(() => _isPreviewing = true);
-    try {
-      final data = await _svc.previewReval(
-        revalDate: _revalDate.toIso8601String().substring(0, 10),
-        yearEndRates: rates,
-        method: _method,
-      );
-      setState(() {
-        _previewDetails = List<Map<String, dynamic>>.from(data['details'] ?? []);
-        _previewTotal   = double.tryParse(data['total_fx_gain_loss'].toString()) ?? 0;
-        _previewJournal = GlJournalLine.listFromJson(data['journal']);
-        _previewJournalError = data['journal_error']?.toString();
-      });
-    } catch (e) { _showError(e.toString()); }
-    finally { setState(() => _isPreviewing = false); }
   }
 
   Future<void> _save() async {
-    final isEnglish = _isEnglish;
-    final rates = _buildRates();
-    if (rates.isEmpty) { _showError(isEnglish ? 'Please enter the year-end exchange rate for at least 1 currency' : 'กรุณาใส่อัตราแลกเปลี่ยน ณ สิ้นปีอย่างน้อย 1 สกุล'); return; }
-    setState(() => _isPreviewing = true);
+    final e = _isEnglish;
+    if (_rates.isEmpty) return _err(e ? 'Enter the new rate for at least one currency' : 'กรุณาใส่อัตราใหม่อย่างน้อย 1 สกุล');
+    setState(() => _busy = true);
     try {
       final id = await _svc.createReval(
-        revalDate:    _revalDate.toIso8601String().substring(0, 10),
-        periodYear:   _periodYear,
-        method:       _method,
-        reversalDate: _method == 'reversing'
-            ? _reversalDate?.toIso8601String().substring(0, 10) : null,
-        note:         _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim(),
-        yearEndRates: rates,
+        revalDate: arYmd.format(_date),
+        periodYear: _date.year,
+        method: _method,
+        reversalDate: _method == 'reversing' && _revDate != null ? arYmd.format(_revDate!) : null,
+        note: _note.text.trim().isEmpty ? null : _note.text.trim(),
+        yearEndRates: _rates,
       );
       await _loadAll();
-      final newRow = _rows.firstWhere((r) => r.id == id);
-      await _selectRow(newRow);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(isEnglish ? 'Draft saved successfully' : 'บันทึก Draft สำเร็จ'), backgroundColor: Colors.teal));
-    } catch (e) { _showError(e.toString()); }
-    finally { setState(() => _isPreviewing = false); }
-  }
-
-  Future<void> _deleteDraft(int id) async {
-    final isEnglish = _isEnglish;
-    if (!(MenuScope.of(context)?.canDelete ?? true)) return;
-    final reason = await showDocReasonDialog(
-      context,
-      isEnglish: isEnglish,
-      title: isEnglish ? 'Delete Draft' : 'ลบร่าง',
-      message: isEnglish
-          ? 'Delete this draft? It will be kept as Deleted for audit and cannot be used again.'
-          : 'ลบร่างรายการนี้? ระบบเก็บไว้ด้วยสถานะ "ลบแล้ว" เพื่อตรวจสอบ และนำกลับมาใช้ไม่ได้',
-      confirmLabel: isEnglish ? 'Delete' : 'ลบ',
-    );
-    if (reason == null) return;
-    try {
-      await _svc.deleteReval(id, reason);
-      setState(() { _selectedRow = null; _isCreating = false; _details = []; _actions = const DocActions(); });
-      await _loadAll();
-    } catch (e) { _showError(e.toString()); }
-  }
-
-  Future<void> _reverse(int id) async {
-    final isEnglish = _isEnglish;
-    if (!(MenuScope.of(context)?.canEdit ?? true)) return;
-    final reason = await showDocReasonDialog(
-      context,
-      isEnglish: isEnglish,
-      title: isEnglish ? 'Reverse to Draft' : 'ถอยเป็นร่าง',
-      message: isEnglish
-          ? 'Reverse this revaluation to draft? Its GL entries will be removed (and invoice balances restored for the realized method). Post again to reuse the same GL number.'
-          : 'ถอยรายการปรับมูลค่านี้เป็นร่าง? รายการบัญชี (และรายการกลับ) จะถูกลบ แบบ realized จะคืนยอดคงค้างของใบแจ้งหนี้ โพสต์ใหม่ได้ด้วยเลขที่รายการบัญชีเดิม',
-      confirmLabel: isEnglish ? 'Reverse' : 'ถอยเป็นร่าง',
-      confirmColor: Colors.orange.shade800,
-    );
-    if (reason == null) return;
-    await _act(id, () => _svc.reverseReval(id, reason));
-  }
-
-  // ทำรายการแล้วโหลดรายการและรายละเอียดใหม่
-  Future<void> _act(int id, Future<void> Function() action) async {
-    setState(() => _isActing = true);
-    try {
-      await action();
-      await _loadAll();
-      final row = _rows.where((r) => r.id == id).firstOrNull;
-      if (row != null) await _selectRow(row);
-    } catch (e) {
-      _showError(e.toString().replaceFirst('Exception: ', ''));
+      final r = _rows.where((x) => x.id == id).firstOrNull;
+      if (r != null) await _select(r);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e ? 'Draft saved' : 'บันทึกร่างแล้ว'), backgroundColor: ImKit.ok));
+    } catch (ex) {
+      _err(ex);
     } finally {
-      if (mounted) setState(() => _isActing = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  // ปุ่มที่ทำไม่ได้: ล็อกและแสดงเหตุผลเมื่อชี้เมาส์
-  Widget _lockable(DocBlock? block, Widget Function(VoidCallback? onPressed) builder, VoidCallback action) {
-    final button = builder(block == null && !_isActing ? action : null);
-    return block == null ? button : Tooltip(message: block.text(_isEnglish), child: button);
+  Future<void> _act(int id, Future<void> Function() f) async {
+    setState(() => _busy = true);
+    try {
+      await f();
+      await _loadAll();
+      final r = _rows.where((x) => x.id == id).firstOrNull;
+      if (r != null) {
+        await _select(r);
+      } else if (mounted) {
+        setState(() => _sel = null);
+      }
+    } catch (ex) {
+      _err(ex);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
-  String _statusLabel(String s) {
-    const th = {'Draft': 'ร่าง', 'Posted': 'โพสต์แล้ว', 'Void': 'ยกเลิก', 'Deleted': 'ลบแล้ว'};
-    return _isEnglish ? s : (th[s] ?? s);
-  }
+  Future<String?> _reason(String title, String msg, String label, {Color color = Colors.red}) =>
+      showDocReasonDialog(context, isEnglish: _isEnglish, title: title, message: msg, confirmLabel: label, confirmColor: color);
 
   Future<void> _post(int id) async {
-    final isEnglish = _isEnglish;
-    if (!(MenuScope.of(context)?.canEdit ?? true)) return;
-    final ok = await _confirm(isEnglish ? 'Post this entry and create a GL entry?' : 'Post รายการนี้และสร้าง GL entry?');
-    if (!ok) return;
-    try {
-      await _svc.postReval(id);
-      await _loadAll();
-      final row = _rows.firstWhere((r) => r.id == id);
-      await _selectRow(row);
-    } catch (e) { _showError(e.toString()); }
+    final e = _isEnglish;
+    final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+              title: Text(e ? 'Post revaluation' : 'ผ่านรายการปรับมูลค่า'),
+              content: Text(e ? 'Post this revaluation and create the GL entry?' : 'ผ่านรายการนี้และสร้างรายการบัญชี?'),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(e ? 'Cancel' : 'ยกเลิก')),
+                FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(e ? 'Post' : 'ผ่านรายการ')),
+              ],
+            ));
+    if (ok == true) await _act(id, () => _svc.postReval(id));
   }
 
-  Future<void> _void(int id) async {
-    final isEnglish = _isEnglish;
-    if (!(MenuScope.of(context)?.canDelete ?? true)) return;
-    final reason = await showDocReasonDialog(
-      context,
-      isEnglish: isEnglish,
-      title: isEnglish ? 'Void Revaluation' : 'ยกเลิกรายการปรับมูลค่า',
-      message: isEnglish
-          ? 'Void this revaluation? Reversing GL entries will be posted today (use this when it cannot be reversed to draft).'
-          : 'ยกเลิกรายการนี้? ระบบจะลงรายการบัญชีกลับในวันนี้ (ใช้เมื่อถอยเป็นร่างไม่ได้ เช่น งวดปิดแล้ว)',
-      confirmLabel: isEnglish ? 'Void' : 'ยืนยันยกเลิก',
-    );
-    if (reason == null) return;
-    await _act(id, () => _svc.voidReval(id, reason));
-  }
+  String _status(String s, bool e) => e ? s : (const {'Draft': 'ร่าง', 'Posted': 'ผ่านรายการ', 'Void': 'ยกเลิก', 'Deleted': 'ลบแล้ว'}[s] ?? s);
+  Widget _statusChip(String s, bool e) => switch (s) {
+        'Posted' => ImKit.chip(_status(s, e), ImKit.okSoft, ImKit.ok),
+        'Draft' => ImKit.chip(_status(s, e), ImKit.goldSoft, ImKit.amber),
+        _ => ImKit.chip(_status(s, e), ImKit.redSoft, ImKit.red),
+      };
+  String _methodName(String m, bool e) => m == 'realized' ? (e ? 'Realised (adjust balances)' : 'ปรับยอดจริง') : (e ? 'Reversing' : 'กลับรายการ');
+  String _money(double v) => v < 0 ? '(${arMoney.format(-v)})' : arMoney.format(v);
 
-  Future<bool> _confirm(String msg) async {
-    final isEnglish = _isEnglish;
-    return await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(isEnglish ? 'Confirm' : 'ยืนยัน'),
-        content: Text(msg),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(isEnglish ? 'Cancel' : 'ยกเลิก')),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.teal),
-            child: Text(isEnglish ? 'Confirm' : 'ยืนยัน'),
-          ),
+  // ── รายการซ้าย ──
+  Widget _list(bool e) {
+    final q = _search.text.trim().toLowerCase();
+    final l = _rows.where((r) {
+      if (_filter != 'all' && r.status != _filter) return false;
+      return q.isEmpty || '${r.glDocNo ?? ''} ${r.note ?? ''} ${arDmy.format(r.revalDate)}'.toLowerCase().contains(q);
+    }).toList();
+    int n(String s) => _rows.where((r) => r.status == s).length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ImMasterListHeader(
+        searchCtrl: _search,
+        hint: e ? 'Search GL no. / note' : 'ค้นหาเลขที่ / หมายเหตุ',
+        onSearch: (_) => setState(() {}),
+        filters: [
+          ImMasterFilterChip(label: '${e ? 'All' : 'ทั้งหมด'} ${_rows.length}', on: _filter == 'all', onTap: () => setState(() => _filter = 'all')),
+          for (final s in const ['Draft', 'Posted', 'Void']) ImMasterFilterChip(label: '${_status(s, e)} ${n(s)}', on: _filter == s, onTap: () => setState(() => _filter = s)),
+          ImMasterFilterChip(
+              label: e ? 'Deleted' : 'ที่ลบแล้ว',
+              on: _showDeleted,
+              fg: ImKit.red,
+              onTap: () {
+                setState(() {
+                  _showDeleted = !_showDeleted;
+                  _sel = null;
+                });
+                _loadAll();
+              }),
         ],
-      ),
-    ) ?? false;
-  }
-
-  void _showError(String msg) => ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(msg), backgroundColor: Colors.red));
-
-  Color _statusColor(String s) =>
-      s == 'Posted' ? Colors.teal : (s == 'Void' || s == 'Deleted') ? Colors.red : Colors.orange;
-
-  String _customerNameOf(Map<String, dynamic> d) {
-    final en = d['customer_name_en']?.toString();
-    if (_isEnglish && en != null && en.isNotEmpty) return en;
-    return d['customer_name_th']?.toString() ?? '';
-  }
-
-  // ── Left panel ────────────────────────────────────────────────────────────
-
-  Widget _buildLeftPanel() {
-    final isEnglish = _isEnglish;
-    return Column(children: [
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-        color: Colors.teal[50],
-        width: double.infinity,
-        child: Row(children: [
-          Expanded(
-            child: FilledButton.icon(
-              icon: const Icon(Icons.add, size: 16),
-              label: Text(isEnglish ? 'New' : 'สร้างใหม่'),
-              style: FilledButton.styleFrom(backgroundColor: Colors.teal),
-              onPressed: () {
-                setState(() { _isCreating = true; _selectedRow = null; });
-                _loadOutstandingCurrencies();
-              },
-            ),
-          ),
-          IconButton(
-            tooltip: _showDeleted
-                ? (isEnglish ? 'Show active entries' : 'แสดงรายการปกติ')
-                : (isEnglish ? 'Show deleted entries' : 'แสดงรายการที่ลบแล้ว'),
-            icon: Icon(_showDeleted ? Icons.delete : Icons.delete_outline, color: _showDeleted ? Colors.red : Colors.grey[700]),
-            onPressed: () {
-              setState(() { _showDeleted = !_showDeleted; _selectedRow = null; _details = []; });
-              _loadAll();
-            },
-          ),
-        ]),
+        countText: e ? '${l.length} entries' : '${l.length} รายการ',
       ),
       Expanded(
-        child: _rows.isEmpty
-            ? Center(child: Text(isEnglish ? 'No entries' : 'ไม่มีรายการ', style: const TextStyle(color: Colors.grey)))
-            : ListView.builder(
-                itemCount: _rows.length,
-                itemBuilder: (ctx, i) {
-                  final r = _rows[i];
-                  final selected = _selectedRow?.id == r.id;
-                  return Card(
-                    margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    color: selected ? Colors.teal[50] : null,
-                    shape: selected
-                        ? RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            side: BorderSide(color: Colors.teal.shade400, width: 1.5))
-                        : null,
-                    child: ListTile(
-                      dense: true,
-                      onTap: () => _selectRow(r),
-                      title: Text(_dateFmt.format(r.revalDate),
-                          style: TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 13,
-                              color: selected ? Colors.teal[800] : null)),
-                      subtitle: Row(children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: _statusColor(r.status).withOpacity(0.15),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(_statusLabel(r.status),
-                              style: TextStyle(fontSize: 11, color: _statusColor(r.status))),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(r.method == 'reversing' ? 'Reversing' : 'Realized',
-                            style: const TextStyle(fontSize: 11)),
-                      ]),
-                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text(
-                          (r.totalFxGainLoss >= 0 ? '+' : '') + _fmt.format(r.totalFxGainLoss),
-                          style: TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.bold,
-                            color: r.totalFxGainLoss >= 0 ? Colors.teal : Colors.red,
-                          ),
-                        ),
-                        if (r.status == 'Draft') ...[
-                          const SizedBox(width: 4),
-                          InkWell(
-                            onTap: () => _deleteDraft(r.id),
-                            borderRadius: BorderRadius.circular(4),
-                            child: Padding(
-                              padding: const EdgeInsets.all(4),
-                              child: Icon(Icons.delete_outline, size: 16, color: Colors.red[400]),
-                            ),
-                          ),
-                        ],
-                      ]),
-                    ),
-                  );
-                },
-              ),
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(children: [
+                if (_creating)
+                  ImMasterListCard(code: e ? 'New (not saved)' : 'สร้างใหม่ (ยังไม่บันทึก)', name: arDmy.format(_date), selected: true, onTap: () {}),
+                for (final r in l)
+                  ImMasterListCard(
+                    code: r.glDocNo ?? '#${r.id}',
+                    chips: [_statusChip(r.status, e)],
+                    name: '${arDmy.format(r.revalDate)} · ${_methodName(r.method, e)}',
+                    meta: TextSpan(text: '${e ? 'net' : 'สุทธิ'} ${_money(r.totalFxGainLoss)}${r.reversalDate != null ? ' · ${e ? 'reverses' : 'กลับรายการ'} ${arDmy.format(r.reversalDate!)}' : ''}'),
+                    selected: _sel?.id == r.id && !_creating,
+                    active: r.status != 'Void' && r.status != 'Deleted',
+                    onTap: () => _select(r),
+                  ),
+              ]),
       ),
     ]);
   }
 
-  // ── Create form ───────────────────────────────────────────────────────────
-
-  Widget _buildCreateForm() {
-    final isEnglish = _isEnglish;
-    return SingleChildScrollView(
-    padding: const EdgeInsets.all(16),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-
-            // ── Card 1: ข้อมูลทั่วไป ────────────────────────────────────────
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(isEnglish ? 'Create FX Revaluation Entry' : 'สร้างรายการปรับมูลค่าหนี้จากอัตราแลกเปลี่ยน',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.teal)),
-                  const Divider(height: 20),
-                  Wrap(spacing: 32, runSpacing: 12, children: [
-                    _labelField(isEnglish ? 'Fiscal Year' : 'ปีบัญชี', SizedBox(
-                      width: 100,
-                      child: DropdownButtonFormField<int>(
-                        value: _periodYear,
-                        decoration: const InputDecoration(
-                            isDense: true, border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10)),
-                        items: List.generate(5, (i) => DateTime.now().year - i).map((y) =>
-                            DropdownMenuItem(value: y,
-                                child: Text(y.toString(),
-                                    style: const TextStyle(fontSize: 14)))).toList(),
-                        onChanged: (v) => setState(() => _periodYear = v ?? _periodYear),
-                      ),
-                    )),
-                    _labelField(isEnglish ? 'Revaluation Date' : 'วันที่ปรับมูลค่า', InkWell(
-                      onTap: () async {
-                        final d = await showDatePicker(context: context,
-                            initialDate: _revalDate,
-                            firstDate: DateTime(2000), lastDate: DateTime(2100));
-                        if (d != null) {
-                          setState(() => _revalDate = d);
-                          _loadOutstandingCurrencies();
-                        }
-                      },
-                      child: Container(
-                        width: 150,
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                        decoration: BoxDecoration(
-                            border: Border.all(color: Colors.grey[400]!),
-                            borderRadius: BorderRadius.circular(4)),
-                        child: Text(_dateFmt.format(_revalDate),
-                            style: const TextStyle(fontSize: 14)),
-                      ),
-                    )),
-                  ]),
-                  const SizedBox(height: 12),
-                  Wrap(spacing: 32, runSpacing: 12, children: [
-                    _labelField(isEnglish ? 'Method' : 'วิธีปรับมูลค่า', Row(mainAxisSize: MainAxisSize.min, children: [
-                      Radio<String>(value: 'realized', groupValue: _method,
-                          onChanged: (v) => setState(() { _method = v!; _previewDetails = []; _previewJournal = []; }),
-                          activeColor: Colors.teal, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                      const Text('Realized', style: TextStyle(fontSize: 14)),
-                      const SizedBox(width: 12),
-                      Radio<String>(value: 'reversing', groupValue: _method,
-                          onChanged: (v) => setState(() { _method = v!; _previewDetails = []; _previewJournal = []; }),
-                          activeColor: Colors.teal, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                      const Text('Reversing', style: TextStyle(fontSize: 14)),
-                    ])),
-                    if (_method == 'reversing')
-                      _labelField(isEnglish ? 'Reversal Date' : 'วันกลับรายการ', InkWell(
-                        onTap: () async {
-                          final d = await showDatePicker(context: context,
-                              initialDate: _reversalDate ?? DateTime(DateTime.now().year + 1, 1, 1),
-                              firstDate: DateTime(2000), lastDate: DateTime(2100));
-                          if (d != null) setState(() => _reversalDate = d);
-                        },
-                        child: Container(
-                          width: 150,
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                          decoration: BoxDecoration(
-                              border: Border.all(color: Colors.grey[400]!),
-                              borderRadius: BorderRadius.circular(4)),
-                          child: Text(
-                              _reversalDate != null ? _dateFmt.format(_reversalDate!) : '-',
-                              style: const TextStyle(fontSize: 14)),
-                        ),
-                      )),
-                  ]),
-                ]),
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // ── Card 2: อัตราแลกเปลี่ยน ──────────────────────────────────
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Text(isEnglish ? 'Exchange rate as of  ' : 'อัตราแลกเปลี่ยน ณ วันที่  ',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                    Text(_dateFmt.format(_revalDate),
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.teal[700])),
-                    if (_isFetchingCurrencies) ...[
-                      const SizedBox(width: 12),
-                      const SizedBox(width: 16, height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.teal)),
-                    ],
-                  ]),
-                  const SizedBox(height: 4),
-                  Text(isEnglish ? 'Shows only currencies with outstanding invoices as of this date' : 'แสดงเฉพาะสกุลเงินที่มีใบแจ้งหนี้ค้างชำระ ณ วันที่ดังกล่าว',
-                      style: TextStyle(fontSize: 12, color: Colors.grey[600])),
-                  const Divider(height: 20),
-                  if (_isFetchingCurrencies)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8),
-                      child: Center(child: CircularProgressIndicator(color: Colors.teal)),
-                    )
-                  else if (_outstandingCurrencies.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.orange[50],
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.orange[200]!),
-                      ),
-                      child: Row(children: [
-                        Icon(Icons.info_outline, color: Colors.orange[700], size: 18),
-                        const SizedBox(width: 8),
-                        Text(isEnglish ? 'No outstanding foreign currency invoices found as of this date' : 'ไม่พบใบแจ้งหนี้สกุลเงินต่างประเทศค้างชำระ ณ วันที่นี้',
-                            style: TextStyle(fontSize: 14, color: Colors.orange[700])),
-                      ]),
-                    )
-                  else
-                    Wrap(
-                      spacing: 20,
-                      runSpacing: 16,
-                      children: _outstandingCurrencies.map(_currencyRateField).toList(),
-                    ),
-                ]),
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // ── Card 3: หมายเหตุ ─────────────────────────────────────────
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(isEnglish ? 'Note' : 'หมายเหตุ',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                  const SizedBox(height: 10),
-                  TextFormField(
-                    controller: _noteCtrl,
-                    decoration: InputDecoration(
-                        border: const OutlineInputBorder(),
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                        hintText: isEnglish ? 'Enter a note (optional)' : 'ระบุหมายเหตุ (ถ้ามี)'),
-                    style: const TextStyle(fontSize: 14),
-                    maxLines: 2,
-                  ),
-                ]),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // ── ปุ่มดำเนินการ ────────────────────────────────────────────
-            Row(children: [
-              OutlinedButton.icon(
-                icon: _isPreviewing
-                    ? const SizedBox(width: 14, height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.preview, size: 16),
-                label: Text(isEnglish ? 'Calculate Preview' : 'คำนวณ Preview'),
-                onPressed: (_isPreviewing || _isFetchingCurrencies || _outstandingCurrencies.isEmpty)
-                    ? null : _preview,
-              ),
-              const SizedBox(width: 12),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: Colors.teal),
-                onPressed: (_isPreviewing || _isFetchingCurrencies || _outstandingCurrencies.isEmpty)
-                    ? null : _save,
-                child: Text(isEnglish ? 'Save Draft' : 'บันทึก Draft'),
-              ),
-            ]),
-
-      // Preview table inside SingleChildScrollView with SizedBox to bound its height
-      if (_previewDetails.isNotEmpty) ...[
-        const SizedBox(height: 16),
-        SizedBox(height: 360, child: _buildPreviewTable()),
-        const SizedBox(height: 12),
-        GlJournalPreview(
-          lines: _previewJournal, isEnglish: isEnglish, error: _previewJournalError,
-          note: _journalNote(_method, _reversalDate),
-        ),
-      ],
-    ]),
-  );
-  }
-
-  Widget _currencyRateField(Map<String, dynamic> c) => SizedBox(
-    width: 220,
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      RichText(text: TextSpan(children: [
-        TextSpan(text: c['currency_code']?.toString() ?? '',
-            style: const TextStyle(fontWeight: FontWeight.bold,
-                fontSize: 14, color: Colors.black87)),
-        TextSpan(text: '  ${(_isEnglish && (c['currency_name_en']?.toString() ?? '').isNotEmpty) ? c['currency_name_en'] : (c['currency_name_th'] ?? '')}',
-            style: TextStyle(fontSize: 12, color: Colors.grey[600])),
-      ])),
-      const SizedBox(height: 4),
-      TextFormField(
-        controller: _rateCtrl[c['currency_id'] as int],
-        decoration: InputDecoration(
-          isDense: true,
-          border: const OutlineInputBorder(),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-          suffixText: CurrencyService.baseCode,
-          hintText: '0.000000',
-        ),
-        style: const TextStyle(fontSize: 14),
-        textAlign: TextAlign.right,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      ),
-    ]),
-  );
-
-  Widget _labelField(String label, Widget child) => Row(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.center,
-    children: [
-      Text(label, style: const TextStyle(fontSize: 14)),
-      const SizedBox(width: 8),
-      child,
-    ],
-  );
-
-  // ── Preview table ─────────────────────────────────────────────────────────
-  // Called inside SizedBox(height:420) so it always has bounded height.
-
-  Widget _buildPreviewTable() {
-    final isEnglish = _isEnglish;
-    final table = DataTable(
-      headingRowColor: WidgetStateProperty.all(Colors.teal[50]),
-      columnSpacing: 16,
-      dataRowMinHeight: 36,
-      dataRowMaxHeight: 48,
-      columns: [
-        DataColumn(label: Text(isEnglish ? 'Customer Code' : 'รหัสลูกหนี้')),
-        DataColumn(label: Text(isEnglish ? 'Customer Name' : 'ชื่อลูกหนี้')),
-        DataColumn(label: Text(isEnglish ? 'Invoice' : 'ใบแจ้งหนี้')),
-        DataColumn(label: Text(isEnglish ? 'Reference' : 'อ้างอิง')),
-        DataColumn(label: Text(isEnglish ? 'Currency' : 'สกุลเงิน')),
-        DataColumn(label: Text(isEnglish ? 'Balance FC' : 'ยอดค้าง FC'),   numeric: true),
-        DataColumn(label: Text(isEnglish ? 'Original Rate' : 'Rate เดิม'),     numeric: true),
-        DataColumn(label: Text(isEnglish ? 'Amount Before ${CurrencyService.baseCode}' : 'ยอดก่อน ${CurrencyService.baseCode}'),  numeric: true),
-        DataColumn(label: Text(isEnglish ? 'New Rate' : 'Rate ใหม่'),     numeric: true),
-        DataColumn(label: Text(isEnglish ? 'Amount After ${CurrencyService.baseCode}' : 'ยอดหลัง ${CurrencyService.baseCode}'),  numeric: true),
-        const DataColumn(label: Text('FX G/L'),        numeric: true),
-      ],
-      rows: [
-        ..._previewDetails.map((d) {
-          final gl = double.tryParse(d['fx_gain_loss'].toString()) ?? 0;
-          return DataRow(cells: [
-            DataCell(Text(d['customer_code']?.toString() ?? '',
-                style: const TextStyle(fontSize: 12))),
-            DataCell(SizedBox(
-              width: 160,
-              child: Text(_customerNameOf(d),
-                  style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis),
-            )),
-            DataCell(Text(d['doc_no']?.toString() ?? '',
-                style: const TextStyle(fontSize: 12))),
-            DataCell(Text(d['ref_doc_no']?.toString() ?? '',
-                style: const TextStyle(fontSize: 12))),
-            DataCell(Text(d['currency_code']?.toString() ?? '',
-                style: const TextStyle(fontSize: 12))),
-            DataCell(Text(_fmt.format(d['balance_amount_fc']),
-                style: const TextStyle(fontSize: 12))),
-            DataCell(Text(_rateFmt.format(d['original_rate']),
-                style: const TextStyle(fontSize: 12))),
-            DataCell(Text(_fmt.format(d['balance_amount_lc']),
-                style: const TextStyle(fontSize: 12))),
-            DataCell(Text(_rateFmt.format(d['year_end_rate']),
-                style: const TextStyle(fontSize: 12))),
-            DataCell(Text(_fmt.format(d['revalued_amount_lc']),
-                style: const TextStyle(fontSize: 12))),
-            DataCell(Text(
-              (gl >= 0 ? '+' : '') + _fmt.format(gl),
-              style: TextStyle(fontSize: 12,
-                  color: gl >= 0 ? Colors.teal : Colors.red,
-                  fontWeight: FontWeight.bold),
-            )),
-          ]);
-        }),
-        DataRow(
-          color: WidgetStateProperty.all(Colors.teal[50]),
-          cells: [
-            DataCell(Text(isEnglish ? 'Total' : 'รวม', style: const TextStyle(fontWeight: FontWeight.bold))),
-            const DataCell(SizedBox()), const DataCell(SizedBox()),
-            const DataCell(SizedBox()), const DataCell(SizedBox()),
-            const DataCell(SizedBox()), const DataCell(SizedBox()),
-            const DataCell(SizedBox()), const DataCell(SizedBox()),
-            const DataCell(SizedBox()),
-            DataCell(Text(
-              (_previewTotal >= 0 ? '+' : '') + _fmt.format(_previewTotal),
-              style: TextStyle(fontWeight: FontWeight.bold,
-                  color: _previewTotal >= 0 ? Colors.teal : Colors.red),
-            )),
-          ],
-        ),
-      ],
-    );
-
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-          child: Row(children: [
-            Text(isEnglish ? 'Calculation Result' : 'ผลการคำนวณ',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-            const SizedBox(width: 12),
-            Text(isEnglish ? '${_previewDetails.length} items' : '${_previewDetails.length} รายการ',
-                style: TextStyle(fontSize: 12, color: Colors.grey[600])),
-          ]),
-        ),
-        const Divider(height: 1),
-        // Expanded fills the remaining bounded height given by SizedBox(height:420) parent.
-        // RawScrollbar with trackVisibility keeps scrollbars always visible.
-        Expanded(
-          child: RawScrollbar(
-            controller: _previewVertCtrl,
-            thumbVisibility: true,
-            trackVisibility: true,
-            thickness: 8,
-            radius: const Radius.circular(4),
-            // depth 0 = notifications from the direct vertical SingleChildScrollView
-            notificationPredicate: (n) => n.depth == 0,
-            child: SingleChildScrollView(
-              controller: _previewVertCtrl,
-              child: RawScrollbar(
-                controller: _previewHorizCtrl,
-                thumbVisibility: true,
-                trackVisibility: true,
-                thickness: 8,
-                radius: const Radius.circular(4),
-                // depth 0 = notifications from the direct horizontal SingleChildScrollView
-                notificationPredicate: (n) => n.depth == 0,
-                child: SingleChildScrollView(
-                  controller: _previewHorizCtrl,
-                  scrollDirection: Axis.horizontal,
-                  child: table,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ]),
-    );
-  }
-
-  // ── Detail view ───────────────────────────────────────────────────────────
-
-  Widget _buildDetail(ArFxRevaluationHeader row) {
-    final isEnglish = _isEnglish;
-    return Column(children: [
-    Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      color: Colors.grey[50],
-      child: Row(children: [
-        _infoChip(isEnglish ? 'Date' : 'วันที่', _dateFmt.format(row.revalDate)),
-        const SizedBox(width: 24),
-        _infoChip(isEnglish ? 'Fiscal Year' : 'ปีบัญชี', row.periodYear.toString()),
-        const SizedBox(width: 24),
-        _infoChip(isEnglish ? 'Method' : 'วิธี', row.method == 'reversing' ? 'Reversing' : 'Realized'),
-        const SizedBox(width: 24),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: _statusColor(row.status).withOpacity(0.15),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Text(_statusLabel(row.status),
-              style: TextStyle(color: _statusColor(row.status),
-                  fontWeight: FontWeight.bold, fontSize: 14)),
-        ),
-        const Spacer(),
-        if (row.status == 'Draft') ...[
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.teal),
-            onPressed: _isActing ? null : () => _post(row.id),
-            child: const Text('Post'),
-          ),
-          const SizedBox(width: 8),
-          _lockable(_actions.deleteBlock, (onPressed) => OutlinedButton.icon(
-                onPressed: onPressed,
-                icon: const Icon(Icons.delete_outline, size: 16),
-                label: Text(isEnglish ? 'Delete' : 'ลบ'),
-                style: OutlinedButton.styleFrom(foregroundColor: Colors.red, side: const BorderSide(color: Colors.red)),
-              ), () => _deleteDraft(row.id)),
-        ],
-        if (row.status == 'Posted') ...[
-          _lockable(_actions.reverseBlock, (onPressed) => OutlinedButton.icon(
-                onPressed: onPressed,
-                icon: const Icon(Icons.undo, size: 16),
-                label: Text(isEnglish ? 'Reverse to Draft' : 'ถอยเป็นร่าง'),
-                style: OutlinedButton.styleFrom(foregroundColor: Colors.orange[800]),
-              ), () => _reverse(row.id)),
-          const SizedBox(width: 8),
-          _lockable(_actions.voidBlock, (onPressed) => OutlinedButton(
-                onPressed: onPressed,
-                style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.red,
-                    side: const BorderSide(color: Colors.red)),
-                child: Text(isEnglish ? 'Void' : 'ยกเลิก'),
-              ), () => _void(row.id)),
-        ],
-      ]),
-    ),
-    if (row.status == 'Void' && (row.voidReason ?? '').isNotEmpty)
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        color: Colors.red.shade50,
-        child: Text('${isEnglish ? 'Void reason' : 'เหตุผลการยกเลิก'}: ${row.voidReason}',
-            style: TextStyle(fontSize: 13, color: Colors.red.shade800)),
-      ),
-    DocReverseHistoryPanel(
-      history: _actions.history,
-      isDeleted: row.status == 'Deleted',
-      isEnglish: isEnglish,
-      margin: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-    ),
-
-    if (row.glDocNo != null)
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        color: Colors.teal[50],
-        child: Row(children: [
-          Text('GL Entry: ${row.glDocNo}',
-              style: const TextStyle(fontSize: 13, color: Colors.teal)),
-          if (row.reversalDocNo != null) ...[
-            const SizedBox(width: 16),
-            Text('Reversing: ${row.reversalDocNo}',
-                style: TextStyle(fontSize: 13, color: Colors.teal[700])),
-          ],
-        ]),
-      ),
-    Expanded(
-      child: _isDetailLoading
-          ? const Center(child: CircularProgressIndicator(color: Colors.teal))
-          : RawScrollbar(
-              controller: _detailVertCtrl,
-              thumbVisibility: true,
-              trackVisibility: true,
-              thickness: 8,
-              radius: const Radius.circular(4),
-              notificationPredicate: (n) => n.depth == 0,
-              child: SingleChildScrollView(
-                controller: _detailVertCtrl,
-                padding: const EdgeInsets.all(12),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                RawScrollbar(
-                  controller: _detailHorizCtrl,
-                  thumbVisibility: true,
-                  trackVisibility: true,
-                  thickness: 8,
-                  radius: const Radius.circular(4),
-                  notificationPredicate: (n) => n.depth == 0,
-                  child: SingleChildScrollView(
-                    controller: _detailHorizCtrl,
-                    scrollDirection: Axis.horizontal,
-                    child: DataTable(
-                      headingRowColor: WidgetStateProperty.all(Colors.teal[50]),
-                      columnSpacing: 16,
-                      columns: [
-                        DataColumn(label: Text(isEnglish ? 'Customer Code' : 'รหัสลูกหนี้')),
-                        DataColumn(label: Text(isEnglish ? 'Customer Name' : 'ชื่อลูกหนี้')),
-                        DataColumn(label: Text(isEnglish ? 'Invoice' : 'ใบแจ้งหนี้')),
-                        DataColumn(label: Text(isEnglish ? 'Currency' : 'สกุลเงิน')),
-                        DataColumn(label: Text(isEnglish ? 'Balance FC' : 'ยอดค้าง FC'),    numeric: true),
-                        DataColumn(label: Text(isEnglish ? 'Original Rate' : 'Rate เดิม'),      numeric: true),
-                        DataColumn(label: Text(isEnglish ? 'Amount Before ${CurrencyService.baseCode}' : 'ยอดก่อน ${CurrencyService.baseCode}'),   numeric: true),
-                        DataColumn(label: Text(isEnglish ? 'New Rate' : 'Rate ใหม่'),      numeric: true),
-                        DataColumn(label: Text(isEnglish ? 'Amount After ${CurrencyService.baseCode}' : 'ยอดหลัง ${CurrencyService.baseCode}'),   numeric: true),
-                        const DataColumn(label: Text('FX G/L'),         numeric: true),
-                      ],
-                      rows: [
-                        ..._details.map((d) {
-                          final gl = d.fxGainLoss;
-                          return DataRow(cells: [
-                            DataCell(Text(d.customerCode ?? '',
-                                style: const TextStyle(fontSize: 12))),
-                            DataCell(SizedBox(
-                              width: 160,
-                              child: Text(
-                                  isEnglish && (d.customerNameEn ?? '').isNotEmpty
-                                      ? d.customerNameEn!
-                                      : (d.customerNameTh ?? ''),
-                                  style: const TextStyle(fontSize: 12),
-                                  overflow: TextOverflow.ellipsis),
-                            )),
-                            DataCell(Text(d.invoiceDocNo ?? '',
-                                style: const TextStyle(fontSize: 12))),
-                            DataCell(Text(d.currencyCode,
-                                style: const TextStyle(fontSize: 12))),
-                            DataCell(Text(_fmt.format(d.balanceAmountFc),
-                                style: const TextStyle(fontSize: 12))),
-                            DataCell(Text(_rateFmt.format(d.originalRate),
-                                style: const TextStyle(fontSize: 12))),
-                            DataCell(Text(_fmt.format(d.balanceAmountLc),
-                                style: const TextStyle(fontSize: 12))),
-                            DataCell(Text(_rateFmt.format(d.yearEndRate),
-                                style: const TextStyle(fontSize: 12))),
-                            DataCell(Text(_fmt.format(d.revaluedAmountLc),
-                                style: const TextStyle(fontSize: 12))),
-                            DataCell(Text(
-                              (gl >= 0 ? '+' : '') + _fmt.format(gl),
-                              style: TextStyle(fontSize: 12,
-                                  color: gl >= 0 ? Colors.teal : Colors.red,
-                                  fontWeight: FontWeight.bold),
-                            )),
-                          ]);
-                        }),
-                        DataRow(
-                          color: WidgetStateProperty.all(Colors.teal[50]),
-                          cells: [
-                            DataCell(Text(isEnglish ? 'Total' : 'รวม',
-                                style: const TextStyle(fontWeight: FontWeight.bold))),
-                            const DataCell(SizedBox()), const DataCell(SizedBox()),
-                            const DataCell(SizedBox()), const DataCell(SizedBox()),
-                            const DataCell(SizedBox()), const DataCell(SizedBox()),
-                            const DataCell(SizedBox()), const DataCell(SizedBox()),
-                            DataCell(Text(
-                              (row.totalFxGainLoss >= 0 ? '+' : '') +
-                                  _fmt.format(row.totalFxGainLoss),
-                              style: TextStyle(fontWeight: FontWeight.bold,
-                                  color: row.totalFxGainLoss >= 0
-                                      ? Colors.teal : Colors.red),
-                            )),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                GlJournalPreview(
-                  lines: _journal, isEnglish: isEnglish, posted: _journalPosted, error: _journalError,
-                  note: _journalNote(row.method, row.reversalDate),
-                ),
-                ]),
-              ),
-            ),
-    ),
-  ]);
-  }
-
-  // วิธี reversing ลงรายการกลับอัตโนมัติ ณ วันที่กลับรายการ / realized ปรับยอดคงค้างของเอกสารเป็นอัตราใหม่
-  String _journalNote(String method, DateTime? reversalDate) {
-    final isEnglish = _isEnglish;
-    if (method == 'reversing') {
-      final d = reversalDate != null ? _dateFmt.format(reversalDate) : '-';
-      return isEnglish
-          ? '* Unrealized FX accounts — the entry is automatically reversed (debit/credit swapped) on $d'
-          : '* ใช้บัญชีกำไร/ขาดทุนที่ยังไม่เกิดขึ้น — ระบบลงรายการกลับ (สลับเดบิต/เครดิต) อัตโนมัติในวันที่ $d';
+  // ── ตารางเอกสาร (จัดกลุ่มตามลูกค้า) ──
+  Widget _docTable(List<Map<String, dynamic>> docs, bool e) {
+    final groups = <String, List<Map<String, dynamic>>>{};
+    for (final d in docs) {
+      groups.putIfAbsent('${d['customer_code'] ?? ''}|${d['currency_code'] ?? ''}', () => []).add(d);
     }
-    return isEnglish
-        ? '* Realized FX accounts — outstanding balances are restated at the new rate (no reversing entry)'
-        : '* ใช้บัญชีกำไร/ขาดทุนจากอัตราแลกเปลี่ยน — ยอดคงค้างของเอกสารปรับเป็นอัตราใหม่ (ไม่มีรายการกลับ)';
+    final rows = <List<Widget>>[];
+    final taps = <VoidCallback?>[];
+    final colors = <Color?>[];
+    for (final g in groups.entries) {
+      final f = g.value.first;
+      final col = _collapsed.contains(g.key);
+      double s(String k) => g.value.fold(0.0, (a, d) => a + arNum(d[k]));
+      final name = e && '${f['customer_name_en'] ?? ''}'.trim().isNotEmpty ? '${f['customer_name_en']}' : '${f['customer_name_th'] ?? ''}';
+      rows.add([
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(col ? Icons.chevron_right : Icons.expand_more, size: 16, color: ImKit.ink3),
+          Flexible(child: kCell('${f['customer_code'] ?? ''}  $name  (${g.value.length})', bold: true)),
+        ]),
+        kCell('${f['currency_code']}', bold: true),
+        kCell(arMoney.format(s('balance_amount_fc')), mono: true, bold: true),
+        kCell(''),
+        kCell(arMoney.format(s('balance_amount_lc')), mono: true, bold: true),
+        kCell(''),
+        kCell(arMoney.format(s('revalued_amount_lc')), mono: true, bold: true),
+        kCell(_money(s('fx_gain_loss')), mono: true, bold: true, color: s('fx_gain_loss') < 0 ? ImKit.red : ImKit.ok),
+      ]);
+      taps.add(() => setState(() => col ? _collapsed.remove(g.key) : _collapsed.add(g.key)));
+      colors.add(const Color(0xFFF3F5F6));
+      if (col) continue;
+      for (final d in g.value) {
+        rows.add([
+          Padding(padding: const EdgeInsets.only(left: 20), child: kCell('${d['invoice_doc_no'] ?? d['doc_no'] ?? ''}  ${arDate(d['invoice_doc_date'] ?? d['doc_date'])}')),
+          kCell('${d['currency_code']}'),
+          kCell(arMoney.format(arNum(d['balance_amount_fc'])), mono: true),
+          kCell(_rate.format(arNum(d['original_rate'])), mono: true),
+          kCell(arMoney.format(arNum(d['balance_amount_lc'])), mono: true),
+          kCell(_rate.format(arNum(d['year_end_rate'])), mono: true),
+          kCell(arMoney.format(arNum(d['revalued_amount_lc'])), mono: true),
+          kCell(_money(arNum(d['fx_gain_loss'])), mono: true, color: arNum(d['fx_gain_loss']) < 0 ? ImKit.red : null),
+        ]);
+        taps.add(null);
+        colors.add(null);
+      }
+    }
+    final base = ArFilter.baseCurrency.isEmpty ? 'THB' : ArFilter.baseCurrency;
+    return kTable([
+      KCol(e ? 'Customer / invoice' : 'ลูกค้า / ใบแจ้งหนี้', 7),
+      KCol(e ? 'Cur.' : 'สกุล', 2),
+      KCol(e ? 'Foreign balance' : 'ยอดค้าง ตปท.', 3, num: true),
+      KCol(e ? 'Old rate' : 'อัตราเดิม', 3, num: true),
+      KCol('${e ? 'Before' : 'ก่อนปรับ'} ($base)', 3, num: true),
+      KCol(e ? 'New rate' : 'อัตราใหม่', 3, num: true),
+      KCol('${e ? 'After' : 'หลังปรับ'} ($base)', 3, num: true),
+      KCol(e ? 'Difference' : 'ผลต่าง', 3, num: true),
+    ], rows, onTap: taps, rowColors: colors, minWidth: 980, empty: e ? 'No documents' : 'ไม่มีเอกสาร');
   }
 
-  Widget _infoChip(String label, String value) =>
-      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: TextStyle(fontSize: 12, color: Colors.grey[600])),
-        Text(value,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+  List<Map<String, dynamic>> get _selDocs => [
+        for (final d in _details)
+          {
+            'customer_code': d.customerCode,
+            'customer_name_th': d.customerNameTh,
+            'customer_name_en': d.customerNameEn,
+            'currency_code': d.currencyCode,
+            'invoice_doc_no': d.invoiceDocNo,
+            'invoice_doc_date': d.invoiceDocDate?.toIso8601String(),
+            'balance_amount_fc': d.balanceAmountFc,
+            'original_rate': d.originalRate,
+            'balance_amount_lc': d.balanceAmountLc,
+            'year_end_rate': d.yearEndRate,
+            'revalued_amount_lc': d.revaluedAmountLc,
+            'fx_gain_loss': d.fxGainLoss,
+          }
+      ];
+
+  List<ImKpi> _kpis(List<Map<String, dynamic>> docs, double total, bool e, {DateTime? reverses}) {
+    final gain = docs.fold(0.0, (s, d) => s + (arNum(d['fx_gain_loss']) > 0 ? arNum(d['fx_gain_loss']) : 0));
+    final loss = docs.fold(0.0, (s, d) => s + (arNum(d['fx_gain_loss']) < 0 ? arNum(d['fx_gain_loss']) : 0));
+    final custs = {for (final d in docs) d['customer_code']}.length;
+    final curs = {for (final d in docs) d['currency_code']}.length;
+    return [
+      ImKpi(e ? 'Documents revalued' : 'เอกสารที่ปรับ', '${docs.length}', e ? '$custs customers · $curs currencies' : '$custs ลูกค้า · $curs สกุลเงิน'),
+      ImKpi(e ? 'FX gain' : 'กำไรจากอัตราแลกเปลี่ยน', arMoney.format(gain), e ? 'unrealised' : 'ยังไม่เกิดจริง'),
+      ImKpi(e ? 'FX loss' : 'ขาดทุน', _money(loss), '', warn: loss < 0),
+      ImKpi(e ? 'Net' : 'สุทธิ', _money(total), reverses == null ? '' : '${e ? 'reverses' : 'กลับรายการ'} ${arDmy.format(reverses)}', warn: total < 0),
+    ];
+  }
+
+  Widget _tabs(List<String> labels) => Wrap(spacing: 6, runSpacing: 6, children: [
+        for (var i = 0; i < labels.length; i++)
+          InkWell(
+            onTap: () => setState(() => _tab = i),
+            borderRadius: BorderRadius.circular(999),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 5),
+              decoration: BoxDecoration(
+                  color: _tab == i ? kTheme.soft : Colors.white,
+                  border: Border.all(color: _tab == i ? Color.lerp(kTheme.soft, kInk, 0.3)! : ImKit.line),
+                  borderRadius: BorderRadius.circular(999)),
+              child: Text(labels[i], style: TextStyle(fontSize: 12.5, color: _tab == i ? kInk : ImKit.ink2, fontWeight: _tab == i ? FontWeight.w600 : null)),
+            ),
+          ),
       ]);
 
-  // ── Build ─────────────────────────────────────────────────────────────────
+  Widget _rateCard(bool e) {
+    return kCard(
+      title: e ? 'Rates to use' : 'อัตราที่ใช้ปรับ',
+      count: e ? 'Default = current rate in the system (no rate history) — edit before calculating' : 'ค่าตั้งต้น = อัตราปัจจุบันในระบบ (ไม่มีอัตราย้อนหลัง) แก้ได้ก่อนคำนวณ',
+      padding: EdgeInsets.zero,
+      child: kTable([
+        KCol(e ? 'Currency' : 'สกุลเงิน', 3),
+        KCol(e ? 'Documents' : 'เอกสาร', 2, num: true),
+        KCol(e ? 'Foreign balance' : 'ยอดค้าง ตปท.', 3, num: true),
+        KCol(e ? 'Average old rate' : 'อัตราเฉลี่ยเดิม', 3, num: true),
+        KCol(e ? 'New rate *' : 'อัตราใหม่ *', 3, num: true),
+        KCol(e ? 'Estimated difference' : 'ผลต่างโดยประมาณ', 3, num: true),
+      ], [
+        for (final c in _curs)
+          () {
+            final id = (c['currency_id'] as num).toInt();
+            final fc = arNum(c['balance_fc']), lc = arNum(c['balance_lc']);
+            final nr = double.tryParse(_rateCtrl[id]?.text.replaceAll(',', '') ?? '') ?? 0;
+            return [
+              kCell('${c['currency_code']}  ${e ? (c['currency_name_en'] ?? '') : (c['currency_name_th'] ?? '')}', bold: true),
+              kCell('${c['doc_count'] ?? ''}', mono: true),
+              kCell(arMoney.format(fc), mono: true),
+              kCell(fc == 0 ? '' : _rate.format(lc / fc), mono: true),
+              SizedBox(
+                width: 130,
+                child: TextField(
+                  controller: _rateCtrl[id],
+                  textAlign: TextAlign.right,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  style: const TextStyle(fontSize: 12.5),
+                  onChanged: (_) => setState(() => _preview = []),
+                  decoration: const InputDecoration(isDense: true, border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 7)),
+                ),
+              ),
+              kCell(nr <= 0 ? '' : _money(fc * nr - lc), mono: true, color: fc * nr - lc < 0 ? ImKit.red : null),
+            ];
+          }(),
+      ], minWidth: 760, empty: e ? 'No foreign currency balances as of this date' : 'ไม่มียอดค้างสกุลเงินต่างประเทศ ณ วันที่นี้', rowMinHeight: 44),
+    );
+  }
+
+  Widget _newPage(bool e) {
+    final hasPreview = _preview.isNotEmpty;
+    return kPage(
+      header: kHeaderBar(
+        title: e ? 'New revaluation' : 'สร้างรายการปรับมูลค่าใหม่',
+        badges: [Text('${e ? 'as of' : 'ณ'} ${arDmy.format(_date)}', style: const TextStyle(color: Colors.white, fontSize: 12))],
+        acts: [
+          DocBarAction(e ? 'Cancel' : 'ยกเลิก', () => setState(() => _creating = false), fg: kInk),
+          DocBarAction(e ? 'Calculate' : 'คำนวณ', _busy ? null : _runPreview, fg: Colors.white, bg: kInk),
+          DocBarAction(e ? 'Save draft' : 'บันทึกร่าง', _busy || !hasPreview ? null : _save, fg: const Color(0xFF0B3A2A), bg: ImKit.gold, primary: true),
+        ],
+        busy: _busy,
+      ),
+      top: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        kCard(
+          title: e ? 'Revaluation' : 'การปรับมูลค่า',
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            kRow([
+              kDate(e ? 'Revaluation date *' : 'วันที่ปรับมูลค่า *', _date, (d) {
+                if (d == null) return;
+                setState(() => _date = d);
+                _loadCurrencies();
+              }),
+              DropdownButtonFormField<String>(
+                value: _method,
+                isExpanded: true,
+                decoration: kDec(e ? 'Method' : 'วิธีปรับมูลค่า'),
+                items: [
+                  DropdownMenuItem(value: 'reversing', child: Text(_methodName('reversing', e))),
+                  DropdownMenuItem(value: 'realized', child: Text(_methodName('realized', e))),
+                ],
+                onChanged: (v) => setState(() {
+                  _method = v ?? _method;
+                  _preview = [];
+                }),
+              ),
+              _method == 'reversing' ? kDate(e ? 'Reversal date' : 'วันกลับรายการ', _revDate, (d) => setState(() => _revDate = d)) : const SizedBox(),
+            ]),
+            const SizedBox(height: 8),
+            kTxt(e ? 'Note' : 'หมายเหตุ', _note),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        _rateCard(e),
+        if (hasPreview) ...[const SizedBox(height: 12), kKpis(_kpis(_preview, _previewTotal, e, reverses: _method == 'reversing' ? _revDate : null))],
+      ]),
+      sections: !hasPreview
+          ? const []
+          : [
+              (0, '', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                _tabs(['${e ? 'Documents' : 'เอกสาร'} ${_preview.length}', e ? 'Journal (preview)' : 'รายการบัญชี (ตัวอย่าง)']),
+                const SizedBox(height: 10),
+                _tab == 0
+                    ? kCard(title: e ? 'Documents' : 'เอกสารที่ปรับมูลค่า', padding: EdgeInsets.zero, child: _docTable(_preview, e))
+                    : kCard(title: e ? 'Journal' : 'รายการบัญชี', child: GlJournalPreview(lines: _previewJournal, isEnglish: e, error: _previewJournalError)),
+              ])),
+            ],
+    );
+  }
+
+  Widget _viewPage(bool e, ArFxRevaluationHeader r) {
+    final canEdit = MenuScope.of(context)?.canEdit ?? true;
+    final canDelete = MenuScope.of(context)?.canDelete ?? true;
+    // ปุ่มที่ทำไม่ได้: ล็อกและบอกเหตุผลเมื่อชี้เมาส์
+    DocBarAction lock(DocBlock? b, String label, VoidCallback f, {Color? fg, Color bg = Colors.white, bool primary = false}) =>
+        DocBarAction(label, b == null && !_busy ? f : null, fg: fg ?? kInk, bg: bg, primary: primary, tooltip: b?.text(e));
+    final acts = <DocBarAction>[
+      if (r.status == 'Draft' && canDelete)
+        lock(_actions.deleteBlock, e ? 'Delete draft' : 'ลบร่าง', () async {
+          final why = await _reason(e ? 'Delete draft' : 'ลบร่าง', e ? 'Kept as Deleted for audit.' : 'ระบบเก็บไว้ด้วยสถานะ "ลบแล้ว" เพื่อตรวจสอบ', e ? 'Delete' : 'ลบ');
+          if (why != null) await _act(r.id, () => _svc.deleteReval(r.id, why));
+        }, fg: ImKit.red),
+      if (r.status == 'Draft' && canEdit) lock(null, e ? 'Post' : 'ผ่านรายการ', () => _post(r.id), fg: const Color(0xFF0B3A2A), bg: ImKit.gold, primary: true),
+      if (r.status == 'Posted' && canDelete)
+        lock(_actions.voidBlock, e ? 'Void' : 'ยกเลิก', () async {
+          final why = await _reason(e ? 'Void revaluation' : 'ยกเลิกรายการปรับมูลค่า',
+              e ? 'Reversing GL entries are posted today. Use when it cannot be reversed to draft.' : 'ลงรายการบัญชีกลับในวันนี้ ใช้เมื่อถอยเป็นร่างไม่ได้', e ? 'Void' : 'ยืนยันยกเลิก');
+          if (why != null) await _act(r.id, () => _svc.voidReval(r.id, why));
+        }, fg: ImKit.red),
+      if (r.status == 'Posted' && canEdit)
+        lock(_actions.reverseBlock, e ? 'Reverse to draft' : 'ถอยเป็นร่าง', () async {
+          final why = await _reason(e ? 'Reverse to draft' : 'ถอยเป็นร่าง',
+              e ? 'GL entries are removed; post again to reuse the same GL number.' : 'รายการบัญชีจะถูกลบ โพสต์ใหม่ได้ด้วยเลขที่รายการบัญชีเดิม', e ? 'Reverse' : 'ถอยเป็นร่าง',
+              color: Colors.orange.shade800);
+          if (why != null) await _act(r.id, () => _svc.reverseReval(r.id, why));
+        }, fg: Colors.white, bg: kInk, primary: true),
+    ];
+    final docs = _selDocs;
+    return kPage(
+      header: kHeaderBar(
+        code: r.glDocNo ?? '#${r.id}',
+        title: '${arDmy.format(r.revalDate)} · ${_methodName(r.method, e)}',
+        badges: [
+          _statusChip(r.status, e),
+          if (r.reversalDocNo != null) Text('${e ? 'reversal' : 'รายการกลับ'} ${r.reversalDocNo}', style: const TextStyle(color: Colors.white, fontSize: 12)),
+        ],
+        acts: acts,
+        busy: _busy,
+      ),
+      top: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        kKpis(_kpis(docs, r.totalFxGainLoss, e, reverses: r.reversalDate)),
+        if ((r.note ?? '').isNotEmpty || (r.voidReason ?? '').isNotEmpty) ...[
+          const SizedBox(height: 8),
+          kNote([if ((r.note ?? '').isNotEmpty) '${e ? 'Note' : 'หมายเหตุ'}: ${r.note}', if ((r.voidReason ?? '').isNotEmpty) '${e ? 'Void reason' : 'เหตุผลการยกเลิก'}: ${r.voidReason}'].join('  ·  ')),
+        ],
+        const SizedBox(height: 12),
+        _tabs(['${e ? 'Documents' : 'เอกสาร'} ${docs.length}', e ? 'Journal' : 'รายการบัญชี', '${e ? 'History' : 'ประวัติการถอย/ยกเลิก'} ${_actions.history.length}']),
+      ]),
+      sections: [
+        (0, '', switch (_tab) {
+          0 => kCard(title: e ? 'Documents' : 'เอกสารที่ปรับมูลค่า', padding: EdgeInsets.zero, child: _docTable(docs, e)),
+          1 => kCard(title: e ? 'Journal' : 'รายการบัญชี', child: GlJournalPreview(lines: _journal, isEnglish: e, posted: _journalPosted, error: _journalError)),
+          _ => kCard(
+              title: e ? 'Reverse / void history' : 'ประวัติการถอย/ยกเลิก',
+              child: DocReverseHistoryPanel(history: _actions.history, isDeleted: r.status == 'Deleted', isEnglish: e, margin: EdgeInsets.zero)),
+        }),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
-    return Scaffold(
-      appBar: AppBar(
-        title: const MenuTitle(),
-        backgroundColor: Colors.teal,
-        foregroundColor: Colors.white,
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: Colors.teal))
-          : LayoutBuilder(builder: (ctx, constraints) {
-              final maxLeft =
-                  (constraints.maxWidth - 36 - 5 - 400).clamp(100.0, double.infinity);
-              return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                // Collapse/expand toggle — 36px teal strip on far left
-                Container(
-                  width: 36,
-                  color: Colors.teal,
-                  child: IconButton(
-                    icon: Icon(
-                      _isLeftPanelExpanded
-                          ? Icons.filter_list_off
-                          : Icons.filter_list,
-                      color: Colors.white, size: 20,
-                    ),
-                    padding: EdgeInsets.zero,
-                    onPressed: () => setState(
-                        () => _isLeftPanelExpanded = !_isLeftPanelExpanded),
-                    tooltip: _isLeftPanelExpanded
-                        ? (isEnglish ? 'Collapse list' : 'ย่อรายการ')
-                        : (isEnglish ? 'Expand list' : 'ขยายรายการ'),
-                  ),
-                ),
-                // Left panel (animated width)
-                AnimatedContainer(
-                  duration: _isDraggingDivider
-                      ? Duration.zero
-                      : const Duration(milliseconds: 200),
-                  width: _isLeftPanelExpanded ? _leftPanelWidth : 0,
-                  child: ClipRect(
-                    child: OverflowBox(
-                      maxWidth: _leftPanelWidth,
-                      minWidth: _leftPanelWidth,
-                      alignment: Alignment.topLeft,
-                      child: _buildLeftPanel(),
-                    ),
-                  ),
-                ),
-                // Drag divider
-                if (_isLeftPanelExpanded)
-                  MouseRegion(
-                    cursor: SystemMouseCursors.resizeColumn,
-                    child: GestureDetector(
-                      onHorizontalDragStart: (_) =>
-                          setState(() => _isDraggingDivider = true),
-                      onHorizontalDragUpdate: (d) => setState(() {
-                        _leftPanelWidth =
-                            (_leftPanelWidth + d.delta.dx).clamp(180.0, maxLeft);
-                      }),
-                      onHorizontalDragEnd: (_) =>
-                          setState(() => _isDraggingDivider = false),
-                      child: Container(width: 5, color: Colors.grey[400]),
-                    ),
-                  ),
-                // Right panel
-                Expanded(
-                  child: _isCreating
-                      ? _buildCreateForm()
-                      : _selectedRow != null
-                          ? _buildDetail(_selectedRow!)
-                          : Center(
-                              child: Text(
-                                  isEnglish
-                                      ? 'Select an entry on the left, or click "+ New"'
-                                      : 'เลือกรายการทางซ้าย หรือกด "+ สร้างใหม่"',
-                                  style: const TextStyle(color: Colors.grey))),
-                ),
-              ]);
-            }),
+    _isEnglish = context.watch<LanguageProvider>().isEnglish;
+    final e = _isEnglish;
+    final canCreate = MenuScope.of(context)?.canCreate ?? true;
+    return ImMasterShell(
+      isEnglish: e,
+      initialListWidth: 300,
+      barActions: [
+        IconButton(icon: const Icon(Icons.refresh), tooltip: e ? 'Refresh' : 'รีเฟรช', onPressed: _busy ? null : _loadAll),
+        if (canCreate) ImKit.barButton(context, e ? 'New' : 'สร้างใหม่', Icons.add, _startNew, primary: true),
+      ],
+      list: _list(e),
+      detail: _creating
+          ? _newPage(e)
+          : _sel == null
+              ? kPlaceholder(Icons.currency_exchange, e ? 'Select a revaluation or press New' : 'เลือกรายการ หรือกด "สร้างใหม่"')
+              : _viewPage(e, _sel!),
     );
   }
 }

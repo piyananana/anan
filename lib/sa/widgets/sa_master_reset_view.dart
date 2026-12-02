@@ -341,8 +341,9 @@ class _MasterResetViewState extends State<MasterResetView> with ImMasterKit {
           const SizedBox(height: 12),
           kKpis([
             ImKpi(_t('ธุรกรรมในระบบ', 'Transactions in the system'), _counts == null ? '-' : n.format(_transactionsTotal),
-                _blocked ? _t('ต้องเป็น 0 จึงล้างได้', 'must be 0 to clear') : _t('ล้างข้อมูลหลักได้', 'master data can be cleared'),
-                warn: _blocked),
+                _blocked ? _t('ต้องเป็น 0 จึงล้างได้ · กดเพื่อไปหน้าล้างธุรกรรม', 'must be 0 to clear · tap to open transaction reset') : _t('ล้างข้อมูลหลักได้', 'master data can be cleared'),
+                warn: _blocked,
+                onTap: _blocked ? () => ImKit.openMenu(context, 'SaSystemResetScreen', 'ล้างธุรกรรมทุกโมดูล', 'Reset All Transactions', e) : null),
             ...?widget.kpis?.call(_counts, e),
           ], loading: _isLoadingCounts),
           const SizedBox(height: 8),

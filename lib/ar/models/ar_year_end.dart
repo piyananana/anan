@@ -126,49 +126,6 @@ class ArAllowanceRule {
       );
 }
 
-// ── Pre-Close Check ───────────────────────────────────────────────────────────
-class ArPreCloseResult {
-  final int periodYear;
-  final int draftCount;
-  final List<Map<String, dynamic>> draftDocs;
-  final int openBcCount;
-  final List<Map<String, dynamic>> openBcDocs;
-  final int openAdvanceCount;
-  final List<Map<String, dynamic>> openAdvanceDocs;
-  final double arModuleBalance;
-  final double glArBalance;
-  final double reconcileDiff;
-  final bool canProceed;
-
-  const ArPreCloseResult({
-    required this.periodYear,
-    required this.draftCount,
-    required this.draftDocs,
-    required this.openBcCount,
-    required this.openBcDocs,
-    required this.openAdvanceCount,
-    required this.openAdvanceDocs,
-    required this.arModuleBalance,
-    required this.glArBalance,
-    required this.reconcileDiff,
-    required this.canProceed,
-  });
-
-  factory ArPreCloseResult.fromJson(Map<String, dynamic> j) => ArPreCloseResult(
-    periodYear:        _toInt(j['period_year']),
-    draftCount:        _toInt(j['draft_count']),
-    draftDocs:         List<Map<String, dynamic>>.from(j['draft_docs'] ?? []),
-    openBcCount:       _toInt(j['open_bc_count']),
-    openBcDocs:        List<Map<String, dynamic>>.from(j['open_bc_docs'] ?? []),
-    openAdvanceCount:  _toInt(j['open_advance_count']),
-    openAdvanceDocs:   List<Map<String, dynamic>>.from(j['open_advance_docs'] ?? []),
-    arModuleBalance:   _toDouble(j['ar_module_balance']),
-    glArBalance:       _toDouble(j['gl_ar_balance']),
-    reconcileDiff:     _toDouble(j['reconcile_diff']),
-    canProceed:        j['can_proceed'] == true,
-  );
-}
-
 // ── FX Revaluation ────────────────────────────────────────────────────────────
 class ArFxRevaluationHeader {
   final int id;
@@ -315,53 +272,3 @@ class ArAllowanceRunHeader {
   );
 }
 
-class ArAllowanceRunDetail {
-  final int id;
-  final int invoiceId;
-  final int customerId;
-  final String? customerCode;
-  final String? customerNameTh;
-  final String? customerNameEn;
-  final String? docNo;
-  final String? refDocNo;
-  final DateTime? docDate;
-  final DateTime? dueDate;
-  final int ageDays;
-  final double balanceAmountLc;
-  final double rate;
-  final double allowanceAmount;
-
-  const ArAllowanceRunDetail({
-    required this.id,
-    required this.invoiceId,
-    required this.customerId,
-    this.customerCode,
-    this.customerNameTh,
-    this.customerNameEn,
-    this.docNo,
-    this.refDocNo,
-    this.docDate,
-    this.dueDate,
-    required this.ageDays,
-    required this.balanceAmountLc,
-    required this.rate,
-    required this.allowanceAmount,
-  });
-
-  factory ArAllowanceRunDetail.fromJson(Map<String, dynamic> j) => ArAllowanceRunDetail(
-    id:               _toInt(j['id']),
-    invoiceId:        _toInt(j['invoice_id']),
-    customerId:       _toInt(j['customer_id']),
-    customerCode:     j['customer_code'],
-    customerNameTh:   j['customer_name_th'],
-    customerNameEn:   j['customer_name_en'],
-    docNo:            j['doc_no'],
-    refDocNo:         j['ref_doc_no'],
-    docDate:          _parseDate(j['doc_date']),
-    dueDate:          _parseDate(j['due_date']),
-    ageDays:          _toInt(j['age_days']),
-    balanceAmountLc:  _toDouble(j['balance_amount_lc']),
-    rate:             _toDouble(j['rate']),
-    allowanceAmount:  _toDouble(j['allowance_amount']),
-  );
-}
