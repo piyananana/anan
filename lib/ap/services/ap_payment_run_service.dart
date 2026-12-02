@@ -142,6 +142,7 @@ class ApPaymentRunService {
     int? paymentMethodId,
     String? dueDateMax,
     String? refNo,
+    int? runId, // ฉบับที่กำลังแก้ — ไม่นับว่าซ้ำ
   }) async {
     final headers = await _auth.getAuthHeader();
     final params = <String, String>{};
@@ -151,6 +152,7 @@ class ApPaymentRunService {
     if (paymentMethodId != null) params['payment_method_id'] = paymentMethodId.toString();
     if (dueDateMax != null) params['due_date_max'] = dueDateMax;
     if (refNo != null && refNo.isNotEmpty) params['ref_no'] = refNo;
+    if (runId != null) params['run_id'] = '$runId';
     final uri = Uri.parse('$_base/ap_payment_run/open_invoices').replace(queryParameters: params);
     final resp = await http.get(uri, headers: headers);
     if (resp.statusCode == 200) {

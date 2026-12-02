@@ -1,4 +1,8 @@
-// lib/ap/screens/ap_remittance_advice_screen.dart
+// lib/ap/screens/ap_remittance_advice_screen.dart — พิมพ์ใบขออนุมัติจ่าย/แจ้งชำระเงิน บนชุดรายงานกลาง (user 2026-12-02, project_ap_redesign_parts ส่วนที่ 2)
+//   ซ้าย: ช่วงวันที่จ่าย · ผู้รับเงิน (ช่วงรหัส สกุลเงิน — กรองในผล) · บัญชีธนาคาร/วิธีจ่าย · สถานะรายการจ่าย (เคลียร์แล้ว/รอเคลียร์/ทั้งหมด)
+//   ขวา: ตัวเลขสรุป + แท็บ รายการจ่าย (ติ๊กเลือก, พิมพ์รายใบ) / ตัวอย่างพิมพ์ของที่เลือก; ปุ่ม "พิมพ์ที่เลือก" ที่แถบเงื่อนไข
+//   ข้อมูลจาก /cm_payment (รายการจ่ายที่มาจากใบจ่ายชำระ AP / CM) — รูปแบบ PDF ใบแจ้งชำระเดิม (/ap_remittance_advice)
+//   ระบบยังไม่เก็บประวัติการพิมพ์ จึงไม่มีตัวกรอง "ยังไม่เคยพิมพ์"
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -8,16 +12,20 @@ import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:provider/provider.dart';
+import '../../cd/services/cd_currency_service.dart';
 import '../../config/app_config.dart';
+import '../../im/widgets/im_master_kit.dart';
 import '../../sa/services/sa_auth_service.dart';
 import '../../sa/services/sa_language_provider.dart';
-import '../../sa/utils/sa_app_l10n.dart';
 import '../../sa/utils/sa_menu_scope.dart';
+import '../../sa/utils/sa_menu_theme.dart';
+import '../../sa/widgets/sa_report_kit.dart';
 import '../../utils/date_utils.dart';
 import '../../utils/dot_matrix_pdf.dart';
-import '../../cd/services/cd_currency_service.dart';
+import '../../widgets/zoomable_pdf_preview.dart';
+import '../widgets/ap_report_kit.dart';
 
-final _fmt     = NumberFormat('#,##0.00', 'en_US');
+final _fmt = NumberFormat('#,##0.00', 'en_US');
 final _dateFmt = DateFormat('dd/MM/yyyy');
 
 class ApRemittanceAdviceScreen extends StatefulWidget {
@@ -26,132 +34,309 @@ class ApRemittanceAdviceScreen extends StatefulWidget {
   State<ApRemittanceAdviceScreen> createState() => _ApRemittanceAdviceScreenState();
 }
 
-class _ApRemittanceAdviceScreenState extends State<ApRemittanceAdviceScreen>
-    with AutomaticKeepAliveClientMixin {
+class _ApRemittanceAdviceScreenState extends State<ApRemittanceAdviceScreen> with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
-
-  bool _isLeftExpanded = true;
-  double _leftWidth = 280;
-  bool _isDraggingDivider = false;
   bool _isEnglish = false;
 
-  // filters
-  DateTime? _fDateFrom;
-  DateTime? _fDateTo;
-  String    _fStatus = 'Cleared';
+  final _f = ApFilter();
+  late DateTime _from = DateTime(DateTime.now().year, DateTime.now().month, 1);
+  DateTime _to = DateTime.now();
+  String _status = 'Cleared'; // Cleared / Pending / ''
+  final Set<String> _banks = {}; // รหัสบัญชีธนาคาร (กรองในผล)
+  String _method = ''; // payment_method_type ('' = ทั้งหมด)
 
   List<Map<String, dynamic>> _payments = [];
   final Set<int> _selected = {};
-  bool _loading     = false;
-  bool _generating  = false;
+  bool _loading = true, _loaded = false, _generating = false;
+  int _tab = 0;
+  int _previewVersion = 0;
+  List<int> _previewIds = [];
+
+  static const _methodTypes = <(String, String, String)>[
+    ('TRANSFER', 'เงินโอน', 'Transfer'),
+    ('CHECK', 'เช็ค', 'Cheque'),
+    ('CASH', 'เงินสด', 'Cash'),
+  ];
 
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    _fDateFrom = DateTime(now.year, now.month, 1);
-    _fDateTo   = now;
-    _loadPayments();
+    _init();
+  }
+
+  @override
+  void dispose() {
+    _f.dispose();
+    super.dispose();
+  }
+
+  Future<void> _init() async {
+    try {
+      await ApFilter.loadLookups();
+    } catch (_) {}
+    if (mounted) setState(() => _loading = false);
+    await _loadPayments();
   }
 
   Future<Map<String, String>> _headers() async => AuthService().getAuthHeader();
 
   String _payeeName(Map<String, dynamic> p) {
-    final nameTh = p['payee_name_th'] ?? '';
-    final nameEn = p['payee_name_en'] ?? '';
-    return _isEnglish && (nameEn as String).isNotEmpty ? nameEn : nameTh;
+    final en = '${p['payee_name_en'] ?? ''}';
+    return _isEnglish && en.isNotEmpty ? en : '${p['payee_name_th'] ?? ''}';
   }
 
-  String _bankAccountLabel(Map<String, dynamic> p) {
-    final code = p['bank_account_code'] ?? '';
-    final nameTh = p['bank_account_name'] ?? '';
-    final nameEn = p['bank_account_name_en'] ?? '';
-    final name = _isEnglish && (nameEn as String).isNotEmpty ? nameEn : nameTh;
-    return '$code $name'.trim();
+  String _bankLabel(Map<String, dynamic> p) {
+    final en = '${p['bank_account_name_en'] ?? ''}';
+    return '${p['bank_account_code'] ?? ''} ${_isEnglish && en.isNotEmpty ? en : (p['bank_account_name'] ?? '')}'.trim();
   }
 
   Future<void> _loadPayments() async {
-    setState(() => _loading = true);
-    try {
-      final h = await _headers();
-      final params = <String, String>{'status': _fStatus};
-      if (_fDateFrom != null) params['date_from'] = formatLocalDate(_fDateFrom!);
-      if (_fDateTo   != null) params['date_to']   = formatLocalDate(_fDateTo!);
-      final uri = Uri.parse('${AppConfig.apiCm}/cm_payment')
-          .replace(queryParameters: params);
-      final r = await http.get(uri, headers: h);
-      if (r.statusCode == 200) {
-        final d = json.decode(r.body) as List;
-        setState(() {
-          _payments = d.cast<Map<String, dynamic>>();
-          _selected.clear();
-        });
-      }
-    } catch (e) { _showErr('$e'); }
-    finally { if (mounted) setState(() => _loading = false); }
-  }
-
-  Future<void> _printSingle(Map<String, dynamic> payment) async {
-    final l = AppL10n(Provider.of<LanguageProvider>(context, listen: false).isEnglish);
-    final id = payment['id'] as int?;
-    if (id == null) return;
-    if (!(MenuScope.of(context)?.canPrint ?? true)) return;
     setState(() => _generating = true);
     try {
-      final h = await _headers();
-      final r = await http.get(
-          Uri.parse('${AppConfig.apiAp}/ap_remittance_advice/$id'), headers: h);
-      if (r.statusCode != 200) {
-        _showErr(l.isEnglish ? 'Failed to load data' : 'โหลดข้อมูลไม่สำเร็จ');
-        return;
-      }
-      final data = json.decode(r.body) as Map<String, dynamic>;
-      final pdfBytes = await _buildPdf(data);
+      final params = <String, String>{
+        'status': _status.isEmpty ? 'All' : _status,
+        'date_from': formatLocalDate(_from),
+        'date_to': formatLocalDate(_to),
+        if (_method.isNotEmpty) 'payment_method_type': _method,
+      };
+      final r = await http.get(Uri.parse('${AppConfig.apiCm}/cm_payment').replace(queryParameters: params), headers: await _headers());
+      if (r.statusCode != 200) throw Exception('${r.statusCode}');
+      final d = (json.decode(r.body) as List).cast<Map<String, dynamic>>();
       if (!mounted) return;
-      await printPdfWithTarget(context, 'ap_remittance_advice', pdfBytes, isEnglish: l.isEnglish);
-    } catch (e) { _showErr('$e'); }
-    finally { if (mounted) setState(() => _generating = false); }
-  }
-
-  Future<void> _printBatch() async {
-    final l = AppL10n(Provider.of<LanguageProvider>(context, listen: false).isEnglish);
-    if (_selected.isEmpty) {
-      _showErr(l.isEnglish ? 'Please select item(s) first' : 'กรุณาเลือกรายการก่อน');
-      return;
+      setState(() {
+        _payments = d;
+        _selected.clear();
+        _loaded = true;
+        _previewIds = [];
+        _tab = 0;
+      });
+    } catch (e) {
+      _showErr('$e');
+    } finally {
+      if (mounted) setState(() => _generating = false);
     }
-    setState(() => _generating = true);
-    try {
-      final h = await _headers();
-      final ids = _selected.toList();
-      final uri = Uri.parse('${AppConfig.apiAp}/ap_remittance_advice/batch')
-          .replace(queryParameters: {'payment_ids': ids.join(',')});
-      final r = await http.get(uri, headers: h);
-      if (r.statusCode != 200) {
-        _showErr(l.isEnglish ? 'Failed to load data' : 'โหลดข้อมูลไม่สำเร็จ');
-        return;
-      }
-      final data = json.decode(r.body) as List;
-      if (!mounted) return;
-
-      // Build one PDF page per payment
-      final doc = pw.Document();
-      for (final d in data) {
-        await _addPageToDoc(doc, d as Map<String, dynamic>);
-      }
-      final bytes = await doc.save();
-      if (!mounted) return;
-      await printPdfWithTarget(context, 'ap_remittance_advice', bytes, isEnglish: l.isEnglish);
-    } catch (e) { _showErr('$e'); }
-    finally { if (mounted) setState(() => _generating = false); }
   }
 
-  Future<Uint8List> _buildPdf(Map<String, dynamic> data) async {
+  /// กรองในผล: ช่วงรหัสผู้รับเงิน · สกุลเงิน · บัญชีธนาคาร
+  List<Map<String, dynamic>> get _shown {
+    final from = _f.codeFrom.text.trim(), to = _f.codeTo.text.trim();
+    return _payments.where((p) {
+      final code = '${p['payee_code'] ?? ''}';
+      if (from.isNotEmpty && code.compareTo(from) < 0) return false;
+      if (to.isNotEmpty && code.compareTo(to) > 0) return false;
+      if (_f.currencies.isNotEmpty && !_f.currencies.contains('${p['currency_code'] ?? ''}')) return false;
+      if (_banks.isNotEmpty && !_banks.contains('${p['bank_account_code'] ?? ''}')) return false;
+      return true;
+    }).toList();
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchData(List<int> ids) async {
+    final r = await http.get(Uri.parse('${AppConfig.apiAp}/ap_remittance_advice/batch').replace(queryParameters: {'payment_ids': ids.join(',')}),
+        headers: await _headers());
+    if (r.statusCode != 200) throw Exception(_isEnglish ? 'Failed to load data' : 'โหลดข้อมูลไม่สำเร็จ');
+    return (json.decode(r.body) as List).cast<Map<String, dynamic>>();
+  }
+
+  Future<Uint8List> _pdfFor(List<int> ids) async {
     final doc = pw.Document();
-    await _addPageToDoc(doc, data);
+    for (final d in await _fetchData(ids)) {
+      await _addPageToDoc(doc, d);
+    }
     return doc.save();
   }
 
+  Future<void> _print(List<int> ids) async {
+    final e = _isEnglish;
+    if (ids.isEmpty) return _showErr(e ? 'Please select item(s) first' : 'กรุณาเลือกรายการก่อน');
+    if (!(MenuScope.of(context)?.canPrint ?? true)) return;
+    setState(() => _generating = true);
+    try {
+      final bytes = await _pdfFor(ids);
+      if (!mounted) return;
+      await printPdfWithTarget(context, 'ap_remittance_advice', bytes, isEnglish: e);
+    } catch (ex) {
+      _showErr('$ex');
+    } finally {
+      if (mounted) setState(() => _generating = false);
+    }
+  }
+
+  void _showErr(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg.replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
+  }
+
+  List<Widget> _filters(bool e) {
+    final banks = {for (final p in _payments) '${p['bank_account_code'] ?? ''}'}..remove('');
+    return [
+      ArDateRangeCard(no: 1, isEnglish: e, label: e ? 'Payment date' : 'ช่วงวันที่จ่าย', from: _from, to: _to, onChanged: (a, b) => setState(() {
+            _from = a;
+            _to = b;
+          })),
+      ApFilterCard(filter: _f, no: 2, isEnglish: e, onChanged: () => setState(() {}), showBranch: false, showGroup: false, showType: false),
+      ReportFilterCard(no: 3, title: e ? 'Payments' : 'รายการจ่าย', color: ImKit.gFin, children: [
+        ReportLabel(e ? 'Status' : 'สถานะ'),
+        ReportSeg<String>(options: [('Cleared', e ? 'Cleared' : 'เคลียร์แล้ว'), ('Pending', e ? 'Pending' : 'รอเคลียร์'), ('', e ? 'All' : 'ทั้งหมด')], value: _status, onChanged: (v) => setState(() => _status = v)),
+        ReportLabel(e ? 'Payment method' : 'วิธีจ่าย'),
+        Wrap(spacing: 4, runSpacing: 4, children: [
+          ReportChip(e ? 'All' : 'ทั้งหมด', _method.isEmpty, () => setState(() => _method = '')),
+          for (final m in _methodTypes) ReportChip(e ? m.$3 : m.$2, _method == m.$1, () => setState(() => _method = m.$1)),
+        ]),
+        if (banks.isNotEmpty) ...[
+          ReportLabel(e ? 'Paid from bank account' : 'บัญชีธนาคารที่จ่าย'),
+          Wrap(spacing: 4, runSpacing: 4, children: [
+            ReportChip(e ? 'All' : 'ทั้งหมด', _banks.isEmpty, () => setState(_banks.clear)),
+            for (final b in banks) ReportChip(b, _banks.contains(b), () => setState(() => _banks.contains(b) ? _banks.remove(b) : _banks.add(b))),
+          ]),
+        ],
+      ]),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final menu = MenuScope.of(context);
+    final title = e && menu != null && menu.menuNameEn.isNotEmpty ? menu.menuNameEn : (menu?.menuName ?? (e ? 'Remittance Advice' : 'พิมพ์ใบขออนุมัติจ่าย/แจ้งชำระเงิน'));
+    return Scaffold(
+      appBar: AppBar(title: const MenuTitle(), backgroundColor: ScreenTheme.of(context).bar, foregroundColor: Colors.white),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ReportShell(
+              title: title,
+              condition: _loaded ? '${arDmy.format(_from)} - ${arDmy.format(_to)}  |  ${_status.isEmpty ? (e ? 'all' : 'ทั้งหมด') : (_status == 'Cleared' ? (e ? 'cleared' : 'เคลียร์แล้ว') : (e ? 'pending' : 'รอเคลียร์'))}' : '',
+              generating: _generating,
+              onGenerate: _loadPayments,
+              filters: _filters(e),
+              body: !_loaded ? const Center(child: CircularProgressIndicator()) : _result(e, menu?.canPrint ?? true),
+            ),
+    );
+  }
+
+  Widget _result(bool e, bool canPrint) {
+    final th = ScreenTheme.of(context);
+    final list = _shown;
+    final sel = list.where((p) => _selected.contains(p['id'])).toList();
+    final total = list.fold(0.0, (s, p) => s + arNum(p['amount_lc']));
+    final selTotal = sel.fold(0.0, (s, p) => s + arNum(p['amount_lc']));
+    final payees = {for (final p in list) '${p['payee_code'] ?? p['payee_name_th']}'}.length;
+    final allOn = list.isNotEmpty && sel.length == list.length;
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ReportKpiRow([
+          ImKpi(e ? 'Payments' : 'รายการจ่าย', '${list.length}', e ? '$payees payees' : '$payees ผู้รับ'),
+          ImKpi(e ? 'Total paid' : 'ยอดจ่ายรวม', arMoney.format(total), CurrencyService.baseCode),
+          ImKpi(e ? 'Selected' : 'เลือกแล้ว', '${sel.length}', arMoney.format(selTotal)),
+        ]),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            child: ReportTabs(
+                labels: [e ? 'Payments' : 'รายการจ่าย', e ? 'Print preview (selected)' : 'ตัวอย่างพิมพ์ (ที่เลือก)'],
+                index: _tab,
+                onChanged: (i) => setState(() {
+                      _tab = i;
+                      if (i == 1) {
+                        _previewIds = [for (final p in sel) p['id'] as int];
+                        _previewVersion++;
+                      }
+                    })),
+          ),
+          FilledButton.icon(
+            onPressed: canPrint && sel.isNotEmpty && !_generating ? () => _print([for (final p in sel) p['id'] as int]) : null,
+            icon: const Icon(Icons.print, size: 16),
+            label: Text(e ? 'Print selected (${sel.length})' : 'พิมพ์ที่เลือก ${sel.length} ใบ'),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        Expanded(
+          child: Container(
+            decoration: BoxDecoration(color: Colors.white, border: Border.all(color: ImKit.line), borderRadius: BorderRadius.circular(10)),
+            clipBehavior: Clip.antiAlias,
+            child: _tab == 1
+                ? (_previewIds.isEmpty
+                    ? Center(child: Text(e ? 'Tick payments on the list first' : 'ติ๊กเลือกรายการจ่ายในแท็บรายการจ่ายก่อน', style: const TextStyle(color: ImKit.ink2)))
+                    : ZoomablePdfPreview(
+                        documentVersion: _previewVersion,
+                        build: (_) => _pdfFor(_previewIds),
+                        initialPageFormat: PdfPageFormat.a4,
+                        canChangeOrientation: false,
+                        canDebug: false,
+                        allowPrinting: canPrint,
+                        allowSharing: canPrint,
+                      ))
+                : list.isEmpty
+                    ? Center(child: Text(e ? 'No payments match the conditions' : 'ไม่พบรายการจ่ายตามเงื่อนไข', style: const TextStyle(color: ImKit.ink2)))
+                    : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Container(
+                          color: const Color(0xFFF6F8FA),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          child: Row(children: [
+                            Checkbox(
+                                value: allOn,
+                                onChanged: (v) => setState(() => v == true ? _selected.addAll(list.map((p) => p['id'] as int)) : _selected.removeAll(list.map((p) => p['id'] as int)))),
+                            for (final (t, f) in [
+                              (e ? 'Date / reference' : 'วันที่ / เลขที่อ้างอิง', 3),
+                              (e ? 'Payee' : 'ผู้รับเงิน', 4),
+                              (e ? 'Paid from' : 'บัญชีที่จ่าย', 3),
+                              (e ? 'Method' : 'วิธีจ่าย', 2),
+                            ])
+                              Expanded(flex: f, child: Text(t, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ImKit.ink2))),
+                            SizedBox(width: 120, child: Text(e ? 'Amount' : 'ยอด', textAlign: TextAlign.right, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ImKit.ink2))),
+                            const SizedBox(width: 70),
+                          ]),
+                        ),
+                        const Divider(height: 1, color: Color(0xFFDDE3EA)),
+                        Expanded(
+                          child: ListView.separated(
+                            itemCount: list.length,
+                            separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFEEF1F4)),
+                            itemBuilder: (_, i) {
+                              final p = list[i];
+                              final id = p['id'] as int;
+                              final on = _selected.contains(id);
+                              final d = parseLocalDateNullable(p['payment_date']);
+                              final fc = '${p['currency_code'] ?? ''}'.isNotEmpty && p['currency_code'] != CurrencyService.baseCode;
+                              return InkWell(
+                                onTap: () => setState(() => on ? _selected.remove(id) : _selected.add(id)),
+                                child: Container(
+                                  color: on ? th.soft : null,
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  child: Row(children: [
+                                    Checkbox(value: on, onChanged: (v) => setState(() => v == true ? _selected.add(id) : _selected.remove(id))),
+                                    Expanded(flex: 3, child: Text('${d == null ? '' : _dateFmt.format(d)}  ${p['ap_doc_no'] ?? p['check_no'] ?? ''}', style: const TextStyle(fontSize: 12.5))),
+                                    Expanded(flex: 4, child: Text('${p['payee_code'] ?? ''}  ${_payeeName(p)}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5))),
+                                    Expanded(flex: 3, child: Text(_bankLabel(p), overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5))),
+                                    Expanded(
+                                        flex: 2,
+                                        child: Text('${(e ? p['payment_method_name_en'] : null) ?? p['payment_method_name'] ?? p['payment_method_type'] ?? ''}',
+                                            overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5))),
+                                    SizedBox(
+                                        width: 120,
+                                        child: Text('${_fmt.format(arNum(p['amount_lc']))}${fc ? '\n${p['currency_code']} ${_fmt.format(arNum(p['amount_fc']))}' : ''}',
+                                            textAlign: TextAlign.right, style: const TextStyle(fontSize: 12.5, fontFeatures: [FontFeature.tabularFigures()]))),
+                                    SizedBox(
+                                      width: 70,
+                                      child: TextButton(onPressed: canPrint && !_generating ? () => _print([id]) : null, child: Text(e ? 'Print' : 'พิมพ์', style: const TextStyle(fontSize: 12))),
+                                    ),
+                                  ]),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ]),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  // ── หน้า PDF ใบแจ้งชำระ (รูปแบบเดิม) ──
   Future<void> _addPageToDoc(pw.Document doc, Map<String, dynamic> data) async {
     final isEnglish = _isEnglish;
     final font = pw.Font.ttf(await rootBundle.load('assets/fonts/THSarabun.ttf'));
@@ -314,239 +499,4 @@ class _ApRemittanceAdviceScreenState extends State<ApRemittanceAdviceScreen>
       ),
     ));
   }
-
-  void _showErr(String msg) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg), backgroundColor: Colors.red.shade700));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    super.build(context);
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
-    final l = AppL10n(isEnglish);
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.blue[700],
-        foregroundColor: Colors.white,
-        title: const MenuTitle(),
-        actions: [
-          IconButton(icon: const Icon(Icons.refresh), tooltip: l.refresh, onPressed: _loadPayments),
-          const SizedBox(width: 4),
-          if (_selected.isNotEmpty)
-            TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
-              onPressed: _generating ? null : _printBatch,
-              icon: const Icon(Icons.print, size: 16),
-              label: Text(
-                  isEnglish ? 'Print (${_selected.length})' : 'พิมพ์ (${_selected.length})',
-                  style: const TextStyle(fontSize: 13)),
-            ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: LayoutBuilder(builder: (context, constraints) {
-        final double maxLeftWidth =
-            (constraints.maxWidth - 36 - 5 - 300).clamp(100.0, double.infinity);
-        return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          // Toggle strip
-          Container(
-            width: 36,
-            color: Colors.blue[700],
-            child: IconButton(
-              icon: Icon(
-                _isLeftExpanded ? Icons.filter_list_off : Icons.filter_list,
-                color: Colors.white,
-                size: 20,
-              ),
-              padding: EdgeInsets.zero,
-              onPressed: () => setState(() => _isLeftExpanded = !_isLeftExpanded),
-              tooltip: _isLeftExpanded
-                  ? (isEnglish ? 'Collapse panel' : 'ย่อแผง')
-                  : (isEnglish ? 'Expand panel' : 'ขยายแผง'),
-            ),
-          ),
-          // Left panel – filters
-          AnimatedContainer(
-            duration: _isDraggingDivider ? Duration.zero : const Duration(milliseconds: 200),
-            width: _isLeftExpanded ? _leftWidth : 0.0,
-            child: ClipRect(
-              child: OverflowBox(
-                maxWidth: _leftWidth,
-                minWidth: _leftWidth,
-                alignment: Alignment.topLeft,
-                child: ColoredBox(
-                  color: Colors.blueGrey.shade100,
-                  child: SizedBox(
-                    width: _leftWidth,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Container(
-                          color: Colors.blueGrey.shade200,
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                          child: Column(children: [
-                            _datePicker(isEnglish ? 'Start Date' : 'วันที่เริ่ม', _fDateFrom,
-                                (d) { setState(() => _fDateFrom = d); _loadPayments(); }),
-                            const SizedBox(height: 8),
-                            _datePicker(isEnglish ? 'End Date' : 'วันที่สิ้นสุด', _fDateTo,
-                                (d) { setState(() => _fDateTo = d); _loadPayments(); }),
-                            const SizedBox(height: 8),
-                            DropdownButtonFormField<String>(
-                              value: _fStatus,
-                              decoration: InputDecoration(
-                                  labelText: l.status, isDense: true,
-                                  filled: true, fillColor: Colors.white,
-                                  border: const OutlineInputBorder(),
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
-                              items: [
-                                DropdownMenuItem(value: 'Cleared', child: Text(isEnglish ? 'Cleared' : 'เคลียร์แล้ว', style: const TextStyle(fontSize: 13))),
-                                DropdownMenuItem(value: 'Pending', child: Text(l.pending, style: const TextStyle(fontSize: 13))),
-                                DropdownMenuItem(value: '', child: Text(l.all, style: const TextStyle(fontSize: 13))),
-                              ],
-                              onChanged: (v) { setState(() => _fStatus = v ?? ''); _loadPayments(); },
-                            ),
-                            const SizedBox(height: 8),
-                            OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size(double.infinity, 34),
-                                  padding: EdgeInsets.zero),
-                              onPressed: _loadPayments,
-                              icon: const Icon(Icons.refresh, size: 15),
-                              label: Text(l.refresh, style: const TextStyle(fontSize: 13)),
-                            ),
-                          ]),
-                        ),
-                        Expanded(
-                          child: Container(
-                            color: Colors.blueGrey.shade50,
-                            padding: const EdgeInsets.all(10),
-                            child: Text(
-                              isEnglish
-                                  ? 'Selected ${_selected.length} / ${_payments.length} item(s)'
-                                  : 'เลือก ${_selected.length} / ${_payments.length} รายการ',
-                              style: TextStyle(fontSize: 12, color: Colors.blueGrey.shade600),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          // Resizable divider
-          if (_isLeftExpanded)
-            MouseRegion(
-              cursor: SystemMouseCursors.resizeColumn,
-              child: GestureDetector(
-                onHorizontalDragStart: (_) => setState(() => _isDraggingDivider = true),
-                onHorizontalDragUpdate: (details) => setState(() {
-                  _leftWidth = (_leftWidth + details.delta.dx).clamp(200.0, maxLeftWidth);
-                }),
-                onHorizontalDragEnd: (_) => setState(() => _isDraggingDivider = false),
-                child: Container(width: 5, color: Colors.grey[400]),
-              ),
-            ),
-          // Right panel – payment list
-          Expanded(
-            child: Column(children: [
-              // Column headers
-              Container(
-                color: Colors.blueGrey.shade200,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                child: Row(children: [
-                  Checkbox(
-                    value: _payments.isNotEmpty && _selected.length == _payments.length,
-                    tristate: _selected.isNotEmpty && _selected.length < _payments.length,
-                    onChanged: (v) => setState(() {
-                      if (v == true) {
-                        _selected.addAll(_payments.map((p) => p['id'] as int));
-                      } else {
-                        _selected.clear();
-                      }
-                    }),
-                  ),
-                  Expanded(flex: 2, child: Text(isEnglish ? 'Reference' : 'เลขที่อ้างอิง', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-                  Expanded(flex: 2, child: Text(isEnglish ? 'Payee' : 'ผู้รับเงิน', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-                  Expanded(flex: 2, child: Text(isEnglish ? 'Bank Account' : 'บัญชีธนาคาร', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-                  SizedBox(width: 90, child: Text(l.date, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-                  SizedBox(width: 110, child: Text(l.amount, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold), textAlign: TextAlign.right)),
-                  SizedBox(width: 80, child: Text(isEnglish ? 'Action' : 'การดำเนินการ', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
-                ]),
-              ),
-              Expanded(
-                child: _loading
-                    ? const Center(child: CircularProgressIndicator())
-                    : _payments.isEmpty
-                        ? Center(child: Text(l.noData, style: TextStyle(color: Colors.blueGrey.shade400)))
-                        : ListView.builder(
-                            itemCount: _payments.length,
-                            itemBuilder: (_, i) {
-                              final p = _payments[i];
-                              final id = p['id'] as int;
-                              final sel = _selected.contains(id);
-                              final dt = parseLocalDateNullable(p['payment_date']);
-                              return Container(
-                                color: sel ? Colors.blue.withOpacity(0.07) : (i.isEven ? Colors.grey.shade50 : Colors.white),
-                                child: Row(children: [
-                                  Checkbox(
-                                    value: sel,
-                                    onChanged: (v) => setState(() {
-                                      if (v == true) _selected.add(id); else _selected.remove(id);
-                                    }),
-                                  ),
-                                  Expanded(flex: 2, child: Text(p['ap_doc_no'] ?? '#$id', style: const TextStyle(fontSize: 13))),
-                                  Expanded(flex: 2, child: Text(_payeeName(p), style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis)),
-                                  Expanded(flex: 2, child: Text(_bankAccountLabel(p),
-                                      style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis)),
-                                  SizedBox(width: 90, child: Text(dt != null ? _dateFmt.format(dt) : '', style: const TextStyle(fontSize: 12))),
-                                  SizedBox(width: 110, child: Text(_fmt.format((p['amount_lc'] as num?)?.toDouble() ?? 0),
-                                      style: const TextStyle(fontSize: 13), textAlign: TextAlign.right)),
-                                  SizedBox(
-                                    width: 80,
-                                    child: Center(
-                                      child: IconButton(
-                                        iconSize: 18,
-                                        padding: EdgeInsets.zero,
-                                        icon: Icon(Icons.print, color: Colors.blue[700]),
-                                        tooltip: l.print_,
-                                        onPressed: _generating ? null : () => _printSingle(p),
-                                      ),
-                                    ),
-                                  ),
-                                ]),
-                              );
-                            },
-                          ),
-              ),
-            ]),
-          ),
-        ]);
-      }),
-    );
-  }
-
-  Widget _datePicker(String label, DateTime? value, void Function(DateTime) onPick) =>
-      InkWell(
-        onTap: () async {
-          final d = await showDatePicker(
-              context: context,
-              initialDate: value ?? DateTime.now(),
-              firstDate: DateTime(2000), lastDate: DateTime(2100));
-          if (d != null) onPick(d);
-        },
-        child: InputDecorator(
-          decoration: InputDecoration(
-              labelText: label, isDense: true,
-              filled: true, fillColor: Colors.white,
-              border: const OutlineInputBorder(),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
-          child: Text(value != null ? _dateFmt.format(value) : '-',
-              style: const TextStyle(fontSize: 13)),
-        ),
-      );
 }

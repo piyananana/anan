@@ -461,6 +461,8 @@ class ArReportResult extends StatefulWidget {
   final String emptyText;
   final bool groupsCollapsible;
   final int version; // เปลี่ยนเมื่อข้อมูลเปลี่ยน (สร้าง PDF ใหม่)
+  /// PDF รูปแบบเฉพาะของรายงาน (เช่น ใบแนบ ภ.ง.ด.) แทน PDF ตารางมาตรฐาน — null = ใช้แบบมาตรฐาน
+  final Future<Uint8List> Function(PdfPageFormat format)? pdfBuilder;
   const ArReportResult({
     super.key,
     required this.kpis,
@@ -482,6 +484,7 @@ class ArReportResult extends StatefulWidget {
     this.onCustomer,
     this.emptyText = '',
     this.groupsCollapsible = true,
+    this.pdfBuilder,
   });
 
   @override
@@ -648,7 +651,7 @@ class ArReportResultState extends State<ArReportResult> {
                     (0, _) => _table(e),
                     (1, true) => ZoomablePdfPreview(
                         documentVersion: widget.version,
-                        build: _pdf,
+                        build: widget.pdfBuilder ?? _pdf,
                         initialPageFormat: widget.landscape ? PdfPageFormat.a4.landscape : PdfPageFormat.a4,
                         canChangeOrientation: false,
                         canDebug: false,

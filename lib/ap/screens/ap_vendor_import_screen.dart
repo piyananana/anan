@@ -1,18 +1,26 @@
+// lib/ap/screens/ap_vendor_import_screen.dart — นำเข้าข้อมูลผู้ขาย บนชุดนำเข้ากลาง (user 2026-12-02, project_ap_redesign_parts ส่วนที่ 3)
+//   ซ้าย = 5 sheet ในเทมเพลต + รหัสอ้างอิงที่ใช้ได้ + การออกรหัสผู้ขาย; ขวา = แถบ 4 ขั้น, ไฟล์, ตัวเลขสรุป,
+//   แท็บ ข้อมูลผิด / พร้อมนำเข้า / มีอยู่แล้ว — รหัสที่มีในระบบแล้วระบบข้าม (เดิมเป็นข้อผิดพลาด นำเข้าทั้งไฟล์ไม่ได้)
+//   กดแถวเพื่อดูข้อมูลทุก sheet ของผู้ขายรายนั้น (การ์ดรายละเอียดแบ่งแท็บ แทน dialog เดิม) — นำเข้าได้เมื่อไม่มีแถวผิด
 import 'dart:convert';
-import 'dart:typed_data';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../config/app_config.dart';
+import '../../im/widgets/im_master_kit.dart';
+import '../../sa/models/sa_company.dart';
 import '../../sa/services/sa_auth_service.dart';
+import '../../sa/services/sa_company_service.dart';
 import '../../sa/services/sa_language_provider.dart';
-import '../../sa/utils/sa_app_l10n.dart';
 import '../../sa/utils/sa_menu_scope.dart';
+import '../../sa/widgets/sa_doc_appbar_actions.dart';
+import '../../sa/widgets/sa_import_kit.dart';
 import '../../utils/file_download.dart';
+import '../widgets/ap_report_kit.dart';
 
 class ApVendorImportScreen extends StatefulWidget {
   final VoidCallback onFieldsChanged;
@@ -23,855 +31,592 @@ class ApVendorImportScreen extends StatefulWidget {
   State<ApVendorImportScreen> createState() => _ApVendorImportScreenState();
 }
 
-class _ApVendorImportScreenState extends State<ApVendorImportScreen> {
+class _ApVendorImportScreenState extends State<ApVendorImportScreen> with ImMasterKit {
   bool _isEnglish = false;
-  // File state
-  String? _fileName;
-  Uint8List? _fileBytes;
-  String? _fileExtension;
+  @override
+  bool get kitEnglish => _isEnglish;
+  @override
+  bool get kitReadOnly => false;
 
-  // Template (loaded dynamically so it always matches the backend)
-  List<Map<String, dynamic>> _templateSheets = [];
-
-  // Validation result
-  bool _isValidated = false;
-  int _totalRows = 0;
-  int _validRows = 0;
-  int _errorRows = 0;
-  List<Map<String, dynamic>> _errors = [];
-  List<Map<String, dynamic>> _validatedData = [];
-
-  bool _isLoading = false;
-  bool _isImporting = false;
-
-  // การตั้งค่ารหัสอัตโนมัติ (จาก template) — null = ยังโหลดไม่ได้ ไม่แสดงคำเตือน
-  bool? _autoNumbering;
+  ImportFile? _file;
+  List<Map<String, dynamic>> _sheets = [];
+  Map<String, List<Map<String, dynamic>>> _refs = {};
+  Map<String, dynamic>? _running;
+  bool _autoNumbering = false;
   List<String> _autoGroupCodes = [];
+  Company? _company;
+  String _userName = '';
 
-  final _previewScrollCtrl = ScrollController();
+  bool _validated = false;
+  DateTime? _checkedAt;
+  int _totalRows = 0;
+  List<Map<String, dynamic>> _errors = [];
+  List<Map<String, dynamic>> _data = [];
+  List<Map<String, dynamic>> _existing = [];
+  Map<String, dynamic>? _result;
+  int _tab = 0;
+  bool _confirming = false, _validating = false, _importing = false;
+  Map<String, dynamic>? _detail; // แถวที่กดดูรายละเอียด
+  int _detailTab = 0;
 
-  static const _appColor = Color(0xFF37474F);
+  // ข้อมูลย่อยต่อผู้ขาย (key ใน data, ชื่อ TH, ชื่อ EN)
+  static const _subs = [
+    ('addresses', 'ที่อยู่', 'Addresses'),
+    ('contacts', 'ผู้ติดต่อ', 'Contacts'),
+    ('bank_accounts', 'ธนาคาร', 'Bank'),
+  ];
 
   @override
   void initState() {
     super.initState();
-    _loadTemplateSheets();
+    _init();
   }
 
-  @override
-  void dispose() {
-    _previewScrollCtrl.dispose();
-    super.dispose();
-  }
+  List<Map<String, dynamic>> _list(dynamic v) => [for (final x in (v as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
 
-  // ─── Template definition ─────────────────────────────────────────────────
-
-  Future<void> _loadTemplateSheets() async {
+  Future<void> _init() async {
+    final h = await AuthService().getAuthHeader();
+    _userName = h['UserName'] ?? '';
     try {
-      final authService = context.read<AuthService>();
-      final headers = await authService.getAuthHeader();
-      final response = await http.get(
-        Uri.parse('${AppConfig.apiAp}/ap_vendor/import/template'),
-        headers: headers,
-      );
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        if (!mounted) return;
+      _company = await CompanyService().fetchCompany();
+    } catch (_) {}
+    try {
+      final r = await http.get(Uri.parse('${AppConfig.apiAp}/ap_vendor/import/template'), headers: h);
+      if (r.statusCode == 200 && mounted) {
+        final d = jsonDecode(r.body) as Map<String, dynamic>;
         setState(() {
-          _templateSheets = List<Map<String, dynamic>>.from(data['sheets'] ?? []);
-          _autoNumbering = data['auto_numbering'] == true;
-          _autoGroupCodes = List<String>.from((data['auto_group_codes'] ?? []).map((e) => e.toString()));
+          _sheets = _list(d['sheets']);
+          _refs = {for (final x in ((d['refs'] as Map?) ?? const {}).entries) '${x.key}': _list(x.value)};
+          _running = d['running'] == null ? null : Map<String, dynamic>.from(d['running'] as Map);
+          _autoNumbering = d['auto_numbering'] == true;
+          _autoGroupCodes = [for (final x in (d['auto_group_codes'] as List? ?? const [])) '$x'];
         });
       }
-    } catch (_) {}
+    } catch (_) {
+      // ดาวน์โหลดเทมเพลตยังใช้ได้แม้โหลดรายละเอียดคอลัมน์ไม่สำเร็จ
+    }
   }
 
-  // ─── File picker ──────────────────────────────────────────────────────────
+  void _snack(String m, {bool err = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m), backgroundColor: err ? Colors.red : Colors.green));
+  }
 
-  Future<void> _pickFile() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['xlsx', 'xls', 'csv'],
-      withData: true,
-    );
-    if (result == null || result.files.isEmpty) return;
-    final file = result.files.first;
+  void _clearResult() {
+    _validated = false;
+    _checkedAt = null;
+    _totalRows = 0;
+    _errors = [];
+    _data = [];
+    _existing = [];
+    _result = null;
+    _confirming = false;
+    _detail = null;
+  }
+
+  void _reset() => setState(() {
+        _file = null;
+        _clearResult();
+        _tab = 0;
+      });
+
+  Future<void> _pick() async {
+    final f = await importPickFile();
+    if (f == null) return;
     setState(() {
-      _fileName = file.name;
-      _fileBytes = file.bytes;
-      _fileExtension = file.extension?.toLowerCase();
-      _isValidated = false;
-      _errors = [];
-      _validatedData = [];
+      _file = f;
+      _clearResult();
     });
   }
 
-  // ─── Validate ─────────────────────────────────────────────────────────────
-
   Future<void> _validate() async {
-    if (_fileBytes == null) return;
-    setState(() => _isLoading = true);
+    final f = _file;
+    if (f == null) return;
+    final e = _isEnglish;
+    setState(() {
+      _validating = true;
+      _confirming = false;
+      _result = null;
+      _detail = null;
+    });
     try {
-      final authService = context.read<AuthService>();
-      final headers = await authService.getAuthHeader();
-
-      final uri = Uri.parse('${AppConfig.apiAp}/ap_vendor/import/validate');
-      final request = http.MultipartRequest('POST', uri)
-        ..headers.addAll(headers);
-
-      final mimeType = _fileExtension == 'csv'
-          ? 'text/csv'
-          : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-
-      request.files.add(http.MultipartFile.fromBytes(
-        'file',
-        _fileBytes!,
-        filename: _fileName!,
-        contentType: MediaType.parse(mimeType),
-      ));
-
-      final streamed = await request.send();
-      final response = await http.Response.fromStream(streamed);
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final h = await AuthService().getAuthHeader();
+      final req = http.MultipartRequest('POST', Uri.parse('${AppConfig.apiAp}/ap_vendor/import/validate'))
+        ..headers.addAll(h)
+        ..files.add(http.MultipartFile.fromBytes('file', f.bytes, filename: f.name, contentType: MediaType.parse(f.mime)));
+      final res = await http.Response.fromStream(await req.send());
+      if (res.statusCode == 200) {
+        final d = jsonDecode(res.body) as Map<String, dynamic>;
         setState(() {
-          _isValidated = true;
-          _totalRows = (data['totalRows'] as num).toInt();
-          _validRows = (data['validRows'] as num).toInt();
-          _errorRows = (data['errorRows'] as num).toInt();
-          _errors = List<Map<String, dynamic>>.from(data['errors'] ?? []);
-          _validatedData = List<Map<String, dynamic>>.from(data['data'] ?? []);
+          _validated = true;
+          _checkedAt = DateTime.now();
+          _totalRows = (d['totalRows'] as num? ?? 0).toInt();
+          _errors = _list(d['errors']);
+          _data = _list(d['data']);
+          _existing = _list(d['existing']);
+          _tab = _errors.isNotEmpty ? 0 : 1;
         });
       } else {
-        final body = jsonDecode(response.body);
-        _showSnack(body['message'] ?? (_isEnglish ? 'An error occurred' : 'เกิดข้อผิดพลาด'), isError: true);
+        _snack(jsonDecode(res.body)['message'] ?? (e ? 'An error occurred' : 'เกิดข้อผิดพลาด'), err: true);
       }
-    } catch (e) {
-      _showSnack((_isEnglish ? 'Error: $e' : 'เกิดข้อผิดพลาด: $e'), isError: true);
+    } catch (ex) {
+      _snack(e ? 'An error occurred: $ex' : 'เกิดข้อผิดพลาด: $ex', err: true);
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _validating = false);
     }
   }
 
-  // ─── Confirm import ───────────────────────────────────────────────────────
-
-  Future<void> _confirmImport() async {
-    final l = AppL10n(Provider.of<LanguageProvider>(context, listen: false).isEnglish);
-    if (_validatedData.isEmpty) return;
-
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text((_isEnglish ? 'Confirm import' : 'ยืนยันการนำเข้า')),
-        content: Text((_isEnglish ? 'Import $_validRows vendors?' : 'ต้องการนำเข้าข้อมูลเจ้าหนี้ $_validRows รายการใช่หรือไม่?')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l.cancel),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
-            child: Text(l.confirm, style: const TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
-    if (confirm != true || !mounted) return;
-
-    setState(() => _isImporting = true);
+  Future<void> _import() async {
+    final e = _isEnglish;
+    setState(() => _importing = true);
     try {
-      final authService = context.read<AuthService>();
-      final headers = await authService.getAuthHeader();
-      headers['Content-Type'] = 'application/json';
+      final h = await AuthService().getAuthHeader();
+      h['Content-Type'] = 'application/json';
+      final res = await http.post(Uri.parse('${AppConfig.apiAp}/ap_vendor/import/confirm'), headers: h, body: jsonEncode({'rows': _data}));
+      if (res.statusCode == 200) {
+        setState(() {
+          _result = jsonDecode(res.body) as Map<String, dynamic>;
+          _confirming = false;
+        });
+        widget.onFieldsChanged();
+      } else {
+        String msg = e ? 'An error occurred (${res.statusCode})' : 'เกิดข้อผิดพลาด (${res.statusCode})';
+        try {
+          msg = jsonDecode(res.body)['message'] ?? msg;
+        } catch (_) {}
+        _snack(msg, err: true);
+      }
+    } catch (ex) {
+      _snack(e ? 'An error occurred: $ex' : 'เกิดข้อผิดพลาด: $ex', err: true);
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
+  }
 
-      final response = await http.post(
-        Uri.parse('${AppConfig.apiAp}/ap_vendor/import/confirm'),
-        headers: headers,
-        body: jsonEncode({'rows': _validatedData}),
+  Future<void> _downloadTemplate() async {
+    final e = _isEnglish;
+    try {
+      final h = await AuthService().getAuthHeader();
+      final r = await http.get(Uri.parse('${AppConfig.apiAp}/ap_vendor/import/template/download?lang=${e ? 'en' : 'th'}'), headers: h);
+      if (r.statusCode == 200) {
+        await downloadFile(r.bodyBytes, 'ap_vendor_template.xlsx');
+      } else {
+        _snack(e ? 'Failed to download template (${r.statusCode})' : 'ดาวน์โหลดเทมเพลตไม่สำเร็จ (${r.statusCode})', err: true);
+      }
+    } catch (ex) {
+      _snack(e ? 'An error occurred: $ex' : 'เกิดข้อผิดพลาด: $ex', err: true);
+    }
+  }
+
+  Future<void> _errorsExcel() => importErrorsExcel(
+        isEnglish: _isEnglish,
+        company: _company?.displayName(_isEnglish) ?? '',
+        userName: _userName,
+        titleTh: 'นำเข้าข้อมูลผู้ขาย',
+        titleEn: 'VendorImport',
+        fileName: _file?.name ?? '',
+        rows: [
+          for (final x in _errors)
+            for (final err in (x['errors'] as List? ?? const [])) ('', '${x['row'] ?? ''}', '${x['vendorCode'] ?? ''}', '${err['column'] ?? ''}', '${err['message'] ?? ''}'),
+        ],
       );
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        final imported = data['imported'] ?? 0;
-        final skipped = data['skipped'] ?? 0;
-        final errs = (data['errors'] as List?)?.length ?? 0;
-        if (mounted) {
-          _showSnack(
-            _isEnglish
-                ? 'Imported $imported rows'
-                  '${skipped > 0 ? '  |  skipped $skipped duplicate codes' : ''}'
-                  '${errs > 0 ? '  |  $errs errors' : ''}'
-                : 'นำเข้าสำเร็จ $imported รายการ'
-                  '${skipped > 0 ? '  |  ข้ามรหัสซ้ำ $skipped รายการ' : ''}'
-                  '${errs > 0 ? '  |  ผิดพลาด $errs รายการ' : ''}',
-          );
-          setState(() {
-            _fileName = null;
-            _fileBytes = null;
-            _isValidated = false;
-            _errors = [];
-            _validatedData = [];
-          });
-          widget.onFieldsChanged();
-        }
-      } else {
-        String errMsg = (_isEnglish ? 'Error (${response.statusCode})' : 'เกิดข้อผิดพลาด (${response.statusCode})');
-        try {
-          final body = jsonDecode(response.body);
-          errMsg = body['message'] ?? errMsg;
-        } catch (_) {
-          if (response.body.isNotEmpty) errMsg = response.body;
-        }
-        _showSnack(errMsg, isError: true);
-      }
-    } catch (e) {
-      _showSnack((_isEnglish ? 'Error: $e' : 'เกิดข้อผิดพลาด: $e'), isError: true);
-    } finally {
-      if (mounted) setState(() => _isImporting = false);
+  // ── ตัวช่วยแสดงผล ──
+  String _name(Map<String, dynamic> r) {
+    final en = '${r['vendor_name_en'] ?? ''}'.trim();
+    return _isEnglish && en.isNotEmpty ? en : '${r['vendor_name_th'] ?? ''}';
+  }
+
+  String _v(dynamic v) {
+    if (v == null) return '';
+    if (v is bool) return v ? (_isEnglish ? 'Yes' : 'ใช่') : (_isEnglish ? 'No' : 'ไม่ใช่');
+    if (v is List) return v.join(', ');
+    if (v is num) return v == v.roundToDouble() ? '${v.toInt()}' : '$v';
+    return '$v';
+  }
+
+  /// รหัสผู้ขายถัดไปของระบบ (ไม่แสดงเมื่อรูปแบบมีส่วนวันที่ — ขึ้นกับวันที่นำเข้า)
+  String? get _nextCode {
+    final r = _running;
+    if (r == null || r['is_auto_numbering'] != true || '${r['format_suffix_date'] ?? ''}'.isNotEmpty) return null;
+    final len = (r['running_length'] as num?)?.toInt() ?? 4;
+    return '${r['format_prefix'] ?? ''}${r['format_separator'] ?? ''}${'${r['next_running_number'] ?? 1}'.padLeft(len, '0')}';
+  }
+
+  int _subCount(Map<String, dynamic> r) => _subs.fold(0, (s, x) => s + ((r[x.$1] as List?)?.length ?? 0));
+
+  List<ImKpi> _kpis() {
+    final e = _isEnglish;
+    final auto = _data.where((r) => '${r['vendor_code'] ?? ''}'.isEmpty).length;
+    final counts = {for (final x in _subs) x.$1: _data.fold<int>(0, (s, r) => s + ((r[x.$1] as List?)?.length ?? 0))};
+    final subTotal = counts.values.fold(0, (a, b) => a + b);
+    final next = _nextCode;
+    return [
+      ImKpi(e ? 'Vendors in file' : 'ผู้ขายในไฟล์', '$_totalRows', e ? 'general sheet' : 'sheet ข้อมูลพื้นฐาน'),
+      ImKpi(e ? 'Ready to import' : 'พร้อมนำเข้า', '${_data.length}',
+          auto == 0
+              ? (e ? 'codes from the file' : 'รหัสตามไฟล์')
+              : (e ? '$auto auto codes${next == null ? '' : ' from $next'}' : 'ออกรหัสอัตโนมัติ $auto ราย${next == null ? '' : ' เริ่ม $next'}'),
+          onTap: () => setState(() => _tab = 1)),
+      ImKpi(e ? 'Invalid rows' : 'ข้อมูลผิด', '${_errors.length}', _errors.isEmpty ? (e ? 'every row is valid' : 'ทุกแถวถูกต้อง') : (e ? 'fix them in the file' : 'ต้องแก้ในไฟล์'),
+          warn: _errors.isNotEmpty, onTap: () => setState(() => _tab = 0)),
+      ImKpi(e ? 'Codes already exist' : 'รหัสมีอยู่แล้ว', '${_existing.length}', e ? 'skipped, not overwritten' : 'ระบบจะข้าม ไม่เขียนทับ',
+          onTap: () => setState(() => _tab = 2)),
+      ImKpi(e ? 'Detail rows' : 'ข้อมูลย่อย', '$subTotal',
+          e
+              ? 'addresses ${counts['addresses']} · contacts ${counts['contacts']} · bank ${counts['bank_accounts']}'
+              : 'ที่อยู่ ${counts['addresses']} · ผู้ติดต่อ ${counts['contacts']} · ธนาคาร ${counts['bank_accounts']}'),
+      ImKpi(e ? 'No bank account' : 'ไม่มีบัญชีธนาคาร', '${_data.where((r) => (r['bank_accounts'] as List? ?? const []).isEmpty).length}',
+          e ? 'cannot be paid by transfer' : 'จ่ายโอนไม่ได้', warn: _data.any((r) => (r['bank_accounts'] as List? ?? const []).isEmpty)),
+    ];
+  }
+
+  Widget _errorsCard() {
+    final e = _isEnglish;
+    final rows = [
+      for (final x in _errors)
+        for (final err in (x['errors'] as List? ?? const [])) (x, err as Map),
+    ];
+    return kCard(
+      title: e ? 'Invalid rows' : 'ข้อมูลผิด',
+      count: e ? 'Fix them in the file, then validate again' : 'แก้ในไฟล์แล้วกดตรวจสอบอีกครั้ง',
+      trailing: rows.isEmpty ? null : kGhost(e ? 'Export to Excel' : 'ส่งออกเป็น Excel', Icons.download, _errorsExcel),
+      padding: EdgeInsets.zero,
+      child: kTable([
+        KCol(e ? 'Row' : 'แถว', 1, num: true),
+        KCol(e ? 'Vendor' : 'ผู้ขาย', 2),
+        KCol(e ? 'Column' : 'คอลัมน์', 4),
+        KCol(e ? 'Error' : 'ข้อผิดพลาด', 8),
+      ], [
+        for (final x in rows.take(500))
+          [
+            kCell('${x.$1['row'] ?? ''}', mono: true),
+            kCell('${x.$1['vendorCode'] ?? ''}', bold: true),
+            ImKit.chip('${x.$2['column'] ?? ''}', ImKit.redSoft, ImKit.red),
+            kCell('${x.$2['message'] ?? ''}'),
+          ],
+      ], minWidth: 760, empty: e ? 'No invalid rows' : 'ไม่มีข้อมูลผิด'),
+    );
+  }
+
+  Widget _readyCard() {
+    final e = _isEnglish;
+    final shown = _data.take(500).toList();
+    String credit(Map<String, dynamic> r) {
+      final m = arNum(r['credit_term_months']).toInt(), d = arNum(r['credit_term_days']).toInt();
+      return [if (m > 0) e ? '$m mo' : '$m เดือน', if (d > 0 || m == 0) e ? '$d days' : '$d วัน'].join(' ');
     }
+
+    return kCard(
+      title: e ? 'Ready to import' : 'พร้อมนำเข้า',
+      count: _data.length > shown.length
+          ? (e ? 'showing 500 of ${_data.length}' : 'แสดง 500 จาก ${_data.length}')
+          : (e ? 'Tap a row to see every sheet for that vendor' : 'กดแถวเพื่อดูข้อมูลทุก sheet ของผู้ขายรายนั้น'),
+      padding: EdgeInsets.zero,
+      child: kTable([
+        KCol(e ? 'Vendor code' : 'รหัสผู้ขาย', 3),
+        KCol(e ? 'Old code' : 'รหัสเก่า', 2),
+        KCol(e ? 'Name' : 'ชื่อ', 6),
+        KCol(e ? 'Group · type' : 'กลุ่ม · ประเภท', 3),
+        KCol(e ? 'Tax ID / branch' : 'เลขผู้เสียภาษี / สาขา', 4),
+        KCol(e ? 'Credit' : 'เครดิต', 2),
+        KCol(e ? 'Credit limit' : 'วงเงิน', 3, num: true),
+        KCol(e ? 'Detail rows' : 'ข้อมูลย่อย', 2, num: true),
+      ], [
+        for (final r in shown)
+          [
+            '${r['vendor_code'] ?? ''}'.isEmpty
+                ? ImKit.chip(e ? 'auto' : 'อัตโนมัติ', ImKit.goldSoft, ImKit.amber)
+                : kCell('${r['vendor_code']}', bold: true),
+            kCell('${r['old_vendor_code'] ?? ''}', mono: true),
+            kCell(_name(r)),
+            kCell([if ('${r['vendor_group_code'] ?? ''}'.isNotEmpty) '${r['vendor_group_code']}', if ('${r['vendor_type'] ?? ''}'.isNotEmpty) ApFilter.typeName('${r['vendor_type']}', e)].join(' · ')),
+            kCell([if ('${r['tax_id'] ?? ''}'.isNotEmpty) '${r['tax_id']}', if ('${r['tax_branch_code'] ?? ''}'.isNotEmpty) '${r['tax_branch_code']}'].join(' / ')),
+            kCell(credit(r)),
+            kCell(arMoney.format(arNum(r['credit_limit'])), mono: true),
+            kCell('${_subCount(r)}', mono: true),
+          ],
+      ],
+          onTap: [
+            for (final r in shown)
+              () => setState(() {
+                    _detail = r;
+                    _detailTab = 0;
+                  })
+          ],
+          rowColors: [for (final r in shown) identical(r, _detail) ? kTheme.soft : null],
+          minWidth: 1050,
+          empty: e ? 'Nothing to import' : 'ไม่มีรายการ'),
+    );
   }
 
-  void _showSnack(String msg, {bool isError = false}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg),
-      backgroundColor: isError ? Colors.red : Colors.green,
-    ));
+  Widget _detailCard() {
+    final e = _isEnglish;
+    final r = _detail!;
+    final tabs = [(e ? 'General' : 'ทั่วไป'), for (final x in _subs) '${e ? x.$3 : x.$2} ${(r[x.$1] as List?)?.length ?? 0}'];
+    Widget kv(List<(String, dynamic)> items) => Wrap(spacing: 18, runSpacing: 8, children: [
+          for (final x in items)
+            SizedBox(
+              width: 220,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(x.$1, style: const TextStyle(fontSize: 11, color: ImKit.ink3)),
+                Text(_v(x.$2).isEmpty ? '-' : _v(x.$2), style: const TextStyle(fontSize: 12.5)),
+              ]),
+            ),
+        ]);
+    Widget sub(String key) {
+      final rows = _list(r[key]);
+      if (rows.isEmpty) return kNote(e ? 'No data' : 'ไม่มีข้อมูล');
+      final keys = <String>[];
+      for (final x in rows) {
+        for (final k in x.keys) {
+          if (!k.endsWith('_id') && k != 'id' && !keys.contains(k)) keys.add(k);
+        }
+      }
+      // หัวคอลัมน์จากป้ายในเทมเพลต (ถ้ามี) — ไม่มีก็แสดงชื่อคอลัมน์
+      String label(String k) {
+        for (final s in _sheets) {
+          for (final c in _list(s['columns'])) {
+            if (c['key'] == k) return '${(e && '${c['label_en'] ?? ''}'.isNotEmpty ? c['label_en'] : c['label']) ?? k}'.split(' (').first;
+          }
+        }
+        return k;
+      }
+
+      return kTable([for (final k in keys) KCol(label(k), 2)], [
+        for (final x in rows) [for (final k in keys) kCell(_v(x[k]))],
+      ], minWidth: (keys.length * 120).toDouble());
+    }
+
+    return kCard(
+      title: '${'${r['vendor_code'] ?? ''}'.isEmpty ? (e ? '(auto code)' : '(ออกรหัสอัตโนมัติ)') : r['vendor_code']}  ${_name(r)}',
+      count: '${e ? 'old code' : 'รหัสเก่า'} ${r['old_vendor_code'] ?? ''}',
+      trailing: IconButton(icon: const Icon(Icons.close, size: 18), tooltip: e ? 'Close' : 'ปิด', onPressed: () => setState(() => _detail = null)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ImportPills(labels: tabs, selected: _detailTab, onChanged: (i) => setState(() => _detailTab = i)),
+        const SizedBox(height: 10),
+        _detailTab == 0
+            ? kv([
+                (e ? 'Name (Thai)' : 'ชื่อ (ไทย)', r['vendor_name_th']),
+                (e ? 'Name (English)' : 'ชื่อ (อังกฤษ)', r['vendor_name_en']),
+                (e ? 'Vendor group' : 'กลุ่มผู้ขาย', r['vendor_group_code']),
+                (e ? 'Vendor type' : 'ประเภทผู้ขาย', r['vendor_type'] == null ? null : ApFilter.typeName('${r['vendor_type']}', e)),
+                (e ? 'Tax ID' : 'เลขประจำตัวผู้เสียภาษี', r['tax_id']),
+                (e ? 'Tax branch' : 'รหัสสาขา', r['tax_branch_code']),
+                (e ? 'Business type' : 'ประเภทธุรกิจ', r['business_type_code']),
+                (e ? 'Credit (months / days)' : 'เครดิต (เดือน / วัน)', '${_v(r['credit_term_months'])} / ${_v(r['credit_term_days'])}'),
+                (e ? 'Credit limit' : 'วงเงินเครดิต', arMoney.format(arNum(r['credit_limit']))),
+                (e ? 'Currency' : 'สกุลเงิน', r['currency_code']),
+                (e ? 'Main payment method' : 'ประเภทการชำระหลัก', r['payment_method_code']),
+                (e ? 'Purchase price list' : 'ตารางราคาซื้อ', r['price_list_code']),
+                (e ? 'AP account' : 'บัญชีเจ้าหนี้', r['ap_account_code']),
+                (e ? 'Active' : 'ใช้งาน', r['is_active']),
+                (e ? 'Remark' : 'หมายเหตุ', r['remark']),
+              ])
+            : sub(_subs[_detailTab - 1].$1),
+      ]),
+    );
   }
 
-  // ─── Build ────────────────────────────────────────────────────────────────
+  Widget _existingCard() {
+    final e = _isEnglish;
+    return kCard(
+      title: e ? 'Codes that already exist' : 'รหัสที่มีอยู่แล้ว',
+      count: e ? 'Skipped at import (with their detail rows) — existing vendors are not changed' : 'ตอนนำเข้าระบบจะข้าม (รวมข้อมูลย่อย) ไม่แก้ผู้ขายเดิม',
+      padding: EdgeInsets.zero,
+      child: kTable([
+        KCol(e ? 'Row' : 'แถว', 1, num: true),
+        KCol(e ? 'Old code' : 'รหัสเก่า', 2),
+        KCol(e ? 'Vendor code' : 'รหัสผู้ขาย', 2),
+        KCol(e ? 'Name in file' : 'ชื่อในไฟล์', 5),
+        KCol(e ? 'Reason' : 'เหตุผล', 6),
+      ], [
+        for (final r in _existing.take(500))
+          [
+            kCell('${r['row'] ?? ''}', mono: true),
+            kCell('${r['old_vendor_code'] ?? ''}', mono: true),
+            kCell('${r['vendor_code'] ?? ''}', bold: true),
+            kCell(_name(r)),
+            kCell('${r['reason'] ?? ''}', color: ImKit.ink2),
+          ],
+      ], minWidth: 820, empty: e ? 'None' : 'ไม่มี'),
+    );
+  }
+
+  Widget _confirmCard() {
+    final e = _isEnglish;
+    final n = _data.length;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: ImKit.goldSoft, border: Border.all(color: const Color(0xFFF1D58F)), borderRadius: BorderRadius.circular(9)),
+      child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 10, runSpacing: 8, children: [
+        Text(
+          e
+              ? 'Import $n new vendors${_existing.isNotEmpty ? ' (${_existing.length} existing codes will be skipped)' : ''}?'
+              : 'นำเข้าผู้ขายใหม่ $n ราย${_existing.isNotEmpty ? ' (ข้ามรหัสที่มีอยู่แล้ว ${_existing.length} ราย)' : ''} ใช่หรือไม่?',
+          style: const TextStyle(color: ImKit.amber, fontWeight: FontWeight.w600),
+        ),
+        TextButton(onPressed: _importing ? null : () => setState(() => _confirming = false), child: Text(e ? 'Cancel' : 'ยกเลิก')),
+        ElevatedButton(
+          onPressed: _importing ? null : _import,
+          style: ElevatedButton.styleFrom(backgroundColor: ImKit.ok, foregroundColor: Colors.white),
+          child: Text(_importing ? (e ? 'Importing...' : 'กำลังนำเข้า...') : (e ? 'Confirm import' : 'ยืนยันนำเข้า')),
+        ),
+      ]),
+    );
+  }
+
+  Widget _resultCard() {
+    final e = _isEnglish;
+    final r = _result!;
+    final errs = (r['errors'] as List? ?? const []);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+          color: errs.isEmpty ? ImKit.okSoft : ImKit.goldSoft,
+          border: Border.all(color: errs.isEmpty ? const Color(0xFFBFE0C9) : const Color(0xFFF1D58F)),
+          borderRadius: BorderRadius.circular(9)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(
+          e
+              ? 'Imported ${r['imported'] ?? 0} vendors · skipped ${r['skipped'] ?? 0} existing codes${errs.isEmpty ? '' : ' · ${errs.length} errors'}'
+              : 'นำเข้าแล้ว ${r['imported'] ?? 0} ราย · ข้ามรหัสที่มีอยู่แล้ว ${r['skipped'] ?? 0} ราย${errs.isEmpty ? '' : ' · ผิดพลาด ${errs.length} ราย'}',
+          style: TextStyle(fontWeight: FontWeight.w600, color: errs.isEmpty ? ImKit.ok : ImKit.amber),
+        ),
+        for (final x in errs.take(20)) Text('${(x as Map)['vendor_code']}: ${x['message']}', style: const TextStyle(fontSize: 12, color: ImKit.red)),
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, children: [
+          kGhost(e ? 'Open Vendors' : 'ไปหน้าข้อมูลผู้ขาย', Icons.open_in_new, () => ImKit.openMenu(context, 'ApVendorScreen', 'ผู้ขาย', 'Vendors', e)),
+          kGhost(e ? 'Import another file' : 'นำเข้าไฟล์อื่น', Icons.restart_alt, _reset),
+        ]),
+      ]),
+    );
+  }
+
+  List<(String, String)> _ref(String key) =>
+      [for (final x in _refs[key] ?? const <Map<String, dynamic>>[]) ('${x['code']}', '${(_isEnglish && '${x['name_en'] ?? ''}'.trim().isNotEmpty ? x['name_en'] : x['name_th']) ?? ''}')];
+
+  Widget _codeCard() {
+    final e = _isEnglish;
+    final next = _nextCode;
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFFDDE3EA))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(e ? 'Vendor codes' : 'การออกรหัสผู้ขาย', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: ImKit.gFin)),
+        const SizedBox(height: 4),
+        Text(
+          _autoNumbering
+              ? (e ? 'System auto-numbering: on${next == null ? '' : ' · next $next'}' : 'ออกรหัสอัตโนมัติของระบบ: เปิด${next == null ? '' : ' · ถัดไป $next'}')
+              : (e ? 'System auto-numbering: off' : 'ออกรหัสอัตโนมัติของระบบ: ปิด'),
+          style: const TextStyle(fontSize: 12),
+        ),
+        Text(
+          e
+              ? 'Blank vendor_code = group auto code > system auto code > old code'
+              : 'vendor_code ว่าง = รหัสอัตโนมัติของกลุ่ม > ของระบบ > ใช้รหัสเก่า',
+          style: const TextStyle(fontSize: 11.5, color: ImKit.ink2),
+        ),
+        if (_autoGroupCodes.isNotEmpty)
+          Text('${e ? 'Groups with their own codes' : 'กลุ่มที่ออกรหัสเอง'}: ${_autoGroupCodes.join(', ')}', style: const TextStyle(fontSize: 11.5, color: ImKit.ink2)),
+      ]),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     _isEnglish = context.watch<LanguageProvider>().isEnglish;
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: _appColor,
-        foregroundColor: Colors.white,
-        title: const MenuTitle(),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: (_isEnglish ? 'Start over' : 'เริ่มใหม่'),
-            onPressed: () => setState(() {
-              _fileName = null;
-              _fileBytes = null;
-              _fileExtension = null;
-              _isValidated = false;
-              _totalRows = 0;
-              _validRows = 0;
-              _errorRows = 0;
-              _errors = [];
-              _validatedData = [];
-              _isLoading = false;
-              _isImporting = false;
-            }),
-          ),
+    final e = _isEnglish;
+    final canCreate = MenuScope.of(context)?.canCreate ?? true;
+    final canImport = _validated && _errors.isEmpty && _data.isNotEmpty && _result == null && canCreate;
+    final step = _result != null ? 4 : (_validated ? (canImport ? 3 : 2) : (_file != null ? 1 : 0));
+    return ImMasterShell(
+      isEnglish: e,
+      initialListWidth: 290,
+      barActions: [
+        IconButton(icon: const Icon(Icons.restart_alt), tooltip: e ? 'Start over' : 'เริ่มใหม่', onPressed: _importing ? null : _reset),
+      ],
+      list: ImportTemplatePanel(
+        isEnglish: e,
+        note: e
+            ? '${_sheets.length} sheets, linked by old_vendor_code. Only the general sheet is required.'
+            : '${_sheets.length} sheet เชื่อมกันด้วย old_vendor_code — จำเป็นเฉพาะ sheet ข้อมูลพื้นฐาน',
+        sheets: [
+          for (final s in _sheets)
+            ImportTemplateSheet('${(e && '${s['name_en'] ?? ''}'.isNotEmpty ? s['name_en'] : s['name']) ?? ''}', _list(s['columns'])),
         ],
+        refs: [
+          ImportRefGroup(e ? 'Vendor group' : 'กลุ่มผู้ขาย', _ref('groups')),
+          ImportRefGroup(e ? 'Vendor type' : 'ประเภทผู้ขาย', _ref('vendor_types')),
+          ImportRefGroup(e ? 'Business type' : 'ประเภทธุรกิจ', _ref('business_types')),
+          ImportRefGroup(e ? 'Main payment method' : 'ประเภทการชำระหลัก', _ref('payment_methods')),
+          ImportRefGroup(e ? 'AP account (posting accounts only)' : 'บัญชีเจ้าหนี้ (เฉพาะบัญชีลงรายการ)', _ref('ap_accounts')),
+          ImportRefGroup(e ? 'Currency' : 'สกุลเงิน', _ref('currencies')),
+          ImportRefGroup(e ? 'Purchase price list' : 'ตารางราคาซื้อ', _ref('price_lists')),
+        ],
+        extra: [_codeCard()],
+        onDownload: _downloadTemplate,
       ),
-      body: Column(children: [
-        if (_autoNumbering != null) _buildCodeModeBanner(),
-        Expanded(
-          child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _buildTemplateSection(),
-          const SizedBox(height: 16),
-          _buildFilePickerSection(),
-          if (_isValidated) ...[
-            const SizedBox(height: 16),
-            _buildResultSection(),
+      detail: kPage(
+        header: kHeaderBar(
+          title: e ? 'Vendors from file' : 'ผู้ขายจากไฟล์',
+          badges: [
+            if (_file != null)
+              Text('${_file!.name}${_checkedAt == null ? '' : ' · ${e ? 'checked' : 'ตรวจแล้ว'} ${DateFormat('dd/MM/yyyy HH:mm').format(_checkedAt!)}'}',
+                  style: const TextStyle(color: Colors.white, fontSize: 12)),
           ],
-          const SizedBox(height: 80),
-        ]),
-      ),
+          acts: [
+            if (canImport)
+              DocBarAction(e ? 'Import ${_data.length} vendors' : 'นำเข้าผู้ขาย ${_data.length} ราย', () => setState(() => _confirming = true),
+                  fg: const Color(0xFF0B3A2A), bg: ImKit.gold, primary: true),
+          ],
+          busy: _importing,
         ),
-      ]),
-      bottomNavigationBar: _isValidated && _errorRows == 0 && _validRows > 0
-          ? SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: ElevatedButton.icon(
-                  onPressed: (_isImporting || !(MenuScope.of(context)?.canCreate ?? true))
-                      ? null
-                      : _confirmImport,
-                  icon: _isImporting
-                      ? const SizedBox(
-                          width: 18, height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : const Icon(Icons.check_circle_outline),
-                  label: Text(_isImporting
-                      ? (_isEnglish ? 'Importing...' : 'กำลังนำเข้า...')
-                      : (_isEnglish ? 'Confirm import of $_validRows rows' : 'ยืนยันนำเข้าข้อมูล $_validRows รายการ')),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green.shade700,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    textStyle: TextStyle(fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily, fontSize: 15, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-            )
-          : null,
-    );
-  }
-
-  // ─── Template section ─────────────────────────────────────────────────────
-
-  Future<void> _downloadTemplate() async {
-    try {
-      final authService = context.read<AuthService>();
-      final headers = await authService.getAuthHeader();
-      final response = await http.get(
-        Uri.parse('${AppConfig.apiAp}/ap_vendor/import/template/download?lang=${_isEnglish ? 'en' : 'th'}'),
-        headers: headers,
-      );
-      if (response.statusCode == 200) {
-        await downloadFile(response.bodyBytes, 'ap_vendor_template.xlsx');
-      } else {
-        _showSnack((_isEnglish ? 'Template download failed (${response.statusCode})' : 'ดาวน์โหลดเทมเพลตไม่สำเร็จ (${response.statusCode})'), isError: true);
-      }
-    } catch (e) {
-      _showSnack((_isEnglish ? 'Error: $e' : 'เกิดข้อผิดพลาด: $e'), isError: true);
-    }
-  }
-
-  Widget _buildTemplateSection() {
-    return Card(
-      child: ExpansionTile(
-        leading: const Icon(Icons.table_chart_outlined, color: _appColor),
-        title: Text((_isEnglish ? 'Import template' : 'เทมเพลตนำเข้าข้อมูล'),
-            style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text((_isEnglish ? 'Click to see the columns of each sheet' : 'คลิกเพื่อดูรายละเอียดคอลัมน์ในแต่ละ sheet')),
-        trailing: OutlinedButton.icon(
-          onPressed: _downloadTemplate,
-          icon: const Icon(Icons.download, size: 18),
-          label: Text((_isEnglish ? 'Download template' : 'ดาวน์โหลดเทมเพลต')),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: _appColor,
-            side: const BorderSide(color: _appColor),
-          ),
-        ),
-        initiallyExpanded: false,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(
-              _isEnglish
-                  ? 'The template has 5 sheets by vendor data topic. Every sheet (except "ข้อมูลพื้นฐาน" / General) '
-                      'uses the "old_vendor_code" column to link to its row in the "ข้อมูลพื้นฐาน" sheet\n'
-                      '★ = required'
-                  : 'เทมเพลตประกอบด้วย 5 sheet ตามหัวข้อข้อมูลเจ้าหนี้ ทุก sheet (ยกเว้น "ข้อมูลพื้นฐาน") '
-                      'ใช้คอลัมน์ "old_vendor_code" (รหัสเก่าเจ้าหนี้) เป็นตัวเชื่อมข้อมูลกับแถวใน sheet "ข้อมูลพื้นฐาน"\n'
-                      '★ = จำเป็นต้องระบุ',
-              style: const TextStyle(color: Colors.red, fontSize: 12),
-            ),
-          ),
-          for (final sheet in _templateSheets) _buildTemplateSheetTile(sheet),
-          const SizedBox(height: 8),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTemplateSheetTile(Map<String, dynamic> sheet) {
-    final columns = List<Map<String, dynamic>>.from(sheet['columns'] ?? []);
-    return ExpansionTile(
-      title: Text((_isEnglish ? (sheet['name_en'] ?? sheet['name']) : sheet['name'])?.toString() ?? '',
-          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-      children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: DataTable(
-            columnSpacing: 16,
-            headingRowColor: WidgetStateProperty.all(Colors.blueGrey.shade50),
-            columns: [
-              DataColumn(label: Text((_isEnglish ? 'Header name' : 'ชื่อ Header'), style: const TextStyle(fontWeight: FontWeight.bold))),
-              DataColumn(label: Text((_isEnglish ? 'Meaning' : 'ความหมาย'),   style: const TextStyle(fontWeight: FontWeight.bold))),
-              DataColumn(label: Text((_isEnglish ? 'Required' : 'จำเป็น'),      style: const TextStyle(fontWeight: FontWeight.bold))),
-              DataColumn(label: Text((_isEnglish ? 'Example' : 'ตัวอย่าง'),   style: const TextStyle(fontWeight: FontWeight.bold))),
-            ],
-            rows: columns
-                .map((col) => DataRow(cells: [
-                      DataCell(Text(col['key']?.toString() ?? '',
-                          style: const TextStyle(fontFamily: 'monospace', fontSize: 12))),
-                      DataCell(Text((_isEnglish ? (col['label_en'] ?? col['label']) : col['label'])?.toString() ?? '')),
-                      DataCell((col['required'] as bool? ?? false)
-                          ? const Icon(Icons.star, color: Colors.red, size: 14)
-                          : const Text('-', style: TextStyle(color: Colors.grey))),
-                      DataCell(Text(col['example']?.toString() ?? '',
-                          style: const TextStyle(color: Colors.grey, fontSize: 12))),
-                    ]))
-                .toList(),
-          ),
-        ),
-        const SizedBox(height: 8),
-      ],
-    );
-  }
-
-  // ─── Code mode banner ───────────────────────────────────────────────────────
-
-  // คำเตือนใต้ AppBar: รหัสเจ้าหนี้ใหม่มาจากไหน ตามการตั้งค่ารหัสอัตโนมัติ
-  Widget _buildCodeModeBanner() {
-    final auto = _autoNumbering == true;
-    final text = auto
-        ? (_isEnglish ? 'New codes are auto-numbered, but the old code is kept as well' : 'รหัสใหม่อัตโนมัติ แต่ระบบยังเก็บรหัสเก่าไว้ให้ด้วย')
-        : (_isEnglish
-            ? 'New codes are the same as the old codes; rows without an old code cannot be imported'
-            : 'ใช้รหัสใหม่เหมือนรหัสเก่า ถ้าไม่ระบุรหัสเก่า จะนำข้อมูลเข้าไม่ได้');
-    final groupNote = !auto && _autoGroupCodes.isNotEmpty
-        ? (_isEnglish
-            ? '\n(except auto-numbered vendor groups: ${_autoGroupCodes.join(', ')})'
-            : '\n(ยกเว้นกลุ่มเจ้าหนี้ที่ตั้งรหัสอัตโนมัติ: ${_autoGroupCodes.join(', ')})')
-        : '';
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      color: auto ? Colors.blue.shade50 : Colors.orange.shade50,
-      child: Row(children: [
-        Icon(auto ? Icons.info_outline : Icons.warning_amber_rounded,
-            color: auto ? Colors.blue.shade700 : Colors.orange.shade800),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text('$text$groupNote',
-              style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: auto ? Colors.blue.shade900 : Colors.orange.shade900)),
-        ),
-      ]),
-    );
-  }
-
-  // ─── File picker section ──────────────────────────────────────────────────
-
-  Widget _buildFilePickerSection() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text((_isEnglish ? 'Select import file' : 'เลือกไฟล์นำเข้า'),
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-          const SizedBox(height: 4),
-          Text((_isEnglish ? 'Supports .xlsx, .xls, .csv files' : 'รองรับไฟล์ .xlsx, .xls, .csv'),
-              style: const TextStyle(color: Colors.grey, fontSize: 12)),
+        top: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ImportSteps(isEnglish: e, current: step, subs: [
+            _file?.name ?? 'xlsx / xls / csv',
+            _validated ? (e ? '$_totalRows vendors' : '$_totalRows ราย') : (e ? 'check every sheet' : 'ตรวจทุก sheet'),
+            _validated
+                ? (_errors.isNotEmpty
+                    ? (e ? '${_errors.length} invalid' : 'ผิด ${_errors.length} รายการ')
+                    : (_existing.isNotEmpty ? (e ? 'skip ${_existing.length}' : 'ข้าม ${_existing.length} ราย') : (e ? 'no errors' : 'ไม่มีข้อมูลผิด')))
+                : '',
+            _result != null ? (e ? 'done' : 'เสร็จแล้ว') : (e ? 'new vendors only' : 'เฉพาะรายใหม่'),
+          ]),
           const SizedBox(height: 12),
-          Row(children: [
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey.shade300),
-                  borderRadius: BorderRadius.circular(4),
-                  color: Colors.grey.shade50,
-                ),
-                child: Text(
-                  _fileName ?? (_isEnglish ? 'No file selected' : 'ยังไม่ได้เลือกไฟล์'),
-                  style: TextStyle(
-                      color: _fileName != null ? Colors.black87 : Colors.grey),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            OutlinedButton.icon(
-              onPressed: _pickFile,
-              icon: const Icon(Icons.folder_open),
-              label: Text((_isEnglish ? 'Select file' : 'เลือกไฟล์')),
-            ),
-            const SizedBox(width: 8),
-            ElevatedButton.icon(
-              onPressed: _fileBytes == null || _isLoading ? null : _validate,
-              icon: _isLoading
-                  ? const SizedBox(
-                      width: 16, height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Icon(Icons.fact_check_outlined),
-              label: Text((_isEnglish ? 'Validate' : 'ตรวจสอบ')),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _appColor,
-                foregroundColor: Colors.white,
-              ),
-            ),
-          ]),
+          ImportFileCard(isEnglish: e, fileName: _file?.name, validating: _validating, validated: _validated, onPick: _pick, onValidate: _validate),
+          if (_confirming) ...[const SizedBox(height: 12), _confirmCard()],
+          if (_result != null) ...[const SizedBox(height: 12), _resultCard()],
+          if (_validated) ...[const SizedBox(height: 12), kKpis(_kpis())],
+          if (_validated && _errors.isNotEmpty && _result == null) ...[
+            const SizedBox(height: 8),
+            kNote(e ? 'Import is available when every row is valid.' : 'นำเข้าได้เมื่อทุกแถวถูกต้อง', color: ImKit.red),
+          ],
         ]),
-      ),
-    );
-  }
-
-  // ─── Validation result section ────────────────────────────────────────────
-
-  Widget _buildResultSection() {
-    final allOk = _errorRows == 0;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Card(
-        color: allOk ? Colors.green.shade50 : Colors.orange.shade50,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(children: [
-            Icon(
-              allOk ? Icons.check_circle : Icons.warning_amber_rounded,
-              color: allOk ? Colors.green.shade700 : Colors.orange.shade700,
-              size: 36,
-            ),
-            const SizedBox(width: 12),
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(
-                allOk
-                    ? (_isEnglish ? 'All data is valid and ready to import' : 'ข้อมูลถูกต้องทั้งหมด พร้อมนำเข้า')
-                    : (_isEnglish ? 'Invalid data found. Please fix the file and validate again' : 'พบข้อมูลไม่ถูกต้อง กรุณาแก้ไขไฟล์แล้วตรวจสอบใหม่'),
-                style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                    color: allOk ? Colors.green.shade800 : Colors.orange.shade800),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _isEnglish
-                    ? 'Total: $_totalRows rows   Valid: $_validRows rows   Invalid: $_errorRows rows'
-                    : 'ทั้งหมด: $_totalRows รายการ   ถูกต้อง: $_validRows รายการ   ไม่ถูกต้อง: $_errorRows รายการ',
-                style: const TextStyle(fontSize: 13),
-              ),
-            ]),
-          ]),
-        ),
-      ),
-
-      if (_errors.isNotEmpty) ...[
-        const SizedBox(height: 16),
-        Text((_isEnglish ? 'Invalid rows' : 'รายการที่ไม่ถูกต้อง'),
-            style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red, fontSize: 14)),
-        const SizedBox(height: 8),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: DataTable(
-            columnSpacing: 16,
-            headingRowColor: WidgetStateProperty.all(Colors.red.shade50),
-            columns: [
-              DataColumn(label: Text((_isEnglish ? 'Row' : 'แถวที่'))),
-              DataColumn(label: Text((_isEnglish ? 'Vendor code' : 'รหัสเจ้าหนี้'))),
-              DataColumn(label: Text((_isEnglish ? 'Column' : 'คอลัมน์'))),
-              DataColumn(label: Text((_isEnglish ? 'Error' : 'ข้อผิดพลาด'))),
-            ],
-            rows: [
-              for (final e in _errors)
-                for (final err in (e['errors'] as List))
-                  DataRow(
-                    color: WidgetStateProperty.all(Colors.red.shade50),
-                    cells: [
-                      DataCell(Text('${e['row']}')),
-                      DataCell(Text(e['vendorCode'] ?? '')),
-                      DataCell(Text(err['column'] ?? '',
-                          style: const TextStyle(fontFamily: 'monospace', fontSize: 12))),
-                      DataCell(Text(err['message'] ?? '')),
+        sections: !_validated
+            ? const []
+            : [
+                (0, '', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  ImportPills(
+                    labels: [
+                      '${e ? 'Invalid' : 'ข้อมูลผิด'} ${_errors.length}',
+                      '${e ? 'Ready to import' : 'พร้อมนำเข้า'} ${_data.length}',
+                      '${e ? 'Already exist' : 'มีอยู่แล้ว'} ${_existing.length}',
                     ],
+                    selected: _tab,
+                    warn: {if (_errors.isNotEmpty) 0},
+                    onChanged: (i) => setState(() => _tab = i),
                   ),
-            ],
-          ),
-        ),
-      ],
-
-      if (_validRows > 0) ...[
-        const SizedBox(height: 16),
-        Text(
-          _isEnglish
-              ? 'Preview of data to import${_validRows > 50 ? ' (showing 50 of $_validRows rows)' : ' ($_validRows rows)'}'
-              : 'ตัวอย่างข้อมูลที่จะนำเข้า${_validRows > 50 ? ' (แสดง 50 จาก $_validRows รายการ)' : ' ($_validRows รายการ)'}',
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-        ),
-        const SizedBox(height: 4),
-        Text((_isEnglish ? 'Click a row to see all vendor details' : 'คลิกแถวเพื่อดูรายละเอียดทุกหัวข้อของเจ้าหนี้'),
-            style: const TextStyle(color: Colors.grey, fontSize: 12)),
-        const SizedBox(height: 8),
-        Scrollbar(
-          controller: _previewScrollCtrl,
-          thumbVisibility: true,
-          child: SingleChildScrollView(
-            controller: _previewScrollCtrl,
-            scrollDirection: Axis.horizontal,
-            child: DataTable(
-              columnSpacing: 12,
-              headingRowColor: WidgetStateProperty.all(Colors.blueGrey.shade50),
-              columns: [
-                DataColumn(label: Text((_isEnglish ? 'Vendor code' : 'รหัสเจ้าหนี้'))),
-                DataColumn(label: Text((_isEnglish ? 'Group' : 'กลุ่ม'))),
-                DataColumn(label: Text((_isEnglish ? 'Name (Thai)' : 'ชื่อ (ไทย)'))),
-                DataColumn(label: Text((_isEnglish ? 'Name (English)' : 'ชื่อ (อังกฤษ)'))),
-                DataColumn(label: Text((_isEnglish ? 'Tax ID' : 'เลขภาษี'))),
-                DataColumn(label: Text((_isEnglish ? 'Business type' : 'ประเภทธุรกิจ'))),
-                DataColumn(label: Text((_isEnglish ? 'Currency' : 'สกุลเงิน'))),
-                DataColumn(label: Text((_isEnglish ? 'Credit (m/d)' : 'เครดิต (ด/ว)'))),
-                DataColumn(label: Text((_isEnglish ? 'Active' : 'ใช้งาน'))),
+                  const SizedBox(height: 10),
+                  if (_tab == 1 && _detail != null) ...[_detailCard(), const SizedBox(height: 10)],
+                  switch (_tab) {
+                    0 => _errorsCard(),
+                    1 => _readyCard(),
+                    _ => _existingCard(),
+                  },
+                ])),
               ],
-              rows: _validatedData
-                  .take(50)
-                  .map((r) => DataRow(
-                        onSelectChanged: (_) => _showVendorDetailDialog(r),
-                        cells: [
-                          DataCell(Text(r['vendor_code']?.toString() ?? (_isEnglish ? '(auto)' : '(อัตโนมัติ)'))),
-                          DataCell(Text(_fmt(r['vendor_group_code']))),
-                          DataCell(ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 200),
-                            child: Text(r['vendor_name_th']?.toString() ?? '',
-                                overflow: TextOverflow.ellipsis),
-                          )),
-                          DataCell(ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 200),
-                            child: Text(r['vendor_name_en']?.toString() ?? '',
-                                overflow: TextOverflow.ellipsis),
-                          )),
-                          DataCell(Text(_fmt(r['tax_id']))),
-                          DataCell(Text(_fmt(r['business_type_code']))),
-                          DataCell(Text(_fmt(r['currency_code']))),
-                          DataCell(Text('${_fmtNum(r['credit_term_months'])}/${_fmtNum(r['credit_term_days'])}')),
-                          DataCell(Text(_fmt(r['is_active']))),
-                        ],
-                      ))
-                  .toList(),
-            ),
-          ),
-        ),
-      ],
-    ]);
-  }
-
-  // ─── Vendor detail dialog (tabbed, per ap_vendor_detail_widget sections) ──
-
-  List<List<String>> get _addressColumns => [
-    ['address_type', (_isEnglish ? 'Address type' : 'ประเภทที่อยู่')],
-    ['address_no', (_isEnglish ? 'House no.' : 'บ้านเลขที่')],
-    ['address_building_village', (_isEnglish ? 'Building / village' : 'อาคาร/หมู่บ้าน')],
-    ['address_alley', (_isEnglish ? 'Soi / alley' : 'ซอย')],
-    ['address_road', (_isEnglish ? 'Road' : 'ถนน')],
-    ['address_sub_district', (_isEnglish ? 'Sub-district' : 'ตำบล/แขวง')],
-    ['address_district', (_isEnglish ? 'District' : 'อำเภอ/เขต')],
-    ['address_province', (_isEnglish ? 'Province' : 'จังหวัด')],
-    ['address_zip_code', (_isEnglish ? 'Postal code' : 'รหัสไปรษณีย์')],
-    ['address_country', (_isEnglish ? 'Country' : 'ประเทศ')],
-    ['is_default', (_isEnglish ? 'Main address' : 'ที่อยู่หลัก')],
-  ];
-
-  List<List<String>> get _contactColumns => [
-    ['contact_name', (_isEnglish ? 'Contact name' : 'ชื่อผู้ติดต่อ')],
-    ['position', (_isEnglish ? 'Position' : 'ตำแหน่ง')],
-    ['phone', (_isEnglish ? 'Phone' : 'โทรศัพท์')],
-    ['mobile', (_isEnglish ? 'Mobile' : 'มือถือ')],
-    ['email', (_isEnglish ? 'Email' : 'อีเมล')],
-    ['is_default', (_isEnglish ? 'Main contact' : 'ผู้ติดต่อหลัก')],
-  ];
-
-  List<List<String>> get _bankColumns => [
-    ['bank_name', (_isEnglish ? 'Bank' : 'ธนาคาร')],
-    ['branch_name', (_isEnglish ? 'Branch' : 'สาขา')],
-    ['account_number', (_isEnglish ? 'Account number' : 'เลขที่บัญชี')],
-    ['account_name', (_isEnglish ? 'Account name' : 'ชื่อบัญชี')],
-    ['account_type', (_isEnglish ? 'Account type' : 'ประเภทบัญชี')],
-    ['is_default', (_isEnglish ? 'Main account' : 'บัญชีหลัก')],
-  ];
-
-  void _showVendorDetailDialog(Map<String, dynamic> row) {
-    final tabLabels = [
-      (_isEnglish ? 'General' : 'ข้อมูลพื้นฐาน'),
-      (_isEnglish ? 'Addresses' : 'ที่อยู่'),
-      (_isEnglish ? 'Contacts' : 'ผู้ติดต่อ'),
-      (_isEnglish ? 'Bank accounts' : 'บัญชีธนาคาร'),
-      (_isEnglish ? 'AP account (GL)' : 'บัญชีเจ้าหนี้ (GL)'),
-    ];
-
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        final size = MediaQuery.of(ctx).size;
-        return Dialog(
-          insetPadding: const EdgeInsets.all(24),
-          child: SizedBox(
-            width: size.width * 0.9,
-            height: size.height * 0.9,
-            child: DefaultTabController(
-              length: tabLabels.length,
-              child: Column(children: [
-                AppBar(
-                  automaticallyImplyLeading: false,
-                  backgroundColor: _appColor,
-                  foregroundColor: Colors.white,
-                  title: Text(
-                    '${row['vendor_code']?.toString() ?? (_isEnglish ? '(auto)' : '(อัตโนมัติ)')} - ${row['vendor_name_th']?.toString() ?? ''}',
-                    style: const TextStyle(fontSize: 15, color: Colors.white),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  actions: [
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ],
-                  bottom: TabBar(
-                    isScrollable: true,
-                    indicatorColor: Colors.white,
-                    labelColor: Colors.white,
-                    unselectedLabelColor: Colors.white70,
-                    tabs: tabLabels.map((l) => Tab(text: l)).toList(),
-                  ),
-                ),
-                Expanded(
-                  child: TabBarView(children: [
-                    _buildGeneralTab(row),
-                    _buildListTable(row['addresses'] as List? ?? [], _addressColumns),
-                    _buildListTable(row['contacts'] as List? ?? [], _contactColumns),
-                    _buildListTable(row['bank_accounts'] as List? ?? [], _bankColumns),
-                    _buildApAccountTab(row),
-                  ]),
-                ),
-              ]),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildGeneralTab(Map<String, dynamic> row) {
-    final items = <List<String>>[
-      [(_isEnglish ? 'Vendor code' : 'รหัสเจ้าหนี้'), row['vendor_code']?.toString() ?? '(อัตโนมัติ)'],
-      [(_isEnglish ? 'Vendor group' : 'กลุ่มเจ้าหนี้'), _fmt(row['vendor_group_code'])],
-      [(_isEnglish ? 'Old code' : 'รหัสเก่า'), _fmt(row['old_vendor_code'])],
-      [(_isEnglish ? 'Name (Thai)' : 'ชื่อ (ไทย)'), _fmt(row['vendor_name_th'])],
-      [(_isEnglish ? 'Name (English)' : 'ชื่อ (อังกฤษ)'), _fmt(row['vendor_name_en'])],
-      [(_isEnglish ? 'Tax ID' : 'เลขประจำตัวผู้เสียภาษี'), _fmt(row['tax_id'])],
-      [(_isEnglish ? 'Tax branch code' : 'รหัสสาขา'), _fmt(row['tax_branch_code'])],
-      [(_isEnglish ? 'Business type' : 'ประเภทธุรกิจ'), _fmt(row['business_type_code'])],
-      [(_isEnglish ? 'Vendor type' : 'ประเภทผู้ขาย'), _fmt(row['vendor_type'])],
-      [(_isEnglish ? 'Credit (months)' : 'เครดิต (เดือน)'), _fmt(row['credit_term_months'])],
-      [(_isEnglish ? 'Credit (days)' : 'เครดิต (วัน)'), _fmt(row['credit_term_days'])],
-      [(_isEnglish ? 'Credit limit' : 'วงเงินเครดิต'), _fmt(row['credit_limit'])],
-      [(_isEnglish ? 'Currency' : 'สกุลเงิน'), _fmt(row['currency_code'])],
-      [(_isEnglish ? 'Purchase price list' : 'ตารางราคาซื้อ'), _fmt(row['price_list_code'])],
-      [(_isEnglish ? 'Active' : 'ใช้งาน'), _fmt(row['is_active'])],
-      [(_isEnglish ? 'Remark' : 'หมายเหตุ'), _fmt(row['remark'])],
-    ];
-    return _buildKeyValueTable(items);
-  }
-
-  Widget _buildApAccountTab(Map<String, dynamic> row) {
-    final items = <List<String>>[
-      [(_isEnglish ? 'AP account code' : 'รหัสบัญชีเจ้าหนี้'), _fmt(row['ap_account_code'])],
-      [(_isEnglish ? 'Main payment method' : 'ประเภทการชำระหลัก'), _fmt(row['payment_method_code'])],
-    ];
-    return _buildKeyValueTable(items);
-  }
-
-  Widget _buildKeyValueTable(List<List<String>> items) {
-    return _DualScrollView(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Table(
-          defaultColumnWidth: const IntrinsicColumnWidth(),
-          defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-          children: items
-              .map((kv) => TableRow(children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
-                      child: Text(kv[0],
-                          style: const TextStyle(fontWeight: FontWeight.bold)),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minWidth: 240),
-                        child: Text(kv[1].isEmpty ? '-' : kv[1]),
-                      ),
-                    ),
-                  ]))
-              .toList(),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildListTable(List<dynamic> rows, List<List<String>> columns) {
-    if (rows.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.all(16),
-        child: Text((_isEnglish ? 'No data' : 'ไม่มีข้อมูล'), style: const TextStyle(color: Colors.grey)),
-      );
-    }
-    return _DualScrollView(
-      child: DataTable(
-        columnSpacing: 16,
-        headingRowColor: WidgetStateProperty.all(Colors.blueGrey.shade50),
-        columns: columns
-            .map((c) => DataColumn(
-                label: Text(c[1],
-                    style: const TextStyle(fontWeight: FontWeight.bold))))
-            .toList(),
-        rows: rows.map((r) {
-          final map = r as Map<String, dynamic>;
-          return DataRow(
-            cells: columns
-                .map((c) => DataCell(Text(_fmt(map[c[0]]))))
-                .toList(),
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-  String _fmtNum(dynamic v) {
-    if (v == null) return '0';
-    final n = v is num ? v : num.tryParse(v.toString()) ?? 0;
-    if (n == n.roundToDouble()) return n.toInt().toString();
-    return n.toString();
-  }
-
-  String _fmt(dynamic val) {
-    if (val == null) return '';
-    if (val is bool) return val ? (_isEnglish ? 'Yes' : 'ใช่') : (_isEnglish ? 'No' : 'ไม่ใช่');
-    if (val is List) return val.map((e) => _fmtNum(e)).join(', ');
-    if (val is num) return _fmtNum(val);
-    return val.toString();
-  }
-}
-
-// ─── Dual scrollbar (vertical + horizontal) wrapper ─────────────────────────
-class _DualScrollView extends StatefulWidget {
-  final Widget child;
-  const _DualScrollView({required this.child});
-
-  @override
-  State<_DualScrollView> createState() => _DualScrollViewState();
-}
-
-class _DualScrollViewState extends State<_DualScrollView> {
-  final _vertCtrl = ScrollController();
-  final _horzCtrl = ScrollController();
-
-  @override
-  void dispose() {
-    _vertCtrl.dispose();
-    _horzCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scrollbar(
-      controller: _vertCtrl,
-      thumbVisibility: true,
-      child: SingleChildScrollView(
-        controller: _vertCtrl,
-        child: Scrollbar(
-          controller: _horzCtrl,
-          thumbVisibility: true,
-          notificationPredicate: (notif) => notif.depth == 0,
-          child: SingleChildScrollView(
-            controller: _horzCtrl,
-            scrollDirection: Axis.horizontal,
-            child: widget.child,
-          ),
-        ),
       ),
     );
   }

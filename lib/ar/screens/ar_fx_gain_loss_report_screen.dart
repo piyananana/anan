@@ -199,7 +199,7 @@ class _ArFxGainLossReportScreenState extends State<ArFxGainLossReportScreen> {
       ImKpi(e ? 'FX gain' : 'กำไร FX', arMoney.format(gain), e ? '$pairs pairs' : '$pairs คู่เอกสาร'),
       ImKpi(e ? 'FX loss' : 'ขาดทุน FX', arMoney.format(-loss), '', warn: loss > 0.005),
       ImKpi(e ? 'Net' : 'สุทธิ', arMoney.format(gain - loss), gain - loss >= 0 ? (e ? 'gain' : 'กำไร') : (e ? 'loss' : 'ขาดทุน'), warn: gain - loss < 0),
-      for (final c in byCur.entries.take(3)) ImKpi(c.key, '${c.value >= 0 ? '+' : ''}${arMoney.format(c.value)}', '$_base'),
+      for (final c in byCur.entries.take(3)) ImKpi(c.key, '${c.value >= 0 ? '+' : ''}${arMoney.format(c.value)}', _base),
     ];
     return ArReportResult(
       key: const ValueKey('fx'),

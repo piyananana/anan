@@ -1,23 +1,26 @@
-// lib/ap/screens/ap_bulk_payment_screen.dart
+// lib/ap/screens/ap_bulk_payment_screen.dart — จ่ายชำระทีละหลายราย แบบ IM design B (user 2026-12-02, project_ap_redesign_parts ส่วนที่ 2)
+//   ซ้าย: ชุดจ่าย (ค้นหา กรองสถานะ) · ขวา: สร้างชุดใหม่ = หน้าเลือกใบตั้งหนี้ (ตัวกรองผู้ขายมาตรฐาน + ครบกำหนดไม่เกิน,
+//   จัดกลุ่มตามผู้ขาย ติ๊กทั้งผู้ขาย แก้ยอดจ่ายได้) / ชุดเดิม = รายละเอียด + แท็บ รายการ / การอนุมัติ / รายการบัญชี
+//   ใบที่อยู่ในใบขออนุมัติจ่ายหรือชุดจ่ายอื่นที่ยังไม่จ่ายแสดงป้ายและเลือกไม่ได้ (backend กันซ้ำทั้งสองทาง — utils/apPayGuard.js)
+//   ขั้นตอนเดิม: สร้างชุด → ส่งขออนุมัติทันที → อนุมัติ → จ่าย (ดูรายการบัญชีก่อนยืนยัน) · ถอยเป็นร่าง / ลบร่าง
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../cm/services/cm_period_service.dart';
 import '../../config/app_config.dart';
+import '../../gl/widgets/gl_journal_preview.dart';
+import '../../im/widgets/im_master_kit.dart';
+import '../../sa/models/sa_doc_approval.dart';
 import '../../sa/services/sa_auth_service.dart';
-import '../../sa/utils/sa_app_l10n.dart';
 import '../../sa/services/sa_language_provider.dart';
 import '../../sa/utils/sa_menu_scope.dart';
-import '../../cm/services/cm_period_service.dart';
-import '../../utils/date_utils.dart';
-import '../../cd/services/cd_currency_service.dart';
-import '../../gl/widgets/gl_journal_preview.dart';
-import '../../sa/models/sa_doc_approval.dart';
+import '../../sa/widgets/sa_doc_appbar_actions.dart';
 import '../../sa/widgets/sa_doc_approval_panel.dart';
-
-final _fmt     = NumberFormat('#,##0.00', 'en_US');
-final _dateFmt = DateFormat('dd/MM/yyyy');
+import '../../sa/widgets/sa_document_reverse_widgets.dart';
+import '../../sa/widgets/sa_report_kit.dart';
+import '../widgets/ap_report_kit.dart';
 
 class ApBulkPaymentScreen extends StatefulWidget {
   const ApBulkPaymentScreen({super.key});
@@ -25,805 +28,175 @@ class ApBulkPaymentScreen extends StatefulWidget {
   State<ApBulkPaymentScreen> createState() => _ApBulkPaymentScreenState();
 }
 
-class _ApBulkPaymentScreenState extends State<ApBulkPaymentScreen>
-    with AutomaticKeepAliveClientMixin {
-  @override
-  bool get wantKeepAlive => true;
-
-  bool _isLeftExpanded = true;
-  double _leftWidth = 300;
-  bool _isDraggingDivider = false;
+class _ApBulkPaymentScreenState extends State<ApBulkPaymentScreen> with ImMasterKit {
   bool _isEnglish = false;
+  @override
+  bool get kitEnglish => _isEnglish;
+  @override
+  bool get kitReadOnly => false;
 
-  // setup panel
-  int?     _fBankAccId;
-  DateTime _fPaymentDate = DateTime.now();
-  String   _fPayMethod   = 'TRANSFER';
-
-  // filter
-  String   _fVendorSearch = '';
-  DateTime? _fDueDateTo;
-
-  List<Map<String, dynamic>> _invoices     = [];
-  List<Map<String, dynamic>> _bankAccounts = [];
-  final Set<int> _selected = {};
-
-  bool _loading  = false;
-  bool _running  = false;
-
-  // ชุดจ่ายแบบกลุ่ม — ต้องผ่านอนุมัติก่อนจ่าย (Draft → Submitted → Approved → Paid)
+  // รายการชุดจ่าย
+  final _search = TextEditingController();
+  String _filter = 'all';
   List<Map<String, dynamic>> _batches = [];
-  bool _loadingBatches = false;
+  bool _loadingList = true, _busy = false;
 
-  final _vendorCtrl = TextEditingController();
+  // ชุดที่เลือก
+  int? _selId;
+  Map<String, dynamic>? _b;
+  int _tab = 0;
+  List<GlJournalLine>? _journal;
+  String? _journalErr;
+
+  // สร้างชุดใหม่
+  bool _creating = false;
+  final _f = ApFilter();
+  DateTime _payDate = DateTime.now();
+  DateTime? _dueTo = DateTime.now().add(const Duration(days: 7));
+  int? _bankId;
+  String _method = 'TRANSFER';
+  List<Map<String, dynamic>> _bankAccounts = [];
+  List<Map<String, dynamic>> _invoices = [];
+  final Map<int, TextEditingController> _amt = {}; // ใบที่เลือก → ยอดจ่าย
+  bool _loadingInv = false, _searched = false;
+  final Set<String> _collapsed = {};
 
   @override
   void initState() {
     super.initState();
-    _loadBankAccounts();
-    _loadInvoices();
-    _loadBatches();
+    _init();
   }
 
   @override
   void dispose() {
-    _vendorCtrl.dispose();
+    _search.dispose();
+    _f.dispose();
+    for (final c in _amt.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  Future<Map<String, String>> _headers() async =>
-      {...await AuthService().getAuthHeader(), 'Content-Type': 'application/json'};
-
-  String _bankAccountLabel(Map<String, dynamic> b) {
-    final nameTh = b['account_name_th'] ?? '';
-    final nameEn = b['account_name_en'] ?? '';
-    final name = _isEnglish && (nameEn as String).isNotEmpty ? nameEn : nameTh;
-    return '${b['account_code'] ?? ''} $name';
-  }
-
-  String _vendorLabel(Map<String, dynamic> inv) {
-    final nameTh = inv['vendor_name_th'] ?? '';
-    final nameEn = inv['vendor_name_en'] ?? '';
-    return _isEnglish && (nameEn as String).isNotEmpty ? nameEn : nameTh;
-  }
-
-  Future<void> _loadBankAccounts() async {
-    try {
-      final h = await _headers();
-      final r = await http.get(Uri.parse('${AppConfig.apiCm}/cm_bank_account'), headers: h);
-      if (r.statusCode == 200) {
-        final d = json.decode(r.body) as List;
-        setState(() => _bankAccounts = d.cast<Map<String, dynamic>>());
-      }
-    } catch (_) {}
-  }
-
-  Future<void> _loadInvoices() async {
-    setState(() { _loading = true; _selected.clear(); });
-    try {
-      final h = await _headers();
-      final params = <String, String>{};
-      if (_fVendorSearch.isNotEmpty) params['vendor_search'] = _fVendorSearch;
-      if (_fDueDateTo != null) params['due_date_to'] = formatLocalDate(_fDueDateTo!);
-      final uri = Uri.parse('${AppConfig.apiAp}/ap_bulk_payment/eligible')
-          .replace(queryParameters: params.isNotEmpty ? params : null);
-      final r = await http.get(uri, headers: h);
-      if (r.statusCode == 200) {
-        final d = json.decode(r.body) as List;
-        setState(() => _invoices = d.cast<Map<String, dynamic>>());
-      }
-    } catch (e) { _showErr('$e'); }
-    finally { if (mounted) setState(() => _loading = false); }
-  }
-
-  double get _totalSelected => _invoices
-      .where((inv) => _selected.contains(inv['id'] as int?))
-      .fold(0.0, (s, inv) => s + ((inv['remaining_amount'] as num?)?.toDouble() ?? 0));
-
-  Future<void> _runBulkPayment() async {
-    final l = AppL10n(Provider.of<LanguageProvider>(context, listen: false).isEnglish);
-    final isEnglish = l.isEnglish;
-    if (_fBankAccId == null) {
-      _showErr(isEnglish ? 'Please select a bank account' : 'กรุณาเลือกบัญชีธนาคาร');
-      return;
-    }
-    if (_selected.isEmpty) {
-      _showErr(isEnglish ? 'Please select at least 1 invoice' : 'กรุณาเลือกใบแจ้งหนี้อย่างน้อย 1 รายการ');
-      return;
-    }
-    if (!await CmPeriodService.canPost(context, _fPaymentDate)) return;
-    if (!(MenuScope.of(context)?.canCreate ?? true)) return;
-
-    final items = _invoices
-        .where((inv) => _selected.contains(inv['id'] as int?))
-        .map((inv) => {
-              'ap_document_id': inv['id'],
-              'amount': (inv['remaining_amount'] as num?)?.toDouble() ?? 0,
-            })
-        .toList();
-    final body = json.encode({
-      'bank_account_id': _fBankAccId,
-      'payment_date':    formatLocalDate(_fPaymentDate),
-      'payment_method':  _fPayMethod,
-      'items':           items,
-    });
-
-    // รายการบัญชีที่จะเกิด — คำนวณที่ backend ด้วยฟังก์ชันเดียวกับตอนจ่ายจริง
-    List<GlJournalLine> journal;
-    setState(() => _running = true);
-    try {
-      final r = await http.post(Uri.parse('${AppConfig.apiAp}/ap_bulk_payment/preview'),
-          headers: await _headers(), body: body);
-      if (r.statusCode != 200) {
-        String msg = r.body;
-        try { msg = (json.decode(r.body) as Map<String, dynamic>)['error']?.toString() ?? msg; } catch (_) {}
-        _showErr(isEnglish ? 'Error: $msg' : 'เกิดข้อผิดพลาด: $msg');
-        return;
-      }
-      journal = GlJournalLine.listFromJson((json.decode(r.body) as Map<String, dynamic>)['journal']);
-    } catch (e) {
-      _showErr('$e');
-      return;
-    } finally {
-      if (mounted) setState(() => _running = false);
-    }
-    if (!mounted) return;
-
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text(isEnglish ? 'Create Payment Batch and Request Approval' : 'สร้างชุดจ่ายและส่งขออนุมัติ'),
-        content: SizedBox(
-          width: (MediaQuery.of(context).size.width * 0.8).clamp(320.0, 900.0),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(isEnglish
-                    ? 'Number of invoices: ${_selected.length}'
-                    : 'จำนวนรายการ: ${_selected.length} ใบ'),
-                Text(isEnglish
-                    ? 'Total amount: ${_fmt.format(_totalSelected)} ${CurrencyService.baseCode}'
-                    : 'ยอดรวม: ${_fmt.format(_totalSelected)} ${CurrencyService.baseCode}'),
-                Text(isEnglish
-                    ? 'Payment date: ${_dateFmt.format(_fPaymentDate)}'
-                    : 'วันที่ชำระ: ${_dateFmt.format(_fPaymentDate)}'),
-                const SizedBox(height: 6),
-                Text(
-                    isEnglish
-                        ? 'The batch is paid only after it is approved (Payment Batches tab).'
-                        : 'ระบบจะจ่ายได้หลังชุดได้รับอนุมัติแล้วเท่านั้น (ที่แท็บชุดจ่ายแบบกลุ่ม)',
-                    style: TextStyle(fontSize: 12, color: Colors.orange[800])),
-                const SizedBox(height: 12),
-                GlJournalPreview(
-                  lines: journal, isEnglish: isEnglish,
-                  note: isEnglish
-                      ? '* AP accounts from the vendor (or the AP payment GL setup), bank account from the selected bank; deferred VAT is recognized pro rata to the amount paid'
-                      : '* บัญชีเจ้าหนี้จากผู้ขาย (หรือการตั้งค่าบัญชีของเอกสารจ่ายชำระ AP) บัญชีธนาคารจากบัญชีที่เลือก และรับรู้ VAT รอตัดบัญชีตามสัดส่วนที่จ่าย',
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.cancel)),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.blue[700], foregroundColor: Colors.white),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l.confirm),
-          ),
-        ],
-      ),
-    );
-    if (confirm != true) return;
-
-    if (!mounted) return;
-    final menuId = MenuScope.of(context)?.id;
-    setState(() => _running = true);
-    try {
-      final h = await _headers();
-      final r = await http.post(
-          Uri.parse('${AppConfig.apiAp}/ap_bulk_payment/batches'), headers: h, body: body);
-      if (r.statusCode != 201) {
-        _showErr(isEnglish ? 'Error: ${_errMsg(r.body)}' : 'เกิดข้อผิดพลาด: ${_errMsg(r.body)}');
-        return;
-      }
-      final created = json.decode(r.body) as Map<String, dynamic>;
-      final batchNo = created['batch_no'] ?? '';
-      await _loadInvoices();
-      await _loadBatches();
-      // ส่งขออนุมัติต่อทันที — ถ้าไม่ผ่าน (เช่น วงเงินไม่พอ) ชุดยังอยู่เป็น Draft ให้แก้แล้วส่งใหม่ที่แท็บชุดจ่าย
-      final s = await http.put(Uri.parse('${AppConfig.apiAp}/ap_bulk_payment/batches/${created['id']}/submit'),
-          headers: h, body: json.encode({'menu_id': menuId}));
-      await _loadBatches();
-      if (s.statusCode == 200) {
-        _showOk(isEnglish
-            ? 'Batch $batchNo created and submitted for approval'
-            : 'สร้างชุด $batchNo และส่งขออนุมัติแล้ว');
-      } else {
-        _showErr(isEnglish
-            ? 'Batch $batchNo saved as draft but could not be submitted: ${_errMsg(s.body)}'
-            : 'บันทึกชุด $batchNo เป็นร่างแล้ว แต่ส่งขออนุมัติไม่ได้: ${_errMsg(s.body)}');
-      }
-    } catch (e) { _showErr('$e'); }
-    finally { if (mounted) setState(() => _running = false); }
-  }
+  Future<Map<String, String>> _headers() async => {...await AuthService().getAuthHeader(), 'Content-Type': 'application/json'};
 
   String _errMsg(String body) {
     try {
       final m = json.decode(body) as Map<String, dynamic>;
       return (m['message'] ?? m['error'] ?? body).toString();
-    } catch (_) { return body; }
+    } catch (_) {
+      return body;
+    }
   }
 
-  Future<void> _loadBatches() async {
-    setState(() => _loadingBatches = true);
+  void _snack(String m, {bool err = false}) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m.replaceFirst('Exception: ', '')), backgroundColor: err ? Colors.red : ImKit.ok));
+  }
+
+  Future<void> _init() async {
     try {
-      final r = await http.get(Uri.parse('${AppConfig.apiAp}/ap_bulk_payment/batches'), headers: await _headers());
-      if (r.statusCode == 200 && mounted) {
-        setState(() => _batches = (json.decode(r.body) as List).cast<Map<String, dynamic>>());
-      }
-    } catch (e) { _showErr('$e'); }
-    finally { if (mounted) setState(() => _loadingBatches = false); }
-  }
-
-  Future<void> _openBatch(int id) async {
-    final menu = MenuScope.of(context);
-    await showDialog<void>(
-      context: context,
-      builder: (_) {
-        final dlg = _BulkBatchDialog(batchId: id, onChanged: () { _loadBatches(); _loadInvoices(); });
-        return menu == null ? dlg : MenuScope(menu: menu, child: dlg);
-      },
-    );
+      await ApFilter.loadLookups();
+      final r = await http.get(Uri.parse('${AppConfig.apiCm}/cm_bank_account'), headers: await _headers());
+      if (r.statusCode == 200) _bankAccounts = (json.decode(r.body) as List).cast<Map<String, dynamic>>();
+    } catch (_) {}
     await _loadBatches();
   }
 
-  void _showOk(String msg) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg), backgroundColor: Colors.green.shade700));
-  }
-
-  void _showErr(String msg) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg), backgroundColor: Colors.red.shade700));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    super.build(context);
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
-    final l = AppL10n(isEnglish);
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.blue[700],
-        foregroundColor: Colors.white,
-        title: const MenuTitle(),
-        actions: [
-          IconButton(icon: const Icon(Icons.refresh), tooltip: l.refresh,
-              onPressed: () { _loadInvoices(); _loadBatches(); }),
-          const SizedBox(width: 4),
-          if (_selected.isNotEmpty)
-            TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
-              onPressed: _running ? null : _runBulkPayment,
-              icon: _running
-                  ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Icon(Icons.how_to_reg_outlined, size: 16),
-              label: Text(
-                  isEnglish
-                      ? 'Request approval: ${_selected.length} item(s) | ${_fmt.format(_totalSelected)}'
-                      : 'ขออนุมัติจ่าย ${_selected.length} รายการ | ${_fmt.format(_totalSelected)} ${CurrencyService.baseCode}',
-                  style: const TextStyle(fontSize: 13)),
-            ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: LayoutBuilder(builder: (context, constraints) {
-        final double maxLeftWidth =
-            (constraints.maxWidth - 36 - 5 - 300).clamp(100.0, double.infinity);
-        return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          // Toggle strip
-          Container(
-            width: 36,
-            color: Colors.blue[700],
-            child: IconButton(
-              icon: Icon(
-                _isLeftExpanded ? Icons.filter_list_off : Icons.filter_list,
-                color: Colors.white,
-                size: 20,
-              ),
-              padding: EdgeInsets.zero,
-              onPressed: () => setState(() => _isLeftExpanded = !_isLeftExpanded),
-              tooltip: _isLeftExpanded
-                  ? (isEnglish ? 'Collapse panel' : 'ย่อแผง')
-                  : (isEnglish ? 'Expand panel' : 'ขยายแผง'),
-            ),
-          ),
-          // Left panel – setup
-          AnimatedContainer(
-            duration: _isDraggingDivider ? Duration.zero : const Duration(milliseconds: 200),
-            width: _isLeftExpanded ? _leftWidth : 0.0,
-            child: ClipRect(
-              child: OverflowBox(
-                maxWidth: _leftWidth,
-                minWidth: _leftWidth,
-                alignment: Alignment.topLeft,
-                child: ColoredBox(
-                  color: Colors.blueGrey.shade100,
-                  child: SizedBox(
-                    width: _leftWidth,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Container(
-                          color: Colors.blueGrey.shade200,
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                          child: Text(
-                              isEnglish ? 'Payment Settings' : 'ตั้งค่าการชำระเงิน',
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold,
-                                  color: Colors.blueGrey.shade800)),
-                        ),
-                        Expanded(
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _field(isEnglish ? 'Bank Account *' : 'บัญชีธนาคาร *', DropdownButtonFormField<int?>(
-                                  value: _fBankAccId,
-                                  isDense: true,
-                                  decoration: const InputDecoration(border: OutlineInputBorder(),
-                                      filled: true, fillColor: Colors.white,
-                                      contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
-                                  hint: Text(isEnglish ? 'Select account' : 'เลือกบัญชี', style: const TextStyle(fontSize: 13)),
-                                  items: _bankAccounts.map((b) => DropdownMenuItem<int?>(
-                                      value: b['id'] as int?,
-                                      child: Text(_bankAccountLabel(b),
-                                          style: const TextStyle(fontSize: 13),
-                                          overflow: TextOverflow.ellipsis))).toList(),
-                                  onChanged: (v) => setState(() => _fBankAccId = v),
-                                )),
-                                const SizedBox(height: 10),
-                                _field(isEnglish ? 'Payment Date *' : 'วันที่ชำระ *',
-                                    _datePicker(_fPaymentDate, (d) => setState(() => _fPaymentDate = d))),
-                                const SizedBox(height: 10),
-                                _field(isEnglish ? 'Payment Method' : 'วิธีชำระ', DropdownButtonFormField<String>(
-                                  value: _fPayMethod,
-                                  isDense: true,
-                                  decoration: const InputDecoration(border: OutlineInputBorder(),
-                                      filled: true, fillColor: Colors.white,
-                                      contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
-                                  items: [
-                                    DropdownMenuItem(value: 'TRANSFER', child: Text(isEnglish ? 'Transfer' : 'โอนเงิน', style: const TextStyle(fontSize: 13))),
-                                    DropdownMenuItem(value: 'CHECK',    child: Text(isEnglish ? 'Check' : 'เช็ค', style: const TextStyle(fontSize: 13))),
-                                    DropdownMenuItem(value: 'CASH',     child: Text(isEnglish ? 'Cash' : 'เงินสด', style: const TextStyle(fontSize: 13))),
-                                  ],
-                                  onChanged: (v) => setState(() => _fPayMethod = v ?? 'TRANSFER'),
-                                )),
-                                const Divider(height: 24),
-                                Text(isEnglish ? 'Filter Invoices' : 'กรองใบแจ้งหนี้',
-                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.blueGrey.shade700)),
-                                const SizedBox(height: 8),
-                                _field(isEnglish ? 'Search Vendor' : 'ค้นหาผู้ขาย', TextField(
-                                  controller: _vendorCtrl,
-                                  decoration: InputDecoration(
-                                      isDense: true, border: const OutlineInputBorder(),
-                                      filled: true, fillColor: Colors.white,
-                                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                      hintText: isEnglish ? 'Code / Name' : 'รหัส / ชื่อ'),
-                                  style: const TextStyle(fontSize: 13),
-                                  onChanged: (v) => setState(() => _fVendorSearch = v),
-                                  onSubmitted: (_) => _loadInvoices(),
-                                )),
-                                const SizedBox(height: 10),
-                                _field(isEnglish ? 'Due Date To' : 'ครบกำหนดถึง',
-                                    _datePicker(_fDueDateTo, (d) { setState(() => _fDueDateTo = d); _loadInvoices(); })),
-                                const SizedBox(height: 10),
-                                OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(
-                                      minimumSize: const Size(double.infinity, 36),
-                                      padding: const EdgeInsets.symmetric(vertical: 8)),
-                                  onPressed: _loadInvoices,
-                                  icon: const Icon(Icons.search, size: 16),
-                                  label: Text(l.search, style: const TextStyle(fontSize: 13)),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          // Resizable divider
-          if (_isLeftExpanded)
-            MouseRegion(
-              cursor: SystemMouseCursors.resizeColumn,
-              child: GestureDetector(
-                onHorizontalDragStart: (_) => setState(() => _isDraggingDivider = true),
-                onHorizontalDragUpdate: (details) => setState(() {
-                  _leftWidth = (_leftWidth + details.delta.dx).clamp(220.0, maxLeftWidth);
-                }),
-                onHorizontalDragEnd: (_) => setState(() => _isDraggingDivider = false),
-                child: Container(width: 5, color: Colors.grey[400]),
-              ),
-            ),
-          // Right panel – invoice list / payment batches
-          Expanded(
-            child: DefaultTabController(
-              length: 2,
-              child: Column(children: [
-                Material(
-                  color: Colors.blueGrey.shade100,
-                  child: TabBar(
-                    labelColor: Colors.blue[800],
-                    unselectedLabelColor: Colors.blueGrey.shade700,
-                    indicatorColor: Colors.blue[700],
-                    tabs: [
-                      Tab(height: 36, text: isEnglish ? 'Select Invoices' : 'เลือกใบแจ้งหนี้'),
-                      Tab(height: 36, text: isEnglish ? 'Payment Batches (${_batches.length})' : 'ชุดจ่ายแบบกลุ่ม (${_batches.length})'),
-                    ],
-                  ),
-                ),
-                Expanded(child: TabBarView(children: [
-            Column(children: [
-              // Column headers
-              Container(
-                color: Colors.blueGrey.shade200,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                child: Row(children: [
-                  Checkbox(
-                    value: _invoices.isNotEmpty && _selected.length == _invoices.length,
-                    tristate: _selected.isNotEmpty && _selected.length < _invoices.length,
-                    onChanged: (v) => setState(() {
-                      if (v == true) {
-                        _selected.addAll(_invoices.map((inv) => inv['id'] as int));
-                      } else {
-                        _selected.clear();
-                      }
-                    }),
-                  ),
-                  Expanded(flex: 2, child: Text(isEnglish ? 'Invoice No.' : 'เลขที่ใบแจ้งหนี้', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-                  Expanded(flex: 2, child: Text(isEnglish ? 'Vendor' : 'ผู้ขาย', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-                  SizedBox(width: 90, child: Text(isEnglish ? 'Due Date' : 'วันที่ครบกำหนด', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-                  SizedBox(width: 110, child: Text(isEnglish ? 'Remaining' : 'ยอดค้างชำระ', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold), textAlign: TextAlign.right)),
-                  SizedBox(width: 90, child: Text(l.status, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
-                ]),
-              ),
-              // Summary bar
-              Container(
-                color: Colors.blue.withOpacity(0.08),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                child: Row(children: [
-                  Text(
-                      isEnglish
-                          ? 'Selected ${_selected.length} item(s)  |  Total: ${_fmt.format(_totalSelected)}'
-                          : 'เลือกแล้ว ${_selected.length} รายการ  |  ยอดรวม: ${_fmt.format(_totalSelected)} ${CurrencyService.baseCode}',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Colors.blue[800])),
-                ]),
-              ),
-              Expanded(
-                child: _loading
-                    ? const Center(child: CircularProgressIndicator())
-                    : _invoices.isEmpty
-                        ? Center(child: Text(
-                            isEnglish ? 'No outstanding invoices found' : 'ไม่พบใบแจ้งหนี้ที่รอชำระ',
-                            style: TextStyle(color: Colors.blueGrey.shade400)))
-                        : ListView.builder(
-                            itemCount: _invoices.length,
-                            itemBuilder: (_, i) {
-                              final inv = _invoices[i];
-                              final id  = inv['id'] as int;
-                              final sel = _selected.contains(id);
-                              final dueDate = parseLocalDateNullable(inv['due_date']);
-                              return Container(
-                                color: sel ? Colors.blue.withOpacity(0.07) : (i.isEven ? Colors.grey.shade50 : Colors.white),
-                                child: Row(children: [
-                                  Checkbox(
-                                    value: sel,
-                                    onChanged: (v) => setState(() {
-                                      if (v == true) _selected.add(id); else _selected.remove(id);
-                                    }),
-                                  ),
-                                  Expanded(flex: 2, child: Text(inv['doc_no'] ?? '', style: const TextStyle(fontSize: 13))),
-                                  Expanded(flex: 2, child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(inv['vendor_code'] ?? '', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                                      Text(_vendorLabel(inv), style: TextStyle(fontSize: 12, color: Colors.grey.shade600), overflow: TextOverflow.ellipsis),
-                                    ],
-                                  )),
-                                  SizedBox(width: 90, child: Text(dueDate != null ? _dateFmt.format(dueDate) : '',
-                                      style: const TextStyle(fontSize: 12))),
-                                  SizedBox(width: 110,
-                                      child: Text(_fmt.format((inv['remaining_amount'] as num?)?.toDouble() ?? 0),
-                                          style: const TextStyle(fontSize: 13), textAlign: TextAlign.right)),
-                                  SizedBox(
-                                    width: 90,
-                                    child: Center(
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: Colors.green.withOpacity(0.15),
-                                          borderRadius: BorderRadius.circular(8),
-                                          border: Border.all(color: Colors.green),
-                                        ),
-                                        child: Text(l.posted, style: TextStyle(
-                                            fontSize: 11,
-                                            color: Colors.green.shade700)),
-                                      ),
-                                    ),
-                                  ),
-                                ]),
-                              );
-                            },
-                          ),
-              ),
-            ]),
-                  _buildBatchList(isEnglish, l),
-                ])),
-              ]),
-            ),
-          ),
-        ]);
-      }),
-    );
-  }
-
-  Widget _buildBatchList(bool isEnglish, AppL10n l) {
-    const hdr = TextStyle(fontSize: 12, fontWeight: FontWeight.bold);
-    return Column(children: [
-      Container(
-        color: Colors.blueGrey.shade200,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(children: [
-          Expanded(flex: 2, child: Text(isEnglish ? 'Batch No.' : 'เลขที่ชุด', style: hdr)),
-          SizedBox(width: 90, child: Text(isEnglish ? 'Pay Date' : 'วันที่จ่าย', style: hdr)),
-          Expanded(flex: 3, child: Text(isEnglish ? 'Bank Account' : 'บัญชีธนาคาร', style: hdr)),
-          SizedBox(width: 60, child: Text(isEnglish ? 'Items' : 'รายการ', style: hdr, textAlign: TextAlign.right)),
-          SizedBox(width: 120, child: Text(isEnglish ? 'Total' : 'ยอดรวม', style: hdr, textAlign: TextAlign.right)),
-          SizedBox(width: 110, child: Text(l.status, style: hdr, textAlign: TextAlign.center)),
-        ]),
-      ),
-      Expanded(
-        child: _loadingBatches
-            ? const Center(child: CircularProgressIndicator())
-            : _batches.isEmpty
-                ? Center(child: Text(isEnglish ? 'No payment batches' : 'ยังไม่มีชุดจ่ายแบบกลุ่ม',
-                    style: TextStyle(color: Colors.blueGrey.shade400)))
-                : ListView.builder(
-                    itemCount: _batches.length,
-                    itemBuilder: (_, i) {
-                      final b = _batches[i];
-                      final date = parseLocalDateNullable(b['payment_date']);
-                      final bankName = isEnglish && (b['bank_account_name_en'] ?? '').toString().isNotEmpty
-                          ? b['bank_account_name_en'] : (b['bank_account_name_th'] ?? '');
-                      return InkWell(
-                        onTap: () => _openBatch(b['id'] as int),
-                        child: Container(
-                          color: i.isEven ? Colors.grey.shade50 : Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          child: Row(children: [
-                            Expanded(flex: 2, child: Text(b['batch_no'] ?? '', style: const TextStyle(fontSize: 13))),
-                            SizedBox(width: 90, child: Text(date != null ? _dateFmt.format(date) : '', style: const TextStyle(fontSize: 12))),
-                            Expanded(flex: 3, child: Text('${b['bank_account_code'] ?? ''} $bankName',
-                                style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis)),
-                            SizedBox(width: 60, child: Text('${b['item_count'] ?? 0}', style: const TextStyle(fontSize: 12), textAlign: TextAlign.right)),
-                            SizedBox(width: 120, child: Text(_fmt.format((b['total_amount_lc'] as num?)?.toDouble() ?? 0),
-                                style: const TextStyle(fontSize: 13), textAlign: TextAlign.right)),
-                            SizedBox(width: 110, child: Center(child: _batchStatusChip(b['status'] ?? '', isEnglish))),
-                          ]),
-                        ),
-                      );
-                    },
-                  ),
-      ),
-    ]);
-  }
-
-  Widget _field(String label, Widget child) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(label, style: const TextStyle(fontSize: 12, color: Colors.black54)),
-      const SizedBox(height: 4),
-      child,
-    ],
-  );
-
-  Widget _datePicker(DateTime? value, void Function(DateTime) onPick) =>
-      InkWell(
-        onTap: () async {
-          final d = await showDatePicker(
-              context: context,
-              initialDate: value ?? DateTime.now(),
-              firstDate: DateTime(2000), lastDate: DateTime(2100));
-          if (d != null) onPick(d);
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            border: Border.all(color: Colors.grey.shade400),
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Expanded(
-              child: Text(value != null ? _dateFmt.format(value) : (_isEnglish ? 'Select date' : 'เลือกวันที่'),
-                  style: const TextStyle(fontSize: 13)),
-            ),
-            const SizedBox(width: 6),
-            Icon(Icons.calendar_today, size: 14, color: Colors.grey.shade500),
-          ]),
-        ),
-      );
-}
-
-Widget _batchStatusChip(String status, bool isEnglish) {
-  final (MaterialColor color, String th, String en) = switch (status) {
-    'Draft' => (Colors.grey, 'ร่าง', 'Draft'),
-    'Submitted' => (Colors.orange, 'รออนุมัติ', 'Submitted'),
-    'Approved' => (Colors.blue, 'อนุมัติแล้ว', 'Approved'),
-    'Paid' => (Colors.green, 'จ่ายแล้ว', 'Paid'),
-    _ => (Colors.blueGrey, status, status),
-  };
-  return Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-    decoration: BoxDecoration(
-      color: color.withOpacity(0.15),
-      borderRadius: BorderRadius.circular(8),
-      border: Border.all(color: color),
-    ),
-    child: Text(isEnglish ? en : th, style: TextStyle(fontSize: 11, color: color.shade700)),
-  );
-}
-
-// รายละเอียดชุดจ่ายแบบกลุ่ม + ขั้นตอนอนุมัติ + ปุ่มตามสถานะ
-// Draft: ส่งขออนุมัติ / ลบ — Submitted: อนุมัติ/ปฏิเสธ (DocApprovalPanel) / ถอยเป็นร่าง — Approved: จ่าย / ถอยเป็นร่าง
-class _BulkBatchDialog extends StatefulWidget {
-  final int batchId;
-  final VoidCallback onChanged;
-  const _BulkBatchDialog({required this.batchId, required this.onChanged});
-
-  @override
-  State<_BulkBatchDialog> createState() => _BulkBatchDialogState();
-}
-
-class _BulkBatchDialogState extends State<_BulkBatchDialog> {
-  Map<String, dynamic>? _b;
-  bool _busy = false;
-
-  String get _base => '${AppConfig.apiAp}/ap_bulk_payment/batches/${widget.batchId}';
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<Map<String, String>> _headers() async =>
-      {...await AuthService().getAuthHeader(), 'Content-Type': 'application/json'};
-
-  String _errMsg(String body) {
+  Future<void> _loadBatches() async {
+    setState(() => _loadingList = true);
     try {
-      final m = json.decode(body) as Map<String, dynamic>;
-      return (m['message'] ?? m['error'] ?? body).toString();
-    } catch (_) { return body; }
+      final r = await http.get(Uri.parse('${AppConfig.apiAp}/ap_bulk_payment/batches'), headers: await _headers());
+      if (r.statusCode == 200) _batches = (json.decode(r.body) as List).cast<Map<String, dynamic>>();
+    } catch (e) {
+      _snack('$e', err: true);
+    }
+    if (mounted) setState(() => _loadingList = false);
   }
 
-  Future<void> _load() async {
-    final r = await http.get(Uri.parse(_base), headers: await _headers());
-    if (!mounted) return;
-    if (r.statusCode == 200) setState(() => _b = json.decode(r.body) as Map<String, dynamic>);
+  String get _base => '${AppConfig.apiAp}/ap_bulk_payment/batches/$_selId';
+
+  Future<void> _open(int id) async {
+    setState(() {
+      _selId = id;
+      _creating = false;
+      _b = null;
+      _tab = 0;
+      _journal = null;
+      _journalErr = null;
+    });
+    kScrollTop();
+    try {
+      final r = await http.get(Uri.parse(_base), headers: await _headers());
+      if (r.statusCode == 200 && mounted && _selId == id) setState(() => _b = json.decode(r.body) as Map<String, dynamic>);
+    } catch (e) {
+      _snack('$e', err: true);
+    }
   }
 
-  void _snack(String msg, {bool error = false}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg), backgroundColor: error ? Colors.red.shade700 : Colors.green.shade700));
+  Future<void> _loadJournal() async {
+    setState(() {
+      _journal = null;
+      _journalErr = null;
+    });
+    try {
+      final r = await http.post(Uri.parse('$_base/preview'), headers: await _headers());
+      if (r.statusCode != 200) throw Exception(_errMsg(r.body));
+      final j = GlJournalLine.listFromJson((json.decode(r.body) as Map<String, dynamic>)['journal']);
+      if (mounted) setState(() => _journal = j);
+    } catch (e) {
+      if (mounted) setState(() => _journalErr = '$e'.replaceFirst('Exception: ', ''));
+    }
   }
 
-  // เรียก endpoint ของชุดนี้ — โยน Exception(ข้อความ backend) เมื่อไม่สำเร็จ
+  // ── การทำงานกับชุดที่เลือก ──
   Future<void> _send(String method, String path, [Map<String, dynamic>? body]) async {
     final uri = Uri.parse(path.isEmpty ? _base : '$_base/$path');
-    final h = await _headers();
     final payload = json.encode(body ?? {});
-    final r = switch (method) {
-      'DELETE' => await http.delete(uri, headers: h, body: payload),
-      _ => await http.put(uri, headers: h, body: payload),
-    };
+    final r = method == 'DELETE' ? await http.delete(uri, headers: await _headers(), body: payload) : await http.put(uri, headers: await _headers(), body: payload);
     if (r.statusCode != 200) throw Exception(_errMsg(r.body));
   }
 
-  Future<void> _run(Future<void> Function() action, String okMsg) async {
+  Future<void> _run(Future<void> Function() f, String ok, {bool reopen = true}) async {
     setState(() => _busy = true);
     try {
-      await action();
-      _snack(okMsg);
-      widget.onChanged();
-      await _load();
+      await f();
+      _snack(ok);
+      await _loadBatches();
+      if (reopen && _selId != null && _batches.any((b) => b['id'] == _selId)) {
+        await _open(_selId!);
+      } else if (mounted) {
+        setState(() => _selId = null);
+      }
     } catch (e) {
-      _snack(e.toString().replaceFirst('Exception: ', ''), error: true);
+      _snack('$e', err: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<bool> _confirm(String title, String content, AppL10n l) async =>
+  Future<bool> _confirm(String title, String msg) async =>
       await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(title),
-          content: Text(content),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.cancel)),
-            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l.confirm)),
-          ],
-        ),
+        builder: (ctx) => AlertDialog(title: Text(title), content: Text(msg), actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_isEnglish ? 'Cancel' : 'ยกเลิก')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(_isEnglish ? 'Confirm' : 'ยืนยัน')),
+        ]),
       ) ==
       true;
 
-  Future<void> _submit(bool isEnglish) async {
-    final menuId = MenuScope.of(context)?.id;
-    if (!await _confirm(isEnglish ? 'Submit for Approval' : 'ส่งขออนุมัติ',
-        isEnglish ? 'Submit ${_b!['batch_no']} for approval?' : 'ส่งขออนุมัติชุด ${_b!['batch_no']}?', AppL10n(isEnglish))) {
-      return;
-    }
-    await _run(() => _send('PUT', 'submit', {'menu_id': menuId}), isEnglish ? 'Submitted for approval' : 'ส่งขออนุมัติแล้ว');
+  Future<void> _reverse() async {
+    final e = _isEnglish;
+    final why = await showDocReasonDialog(context,
+        isEnglish: e,
+        title: e ? 'Reverse to draft' : 'ถอยเป็นร่าง',
+        message: e ? 'Pending approvals are skipped; the batch must be submitted again.' : 'ผู้อนุมัติที่ยังไม่ตัดสินจะถูกข้าม ต้องส่งขออนุมัติใหม่',
+        confirmLabel: e ? 'Reverse' : 'ถอยเป็นร่าง',
+        confirmColor: Colors.orange.shade800);
+    if (why != null) await _run(() => _send('PUT', 'reverse', {'reason': why}), e ? 'Reversed to draft' : 'ถอยเป็นร่างแล้ว');
   }
 
-  Future<void> _delete(bool isEnglish) async {
-    if (!await _confirm(isEnglish ? 'Delete Batch' : 'ลบชุดจ่าย',
-        isEnglish
-            ? 'Delete ${_b!['batch_no']}? Its invoices become available again.'
-            : 'ลบชุด ${_b!['batch_no']}? ใบแจ้งหนี้ในชุดจะกลับไปเลือกจ่ายได้อีก',
-        AppL10n(isEnglish))) {
-      return;
-    }
-    await _run(() => _send('DELETE', ''), isEnglish ? 'Deleted' : 'ลบแล้ว');
-  }
-
-  Future<void> _reverse(bool isEnglish) async {
-    final l = AppL10n(isEnglish);
-    final ctrl = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(isEnglish ? 'Reverse to Draft' : 'ถอยเป็นร่าง'),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(isEnglish
-              ? 'Pending approvals are skipped; the batch must be submitted again.'
-              : 'ผู้อนุมัติที่ยังไม่ตัดสินจะถูกข้าม ต้องส่งขออนุมัติใหม่'),
-          const SizedBox(height: 12),
-          TextField(
-            controller: ctrl,
-            autofocus: true,
-            decoration: InputDecoration(
-                labelText: isEnglish ? 'Reason *' : 'เหตุผล *', border: const OutlineInputBorder(), isDense: true),
-          ),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.cancel)),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l.confirm)),
-        ],
-      ),
-    );
-    final reason = ctrl.text.trim();
-    ctrl.dispose();
-    if (ok != true) return;
-    await _run(() => _send('PUT', 'reverse', {'reason': reason}), isEnglish ? 'Reversed to draft' : 'ถอยเป็นร่างแล้ว');
-  }
-
-  // จ่าย: แสดงรายการบัญชีที่จะเกิดก่อน แล้วยืนยัน
-  Future<void> _pay(bool isEnglish) async {
-    final payDate = parseLocalDateNullable(_b!['payment_date']);
+  Future<void> _pay() async {
+    final e = _isEnglish;
+    final payDate = DateTime.tryParse('${_b!['payment_date'] ?? ''}');
     if (payDate != null && !await CmPeriodService.canPost(context, payDate)) return;
     if (!mounted) return;
     setState(() => _busy = true);
@@ -832,156 +205,492 @@ class _BulkBatchDialogState extends State<_BulkBatchDialog> {
       final r = await http.post(Uri.parse('$_base/preview'), headers: await _headers());
       if (r.statusCode != 200) throw Exception(_errMsg(r.body));
       journal = GlJournalLine.listFromJson((json.decode(r.body) as Map<String, dynamic>)['journal']);
-    } catch (e) {
-      _snack(e.toString().replaceFirst('Exception: ', ''), error: true);
+    } catch (ex) {
+      _snack('$ex', err: true);
       return;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
     if (!mounted) return;
-    final l = AppL10n(isEnglish);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(isEnglish ? 'Confirm Payment ${_b!['batch_no']}' : 'ยืนยันการจ่ายชุด ${_b!['batch_no']}'),
+        title: Text(e ? 'Confirm payment ${_b!['batch_no']}' : 'ยืนยันการจ่ายชุด ${_b!['batch_no']}'),
         content: SizedBox(
           width: (MediaQuery.of(context).size.width * 0.8).clamp(320.0, 900.0),
-          child: SingleChildScrollView(
-            child: GlJournalPreview(
-              lines: journal, isEnglish: isEnglish,
-              note: isEnglish
-                  ? '* AP accounts from the vendor (or the AP payment GL setup), bank account from the selected bank; deferred VAT is recognized pro rata to the amount paid'
-                  : '* บัญชีเจ้าหนี้จากผู้ขาย (หรือการตั้งค่าบัญชีของเอกสารจ่ายชำระ AP) บัญชีธนาคารจากบัญชีที่เลือก และรับรู้ VAT รอตัดบัญชีตามสัดส่วนที่จ่าย',
-            ),
-          ),
+          child: SingleChildScrollView(child: GlJournalPreview(lines: journal, isEnglish: e, note: _journalNote(e))),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.cancel)),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.blue[700], foregroundColor: Colors.white),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(isEnglish ? 'Pay' : 'จ่าย'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(e ? 'Cancel' : 'ยกเลิก')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(e ? 'Pay' : 'จ่าย')),
         ],
       ),
     );
-    if (ok != true) return;
-    await _run(() => _send('PUT', 'pay'), isEnglish ? 'Paid successfully' : 'จ่ายสำเร็จ');
+    if (ok == true) await _run(() => _send('PUT', 'pay'), e ? 'Paid' : 'จ่ายแล้ว');
+  }
+
+  String _journalNote(bool e) => e
+      ? '* AP accounts from the vendor (or the AP payment GL setup), bank account from the selected bank; deferred VAT is recognized pro rata to the amount paid'
+      : '* บัญชีเจ้าหนี้จากผู้ขาย (หรือการตั้งค่าบัญชีของเอกสารจ่ายชำระ AP) บัญชีธนาคารจากบัญชีที่เลือก และรับรู้ VAT รอตัดบัญชีตามสัดส่วนที่จ่าย';
+
+  // ── สร้างชุดใหม่ ──
+  void _startNew() {
+    setState(() {
+      _creating = true;
+      _selId = null;
+      _b = null;
+      _invoices = [];
+      _searched = false;
+      for (final c in _amt.values) {
+        c.dispose();
+      }
+      _amt.clear();
+    });
+    kScrollTop();
+  }
+
+  Future<void> _loadInvoices() async {
+    setState(() => _loadingInv = true);
+    try {
+      final params = {..._f.params(), if (_dueTo != null) 'due_date_to': arYmd.format(_dueTo!)};
+      final r = await http.get(Uri.parse('${AppConfig.apiAp}/ap_bulk_payment/eligible').replace(queryParameters: params), headers: await _headers());
+      if (r.statusCode != 200) throw Exception(_errMsg(r.body));
+      final l = (json.decode(r.body) as List).cast<Map<String, dynamic>>();
+      if (!mounted) return;
+      setState(() {
+        _invoices = l;
+        _searched = true;
+        _amt.removeWhere((id, c) => !l.any((x) => x['id'] == id && _free(x)));
+        _collapsed.clear();
+      });
+    } catch (e) {
+      _snack('$e', err: true);
+    } finally {
+      if (mounted) setState(() => _loadingInv = false);
+    }
+  }
+
+  bool _free(Map<String, dynamic> x) => '${x['in_run_no'] ?? ''}'.isEmpty && '${x['in_bulk_no'] ?? ''}'.isEmpty;
+  double _amtOf(int id) => double.tryParse(_amt[id]?.text.replaceAll(',', '') ?? '') ?? 0;
+
+  void _toggle(Map<String, dynamic> x, bool on) {
+    final id = x['id'] as int;
+    if (on) {
+      _amt[id] ??= TextEditingController(text: arNum(x['remaining_amount']).toStringAsFixed(2));
+    } else {
+      _amt.remove(id)?.dispose();
+    }
+  }
+
+  Future<void> _create() async {
+    final e = _isEnglish;
+    if (_bankId == null) return _snack(e ? 'Please select a bank account' : 'กรุณาเลือกบัญชีธนาคาร', err: true);
+    final items = [
+      for (final x in _invoices)
+        if (_amt.containsKey(x['id'])) {'ap_document_id': x['id'], 'amount': _amtOf(x['id'] as int)},
+    ];
+    if (items.isEmpty) return _snack(e ? 'Please select at least 1 bill' : 'กรุณาเลือกใบตั้งหนี้อย่างน้อย 1 ใบ', err: true);
+    final over = _invoices.where((x) => _amt.containsKey(x['id']) && (_amtOf(x['id'] as int) <= 0 || _amtOf(x['id'] as int) > arNum(x['remaining_amount']) + 0.005));
+    if (over.isNotEmpty) return _snack(e ? 'Amount must be > 0 and not over the outstanding balance (${over.first['doc_no']})' : 'ยอดจ่ายต้องมากกว่า 0 และไม่เกินยอดค้าง (${over.first['doc_no']})', err: true);
+    if (!await CmPeriodService.canPost(context, _payDate)) return;
+    if (!mounted) return;
+    final body = json.encode({'bank_account_id': _bankId, 'payment_date': arYmd.format(_payDate), 'payment_method': _method, 'items': items});
+    setState(() => _busy = true);
+    List<GlJournalLine> journal;
+    try {
+      final r = await http.post(Uri.parse('${AppConfig.apiAp}/ap_bulk_payment/preview'), headers: await _headers(), body: body);
+      if (r.statusCode != 200) throw Exception(_errMsg(r.body));
+      journal = GlJournalLine.listFromJson((json.decode(r.body) as Map<String, dynamic>)['journal']);
+    } catch (ex) {
+      _snack('$ex', err: true);
+      return;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (!mounted) return;
+    final total = items.fold(0.0, (s, x) => s + (x['amount'] as double));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(e ? 'Create batch and request approval' : 'สร้างชุดจ่ายและส่งขออนุมัติ'),
+        content: SizedBox(
+          width: (MediaQuery.of(context).size.width * 0.8).clamp(320.0, 900.0),
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(e ? '${items.length} bills · ${arMoney.format(total)} ${ApFilter.baseCurrency} · pay on ${arDmy.format(_payDate)}' : '${items.length} ใบ · ${arMoney.format(total)} ${ApFilter.baseCurrency} · จ่ายวันที่ ${arDmy.format(_payDate)}'),
+              Text(e ? 'The batch is paid only after it is approved.' : 'ระบบจะจ่ายได้หลังชุดได้รับอนุมัติแล้วเท่านั้น', style: TextStyle(fontSize: 12, color: Colors.orange[800])),
+              const SizedBox(height: 12),
+              GlJournalPreview(lines: journal, isEnglish: e, note: _journalNote(e)),
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(e ? 'Cancel' : 'ยกเลิก')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(e ? 'Confirm' : 'ยืนยัน')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final menuId = MenuScope.of(context)?.id;
+    setState(() => _busy = true);
+    try {
+      final r = await http.post(Uri.parse('${AppConfig.apiAp}/ap_bulk_payment/batches'), headers: await _headers(), body: body);
+      if (r.statusCode != 201) throw Exception(_errMsg(r.body));
+      final created = json.decode(r.body) as Map<String, dynamic>;
+      // ส่งขออนุมัติต่อทันที — ถ้าไม่ผ่าน ชุดยังอยู่เป็นร่างให้แก้แล้วส่งใหม่
+      final s = await http.put(Uri.parse('${AppConfig.apiAp}/ap_bulk_payment/batches/${created['id']}/submit'), headers: await _headers(), body: json.encode({'menu_id': menuId}));
+      await _loadBatches();
+      await _open(created['id'] as int);
+      s.statusCode == 200
+          ? _snack(e ? 'Batch ${created['batch_no']} created and submitted for approval' : 'สร้างชุด ${created['batch_no']} และส่งขออนุมัติแล้ว')
+          : _snack(e ? 'Batch ${created['batch_no']} saved as draft but could not be submitted: ${_errMsg(s.body)}' : 'บันทึกชุด ${created['batch_no']} เป็นร่างแล้ว แต่ส่งขออนุมัติไม่ได้: ${_errMsg(s.body)}', err: true);
+    } catch (ex) {
+      _snack('$ex', err: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  // ── ป้าย ──
+  String _stName(String s, bool e) =>
+      e ? s : (const {'Draft': 'ร่าง', 'Submitted': 'รออนุมัติ', 'Approved': 'อนุมัติแล้ว', 'Paid': 'จ่ายแล้ว', 'Deleted': 'ลบแล้ว'}[s] ?? s);
+  Widget _stChip(String s, bool e) => switch (s) {
+        'Paid' => ImKit.chip(_stName(s, e), ImKit.okSoft, ImKit.ok),
+        'Approved' => ImKit.chip(_stName(s, e), ImKit.blueSoft, ImKit.blue),
+        'Submitted' => ImKit.chip(_stName(s, e), ImKit.goldSoft, ImKit.amber),
+        'Draft' => ImKit.chip(_stName(s, e), const Color(0xFFEEF1F4), ImKit.ink2),
+        _ => ImKit.chip(_stName(s, e), ImKit.redSoft, ImKit.red),
+      };
+  String _vName(Map<String, dynamic> x) => _isEnglish && '${x['vendor_name_en'] ?? ''}'.trim().isNotEmpty ? '${x['vendor_name_en']}' : '${x['vendor_name_th'] ?? ''}';
+  String _bankName(Map<String, dynamic> b) =>
+      '${b['bank_account_code'] ?? ''} ${(_isEnglish && '${b['bank_account_name_en'] ?? ''}'.isNotEmpty ? b['bank_account_name_en'] : b['bank_account_name_th']) ?? ''}'.trim();
+  String _methodName(String m, bool e) => switch (m) {
+        'CHECK' => e ? 'Cheque' : 'เช็ค',
+        'CASH' => e ? 'Cash' : 'เงินสด',
+        _ => e ? 'Transfer' : 'โอนเงิน',
+      };
+
+  Widget _list(bool e) {
+    final q = _search.text.trim().toLowerCase();
+    final l = _batches.where((b) => (_filter == 'all' || b['status'] == _filter) && (q.isEmpty || '${b['batch_no']} ${b['description'] ?? ''}'.toLowerCase().contains(q))).toList();
+    int n(String s) => _batches.where((b) => b['status'] == s).length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ImMasterListHeader(
+        searchCtrl: _search,
+        hint: e ? 'Search batch no.' : 'ค้นหาเลขที่ชุด',
+        onSearch: (_) => setState(() {}),
+        filters: [
+          ImMasterFilterChip(label: '${e ? 'All' : 'ทั้งหมด'} ${_batches.length}', on: _filter == 'all', onTap: () => setState(() => _filter = 'all')),
+          for (final s in const ['Draft', 'Submitted', 'Approved', 'Paid'])
+            if (n(s) > 0) ImMasterFilterChip(label: '${_stName(s, e)} ${n(s)}', on: _filter == s, onTap: () => setState(() => _filter = s)),
+        ],
+        countText: e ? '${l.length} batches' : '${l.length} ชุด',
+      ),
+      Expanded(
+        child: _loadingList
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(children: [
+                if (_creating) ImMasterListCard(code: e ? 'New batch (not saved)' : 'สร้างชุดใหม่ (ยังไม่บันทึก)', name: e ? 'select bills on the right' : 'เลือกใบตั้งหนี้ด้านขวา', selected: true, onTap: () {}),
+                for (final b in l)
+                  ImMasterListCard(
+                    code: '${b['batch_no'] ?? ''}',
+                    chips: [_stChip('${b['status']}', e)],
+                    name: '${arDate(b['payment_date'])} · ${_methodName('${b['payment_method'] ?? ''}', e)} · ${b['bank_account_code'] ?? ''}',
+                    meta: TextSpan(text: e ? '${b['item_count'] ?? 0} bills · ${arMoney.format(arNum(b['total_amount_lc']))}' : '${b['item_count'] ?? 0} ใบ · ${arMoney.format(arNum(b['total_amount_lc']))}'),
+                    selected: !_creating && _selId == b['id'],
+                    active: b['status'] != 'Deleted',
+                    onTap: () => _open(b['id'] as int),
+                  ),
+              ]),
+      ),
+    ]);
+  }
+
+  // ── หน้าเลือกใบตั้งหนี้ ──
+  Widget _newPage(bool e) {
+    final groups = <String, List<Map<String, dynamic>>>{};
+    for (final x in _invoices) {
+      groups.putIfAbsent('${x['vendor_code']}', () => []).add(x);
+    }
+    final selDocs = _invoices.where((x) => _amt.containsKey(x['id'])).toList();
+    final total = selDocs.fold(0.0, (s, x) => s + _amtOf(x['id'] as int));
+    final vendors = {for (final x in selDocs) x['vendor_code']}.length;
+    final blocked = _invoices.where((x) => !_free(x)).length;
+    final noBank = {for (final x in selDocs) if (x['has_bank_account'] == false) x['vendor_code']};
+    final partial = selDocs.where((x) => _amtOf(x['id'] as int) < arNum(x['remaining_amount']) - 0.005).length;
+    final rows = <List<Widget>>[];
+    final taps = <VoidCallback?>[];
+    final colors = <Color?>[];
+    for (final g in groups.entries) {
+      final f = g.value.first;
+      final free = g.value.where(_free).toList();
+      final allOn = free.isNotEmpty && free.every((x) => _amt.containsKey(x['id']));
+      final col = _collapsed.contains(g.key);
+      rows.add([
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Checkbox(
+              value: allOn,
+              onChanged: free.isEmpty
+                  ? null
+                  : (v) => setState(() {
+                        for (final x in free) {
+                          _toggle(x, v == true);
+                        }
+                      })),
+          Icon(col ? Icons.chevron_right : Icons.expand_more, size: 16, color: ImKit.ink3),
+          Flexible(child: kCell('${g.key}  ${_vName(f)}  (${g.value.length})', bold: true)),
+          if (f['has_bank_account'] == false && _method == 'TRANSFER') ...[const SizedBox(width: 6), ImKit.chip(e ? 'no bank account' : 'ไม่มีบัญชีธนาคาร', ImKit.redSoft, ImKit.red)],
+        ]),
+        kCell(''),
+        kCell(arMoney.format(g.value.fold(0.0, (s, x) => s + arNum(x['remaining_amount']))), mono: true, bold: true),
+        kCell(arMoney.format(g.value.where((x) => _amt.containsKey(x['id'])).fold(0.0, (s, x) => s + _amtOf(x['id'] as int))), mono: true, bold: true),
+        kCell(''),
+      ]);
+      taps.add(() => setState(() => col ? _collapsed.remove(g.key) : _collapsed.add(g.key)));
+      colors.add(const Color(0xFFF3F5F6));
+      if (col) continue;
+      for (final x in g.value) {
+        final id = x['id'] as int;
+        final on = _amt.containsKey(id);
+        final ref = '${x['in_run_no'] ?? x['in_bulk_no'] ?? ''}';
+        final over = DateTime.tryParse('${x['due_date'] ?? ''}')?.isBefore(DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day)) ?? false;
+        rows.add([
+          Padding(
+            padding: const EdgeInsets.only(left: 22),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Checkbox(value: on, onChanged: ref.isNotEmpty ? null : (v) => setState(() => _toggle(x, v == true))),
+              Flexible(child: kCell('${x['doc_no'] ?? ''}${'${x['currency_code'] ?? ''}' != ApFilter.baseCurrency && '${x['currency_code'] ?? ''}'.isNotEmpty ? '  ${x['currency_code']}' : ''}')),
+            ]),
+          ),
+          Row(mainAxisSize: MainAxisSize.min, children: [kCell(arDate(x['due_date'])), if (over) ...[const SizedBox(width: 4), ImKit.chip(e ? 'overdue' : 'เกิน', ImKit.redSoft, ImKit.red)]]),
+          kCell(arMoney.format(arNum(x['remaining_amount'])), mono: true),
+          on
+              ? SizedBox(
+                  width: 130,
+                  child: TextField(
+                    controller: _amt[id],
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(fontSize: 12.5),
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d.,]'))],
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(isDense: true, border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 7)),
+                  ),
+                )
+              : kCell(''),
+          ref.isNotEmpty
+              ? ImKit.chip(e ? 'in $ref' : 'อยู่ใน $ref', ImKit.goldSoft, ImKit.amber)
+              : (on && _amtOf(id) < arNum(x['remaining_amount']) - 0.005 ? ImKit.chip(e ? 'partial' : 'บางส่วน', ImKit.goldSoft, ImKit.amber) : kCell('')),
+        ]);
+        taps.add(null);
+        colors.add(on ? kTheme.soft : null);
+      }
+    }
+    final canCreate = MenuScope.of(context)?.canCreate ?? true;
+    return kPage(
+      header: kHeaderBar(
+        title: e ? 'New payment batch' : 'สร้างชุดจ่ายใหม่',
+        badges: [Text(e ? '${selDocs.length} bills · $vendors vendors' : 'เลือก ${selDocs.length} ใบ · $vendors ผู้ขาย', style: const TextStyle(color: Colors.white, fontSize: 12))],
+        acts: [
+          DocBarAction(e ? 'Cancel' : 'ยกเลิก', () => setState(() => _creating = false), fg: kInk),
+          DocBarAction(e ? 'Create and request approval' : 'สร้างชุดจ่ายและส่งขออนุมัติ', _busy || selDocs.isEmpty || !canCreate ? null : _create,
+              fg: const Color(0xFF0B3A2A), bg: ImKit.gold, primary: true),
+        ],
+        busy: _busy,
+      ),
+      top: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        kCard(
+          title: e ? 'Payment' : 'การจ่าย',
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            kRow([
+              kDate(e ? 'Payment date *' : 'วันที่จ่าย *', _payDate, (d) => setState(() => _payDate = d ?? _payDate)),
+              DropdownButtonFormField<int>(
+                value: _bankAccounts.any((b) => b['id'] == _bankId) ? _bankId : null,
+                isExpanded: true,
+                decoration: kDec(e ? 'Bank account *' : 'บัญชีธนาคาร *'),
+                items: [
+                  for (final b in _bankAccounts)
+                    DropdownMenuItem(
+                        value: b['id'] as int,
+                        child: Text('${b['account_code'] ?? ''} ${(e && '${b['account_name_en'] ?? ''}'.isNotEmpty ? b['account_name_en'] : b['account_name_th']) ?? ''}', overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (v) => setState(() => _bankId = v),
+              ),
+              DropdownButtonFormField<String>(
+                value: _method,
+                isExpanded: true,
+                decoration: kDec(e ? 'Method' : 'วิธีจ่าย'),
+                items: [for (final m in const ['TRANSFER', 'CHECK', 'CASH']) DropdownMenuItem(value: m, child: Text(_methodName(m, e)))],
+                onChanged: (v) => setState(() => _method = v ?? _method),
+              ),
+              kDate(e ? 'Due on/before' : 'ครบกำหนดไม่เกิน', _dueTo, (d) => setState(() => _dueTo = d)),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: ApFilterCard(filter: _f, no: 1, isEnglish: e, onChanged: () => setState(() {}))),
+          const SizedBox(width: 12),
+          FilledButton.icon(onPressed: _loadingInv ? null : _loadInvoices, icon: const Icon(Icons.search, size: 16), label: Text(e ? 'Find bills' : 'ค้นหาใบตั้งหนี้')),
+        ]),
+        if (_searched) ...[
+          const SizedBox(height: 12),
+          kKpis([
+            ImKpi(e ? 'Selected' : 'ใบที่เลือก', '${selDocs.length} / ${_invoices.length - blocked}', e ? '$vendors vendors' : '$vendors ผู้ขาย'),
+            ImKpi(e ? 'Amount to pay' : 'ยอดจ่าย', arMoney.format(total), partial > 0 ? (e ? '$partial partial' : 'จ่ายบางส่วน $partial ใบ') : ApFilter.baseCurrency),
+            ImKpi(e ? 'Already in a run / batch' : 'อยู่ในใบขออนุมัติจ่าย/ชุดอื่นแล้ว', '$blocked', e ? 'cannot be selected again' : 'เลือกซ้ำไม่ได้'),
+            if (_method == 'TRANSFER') ImKpi(e ? 'No bank account' : 'ไม่มีบัญชีธนาคาร', '${noBank.length}', e ? 'selected vendors · cannot transfer' : 'ผู้ขายที่เลือก · โอนไม่ได้', warn: noBank.isNotEmpty),
+          ]),
+        ],
+      ]),
+      sections: !_searched
+          ? const []
+          : [
+              (0, '', kCard(
+                title: e ? 'Bills due' : 'ใบตั้งหนี้ที่ถึงกำหนด',
+                count: e ? 'Tick a vendor row to select all its bills · amounts can be edited' : 'ติ๊กหัวกลุ่ม = ทั้งผู้ขาย · แก้ยอดจ่ายได้',
+                padding: EdgeInsets.zero,
+                child: _loadingInv
+                    ? const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator()))
+                    : kTable([
+                        KCol(e ? 'Vendor / bill' : 'ผู้ขาย / ใบตั้งหนี้', 7),
+                        KCol(e ? 'Due' : 'ครบกำหนด', 3),
+                        KCol(e ? 'Outstanding' : 'คงค้าง', 3, num: true),
+                        KCol(e ? 'Amount to pay' : 'ยอดจ่าย', 3, num: true),
+                        KCol(e ? 'Note' : 'หมายเหตุ', 3),
+                      ], rows, onTap: taps, rowColors: colors, minWidth: 980, rowMinHeight: 40, empty: e ? 'No bills due' : 'ไม่มีใบตั้งหนี้ที่ถึงกำหนด'),
+              )),
+            ],
+    );
+  }
+
+  // ── ชุดที่เลือก ──
+  Widget _viewPage(bool e) {
+    final b = _b;
+    if (b == null) return const Center(child: CircularProgressIndicator());
+    final status = '${b['status']}';
+    final menu = MenuScope.of(context);
+    final items = (b['items'] as List? ?? const []).cast<Map<String, dynamic>>();
+    final groups = <String, List<Map<String, dynamic>>>{};
+    for (final x in items) {
+      groups.putIfAbsent('${x['vendor_code']}', () => []).add(x);
+    }
+    final rows = <List<Widget>>[];
+    final colors = <Color?>[];
+    for (final g in groups.entries) {
+      rows.add([
+        kCell('${g.key}  ${_vName(g.value.first)}  (${g.value.length})', bold: true),
+        kCell(''),
+        kCell(arMoney.format(g.value.fold(0.0, (s, x) => s + arNum(x['amount_lc']))), mono: true, bold: true),
+      ]);
+      colors.add(const Color(0xFFF3F5F6));
+      for (final x in g.value) {
+        rows.add([
+          Padding(padding: const EdgeInsets.only(left: 20), child: kCell('${x['doc_no'] ?? ''}')),
+          kCell(arDate(x['due_date'])),
+          kCell(arMoney.format(arNum(x['amount_lc'])), mono: true),
+        ]);
+        colors.add(null);
+      }
+    }
+    final acts = <DocBarAction>[
+      if (status == 'Draft' && (menu?.canDelete ?? true))
+        DocBarAction(e ? 'Delete' : 'ลบ', _busy
+            ? null
+            : () async {
+                if (await _confirm(e ? 'Delete batch' : 'ลบชุดจ่าย', e ? 'Delete ${b['batch_no']}? Its bills become available again.' : 'ลบชุด ${b['batch_no']}? ใบตั้งหนี้ในชุดจะกลับไปเลือกจ่ายได้อีก')) {
+                  await _run(() => _send('DELETE', ''), e ? 'Deleted' : 'ลบแล้ว', reopen: false);
+                }
+              }, fg: ImKit.red),
+      if ((status == 'Submitted' || status == 'Approved') && (menu?.canDelete ?? true)) DocBarAction(e ? 'Reverse to draft' : 'ถอยเป็นร่าง', _busy ? null : _reverse, fg: kInk),
+      if (status == 'Draft' && (menu?.canCreate ?? true))
+        DocBarAction(e ? 'Request approval' : 'ขออนุมัติ', _busy
+            ? null
+            : () async {
+                final menuId = menu?.id;
+                if (await _confirm(e ? 'Submit for approval' : 'ส่งขออนุมัติ', e ? 'Submit ${b['batch_no']} for approval?' : 'ส่งขออนุมัติชุด ${b['batch_no']}?')) {
+                  await _run(() => _send('PUT', 'submit', {'menu_id': menuId}), e ? 'Submitted for approval' : 'ส่งขออนุมัติแล้ว');
+                }
+              }, fg: Colors.white, bg: kInk, primary: true),
+      if (status == 'Approved' && (menu?.canCreate ?? true))
+        DocBarAction(e ? 'Pay' : 'จ่าย', _busy ? null : _pay, fg: const Color(0xFF0B3A2A), bg: ImKit.gold, primary: true),
+    ];
+    final vendors = groups.length;
+    return kPage(
+      header: kHeaderBar(
+        code: '${b['batch_no'] ?? ''}',
+        title: '${arDate(b['payment_date'])} · ${_methodName('${b['payment_method'] ?? ''}', e)}',
+        badges: [_stChip(status, e), if ('${b['gl_doc_no'] ?? ''}'.isNotEmpty) Text('GL ${b['gl_doc_no']}', style: const TextStyle(color: Colors.white, fontSize: 12))],
+        acts: acts,
+        busy: _busy,
+      ),
+      top: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        kKpis([
+          ImKpi(e ? 'Total' : 'ยอดจ่ายรวม', arMoney.format(arNum(b['total_amount_lc'])), e ? '$vendors vendors · ${items.length} bills' : '$vendors ผู้ขาย · ${items.length} ใบ'),
+          ImKpi(e ? 'Paid from' : 'บัญชีที่จ่าย', _bankName(b), _methodName('${b['payment_method'] ?? ''}', e)),
+          ImKpi(e ? 'Status' : 'สถานะ', _stName(status, e), status == 'Approved' ? (e ? 'ready to pay' : 'พร้อมจ่าย') : (status == 'Submitted' ? (e ? 'awaiting approval' : 'รออนุมัติ') : '')),
+        ]),
+        const SizedBox(height: 12),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final (i, t) in [(0, '${e ? 'Bills' : 'รายการ'} ${items.length}'), (1, e ? 'Approval' : 'การอนุมัติ'), if (status != 'Paid') (2, e ? 'Journal (preview)' : 'รายการบัญชี (ตัวอย่าง)')])
+            ReportChip(t, _tab == i, () {
+              setState(() => _tab = i);
+              if (i == 2 && _journal == null) _loadJournal();
+            }),
+        ]),
+      ]),
+      sections: [
+        (0, '', switch (_tab) {
+          1 => kCard(
+              title: e ? 'Approval' : 'การอนุมัติ',
+              child: DocApprovalPanel(
+                docNo: '${b['batch_no'] ?? ''}',
+                approvals: DocApprovalStep.listFromJson(b['approvals']),
+                approvalMode: b['approval_mode'],
+                awaiting: status == 'Submitted',
+                onApprove: (r) => _send('PUT', 'approve', {'remarks': r}),
+                onReject: (r) => _send('PUT', 'reject', {'remarks': r}),
+                onDone: () async {
+                  await _loadBatches();
+                  await _open(_selId!);
+                },
+              )),
+          2 => kCard(
+              title: e ? 'Journal' : 'รายการบัญชี',
+              child: _journalErr != null
+                  ? kNote(_journalErr!, color: ImKit.red)
+                  : (_journal == null ? const Center(child: CircularProgressIndicator()) : GlJournalPreview(lines: _journal!, isEnglish: e, note: _journalNote(e)))),
+          _ => kCard(
+              title: e ? 'Bills' : 'ใบตั้งหนี้ที่จ่าย',
+              padding: EdgeInsets.zero,
+              child: kTable([
+                KCol(e ? 'Vendor / bill' : 'ผู้ขาย / ใบตั้งหนี้', 7),
+                KCol(e ? 'Due' : 'ครบกำหนด', 3),
+                KCol(e ? 'Amount' : 'ยอดจ่าย', 3, num: true),
+              ], rows, rowColors: colors, minWidth: 640, empty: e ? 'No bills' : 'ไม่มีรายการ')),
+        }),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    final l = AppL10n(isEnglish);
-    final b = _b;
-    final menu = MenuScope.of(context);
-    final status = (b?['status'] ?? '').toString();
-    final items = (b?['items'] as List? ?? []).cast<Map<String, dynamic>>();
-    final payDate = parseLocalDateNullable(b?['payment_date']);
-    const hdr = TextStyle(fontSize: 12, fontWeight: FontWeight.bold);
-    String bankName() => isEnglish && (b?['bank_account_name_en'] ?? '').toString().isNotEmpty
-        ? b!['bank_account_name_en'] : (b?['bank_account_name_th'] ?? '');
-
-    return AlertDialog(
-      titlePadding: EdgeInsets.zero,
-      title: Container(
-        color: Colors.blue[700],
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Row(children: [
-          Expanded(
-            child: Text('${isEnglish ? 'Payment Batch' : 'ชุดจ่ายแบบกลุ่ม'} ${b?['batch_no'] ?? ''}',
-                style: const TextStyle(color: Colors.white, fontSize: 16)),
-          ),
-          if (b != null) _batchStatusChip(status, isEnglish),
-        ]),
-      ),
-      content: SizedBox(
-        width: (MediaQuery.of(context).size.width * 0.8).clamp(320.0, 900.0),
-        child: b == null
-            ? const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()))
-            : SingleChildScrollView(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Wrap(spacing: 24, runSpacing: 4, children: [
-                    Text('${isEnglish ? 'Pay date' : 'วันที่จ่าย'}: ${payDate != null ? _dateFmt.format(payDate) : ''}'),
-                    Text('${isEnglish ? 'Bank' : 'บัญชีธนาคาร'}: ${b['bank_account_code'] ?? ''} ${bankName()}'),
-                    Text('${isEnglish ? 'Total' : 'ยอดรวม'}: ${_fmt.format((b['total_amount_lc'] as num?)?.toDouble() ?? 0)} ${CurrencyService.baseCode}',
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
-                    if ((b['gl_doc_no'] ?? '').toString().isNotEmpty)
-                      Text('${isEnglish ? 'GL doc' : 'เลขที่ GL'}: ${b['gl_doc_no']}'),
-                  ]),
-                  DocApprovalPanel(
-                    docNo: b['batch_no'] ?? '',
-                    approvals: DocApprovalStep.listFromJson(b['approvals']),
-                    approvalMode: b['approval_mode'],
-                    awaiting: status == 'Submitted',
-                    onApprove: (r) => _send('PUT', 'approve', {'remarks': r}),
-                    onReject: (r) => _send('PUT', 'reject', {'remarks': r}),
-                    onDone: () async { widget.onChanged(); await _load(); },
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    color: Colors.blueGrey.shade100,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                    child: Row(children: [
-                      Expanded(flex: 2, child: Text(isEnglish ? 'Invoice No.' : 'เลขที่ใบแจ้งหนี้', style: hdr)),
-                      Expanded(flex: 3, child: Text(isEnglish ? 'Vendor' : 'ผู้ขาย', style: hdr)),
-                      SizedBox(width: 90, child: Text(isEnglish ? 'Due Date' : 'ครบกำหนด', style: hdr)),
-                      SizedBox(width: 110, child: Text(isEnglish ? 'Amount' : 'ยอดจ่าย', style: hdr, textAlign: TextAlign.right)),
-                    ]),
-                  ),
-                  ...items.map((it) {
-                    final due = parseLocalDateNullable(it['due_date']);
-                    final vName = isEnglish && (it['vendor_name_en'] ?? '').toString().isNotEmpty
-                        ? it['vendor_name_en'] : (it['vendor_name_th'] ?? '');
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      child: Row(children: [
-                        Expanded(flex: 2, child: Text(it['doc_no'] ?? '', style: const TextStyle(fontSize: 13))),
-                        Expanded(flex: 3, child: Text('${it['vendor_code'] ?? ''} $vName',
-                            style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis)),
-                        SizedBox(width: 90, child: Text(due != null ? _dateFmt.format(due) : '', style: const TextStyle(fontSize: 12))),
-                        SizedBox(width: 110, child: Text(_fmt.format((it['amount_lc'] as num?)?.toDouble() ?? 0),
-                            style: const TextStyle(fontSize: 13), textAlign: TextAlign.right)),
-                      ]),
-                    );
-                  }),
-                ]),
-              ),
-      ),
-      actions: [
-        if (_busy) const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
-        if (!_busy && b != null) ...[
-          if (status == 'Draft' && (menu?.canDelete ?? true))
-            TextButton.icon(
-              onPressed: () => _delete(isEnglish),
-              icon: const Icon(Icons.delete_outline, size: 16),
-              label: Text(l.delete),
-              style: TextButton.styleFrom(foregroundColor: Colors.red),
-            ),
-          if ((status == 'Submitted' || status == 'Approved') && (menu?.canDelete ?? true))
-            TextButton.icon(
-              onPressed: () => _reverse(isEnglish),
-              icon: const Icon(Icons.undo, size: 16),
-              label: Text(isEnglish ? 'Reverse to Draft' : 'ถอยเป็นร่าง'),
-              style: TextButton.styleFrom(foregroundColor: Colors.orange[800]),
-            ),
-          if (status == 'Draft' && (menu?.canCreate ?? true))
-            OutlinedButton.icon(
-              onPressed: () => _submit(isEnglish),
-              icon: const Icon(Icons.how_to_reg_outlined, size: 16),
-              label: Text(isEnglish ? 'Request Approval' : 'ขออนุมัติ'),
-              style: OutlinedButton.styleFrom(foregroundColor: Colors.orange[800]),
-            ),
-          if (status == 'Approved' && (menu?.canCreate ?? true))
-            ElevatedButton.icon(
-              onPressed: () => _pay(isEnglish),
-              icon: const Icon(Icons.payments, size: 16),
-              label: Text(isEnglish ? 'Pay' : 'จ่าย'),
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.blue[700], foregroundColor: Colors.white),
-            ),
-        ],
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(l.close)),
+    _isEnglish = context.watch<LanguageProvider>().isEnglish;
+    final e = _isEnglish;
+    final canCreate = MenuScope.of(context)?.canCreate ?? true;
+    return ImMasterShell(
+      isEnglish: e,
+      initialListWidth: 300,
+      barActions: [
+        IconButton(icon: const Icon(Icons.refresh), tooltip: e ? 'Refresh' : 'รีเฟรช', onPressed: _busy ? null : _loadBatches),
+        if (canCreate) ImKit.barButton(context, e ? 'New batch' : 'สร้างชุดจ่าย', Icons.add, _startNew, primary: true),
       ],
+      list: _list(e),
+      detail: _creating
+          ? _newPage(e)
+          : _selId == null
+              ? kPlaceholder(Icons.payments_outlined, e ? 'Select a batch or press New batch' : 'เลือกชุดจ่าย หรือกด "สร้างชุดจ่าย"')
+              : _viewPage(e),
     );
   }
 }

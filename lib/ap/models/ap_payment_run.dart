@@ -46,6 +46,8 @@ class ApOpenInvoice {
   final String? bankBranchName;
   final String? accountNumber;
   final String? accountName;
+  /// อยู่ในใบขออนุมัติจ่าย/ชุดจ่ายอื่นที่ยังไม่จ่าย (เลขที่) — null = เลือกได้
+  final String? inRef;
 
   const ApOpenInvoice({
     required this.txnId,
@@ -65,6 +67,7 @@ class ApOpenInvoice {
     this.bankBranchName,
     this.accountNumber,
     this.accountName,
+    this.inRef,
   });
 
   factory ApOpenInvoice.fromJson(Map<String, dynamic> json) => ApOpenInvoice(
@@ -85,6 +88,7 @@ class ApOpenInvoice {
         bankBranchName: json['bank_branch_name'],
         accountNumber: json['account_number'],
         accountName: json['account_name'],
+        inRef: (json['in_run_no'] ?? json['in_bulk_no'])?.toString(),
       );
 }
 

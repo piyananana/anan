@@ -39,19 +39,6 @@ class ApYearEndService {
     if (res.statusCode != 200) throw Exception(jsonDecode(res.body)['error'] ?? 'Failed');
   }
 
-  // ── Pre-Close Check ────────────────────────────────────────────────────────
-  Future<ApPreCloseResult> preCloseCheck(int periodYear) async {
-    final headers = await _auth.getAuthHeader();
-    final res = await http.get(
-      Uri.parse('$baseUrl/year_end/pre_close_check?period_year=$periodYear'),
-      headers: headers,
-    );
-    if (res.statusCode == 200) {
-      return ApPreCloseResult.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
-    }
-    throw Exception('Failed to check: ${res.statusCode}');
-  }
-
   // ── FX Revaluation ─────────────────────────────────────────────────────────
   Future<List<Map<String, dynamic>>> fetchOutstandingCurrencies(String revalDate) async {
     final headers = await _auth.getAuthHeader();

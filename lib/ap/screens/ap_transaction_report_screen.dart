@@ -1,875 +1,333 @@
-﻿import 'package:flutter/services.dart';
+﻿// lib/ap/screens/ap_transaction_report_screen.dart — รายงานธุรกรรมเจ้าหนี้ บนชุดรายงานกลาง (user 2026-12-02, project_ap_redesign_parts)
+//   เงื่อนไข: ช่วงวันที่ · ผู้ขาย (มาตรฐาน AR) · ประเภทเอกสาร · สถานะ (ผ่านรายการ/ร่าง/ยกเลิก) · จัดกลุ่มตามประเภท/ผู้ขาย/วันที่
+//   ตัวเลขสรุปต่อประเภท + ภาษีซื้อ; ตารางมีก่อนภาษี/ภาษี/รวม และยอดสกุลเงินเอกสาร
+//   backend: GET /ap_transaction_report (statuses, sys_doc_types + ตัวกรองมาตรฐาน)
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
-import '../../widgets/zoomable_pdf_preview.dart';
 import 'package:provider/provider.dart';
-
-import '../../sa/services/sa_language_provider.dart';
-import '../../sa/utils/sa_app_l10n.dart';
-import '../../sa/utils/sa_menu_scope.dart';
-import '../../utils/date_utils.dart';
-import '../models/ap_vendor.dart';
-import '../models/ap_vendor_group.dart';
-import '../services/ap_transaction_report_service.dart';
-import '../services/ap_vendor_service.dart';
-import '../services/ap_vendor_group_service.dart';
-import '../../cd/models/cd_branch.dart';
-import '../../cd/services/cd_branch_service.dart';
+import '../../im/widgets/im_master_kit.dart';
 import '../../sa/models/sa_company.dart';
 import '../../sa/services/sa_auth_service.dart';
 import '../../sa/services/sa_company_service.dart';
-import 'package:excel/excel.dart';
-import '../../utils/file_download.dart';
-import '../widgets/ap_vendor_group_multi_picker.dart';
-import '../../utils/dot_matrix_pdf.dart';
-
-// ─── sys_doc_type → column index mapping ──────────────────────────────────────
-// 0=PI(10)  1=CN(30)  2=DN(50)
-// 3=จ่ายมัดจำ(60)  4=คืนมัดจำ(65)  5=ชำระ(80)
-int? _apColIdx(String sdt) {
-  switch (sdt) {
-    case '10': return 0;
-    case '30': return 1;
-    case '50': return 2;
-    case '60': return 3;
-    case '65': return 4;
-    case '80': return 5;
-    default:   return null;
-  }
-}
+import '../../sa/services/sa_language_provider.dart';
+import '../../sa/utils/sa_menu_scope.dart';
+import '../../sa/utils/sa_menu_theme.dart';
+import '../../sa/widgets/sa_report_kit.dart';
+import '../../utils/date_utils.dart';
+import '../widgets/ap_report_kit.dart';
 
 class ApTransactionReportScreen extends StatefulWidget {
   const ApTransactionReportScreen({super.key});
 
   @override
-  State<ApTransactionReportScreen> createState() =>
-      _ApTransactionReportScreenState();
+  State<ApTransactionReportScreen> createState() => _ApTransactionReportScreenState();
 }
 
-class _ApTransactionReportScreenState
-    extends State<ApTransactionReportScreen> {
-  final _reportService  = ApTransactionReportService();
-  final _companyService = CompanyService();
-  final _authService    = AuthService();
-  final _groupService   = ApVendorGroupService();
-  final _branchService  = BranchService();
-  final _vendorService  = ApVendorService();
+/// กลุ่มประเภทเอกสาร AP (sys_doc_type)
+const _kinds = <(String, List<String>, String, String)>[
+  ('inv', ['10'], 'ตั้งหนี้', 'Bills'),
+  ('dn', ['50', '55'], 'เพิ่มหนี้', 'Debit notes'),
+  ('cn', ['30', '35'], 'ลดหนี้', 'Credit notes'),
+  ('dep', ['60'], 'จ่ายมัดจำ', 'Deposits paid'),
+  ('ret', ['65'], 'รับคืนมัดจำ', 'Deposit refunds'),
+  ('rc', ['80'], 'จ่ายชำระ', 'Payments'),
+];
+/// ประเภทที่ลดยอดเจ้าหนี้/ภาษีซื้อ (แสดงเป็นลบ): ลดหนี้ และรับคืนมัดจำ
+const _minus = ['30', '35', '65'];
 
-  bool   _isEnglish        = false;
-  bool   _isLoading        = false;
-  bool   _isFilterExpanded = true;
-  double _filterPanelWidth  = 320.0;
-  bool   _isDraggingDivider = false;
-  int    _pdfKey            = 0;
-
+class _ApTransactionReportScreenState extends State<ApTransactionReportScreen> {
+  final _f = ApFilter();
   Company? _company;
-  Map<String, String>? _headers;
-  // ชื่อรายงาน — ใช้ชื่อเมนู (จาก AppBar/MenuTitle) แทนข้อความ hardcode เพื่อให้ตรงกับที่ผู้ใช้เห็นบนแท็บเสมอ
-  String _reportTitle = '';
+  String _userName = '';
+  bool _loading = true, _generating = false, _generated = false;
+  String? _error;
+  bool _isEnglish = false;
 
-  List<Branch>       _branches     = [];
-  List<ApVendorGroup> _vendorGroups = [];
+  late DateTime _from = DateTime(DateTime.now().year, DateTime.now().month, 1);
+  DateTime _to = DateTime.now();
+  final Set<String> _types = {}; // ว่าง = ทั้งหมด (key ของ _kinds)
+  final Set<String> _status = {'Posted'};
+  String _group = 'type'; // type / vendor / date
 
-  DateTime _dateFrom = DateTime(DateTime.now().year, DateTime.now().month, 1);
-  DateTime _dateTo   = DateTime.now();
-  int?    _selectedBranchId;
-  List<int> _selectedGroupIds = [];
-  String? _vendorCodeFrom;
-  String? _vendorCodeTo;
-  String  _fromLabel  = '';
-  String  _toLabel    = '';
-  String  _sortBy     = 'vendor';
-  bool    _showDetail  = false;
-  bool    _isExporting = false;
-
-  List<Map<String, dynamic>> _reportData = [];
+  List<Map<String, dynamic>> _docs = [];
+  ({int count, double amount}) _drafts = (count: 0, amount: 0.0);
+  String _runCond = '';
+  int _version = 0;
 
   @override
   void initState() {
     super.initState();
-    _loadMasterData();
+    _load();
   }
 
-  Future<void> _loadMasterData() async {
-    _headers = await _authService.getAuthHeader();
-    final results = await Future.wait([
-      _companyService.fetchCompany(),
-      _branchService.fetchRows(),
-      _groupService.fetchActiveRows(),
-    ]);
-    _company      = results[0] as Company?;
-    _branches     = (results[1] as List<Branch>).where((b) => b.isActive).toList();
-    _vendorGroups = results[2] as List<ApVendorGroup>;
-    if (mounted) setState(() {});
+  @override
+  void dispose() {
+    _f.dispose();
+    super.dispose();
   }
 
-  Future<void> _generateReport() async {
-    final isEnglish = _isEnglish;
-    setState(() { _isLoading = true; _reportData = []; });
+  Future<void> _load() async {
     try {
-      final raw = await _reportService.getTransactionReport(
-        dateFrom:       formatLocalDate(_dateFrom),
-        dateTo:         formatLocalDate(_dateTo),
-        branchId:       _selectedBranchId,
-        vendorGroupIds: _selectedGroupIds,
-        vendorCodeFrom: _vendorCodeFrom,
-        vendorCodeTo:   _vendorCodeTo,
-        sortBy:         _sortBy,
-      );
-      if (raw.isEmpty && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(isEnglish
-                ? 'No data found for the selected date range'
-                : 'ไม่พบข้อมูลในช่วงวันที่ที่เลือก')));
+      _userName = (await AuthService().getAuthHeader())['UserName'] ?? '';
+      _company = await CompanyService().fetchCompany();
+      await ApFilter.loadLookups();
+    } catch (ex) {
+      _error = ex.toString().replaceFirst('Exception: ', '');
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  String _kindOf(String sdt) => _kinds.where((k) => k.$2.contains(sdt)).map((k) => k.$1).firstOrNull ?? 'inv';
+
+  Future<void> _generate() async {
+    setState(() => _generating = true);
+    try {
+      final base = {'date_from': arYmd.format(_from), 'date_to': arYmd.format(_to), ..._f.params()};
+      final sdts = [for (final k in _kinds) if (_types.contains(k.$1)) ...k.$2];
+      final j = await apReportGet('ap_transaction_report', {
+        ...base,
+        'statuses': (_status.isEmpty ? {'Posted'} : _status).join(','),
+        if (sdts.isNotEmpty) 'sys_doc_types': sdts.join(','),
+      }) as List;
+      final d = await apPendingDrafts(base);
+      final docs = <Map<String, dynamic>>[];
+      for (final c in j) {
+        final cm = Map<String, dynamic>.from(c as Map);
+        for (final t in (cm['transactions'] as List? ?? const [])) {
+          docs.add({
+            ...Map<String, dynamic>.from(t as Map),
+            'vendor_code': cm['vendor_code'],
+            'vendor_name': '${cm['vendor_name_th'] ?? ''}',
+            'vendor_name_en': '${cm['vendor_name_en'] ?? ''}',
+          });
+        }
       }
-      setState(() { _reportData = raw; _pdfKey++; });
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Error: $e')));
-      }
+      if (!mounted) return;
+      setState(() {
+        _docs = docs;
+        _drafts = d;
+        _generated = true;
+        _runCond = [
+          '${arDmy.format(_from)} - ${arDmy.format(_to)}',
+          _f.label(_isEnglish),
+          '${_isEnglish ? 'Type' : 'ประเภท'}: ${_types.isEmpty ? (_isEnglish ? 'All' : 'ทั้งหมด') : _kinds.where((k) => _types.contains(k.$1)).map((k) => _isEnglish ? k.$4 : k.$3).join(', ')}',
+          '${_isEnglish ? 'Status' : 'สถานะ'}: ${_status.map(_statusName).join(', ')}',
+        ].join('  |  ');
+        _version++;
+      });
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) setState(() => _generating = false);
     }
   }
 
-  void _onSettingChanged() {
-    if (_reportData.isNotEmpty) setState(() => _pdfKey++);
+  String _statusName(String s) => switch (s) {
+        'Draft' => _isEnglish ? 'Draft' : 'ร่าง',
+        'Void' => _isEnglish ? 'Void' : 'ยกเลิก',
+        _ => _isEnglish ? 'Posted' : 'ผ่านรายการ',
+      };
+
+  Map<String, dynamic> _presetNow() => {..._f.toPreset(), 'types': _types.toList(), 'status': _status.toList(), 'group': _group};
+
+  void _applyPreset(Map<String, dynamic> p) {
+    setState(() {
+      _f.applyPreset(p);
+      _types
+        ..clear()
+        ..addAll(((p['types'] as List?) ?? const []).map((x) => '$x'));
+      _status
+        ..clear()
+        ..addAll(((p['status'] as List?) ?? const ['Posted']).map((x) => '$x'));
+      _group = '${p['group'] ?? 'type'}';
+    });
+    _generate();
   }
 
-  Future<Uint8List> _generatePdf(PdfPageFormat format) async {
-    final isEnglish       = _isEnglish;
-    final reportTitle     = _reportTitle;
-    final doc            = pw.Document();
-    final fontData       = await rootBundle.load('assets/fonts/THSarabun.ttf');
-    final fontBoldData   = await rootBundle.load('assets/fonts/THSarabun Bold.ttf');
-    final fontItalicData = await rootBundle.load('assets/fonts/THSarabun Italic.ttf');
-    final font       = pw.Font.ttf(fontData);
-    final fontBold   = pw.Font.ttf(fontBoldData);
-    final fontItalic = pw.Font.ttf(fontItalicData);
-
-    final companyName  = _company?.displayName(isEnglish) ??
-        (isEnglish ? '(No company name)' : '(ไม่ระบุชื่อบริษัท)');
-    final userName     = _headers?['UserName'] ?? '';
-    final printDateStr = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
-    final dateRangeLine =
-        '${isEnglish ? 'Date range' : 'ช่วงวันที่'} ${DateFormat('dd/MM/yyyy').format(_dateFrom)}'
-        ' – ${DateFormat('dd/MM/yyyy').format(_dateTo)}';
-
-    final conditions = <String>[];
-    if (_selectedBranchId != null) {
-      final b = _branches.firstWhere((b) => b.id == _selectedBranchId,
-          orElse: () => _branches.first);
-      conditions.add('${isEnglish ? 'Branch' : 'สาขา'}: ${b.branchCode} ${isEnglish && b.branchNameEng.isNotEmpty ? b.branchNameEng : b.branchNameThai}');
-    }
-    if (_selectedGroupIds.isNotEmpty) {
-      final names = _selectedGroupIds.map((id) {
-        final g = _vendorGroups.firstWhere((g) => g.id == id,
-            orElse: () => _vendorGroups.first);
-        return '${g.groupCode} ${isEnglish && g.groupNameEng.isNotEmpty ? g.groupNameEng : g.groupNameThai}';
-      }).join(', ');
-      conditions.add('${isEnglish ? 'Group' : 'กลุ่ม'}: $names');
-    }
-    if ((_vendorCodeFrom ?? '').isNotEmpty || (_vendorCodeTo ?? '').isNotEmpty) {
-      final allLabel = isEnglish ? '(All)' : '(ทั้งหมด)';
-      conditions.add(
-          '${isEnglish ? 'Vendor code' : 'รหัสผู้ขาย'}: ${_vendorCodeFrom?.isEmpty ?? true ? allLabel : _vendorCodeFrom!}'
-          ' – ${_vendorCodeTo?.isEmpty ?? true ? allLabel : _vendorCodeTo!}');
-    }
-    conditions.add(_sortBy == 'doc_type'
-        ? (isEnglish ? 'Sorted by document type' : 'เรียงตามประเภทเอกสาร')
-        : (isEnglish ? 'Sorted by vendor code' : 'เรียงตามรหัสผู้ขาย'));
-    if (_showDetail) conditions.add(isEnglish ? 'Show details' : 'แสดงรายละเอียด');
-
-    final conditionLine = conditions.join(' | ');
-    final showDetail    = _showDetail;
-
-    pw.Widget Function(pw.Context) pageHeader() => (ctx) => pw.Column(children: [
-      pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-        pw.Expanded(flex: 3, child: pw.Text(companyName, style: const pw.TextStyle(fontSize: 11))),
-        pw.Expanded(flex: 6, child: pw.Text(reportTitle,
-            textAlign: pw.TextAlign.center,
-            style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold))),
-        pw.Expanded(flex: 3, child: pw.Text(
-            isEnglish ? 'Page ${ctx.pageNumber}/${ctx.pagesCount}' : 'หน้า ${ctx.pageNumber}/${ctx.pagesCount}',
-            textAlign: pw.TextAlign.right, style: const pw.TextStyle(fontSize: 10))),
-      ]),
-      pw.SizedBox(height: 3),
-      pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-        pw.Expanded(flex: 3, child: pw.SizedBox()),
-        pw.Expanded(flex: 6, child: pw.Text(dateRangeLine, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 10))),
-        pw.Expanded(flex: 3, child: pw.Text(
-            isEnglish ? 'Printed by $userName' : 'พิมพ์โดย $userName',
-            textAlign: pw.TextAlign.right, style: const pw.TextStyle(fontSize: 10))),
-      ]),
-      pw.SizedBox(height: 3),
-      pw.Row(children: [
-        pw.Expanded(flex: 9, child: pw.Text('* $conditionLine', style: const pw.TextStyle(fontSize: 9))),
-        pw.Expanded(flex: 3, child: pw.Text(
-            isEnglish ? 'Printed $printDateStr' : 'พิมพ์เมื่อ $printDateStr',
-            textAlign: pw.TextAlign.right, style: const pw.TextStyle(fontSize: 10))),
-      ]),
-      pw.SizedBox(height: 4),
-    ]);
-
-    // 0: รหัส-ชื่อผู้ขาย  1: PI(10)  2: CN(30)  3: DN(50)
-    // 4: จ่ายมัดจำ(60)    5: คืนมัดจำ(65)  6: ชำระ(80)
-    const colW = {
-      0: pw.FlexColumnWidth(13),
-      1: pw.FlexColumnWidth(7),
-      2: pw.FlexColumnWidth(7),
-      3: pw.FlexColumnWidth(7),
-      4: pw.FlexColumnWidth(6),
-      5: pw.FlexColumnWidth(6),
-      6: pw.FlexColumnWidth(7),
-    };
-
-    final fmt = NumberFormat('#,##0.00', 'en_US');
-
-    pw.TextStyle tNormal(double fs) => pw.TextStyle(font: font,      fontSize: fs);
-    pw.TextStyle tBold(double fs)   => pw.TextStyle(font: fontBold,  fontSize: fs);
-    pw.TextStyle tItalic(double fs) => pw.TextStyle(font: fontItalic, fontSize: fs);
-
-    const cGreen  = PdfColor(0.82, 0.87, 0.90);
-    const cYellow = PdfColor(0.95, 0.95, 0.85);
-    const cBlue   = PdfColor(0.85, 0.91, 0.97);
-    const cGray   = PdfColor(0.96, 0.96, 0.96);
-
-    pw.Widget hCell(String t, {pw.TextAlign a = pw.TextAlign.center}) =>
-        pw.Container(padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 3),
-            child: pw.Text(t, style: tBold(8.5), textAlign: a));
-
-    pw.Widget dCell(String t, pw.TextStyle s, {pw.TextAlign a = pw.TextAlign.left}) =>
-        pw.Container(padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-            child: pw.Text(t, style: s, textAlign: a));
-
-    pw.Widget amtCell(double v, pw.TextStyle s, {bool dash = false}) =>
-        pw.Container(padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-            child: pw.Text(
-                v == 0 && dash ? '–' : (v == 0 ? '' : fmt.format(v)),
-                style: s, textAlign: pw.TextAlign.right));
-
-    final headerRow = pw.TableRow(
-      decoration: const pw.BoxDecoration(color: cGreen),
-      children: [
-        hCell(isEnglish ? 'Code – Vendor Name' : 'รหัส – ชื่อผู้ขาย', a: pw.TextAlign.left),
-        hCell(isEnglish ? 'PI' : 'ใบสั่งซื้อ/PI'),
-        hCell(isEnglish ? 'CN' : 'ลดหนี้/CN'),
-        hCell(isEnglish ? 'DN' : 'เพิ่มหนี้/DN'),
-        hCell(isEnglish ? 'Advance' : 'จ่ายมัดจำ'),
-        hCell(isEnglish ? 'Advance Return' : 'คืนมัดจำ'),
-        hCell(isEnglish ? 'Payment' : 'ชำระ'),
-      ],
-    );
-
-    final tableRows = <pw.TableRow>[headerRow];
-
-    final grandAmts   = List<double>.filled(6, 0.0);
-    final grandCounts = List<int>.filled(6, 0);
-    int totalVendors = 0;
-
-    for (final vend in _reportData) {
-      totalVendors++;
-      final code = vend['vendor_code']    as String? ?? '';
-      final nameTh = vend['vendor_name_th'] as String? ?? '';
-      final nameEn = vend['vendor_name_en'] as String?;
-      final name = isEnglish && (nameEn ?? '').isNotEmpty ? nameEn! : nameTh;
-      final amts = [
-        (vend['pi_amount']  as num?)?.toDouble() ?? 0,
-        (vend['cn_amount']  as num?)?.toDouble() ?? 0,
-        (vend['dn_amount']  as num?)?.toDouble() ?? 0,
-        (vend['adv_amount'] as num?)?.toDouble() ?? 0,
-        (vend['ret_amount'] as num?)?.toDouble() ?? 0,
-        (vend['pay_amount'] as num?)?.toDouble() ?? 0,
+  List<Widget> _filters(bool e) => [
+        ArDateRangeCard(
+            no: 1,
+            isEnglish: e,
+            label: e ? 'Document date' : 'ช่วงวันที่เอกสาร',
+            from: _from,
+            to: _to,
+            onChanged: (a, b) => setState(() {
+                  _from = a;
+                  _to = b;
+                })),
+        ApFilterCard(filter: _f, no: 2, isEnglish: e, onChanged: () => setState(() {})),
+        ReportFilterCard(no: 3, title: e ? 'Documents' : 'เอกสาร', color: ImKit.gFin, children: [
+          ReportLabel(e ? 'Document type' : 'ประเภทเอกสาร'),
+          Wrap(spacing: 4, runSpacing: 4, children: [
+            ReportChip(e ? 'All' : 'ทั้งหมด', _types.isEmpty, () => setState(_types.clear)),
+            for (final k in _kinds)
+              ReportChip(e ? k.$4 : k.$3, _types.contains(k.$1), () => setState(() => _types.contains(k.$1) ? _types.remove(k.$1) : _types.add(k.$1))),
+          ]),
+          ReportLabel(e ? 'Status' : 'สถานะ'),
+          Wrap(spacing: 4, runSpacing: 4, children: [
+            for (final s in const ['Posted', 'Draft', 'Void'])
+              ReportChip(_statusName(s), _status.contains(s), () => setState(() {
+                    _status.contains(s) ? _status.remove(s) : _status.add(s);
+                    if (_status.isEmpty) _status.add('Posted');
+                  })),
+          ]),
+          ReportLabel(e ? 'Group by' : 'จัดกลุ่ม'),
+          ReportSeg<String>(
+              options: [('type', e ? 'Type' : 'ประเภท'), ('vendor', e ? 'Vendor' : 'ผู้ขาย'), ('date', e ? 'Date' : 'วันที่')],
+              value: _group,
+              onChanged: (v) => setState(() {
+                    _group = v;
+                    _version++;
+                  })),
+        ]),
+        ReportFilterCard(no: 4, title: e ? 'Saved conditions' : 'เงื่อนไขที่บันทึกไว้', color: ImKit.gMore, children: [
+          ReportPresetBar(reportKey: 'ap_txn', current: _presetNow, onApply: _applyPreset),
+        ]),
       ];
 
-      for (int i = 0; i < 6; i++) grandAmts[i] += amts[i];
-
-      tableRows.add(pw.TableRow(
-        decoration: showDetail ? const pw.BoxDecoration(color: cBlue) : null,
-        children: [
-          dCell('$code  $name', showDetail ? tBold(9) : tNormal(9)),
-          ...List.generate(6, (i) => amtCell(amts[i], showDetail ? tBold(9) : tNormal(9))),
-        ],
-      ));
-
-      if (!showDetail) continue;
-
-      final txns = (vend['transactions'] as List? ?? []).cast<Map<String, dynamic>>();
-      for (final t in txns) {
-        final sdt  = t['sys_doc_type'] as String? ?? '';
-        final ci   = _apColIdx(sdt);
-        final tAmt = (t['total_amount_lc'] as num?)?.toDouble() ?? 0;
-        final cols = List<double>.filled(6, 0.0);
-        if (ci != null) { cols[ci] = tAmt; grandCounts[ci]++; }
-
-        final docDate = _fmtDate(t['doc_date'] as String?);
-        final refNo   = t['ref_doc_no'] as String? ?? '';
-        final label   =
-            '${t['doc_name_thai'] ?? ''}  ${t['doc_no'] ?? ''}  $docDate'
-            '${refNo.isNotEmpty ? '  $refNo' : ''}';
-
-        tableRows.add(pw.TableRow(
-          decoration: const pw.BoxDecoration(color: cGray),
-          children: [
-            dCell('     $label', tItalic(8.5)),
-            ...List.generate(6, (i) => amtCell(cols[i], tItalic(8.5))),
-          ],
-        ));
-      }
-    }
-
-    if (showDetail) {
-      final totalDocs = grandCounts.fold(0, (s, c) => s + c);
-      tableRows.add(pw.TableRow(
-        decoration: const pw.BoxDecoration(color: cYellow),
-        children: [
-          dCell(
-              isEnglish
-                  ? 'Total $totalVendors vendors / $totalDocs documents'
-                  : 'รวม $totalVendors ผู้ขาย / $totalDocs เอกสาร',
-              tBold(9)),
-          ...List.generate(6, (i) => grandCounts[i] > 0
-              ? dCell(
-                  isEnglish ? '${grandCounts[i]} docs' : '${grandCounts[i]} ใบ',
-                  tBold(9), a: pw.TextAlign.right)
-              : dCell('', tBold(9))),
-        ],
-      ));
-    }
-
-    tableRows.add(pw.TableRow(
-      decoration: const pw.BoxDecoration(color: PdfColor(0.75, 0.85, 0.88)),
-      children: [
-        dCell(
-            showDetail
-                ? (isEnglish ? 'Total amount – all types' : 'ยอดเงินรวมทุกประเภท')
-                : (isEnglish ? 'Total $totalVendors vendors' : 'รวม $totalVendors ผู้ขาย'),
-            tBold(9)),
-        ...List.generate(6, (i) => amtCell(grandAmts[i], tBold(9), dash: true)),
-      ],
-    ));
-
-    doc.addPage(
-      pw.MultiPage(
-        pageFormat: dotMatrixPage(PdfPageFormat.a4.landscape),
-        theme: pw.ThemeData.withFont(base: font, bold: fontBold),
-        margin: const pw.EdgeInsets.all(20),
-        header: pageHeader(),
-        build: (ctx) => [
-          pw.Table(
-            border: pw.TableBorder.all(width: 0.3, color: PdfColors.grey400),
-            columnWidths: colW,
-            children: tableRows,
-          ),
-        ],
-      ),
-    );
-
-    return doc.save();
-  }
-
-  static String _fmtDate(String? raw) {
-    if (raw == null || raw.isEmpty) return '';
-    try {
-      final local = DateTime.parse(raw).toLocal();
-      return DateFormat('dd/MM/yyyy').format(DateTime(local.year, local.month, local.day));
-    } catch (_) { return raw; }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
-    final perm = MenuScope.of(context);
-    final canExport = perm?.canExport ?? true;
-    final canPrint = perm?.canPrint ?? true;
-    _reportTitle = isEnglish && perm != null && perm.menuNameEn.isNotEmpty
-        ? perm.menuNameEn
-        : (perm?.menuName ?? (isEnglish ? 'AP Transaction Report' : 'รายงานธุรกรรมเจ้าหนี้'));
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final menu = MenuScope.of(context);
+    final title = e && menu != null && menu.menuNameEn.isNotEmpty ? menu.menuNameEn : (menu?.menuName ?? (e ? 'AP Transaction Report' : 'รายงานธุรกรรมเจ้าหนี้'));
     return Scaffold(
-      appBar: AppBar(
-        title: const MenuTitle(),
-        backgroundColor: Colors.blueGrey[800],
-        foregroundColor: Colors.white,
-        actions: [
-          if (_isExporting)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Center(child: SizedBox(width: 20, height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))),
-            )
-          else
-            IconButton(
-              icon: const Icon(Icons.table_chart_outlined),
-              tooltip: 'Export Excel',
-              onPressed: (_reportData.isEmpty || !canExport) ? null : _exportExcel,
-            ),
-        ],
-      ),
-      body: _isLoading && _company == null
+      appBar: AppBar(title: const MenuTitle(), backgroundColor: ScreenTheme.of(context).bar, foregroundColor: Colors.white),
+      body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : LayoutBuilder(builder: (context, constraints) {
-              final maxFilterWidth =
-                  (constraints.maxWidth - 36 - 5 - 300).clamp(100.0, double.infinity);
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // toggle
-                  Container(
-                    width: 36,
-                    color: Colors.blueGrey[800],
-                    child: IconButton(
-                      icon: Icon(_isFilterExpanded ? Icons.filter_list_off : Icons.filter_list,
-                          color: Colors.white, size: 20),
-                      padding: EdgeInsets.zero,
-                      tooltip: _isFilterExpanded
-                          ? (isEnglish ? 'Collapse Filter' : 'ย่อเงื่อนไข')
-                          : (isEnglish ? 'Expand Filter' : 'ขยายเงื่อนไข'),
-                      onPressed: () => setState(() => _isFilterExpanded = !_isFilterExpanded),
-                    ),
-                  ),
-                  // filter panel
-                  AnimatedContainer(
-                    duration: _isDraggingDivider ? Duration.zero : const Duration(milliseconds: 200),
-                    width: _isFilterExpanded ? _filterPanelWidth : 0.0,
-                    child: ClipRect(
-                      child: OverflowBox(
-                        maxWidth: _filterPanelWidth, minWidth: _filterPanelWidth,
-                        alignment: Alignment.topLeft,
-                        child: Card(
-                          margin: const EdgeInsets.all(8),
-                          child: Column(children: [
-                            Expanded(
-                              child: SingleChildScrollView(
-                                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(isEnglish ? 'Report Conditions' : 'เงื่อนไขรายงาน',
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                                    const SizedBox(height: 16),
-
-                                    _buildDateField(
-                                        label: isEnglish ? 'Document Date From' : 'วันที่เอกสาร ตั้งแต่',
-                                        date: _dateFrom, onPick: (d) => setState(() => _dateFrom = d)),
-                                    const SizedBox(height: 12),
-                                    _buildDateField(
-                                        label: isEnglish ? 'Document Date To' : 'วันที่เอกสาร ถึง',
-                                        date: _dateTo, onPick: (d) => setState(() => _dateTo = d)),
-
-                                    const SizedBox(height: 16),
-                                    const Divider(height: 1),
-                                    const SizedBox(height: 12),
-
-                                    DropdownButtonFormField<int?>(
-                                      isExpanded: true,
-                                      value: _selectedBranchId,
-                                      decoration: InputDecoration(
-                                          labelText: isEnglish ? 'Branch' : 'สาขา',
-                                          border: const OutlineInputBorder(),
-                                          isDense: true),
-                                      items: [
-                                        DropdownMenuItem<int?>(
-                                            value: null,
-                                            child: Text(isEnglish ? '— All Branches —' : '— ทุกสาขา —')),
-                                        ..._branches.map((b) => DropdownMenuItem<int?>(
-                                            value: b.id,
-                                            child: Text(
-                                                '${b.branchCode}  ${isEnglish && b.branchNameEng.isNotEmpty ? b.branchNameEng : b.branchNameThai}',
-                                                overflow: TextOverflow.ellipsis))),
-                                      ],
-                                      onChanged: (v) => setState(() => _selectedBranchId = v),
-                                    ),
-                                    const SizedBox(height: 12),
-
-                                    ApVendorGroupMultiPicker(
-                                      groups: _vendorGroups,
-                                      selectedIds: _selectedGroupIds,
-                                      onChanged: (v) => setState(() => _selectedGroupIds = v),
-                                    ),
-                                    const SizedBox(height: 12),
-
-                                    _buildVendorCodeField(
-                                        label: isEnglish ? 'Vendor Code From' : 'รหัสผู้ขาย ตั้งแต่',
-                                        displayText: _fromLabel,
-                                        onPick: () => _pickVendor(isFrom: true),
-                                        onClear: () => setState(() { _vendorCodeFrom = null; _fromLabel = ''; })),
-                                    const SizedBox(height: 8),
-                                    _buildVendorCodeField(
-                                        label: isEnglish ? 'Vendor Code To' : 'รหัสผู้ขาย ถึง',
-                                        displayText: _toLabel,
-                                        onPick: () => _pickVendor(isFrom: false),
-                                        onClear: () => setState(() { _vendorCodeTo = null; _toLabel = ''; })),
-
-                                    const SizedBox(height: 12),
-                                    const Divider(height: 1),
-                                    const SizedBox(height: 12),
-
-                                    DropdownButtonFormField<String>(
-                                      value: _sortBy,
-                                      decoration: InputDecoration(
-                                          labelText: isEnglish ? 'Sort By' : 'จัดเรียงข้อมูล',
-                                          border: const OutlineInputBorder(),
-                                          isDense: true),
-                                      items: [
-                                        DropdownMenuItem(value: 'vendor', child: Text(isEnglish ? 'Vendor Code' : 'รหัสผู้ขาย')),
-                                        DropdownMenuItem(value: 'doc_type', child: Text(isEnglish ? 'Document Type' : 'ประเภทเอกสาร')),
-                                      ],
-                                      onChanged: (v) {
-                                        if (v != null) { setState(() => _sortBy = v); _onSettingChanged(); }
-                                      },
-                                    ),
-                                    const SizedBox(height: 8),
-
-                                    Row(children: [
-                                      Expanded(child: Text(isEnglish ? 'Show Details' : 'แสดงรายละเอียด', style: const TextStyle(fontSize: 13))),
-                                      Switch(
-                                        value: _showDetail,
-                                        activeColor: Colors.blueGrey[800],
-                                        onChanged: (v) { setState(() => _showDetail = v); _onSettingChanged(); },
-                                      ),
-                                    ]),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                              child: SizedBox(
-                                width: double.infinity, height: 50,
-                                child: ElevatedButton.icon(
-                                  icon: const Icon(Icons.picture_as_pdf),
-                                  label: Text(isEnglish ? 'Generate Report' : 'ประมวลผลรายงาน'),
-                                  style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.blueGrey[800], foregroundColor: Colors.white),
-                                  onPressed: _isLoading ? null : _generateReport,
-                                ),
-                              ),
-                            ),
-                          ]),
-                        ),
-                      ),
-                    ),
-                  ),
-                  // draggable divider
-                  if (_isFilterExpanded)
-                    MouseRegion(
-                      cursor: SystemMouseCursors.resizeColumn,
-                      child: GestureDetector(
-                        onHorizontalDragStart: (_) => setState(() => _isDraggingDivider = true),
-                        onHorizontalDragUpdate: (d) => setState(() {
-                          _filterPanelWidth = (_filterPanelWidth + d.delta.dx).clamp(200.0, maxFilterWidth);
-                        }),
-                        onHorizontalDragEnd: (_) => setState(() => _isDraggingDivider = false),
-                        child: Container(width: 5, color: Colors.grey[400]),
-                      ),
-                    ),
-                  // PDF preview
-                  Expanded(
-                    child: Container(
-                      color: Colors.grey[200],
-                      child: _isLoading
-                          ? const Center(child: CircularProgressIndicator())
-                          : _reportData.isEmpty
-                              ? Center(child: Text(isEnglish
-                                  ? 'Select conditions and click Generate Report'
-                                  : 'กรุณาเลือกเงื่อนไขและกดประมวลผล'))
-                              : ZoomablePdfPreview(
-                                  documentVersion: _pdfKey,
-                                  build: (fmt) => _generatePdf(fmt),
-                                  initialPageFormat: PdfPageFormat.a4.landscape,
-                                  canChangeOrientation: false,
-                                  canDebug: false,
-                                  allowPrinting: canPrint,
-                                  allowSharing: canPrint,
-                                ),
-                    ),
-                  ),
-                ],
-              );
-            }),
+          : _error != null
+              ? Center(child: Text(_error!, style: const TextStyle(color: ImKit.red)))
+              : ReportShell(
+                  title: title,
+                  condition: _generated ? _runCond : '',
+                  generating: _generating,
+                  onGenerate: _generate,
+                  filters: _filters(e),
+                  body: !_generated
+                      ? Center(child: Text(e ? 'Choose conditions and press Generate' : 'เลือกเงื่อนไขแล้วกด "ประมวลผล"', style: const TextStyle(color: ImKit.ink2)))
+                      : _result(e, title, menu?.canPrint ?? true, menu?.canExport ?? true),
+                ),
     );
   }
 
-  Widget _buildDateField({required String label, required DateTime date, required void Function(DateTime) onPick}) {
-    return InkWell(
-      onTap: () async {
-        final picked = await showDatePicker(context: context, initialDate: date, firstDate: DateTime(2000), lastDate: DateTime(2100));
-        if (picked != null) onPick(picked);
-      },
-      child: InputDecorator(
-        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true, suffixIcon: const Icon(Icons.calendar_today, size: 16)),
-        child: Text(DateFormat('dd/MM/yyyy').format(date)),
-      ),
-    );
-  }
-
-  Future<void> _pickVendor({required bool isFrom}) async {
-    final result = await showDialog<ApVendor>(
-      context: context,
-      builder: (_) => _TxnRptVendorSearchDialog(vendorService: _vendorService),
-    );
-    if (result != null && mounted) {
-      final isEnglish = _isEnglish;
-      setState(() {
-        final name = isEnglish && (result.vendorNameEn ?? '').isNotEmpty
-            ? result.vendorNameEn!
-            : result.vendorNameTh;
-        final label = '${result.vendorCode}  $name';
-        if (isFrom) { _vendorCodeFrom = result.vendorCode; _fromLabel = label; }
-        else        { _vendorCodeTo   = result.vendorCode; _toLabel   = label; }
+  Widget _result(bool e, String title, bool canPrint, bool canExport) {
+    String groupKey(Map<String, dynamic> d) => switch (_group) {
+          'vendor' => '${d['vendor_code']}',
+          'date' => arYmd.format(parseLocalDateNullable(d['doc_date']) ?? DateTime(0)),
+          _ => '${_kinds.indexWhere((k) => k.$1 == _kindOf('${d['sys_doc_type']}'))}',
+        };
+    String groupLabel(Map<String, dynamic> d) => switch (_group) {
+          'vendor' => '${d['vendor_code']}  ${e && '${d['vendor_name_en']}'.trim().isNotEmpty ? d['vendor_name_en'] : d['vendor_name']}',
+          'date' => arDate(d['doc_date']),
+          _ => () {
+              final k = _kinds.firstWhere((k) => k.$1 == _kindOf('${d['sys_doc_type']}'));
+              return e ? k.$4 : k.$3;
+            }(),
+        };
+    final docs = [..._docs]..sort((a, b) {
+        final g = groupKey(a).compareTo(groupKey(b));
+        if (g != 0) return g;
+        final d = '${a['doc_date']}'.compareTo('${b['doc_date']}');
+        return d != 0 ? d : '${a['doc_no']}'.compareTo('${b['doc_no']}');
       });
+    final rows = <ArRow>[];
+    String? cur;
+    double gb = 0, gv = 0, gt = 0;
+    var gn = 0;
+    void closeGroup() {
+      if (cur == null) return;
+      rows.add(ArRow(ArRowKind.sub, [e ? 'Subtotal ($gn)' : 'รวม ($gn ใบ)', '', '', '', gb, gv, gt, '', ''], indent: 1));
     }
-  }
 
-  Widget _buildVendorCodeField({required String label, required String displayText, required VoidCallback onPick, required VoidCallback onClear}) {
-    final hasValue = displayText.isNotEmpty;
-    return InputDecorator(
-      decoration: InputDecoration(
-        labelText: label, border: const OutlineInputBorder(), isDense: true,
-        suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (hasValue)
-            InkWell(onTap: onClear, child: const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Icon(Icons.clear, size: 16, color: Colors.grey))),
-          InkWell(onTap: onPick, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Icon(Icons.search, size: 18, color: Colors.blueGrey[800]))),
-        ]),
-      ),
-      child: InkWell(
-        onTap: onPick,
-        child: Text(hasValue ? displayText : (_isEnglish ? '— All —' : '— ทั้งหมด —'),
-            style: TextStyle(fontSize: 13, color: hasValue ? Colors.black87 : Colors.black38),
-            overflow: TextOverflow.ellipsis),
-      ),
+    for (final d in docs) {
+      final k = groupKey(d);
+      if (k != cur) {
+        closeGroup();
+        cur = k;
+        gb = gv = gt = 0;
+        gn = 0;
+        rows.add(ArRow(ArRowKind.group, [groupLabel(d), '', '', '', null, null, null, '', '']));
+      }
+      final cr = _minus.contains('${d['sys_doc_type']}');
+      final sign = cr ? -1.0 : 1.0;
+      final b = arNum(d['before_vat_lc']) * sign, v = arNum(d['vat_amount_lc']) * sign, t = arNum(d['total_amount_lc']) * sign;
+      gb += b;
+      gv += v;
+      gt += t;
+      gn++;
+      final fc = '${d['currency_code'] ?? ''}' != ApFilter.baseCurrency && '${d['currency_code'] ?? ''}'.isNotEmpty
+          ? '${d['currency_code']} ${arMoney.format(arNum(d['total_amount_fc']))} @${arNum(d['exchange_rate']).toStringAsFixed(4)}'
+          : '';
+      final name = e && '${d['vendor_name_en']}'.trim().isNotEmpty ? '${d['vendor_name_en']}' : '${d['vendor_name']}';
+      rows.add(ArRow(ArRowKind.detail, [
+        '${d['doc_code'] ?? ''} ${d['doc_no'] ?? ''}',
+        arDate(d['doc_date']),
+        _group == 'vendor' ? '' : '${d['vendor_code']} $name',
+        [if ('${d['tax_invoice_no'] ?? ''}'.isNotEmpty) '${d['tax_invoice_no']}', if ('${d['ref_doc_no'] ?? ''}'.isNotEmpty) '${d['ref_doc_no']}', if (fc.isNotEmpty) fc].join('  '),
+        b,
+        v,
+        t,
+        _statusName('${d['status']}'),
+        '',
+      ], indent: 1, customerCode: _group == 'vendor' ? null : '${d['vendor_code']}', customerName: name, color: d['status'] == 'Void' ? ImKit.ink3 : null));
+    }
+    closeGroup();
+    // ตัวเลขสรุปต่อประเภท (เฉพาะผ่านรายการ)
+    final posted = _docs.where((d) => d['status'] == 'Posted');
+    (double, int) sumKind(String k) {
+      final l = posted.where((d) => _kindOf('${d['sys_doc_type']}') == k);
+      return (l.fold(0.0, (s, d) => s + arNum(d['total_amount_lc'])), l.length);
+    }
+
+    final vat = posted.fold(0.0, (s, d) => s + arNum(d['vat_amount_lc']) * (_minus.contains('${d['sys_doc_type']}') ? -1 : 1));
+    final inv = sumKind('inv'), dn = sumKind('dn'), cn = sumKind('cn'), dep = sumKind('dep'), rc = sumKind('rc');
+    final kpis = [
+      ImKpi(e ? 'Bills' : 'ตั้งหนี้', arMoney.format(inv.$1), e ? '${inv.$2} docs' : '${inv.$2} ใบ', onTap: () => _quick('inv')),
+      ImKpi(e ? 'Debit / credit notes' : 'เพิ่ม / ลดหนี้', '+${arMoney.format(dn.$1)} / -${arMoney.format(cn.$1)}', e ? '${dn.$2} / ${cn.$2} docs' : '${dn.$2} / ${cn.$2} ใบ'),
+      ImKpi(e ? 'Deposits paid' : 'จ่ายมัดจำ', arMoney.format(dep.$1), e ? '${dep.$2} docs' : '${dep.$2} ใบ', onTap: () => _quick('dep')),
+      ImKpi(e ? 'Payments' : 'จ่ายชำระ', arMoney.format(rc.$1), e ? '${rc.$2} docs' : '${rc.$2} ใบ', onTap: () => _quick('rc')),
+      ImKpi(e ? 'Input VAT' : 'ภาษีซื้อ', arMoney.format(vat), e ? 'posted documents, net of credit notes' : 'เอกสารผ่านรายการ หักลดหนี้แล้ว'),
+      if (!_status.contains('Draft'))
+        ImKpi(e ? 'Draft documents' : 'เอกสารร่างค้าง', '${_drafts.count}', e ? 'press to include drafts' : 'กดเพื่อรวมเอกสารร่าง',
+            warn: _drafts.count > 0, onTap: _drafts.count > 0 ? () => setState(() => _status.add('Draft')) : null),
+    ];
+    return ArReportResult(
+      key: const ValueKey('txn'),
+      kpis: kpis,
+      cols: [
+        ArCol(e ? 'Group / document' : 'กลุ่ม / เลขที่', 7.5),
+        ArCol(e ? 'Date' : 'วันที่', 3.4),
+        ArCol(e ? 'Vendor' : 'ผู้ขาย', 8),
+        ArCol(e ? 'Vendor invoice / ref. / currency' : 'ใบกำกับผู้ขาย / อ้างอิง / สกุลเงิน', 8),
+        ArCol(e ? 'Before VAT' : 'ก่อนภาษี', 4.2, fmt: ArFmt.money),
+        ArCol(e ? 'VAT' : 'ภาษี', 3.6, fmt: ArFmt.money),
+        ArCol(e ? 'Total' : 'รวม', 4.4, fmt: ArFmt.money),
+        ArCol(e ? 'Status' : 'สถานะ', 3),
+        const ArCol('', 0.5),
+      ],
+      rows: rows,
+      title: title,
+      fileTh: 'รายงานธุรกรรมเจ้าหนี้',
+      fileEn: 'ApTransaction',
+      condition: _runCond,
+      summary: e
+          ? '${_docs.length} documents · credit notes and refunds shown as negative${_drafts.count > 0 && !_status.contains('Draft') ? ' · ${_drafts.count} drafts not included' : ''}'
+          : '${_docs.length} เอกสาร · ลดหนี้/คืนมัดจำแสดงเป็นค่าลบ${_drafts.count > 0 && !_status.contains('Draft') ? ' · เอกสารร่าง ${_drafts.count} ใบไม่รวม' : ''}',
+      company: _company,
+      userName: _userName,
+      isEnglish: e,
+      version: _version,
+      canPrint: canPrint,
+      canExport: canExport,
+      onCustomer: (code, name) => showApVendorMovement(context, code: code, name: name, from: _from, to: _to, isEnglish: e),
     );
   }
 
-  Future<void> _exportExcel() async {
-    final isEnglish = _isEnglish;
-    final reportTitle = _reportTitle;
-    _isExporting = true;
-    setState(() {});
-    try {
-      final ex    = Excel.createExcel();
-      const sheet = 'Transaction';
-      ex.rename('Sheet1', sheet);
-      final s = ex[sheet];
-
-      final hdrBg = ExcelColor.fromHexString('#92D050');
-      final totBg = ExcelColor.fromHexString('#BDD7EE');
-      final detBg = ExcelColor.fromHexString('#F2F2F2');
-
-      final tsLabel = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
-      _xlCell(s, 0, 0, _company?.displayName(isEnglish) ?? '', bold: true);
-      _xlCell(s, 1, 0, reportTitle, bold: true);
-      _xlCell(s, 2, 0,
-          '${isEnglish ? 'Date range' : 'ช่วงวันที่'}: ${DateFormat('dd/MM/yyyy').format(_dateFrom)} – ${DateFormat('dd/MM/yyyy').format(_dateTo)}  |  ${isEnglish ? 'Printed' : 'พิมพ์'}: $tsLabel');
-
-      final hdrs = isEnglish
-          ? ['Code – Vendor Name', 'PI', 'CN', 'DN', 'Advance', 'Advance Return', 'Payment']
-          : ['รหัส – ชื่อผู้ขาย', 'ใบสั่งซื้อ/PI', 'ลดหนี้/CN', 'เพิ่มหนี้/DN', 'จ่ายมัดจำ', 'คืนมัดจำ', 'ชำระ'];
-      for (int i = 0; i < hdrs.length; i++) {
-        _xlCell(s, 3, i, hdrs[i], bg: hdrBg, bold: true, align: HorizontalAlign.Center);
-      }
-
-      int row = 4;
-      final grandAmts   = List<double>.filled(6, 0.0);
-      final grandCounts = List<int>.filled(6, 0);
-      int totalVendors = 0;
-
-      for (final vend in _reportData) {
-        totalVendors++;
-        final code = vend['vendor_code']    as String? ?? '';
-        final nameTh = vend['vendor_name_th'] as String? ?? '';
-        final nameEn = vend['vendor_name_en'] as String?;
-        final name = isEnglish && (nameEn ?? '').isNotEmpty ? nameEn! : nameTh;
-        final amts = [
-          (vend['pi_amount']  as num?)?.toDouble() ?? 0,
-          (vend['cn_amount']  as num?)?.toDouble() ?? 0,
-          (vend['dn_amount']  as num?)?.toDouble() ?? 0,
-          (vend['adv_amount'] as num?)?.toDouble() ?? 0,
-          (vend['ret_amount'] as num?)?.toDouble() ?? 0,
-          (vend['pay_amount'] as num?)?.toDouble() ?? 0,
-        ];
-        for (int i = 0; i < 6; i++) grandAmts[i] += amts[i];
-
-        _xlCell(s, row, 0, '$code  $name', bold: _showDetail);
-        for (int i = 0; i < 6; i++) {
-          _xlCell(s, row, i + 1, amts[i], align: HorizontalAlign.Right, bold: _showDetail);
-        }
-        row++;
-
-        if (_showDetail) {
-          final txns = (vend['transactions'] as List? ?? []).cast<Map<String, dynamic>>();
-          for (final t in txns) {
-            final sdt  = t['sys_doc_type'] as String? ?? '';
-            final ci   = _apColIdx(sdt);
-            final tAmt = (t['total_amount_lc'] as num?)?.toDouble() ?? 0;
-            final cols = List<double>.filled(6, 0.0);
-            if (ci != null) { cols[ci] = tAmt; grandCounts[ci]++; }
-            final docDate = _fmtDate(t['doc_date'] as String?);
-            final refNo   = t['ref_doc_no'] as String? ?? '';
-            final label   = '   ${t['doc_name_thai'] ?? ''}  ${t['doc_no'] ?? ''}  $docDate'
-                '${refNo.isNotEmpty ? '  $refNo' : ''}';
-            _xlCell(s, row, 0, label, bg: detBg);
-            for (int i = 0; i < 6; i++) {
-              _xlCell(s, row, i + 1, cols[i], bg: detBg, align: HorizontalAlign.Right);
-            }
-            row++;
-          }
-        }
-      }
-
-      if (_showDetail) {
-        final totalDocs = grandCounts.fold(0, (a, b) => a + b);
-        _xlCell(s, row, 0,
-            isEnglish
-                ? 'Total $totalVendors vendors / $totalDocs documents'
-                : 'รวม $totalVendors ผู้ขาย / $totalDocs เอกสาร',
-            bg: totBg, bold: true);
-        for (int i = 0; i < 6; i++) {
-          _xlCell(s, row, i + 1,
-              grandCounts[i] > 0
-                  ? (isEnglish ? '${grandCounts[i]} docs' : '${grandCounts[i]} ใบ')
-                  : '',
-              bg: totBg, bold: true, align: HorizontalAlign.Right);
-        }
-        row++;
-      }
-
-      _xlCell(s, row, 0,
-          _showDetail
-              ? (isEnglish ? 'Total amount – all types' : 'ยอดเงินรวมทุกประเภท')
-              : (isEnglish ? 'Total $totalVendors vendors' : 'รวม $totalVendors ผู้ขาย'),
-          bg: totBg, bold: true);
-      for (int i = 0; i < 6; i++) {
-        _xlCell(s, row, i + 1, grandAmts[i], bg: totBg, bold: true, align: HorizontalAlign.Right);
-      }
-
-      final bytes = ex.encode();
-      if (bytes == null) return;
-      final title = isEnglish ? 'AP_Transaction_Report' : 'รายงานธุรกรรมเจ้าหนี้';
-      final ts = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
-      await downloadFile(bytes, '${title}_$ts.xlsx');
-    } finally {
-      if (mounted) setState(() => _isExporting = false);
-    }
-  }
-
-  void _xlCell(Sheet s, int r, int c, dynamic v,
-      {ExcelColor? bg, HorizontalAlign? align, bool bold = false}) {
-    final cell = s.cell(CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r));
-    cell.value = v is double ? DoubleCellValue(v) : TextCellValue(v?.toString() ?? '');
-    cell.cellStyle = CellStyle(
-      backgroundColorHex: bg ?? ExcelColor.none,
-      horizontalAlign: align ?? HorizontalAlign.Left,
-      bold: bold,
-    );
-  }
-}
-
-class _TxnRptVendorSearchDialog extends StatefulWidget {
-  final ApVendorService vendorService;
-  const _TxnRptVendorSearchDialog({required this.vendorService});
-
-  @override
-  State<_TxnRptVendorSearchDialog> createState() => _TxnRptVendorSearchDialogState();
-}
-
-class _TxnRptVendorSearchDialogState extends State<_TxnRptVendorSearchDialog> {
-  final _ctrl   = TextEditingController();
-  final _scroll = ScrollController();
-  List<ApVendor> _list    = [];
-  bool           _loading = false;
-
-  @override
-  void initState() { super.initState(); _search(''); }
-
-  @override
-  void dispose() { _ctrl.dispose(); _scroll.dispose(); super.dispose(); }
-
-  Future<void> _search(String q) async {
-    setState(() => _loading = true);
-    try {
-      final list = await widget.vendorService.fetchRows(search: q.trim().isEmpty ? null : q.trim());
-      if (mounted) setState(() => _list = list);
-    } catch (_) {
-      if (mounted) setState(() => _list = []);
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppL10n(context.watch<LanguageProvider>().isEnglish);
-    final isEnglish = l.isEnglish;
-    return Dialog(
-      child: SizedBox(
-        width: 520, height: 480,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            color: Colors.blueGrey[800],
-            child: Text(isEnglish ? 'Search Vendor' : 'ค้นหาผู้ขาย',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-            child: TextField(
-              controller: _ctrl, autofocus: true,
-              decoration: InputDecoration(
-                  hintText: isEnglish ? 'Search by vendor code or name' : 'ค้นหาจากรหัสหรือชื่อผู้ขาย',
-                  prefixIcon: const Icon(Icons.search, size: 18),
-                  border: const OutlineInputBorder(), isDense: true),
-              onChanged: _search,
-            ),
-          ),
-          Container(
-            color: Colors.grey[200],
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: Row(children: [
-              SizedBox(width: 100, child: Text(isEnglish ? 'Code' : 'รหัส', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              Expanded(child: Text(isEnglish ? 'Vendor Name' : 'ชื่อผู้ขาย', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-            ]),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _list.isEmpty
-                    ? Center(child: Text(isEnglish ? 'No data found' : 'ไม่พบข้อมูล', style: const TextStyle(color: Colors.grey)))
-                    : ListView.separated(
-                        controller: _scroll,
-                        itemCount: _list.length,
-                        separatorBuilder: (_, __) => const Divider(height: 1, indent: 12),
-                        itemBuilder: (ctx, i) {
-                          final v = _list[i];
-                          final name = isEnglish && (v.vendorNameEn ?? '').isNotEmpty
-                              ? v.vendorNameEn!
-                              : v.vendorNameTh;
-                          return InkWell(
-                            onTap: () => Navigator.pop(ctx, v),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                              child: Row(children: [
-                                SizedBox(width: 100, child: Text(v.vendorCode, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500))),
-                                Expanded(child: Text(name, style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis)),
-                              ]),
-                            ),
-                          );
-                        }),
-          ),
-          const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-              TextButton(onPressed: () => Navigator.pop(context), child: Text(l.cancel)),
-            ]),
-          ),
-        ]),
-      ),
-    );
+  void _quick(String kind) {
+    setState(() {
+      _types
+        ..clear()
+        ..add(kind);
+    });
+    _generate();
   }
 }

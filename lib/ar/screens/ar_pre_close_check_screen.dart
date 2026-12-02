@@ -267,7 +267,7 @@ class _ArPreCloseCheckScreenState extends State<ArPreCloseCheckScreen> with ImMa
                             child: kTable([
                               KCol(e ? 'Account' : 'บัญชี', 6),
                               KCol(e ? 'AR documents' : 'AR (เอกสารคงค้าง)', 3, num: true),
-                              KCol('GL', 3, num: true),
+                              const KCol('GL', 3, num: true),
                               KCol(e ? 'Difference' : 'ผลต่าง', 3, num: true),
                             ], [
                               for (final a in _docs('reconcile'))

@@ -1,4 +1,9 @@
 ﻿// lib/ap/screens/ap_payment_run_screen.dart
+// lib/ap/screens/ap_payment_run_screen.dart — ข้อมูลขออนุมัติจ่าย แบบ IM design B (user 2026-12-02, project_ap_redesign_parts ส่วนที่ 2)
+//   ซ้าย: ใบขออนุมัติจ่าย (ค้นหา ชิปสถานะ ที่ลบแล้ว) · ขวา: แถบหัวพร้อมปุ่มตามสถานะ (ปุ่มที่ทำไม่ได้ล็อกพร้อมเหตุผล),
+//   ตัวเลขสรุป (ยอดจ่าย จ่ายบางส่วน ไม่มีบัญชีธนาคาร เกินกำหนด), การ์ดการจ่าย, แท็บ รายการ (จัดกลุ่มผู้ขาย) / รายการบัญชี / การอนุมัติ / ประวัติ
+//   ตรรกะเดิมทั้งหมด: บันทึก ส่งอนุมัติ ถอย/ยกเลิก/ลบพร้อมเหตุผล ส่งชำระ (บันทึกร่าง/ผ่านรายการ) พิมพ์ RA สร้างไฟล์ธนาคาร
+//   ใบที่อยู่ในใบขออนุมัติจ่าย/ชุดจ่ายอื่นที่ยังไม่จ่ายเลือกไม่ได้ (backend กันซ้ำ — utils/apPayGuard.js)
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -31,16 +36,9 @@ import '../../utils/file_download.dart';
 import '../../sa/widgets/sa_doc_approval_panel.dart';
 import '../../cd/services/cd_currency_service.dart';
 import '../../utils/dot_matrix_pdf.dart';
-
-// ── Column widths ────────────────────────────────────────────────────────────
-const double _wVendor   = 130.0;
-const double _wVendorNm = 180.0;
-const double _wBank     = 120.0;
-const double _wAccNo    = 130.0;
-const double _wInvNo    = 130.0;
-const double _wDate     =  90.0;
-const double _wAmt      = 110.0;
-const double _wAct      =  40.0;
+import '../../im/widgets/im_master_kit.dart';
+import '../../sa/widgets/sa_doc_appbar_actions.dart';
+import '../../sa/widgets/sa_report_kit.dart';
 
 final _fmt = NumberFormat('#,##0.00');
 final _dateFmt = DateFormat('dd/MM/yyyy');
@@ -100,7 +98,13 @@ class ApPaymentRunScreen extends StatefulWidget {
 }
 
 class _ApPaymentRunScreenState extends State<ApPaymentRunScreen>
-    with AutomaticKeepAliveClientMixin {
+    with AutomaticKeepAliveClientMixin, ImMasterKit {
+  bool _isEnglish = false;
+  @override
+  bool get kitEnglish => _isEnglish;
+  @override
+  bool get kitReadOnly => false;
+  final _searchCtrl = TextEditingController();
   final _svc    = ApPaymentRunService();
   final _fmtSvc = CmBankFileFormatService();
 
@@ -110,9 +114,12 @@ class _ApPaymentRunScreenState extends State<ApPaymentRunScreen>
 
   ApPaymentRun? _selected;
   bool _isAdding = false;
-  bool _isLeftExpanded = true;
-  double _leftWidth = 320;
-  bool _isDraggingDivider = false;
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   bool get wantKeepAlive => true;
@@ -127,8 +134,7 @@ class _ApPaymentRunScreenState extends State<ApPaymentRunScreen>
   Future<void> _loadList() async {
     setState(() => _listLoading = true);
     try {
-      final rows = await _svc.fetchRows(
-          status: _statusFilter == 'All' ? null : _statusFilter);
+      final rows = await _svc.fetchRows(status: _statusFilter == 'Deleted' ? 'Deleted' : null);
       if (mounted) setState(() { _runs = rows; _listLoading = false; });
     } catch (_) {
       if (mounted) setState(() => _listLoading = false);
@@ -159,187 +165,88 @@ class _ApPaymentRunScreenState extends State<ApPaymentRunScreen>
 
   void _onCancel() => setState(() { _selected = null; _isAdding = false; });
 
+  Widget _list(bool e) {
+    final q = _searchCtrl.text.trim().toLowerCase();
+    final base = _statusFilter == 'Deleted' ? _runs : _runs.where((r) => r.status != 'Deleted').toList();
+    final l = base.where((r) {
+      if (_statusFilter != 'All' && _statusFilter != 'Deleted' && r.status != _statusFilter) return false;
+      return q.isEmpty || '${r.runNumber ?? ''} ${r.description ?? ''}'.toLowerCase().contains(q);
+    }).toList();
+    int n(String st) => _runs.where((r) => r.status == st).length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ImMasterListHeader(
+        searchCtrl: _searchCtrl,
+        hint: e ? 'Search run no. / description' : 'ค้นหาเลขที่ / คำอธิบาย',
+        onSearch: (_) => setState(() {}),
+        filters: [
+          ImMasterFilterChip(label: '${e ? 'All' : 'ทั้งหมด'} ${_statusFilter == 'Deleted' ? '' : _runs.length}', on: _statusFilter == 'All', onTap: () {
+            final reload = _statusFilter == 'Deleted';
+            setState(() => _statusFilter = 'All');
+            if (reload) _loadList();
+          }),
+          if (_statusFilter != 'Deleted')
+            for (final st in const ['Draft', 'Submitted', 'Approved', 'Completed', 'Void'])
+              if (n(st) > 0) ImMasterFilterChip(label: '${apPaymentRunStatusLabel(st, e)} ${n(st)}', on: _statusFilter == st, onTap: () => setState(() => _statusFilter = st)),
+          ImMasterFilterChip(
+              label: e ? 'Deleted' : 'ที่ลบแล้ว',
+              on: _statusFilter == 'Deleted',
+              fg: ImKit.red,
+              onTap: () {
+                setState(() {
+                  _statusFilter = _statusFilter == 'Deleted' ? 'All' : 'Deleted';
+                  _selected = null;
+                  _isAdding = false;
+                });
+                _loadList();
+              }),
+        ],
+        countText: e ? '${l.length} runs' : '${l.length} ฉบับ',
+      ),
+      Expanded(
+        child: _listLoading
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(children: [
+                if (_isAdding) ImMasterListCard(code: e ? 'New (not saved)' : 'สร้างใหม่ (ยังไม่บันทึก)', name: _fmtDate(DateTime.now()), selected: true, onTap: () {}),
+                for (final r in l)
+                  ImMasterListCard(
+                    code: r.runNumber ?? (e ? '(new)' : '(ใหม่)'),
+                    chips: [_statusChip(r.status, e)],
+                    name: '${e ? 'pay' : 'จ่าย'} ${_fmtDate(r.paymentDate ?? r.runDate)}${(r.description ?? '').isEmpty ? '' : ' · ${r.description}'}',
+                    meta: TextSpan(text: _fmt.format(r.totalAmountLc)),
+                    selected: !_isAdding && _selected?.id == r.id,
+                    active: r.status != 'Void' && r.status != 'Deleted',
+                    onTap: () => _onSelect(r),
+                  ),
+              ]),
+      ),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
     final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    final l = AppL10n(isEnglish);
-    final perm = MenuScope.of(context);
-    final canCreate = perm?.canCreate ?? true;
-    return Scaffold(
-      appBar: AppBar(
-        title: const MenuTitle(),
-        backgroundColor: Colors.blue[700],
-        foregroundColor: Colors.white,
-        actions: [
-          IconButton(icon: const Icon(Icons.refresh), tooltip: l.refresh, onPressed: _loadList),
-        ],
-      ),
-      body: LayoutBuilder(builder: (context, constraints) {
-        final double maxLeftWidth =
-            (constraints.maxWidth - 36 - 5 - 300).clamp(100.0, double.infinity);
-        return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        // ── Collapse strip ───────────────────────────────────────────────
-        Container(
-          width: 36,
-          color: Colors.blue[700],
-          child: IconButton(
-            icon: Icon(
-              _isLeftExpanded ? Icons.filter_list_off : Icons.filter_list,
-              color: Colors.white,
-              size: 20,
+    _isEnglish = isEnglish;
+    final canCreate = MenuScope.of(context)?.canCreate ?? true;
+    return ImMasterShell(
+      isEnglish: isEnglish,
+      initialListWidth: 300,
+      barActions: [
+        IconButton(icon: const Icon(Icons.refresh), tooltip: isEnglish ? 'Refresh' : 'รีเฟรช', onPressed: _loadList),
+        if (canCreate) ImKit.barButton(context, isEnglish ? 'New' : 'สร้างใหม่', Icons.add, _onAdd, primary: true),
+      ],
+      list: _list(isEnglish),
+      detail: (_selected == null && !_isAdding)
+          ? kPlaceholder(Icons.request_quote_outlined, isEnglish ? 'Select a payment run or press New' : 'เลือกใบขออนุมัติจ่าย หรือกด "สร้างใหม่"')
+          : _DetailPanel(
+              key: ValueKey(_selected?.id ?? 'new_$_isAdding'),
+              run: _selected,
+              svc: _svc,
+              fmtSvc: _fmtSvc,
+              onSaved: _onSaved,
+              onCancel: _onCancel,
+              onRefresh: _loadList,
             ),
-            padding: EdgeInsets.zero,
-            onPressed: () => setState(() => _isLeftExpanded = !_isLeftExpanded),
-            tooltip: _isLeftExpanded
-                ? (isEnglish ? 'Collapse list' : 'ย่อรายการ')
-                : (isEnglish ? 'Expand list' : 'ขยายรายการ'),
-          ),
-        ),
-        // ── Left panel (animated) ────────────────────────────────────────
-        AnimatedContainer(
-          duration: _isDraggingDivider
-              ? Duration.zero
-              : const Duration(milliseconds: 200),
-          width: _isLeftExpanded ? _leftWidth : 0.0,
-          child: ClipRect(
-            child: OverflowBox(
-              maxWidth: _leftWidth,
-              minWidth: _leftWidth,
-              alignment: Alignment.topLeft,
-              child: ColoredBox(
-                color: Colors.blueGrey.shade100,
-                child: Column(children: [
-                  // header
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                    child: Row(children: [
-                      Expanded(
-                        child: Text('Payment Runs (${_runs.length})',
-                            style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: Colors.blue[800])),
-                      ),
-                      if (canCreate)
-                        IconButton(
-                            icon: const Icon(Icons.add),
-                            iconSize: 20,
-                            color: Colors.blue[700],
-                            tooltip: isEnglish ? 'Create new' : 'สร้างใหม่',
-                            onPressed: _onAdd),
-                    ]),
-                  ),
-                  _StatusFilterBar(
-                    selected: _statusFilter,
-                    onChanged: (s) {
-                      setState(() => _statusFilter = s);
-                      _loadList();
-                    },
-                  ),
-                  const Divider(height: 1),
-                  Expanded(
-                    child: _listLoading
-                        ? const Center(child: CircularProgressIndicator())
-                        : _runs.isEmpty
-                            ? Center(
-                                child: Text(l.noData,
-                                    style: TextStyle(color: Colors.grey[500])))
-                            : ListView.builder(
-                                itemCount: _runs.length,
-                                itemBuilder: (ctx, i) {
-                                  final r = _runs[i];
-                                  final sel = _selected?.id == r.id;
-                                  return ListTile(
-                                    selected: sel,
-                                    selectedTileColor: Colors.blueGrey.shade200,
-                                    dense: true,
-                                    title: Text(r.runNumber ?? (isEnglish ? '(new)' : '(ใหม่)'),
-                                        style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 13)),
-                                    subtitle: Text(
-                                        '${_fmtDate(r.runDate)}  ${_fmt.format(r.totalAmountLc)}',
-                                        style: const TextStyle(fontSize: 12)),
-                                    trailing: _statusChip(r.status, isEnglish),
-                                    onTap: () => _onSelect(r),
-                                  );
-                                }),
-                  ),
-                ]),
-              ),
-            ),
-          ),
-        ),
-        // ── Resizable divider ────────────────────────────────────────────
-        if (_isLeftExpanded)
-          MouseRegion(
-            cursor: SystemMouseCursors.resizeColumn,
-            child: GestureDetector(
-              onHorizontalDragStart: (_) =>
-                  setState(() => _isDraggingDivider = true),
-              onHorizontalDragUpdate: (details) => setState(() {
-                _leftWidth =
-                    (_leftWidth + details.delta.dx).clamp(200.0, maxLeftWidth);
-              }),
-              onHorizontalDragEnd: (_) =>
-                  setState(() => _isDraggingDivider = false),
-              child: Container(width: 5, color: Colors.grey[400]),
-            ),
-          ),
-        // ── Right panel ──────────────────────────────────────────────────
-        Expanded(
-          child: (_selected == null && !_isAdding)
-              ? Center(
-                  child: Text(
-                      isEnglish
-                          ? 'Select a Payment Run or press + to create new'
-                          : 'เลือก Payment Run หรือกด + เพื่อสร้างใหม่',
-                      style: TextStyle(color: Colors.grey[500])))
-              : _DetailPanel(
-                  key: ValueKey(_selected?.id ?? 'new_$_isAdding'),
-                  run: _selected,
-                  svc: _svc,
-                  fmtSvc: _fmtSvc,
-                  onSaved: _onSaved,
-                  onCancel: _onCancel,
-                  onRefresh: _loadList,
-                ),
-        ),
-        ]);
-      }),
-    );
-  }
-}
-
-// ── Status filter bar ─────────────────────────────────────────────────────────
-class _StatusFilterBar extends StatelessWidget {
-  final String selected;
-  final ValueChanged<String> onChanged;
-  const _StatusFilterBar({required this.selected, required this.onChanged});
-
-  static const _statuses = ['All', 'Draft', 'Submitted', 'Approved', 'Completed', 'Void', 'Deleted'];
-
-  @override
-  Widget build(BuildContext context) {
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: Wrap(
-        spacing: 4,
-        runSpacing: 4,
-        children: _statuses.map((s) {
-          final active = s == selected;
-          return ChoiceChip(
-            label: Text(s == 'All' ? (isEnglish ? 'All' : 'ทั้งหมด') : apPaymentRunStatusLabel(s, isEnglish),
-                style: TextStyle(fontSize: 11, color: active ? Colors.white : null)),
-            selected: active,
-            selectedColor: Colors.blue[600],
-            onSelected: (_) => onChanged(s),
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          );
-        }).toList(),
-      ),
     );
   }
 }
@@ -367,7 +274,12 @@ class _DetailPanel extends StatefulWidget {
   State<_DetailPanel> createState() => _DetailPanelState();
 }
 
-class _DetailPanelState extends State<_DetailPanel> {
+class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
+  @override
+  bool get kitEnglish => _isEnglish;
+  @override
+  bool get kitReadOnly => _readOnly;
+  int _tab = 0;
   final _descCtrl = TextEditingController();
   DateTime _runDate = DateTime.now();
   DateTime? _paymentDate;
@@ -639,12 +551,6 @@ class _DetailPanelState extends State<_DetailPanel> {
       action: widget.svc.deleteRun,
       closeAfter: true,
     );
-  }
-
-  // ปุ่มที่ทำไม่ได้: ล็อกและแสดงเหตุผลเมื่อชี้เมาส์
-  Widget _lockable(DocBlock? block, Widget Function(VoidCallback? onPressed) builder, VoidCallback action) {
-    final button = builder(block == null && !_saving ? action : null);
-    return block == null ? button : Tooltip(message: block.text(_isEnglish), child: button);
   }
 
   // ── Remittance Advice PDF ──────────────────────────────────────────────────
@@ -1274,6 +1180,7 @@ class _DetailPanelState extends State<_DetailPanel> {
       context: context,
       builder: (ctx) => _InvoicePickerDialog(
         svc: widget.svc,
+        runId: widget.run?.id,
         existingTxnIds: existingTxnIds,
         paymentMethodId: _paymentMethodId,
         dueDateMax: _dueDateFilter,
@@ -1304,144 +1211,125 @@ class _DetailPanelState extends State<_DetailPanel> {
     }
   }
 
-  // รายการบัญชี GL — ตรวจ/แก้ไขจำนวนเงินชำระของแต่ละใบแจ้งหนี้ก่อนบันทึก/ส่งอนุมัติ
-  // DR = บัญชีเจ้าหนี้ (AP account) ของแต่ละเจ้าหนี้, CR = บัญชีเงินสด/ธนาคารตามประเภทการชำระที่เลือก
-  Future<void> _showGlEntriesDialog() async {
-    final isEnglish = _isEnglish;
-    final crAccount = _selectedPaymentMethod;
-    await showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) {
-          final total = _totalPayment;
-          return Dialog(
-            child: SizedBox(
-              width: 820,
-              height: 560,
-              child: Column(children: [
-                Container(
-                  color: Colors.blue[700],
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  child: Row(children: [
-                    const Icon(Icons.receipt_long, color: Colors.white, size: 18),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(isEnglish ? 'GL Entries' : 'รายการบัญชี GL',
-                          style: const TextStyle(
-                              color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
-                    ),
-                    IconButton(
-                        icon: const Icon(Icons.close, color: Colors.white, size: 18),
-                        onPressed: () => Navigator.of(ctx).pop()),
-                  ]),
-                ),
-                Container(
-                  width: double.infinity,
-                  color: Colors.blue.shade50,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: Text(
-                    isEnglish
-                        ? 'DR = vendor\'s AP account, CR = cash/bank account from the selected payment method'
-                        : 'DR = บัญชีเจ้าหนี้ของแต่ละเจ้าหนี้, CR = บัญชีเงินสด/ธนาคารตามประเภทการชำระที่เลือก',
-                    style: const TextStyle(fontSize: 12, color: Colors.blueGrey),
-                  ),
-                ),
-                Expanded(
-                  child: _lineRows.isEmpty
-                      ? Center(child: Text(isEnglish ? 'No invoices selected yet' : 'ยังไม่ได้เลือกใบแจ้งหนี้'))
-                      : ListView.builder(
-                          padding: const EdgeInsets.all(12),
-                          itemCount: _lineRows.length,
-                          itemBuilder: (_, i) {
-                            final row = _lineRows[i];
-                            final vendor = _vendorById(row.source.vendorId);
-                            final apAccountLabel = vendor?.apAccountId != null
-                                ? '${vendor!.apAccountCode} — ${vendor.apAccountNameThai ?? ''}'
-                                : (isEnglish ? '(no AP account set on vendor)' : '(ยังไม่ได้ตั้งบัญชีเจ้าหนี้ให้เจ้าหนี้รายนี้)');
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 6),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                child: Row(children: [
-                                  Expanded(
-                                    flex: 3,
-                                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                      Text('${row.source.vendorCode} — ${row.source.vendorNameTh}',
-                                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                                      Text(row.source.invoiceNo, style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                                    ]),
-                                  ),
-                                  Expanded(
-                                    flex: 3,
-                                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                      Text(isEnglish ? 'DR' : 'เดบิต',
-                                          style: TextStyle(fontSize: 10, color: Colors.red[700], fontWeight: FontWeight.bold)),
-                                      Text(apAccountLabel,
-                                          style: TextStyle(fontSize: 12, color: vendor?.apAccountId != null ? null : Colors.orange[800]),
-                                          overflow: TextOverflow.ellipsis),
-                                    ]),
-                                  ),
-                                  SizedBox(
-                                    width: 130,
-                                    child: TextFormField(
-                                      controller: row.amtCtrl,
-                                      textAlign: TextAlign.right,
-                                      keyboardType: TextInputType.number,
-                                      readOnly: _readOnly,
-                                      decoration: const InputDecoration(
-                                          isDense: true, border: OutlineInputBorder(),
-                                          contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8)),
-                                      onChanged: (_) => setDlg(() {}),
-                                    ),
-                                  ),
-                                ]),
-                              ),
-                            );
-                          },
-                        ),
-                ),
-                Container(
-                  width: double.infinity,
-                  color: Colors.blue.shade50,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  child: Row(children: [
-                    Expanded(
-                      child: Text(
-                        isEnglish ? 'CR' : 'เครดิต',
-                        style: TextStyle(fontSize: 10, color: Colors.green[700], fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: Text(
-                        crAccount != null
-                            ? '${crAccount.glAccountCode ?? ''} — ${crAccount.glAccountName ?? crAccount.displayName}'
-                            : (isEnglish ? '(no payment method selected)' : '(ยังไม่ได้เลือกประเภทการชำระ)'),
-                        style: TextStyle(fontSize: 12, color: crAccount != null ? null : Colors.orange[800]),
-                      ),
-                    ),
-                    Text('${_fmt.format(total)} ${CurrencyService.baseCode}',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                  ]),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: () {
-                        setState(() {}); // sync amount edits back into the main line table
-                        Navigator.of(ctx).pop();
-                      },
-                      child: Text(isEnglish ? 'Close' : 'ปิด'),
+  // ── แท็บรายการ: จัดกลุ่มตามผู้ขาย แก้ยอดจ่ายได้เมื่อเป็นร่าง ──
+  Widget _linesCard(bool e) {
+    final groups = <int, List<_LineRow>>{};
+    for (final r in _lineRows) {
+      groups.putIfAbsent(r.source.vendorId, () => []).add(r);
+    }
+    double amt(_LineRow r) => double.tryParse(r.amtCtrl.text.replaceAll(',', '')) ?? r.source.paymentAmountLc;
+    final transfer = _selectedPaymentMethod?.methodType == 'TRANSFER';
+    final rows = <List<Widget>>[];
+    final colors = <Color?>[];
+    for (final g in groups.entries) {
+      final f = g.value.first.source;
+      final noBank = (f.accountNumber ?? '').trim().isEmpty;
+      rows.add([
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Flexible(child: kCell('${f.vendorCode}  ${_vendorLabel(f.vendorId, f.vendorNameTh)}  (${g.value.length})', bold: true)),
+          if (noBank && transfer) ...[const SizedBox(width: 6), ImKit.chip(e ? 'no bank account' : 'ไม่มีบัญชีธนาคาร', ImKit.redSoft, ImKit.red)],
+        ]),
+        kCell([if ((f.bankName ?? '').isNotEmpty) f.bankName!, if ((f.accountNumber ?? '').isNotEmpty) f.accountNumber!].join(' '), color: ImKit.ink2),
+        kCell(''),
+        kCell(_fmt.format(g.value.fold(0.0, (s, r) => s + r.source.invoiceAmountLc)), mono: true, bold: true),
+        kCell(_fmt.format(g.value.fold(0.0, (s, r) => s + amt(r))), mono: true, bold: true),
+        if (_isDraft) const SizedBox(),
+      ]);
+      colors.add(const Color(0xFFF3F5F6));
+      for (final r in g.value) {
+        final s = r.source;
+        final partial = amt(r) < s.invoiceAmountLc - 0.005;
+        final over = s.dueDate != null && s.dueDate!.isBefore(DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day));
+        rows.add([
+          Padding(padding: const EdgeInsets.only(left: 20), child: kCell('${s.invoiceNo}  ${_fmtDate(s.invoiceDate)}')),
+          kCell(''),
+          Row(mainAxisSize: MainAxisSize.min, children: [kCell(_fmtDate(s.dueDate)), if (over) ...[const SizedBox(width: 4), ImKit.chip(e ? 'overdue' : 'เกิน', ImKit.redSoft, ImKit.red)]]),
+          kCell(_fmt.format(s.invoiceAmountLc), mono: true),
+          _isDraft
+              ? Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (partial) ...[ImKit.chip(e ? 'partial' : 'บางส่วน', ImKit.goldSoft, ImKit.amber), const SizedBox(width: 4)],
+                  SizedBox(
+                    width: 120,
+                    child: TextField(
+                      controller: r.amtCtrl,
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(fontSize: 12.5),
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d.,]'))],
+                      onChanged: (_) => setState(() {}),
+                      decoration: const InputDecoration(isDense: true, border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 7)),
                     ),
                   ),
-                ),
-              ]),
+                ])
+              : kCell('${partial ? (e ? '(partial) ' : '(บางส่วน) ') : ''}${_fmt.format(s.paymentAmountLc)}', mono: true, color: partial ? ImKit.amber : null),
+          if (_isDraft)
+            IconButton(
+              icon: const Icon(Icons.delete_outline, size: 16),
+              color: ImKit.red,
+              tooltip: e ? 'Remove' : 'เอาออก',
+              onPressed: () => setState(() {
+                _lineRows.remove(r);
+                r.dispose();
+              }),
             ),
-          );
-        },
-      ),
+        ]);
+        colors.add(null);
+      }
+    }
+    return kCard(
+      title: e ? 'Bills to pay' : 'ใบตั้งหนี้ที่จ่าย',
+      count: _isDraft
+          ? (e ? 'Grouped by vendor · edit amounts while draft' : 'จัดกลุ่มตามผู้ขาย · แก้ยอดจ่ายได้ขณะเป็นร่าง')
+          : (e ? 'Grouped by vendor' : 'จัดกลุ่มตามผู้ขาย'),
+      trailing: _isDraft
+          ? kGhost(e ? 'Select bills' : 'เลือกใบตั้งหนี้', Icons.add, _canPickOrSave ? _openInvoicePicker : null)
+          : null,
+      padding: EdgeInsets.zero,
+      child: kTable([
+        KCol(e ? 'Vendor / bill' : 'ผู้ขาย / ใบตั้งหนี้', 7),
+        KCol(e ? 'Pay to account' : 'บัญชีรับเงิน', 4),
+        KCol(e ? 'Due' : 'ครบกำหนด', 3),
+        KCol(e ? 'Bill amount' : 'ยอดใบตั้งหนี้', 3, num: true),
+        KCol(e ? 'Amount to pay' : 'ยอดจ่าย', 4, num: true),
+        if (_isDraft) const KCol('', 1),
+      ], rows, rowColors: colors, minWidth: 1000, rowMinHeight: 40, empty: e ? 'No bills yet — press Select bills' : 'ยังไม่มีรายการ — กด "เลือกใบตั้งหนี้"'),
+    );
+  }
+
+  // ── แท็บรายการบัญชี: Dr บัญชีเจ้าหนี้ของผู้ขาย / Cr บัญชีตามประเภทการชำระ (เดิมเป็น dialog) ──
+  Widget _glCard(bool e) {
+    final cr = _selectedPaymentMethod;
+    double amt(_LineRow r) => double.tryParse(r.amtCtrl.text.replaceAll(',', '')) ?? r.source.paymentAmountLc;
+    final rows = <List<Widget>>[
+      for (final r in _lineRows)
+        () {
+          final v = _vendorById(r.source.vendorId);
+          return [
+            kCell(v?.apAccountId != null ? '${v!.apAccountCode}  ${v.apAccountNameThai ?? ''}' : (e ? '(no AP account on vendor)' : '(ยังไม่ได้ตั้งบัญชีเจ้าหนี้ให้ผู้ขาย)'),
+                color: v?.apAccountId != null ? null : ImKit.amber),
+            kCell('${r.source.vendorCode} · ${r.source.invoiceNo}', color: ImKit.ink2),
+            kCell(_fmt.format(amt(r)), mono: true),
+            kCell(''),
+          ];
+        }(),
+      [
+        kCell(cr != null ? '${cr.glAccountCode ?? ''}  ${cr.glAccountName ?? cr.displayName}' : (e ? '(no payment method selected)' : '(ยังไม่ได้เลือกประเภทการชำระ)'),
+            bold: true, color: cr != null ? null : ImKit.amber),
+        kCell(cr?.displayName ?? '', color: ImKit.ink2),
+        kCell(''),
+        kCell(_fmt.format(_totalPayment), mono: true, bold: true),
+      ],
+    ];
+    return kCard(
+      title: e ? 'Journal' : 'รายการบัญชี',
+      count: e ? 'DR vendor AP account · CR cash/bank of the payment method' : 'เดบิตบัญชีเจ้าหนี้ของผู้ขาย · เครดิตบัญชีเงินสด/ธนาคารตามประเภทการชำระ',
+      padding: EdgeInsets.zero,
+      child: kTable([
+        KCol(e ? 'Account' : 'บัญชี', 6),
+        KCol(e ? 'Reference' : 'อ้างอิง', 4),
+        KCol(e ? 'Debit' : 'เดบิต', 3, num: true),
+        KCol(e ? 'Credit' : 'เครดิต', 3, num: true),
+      ], _lineRows.isEmpty ? [] : rows, minWidth: 760, empty: e ? 'No bills selected yet' : 'ยังไม่ได้เลือกใบตั้งหนี้'),
     );
   }
 
@@ -1449,572 +1337,174 @@ class _DetailPanelState extends State<_DetailPanel> {
   Widget build(BuildContext context) {
     final isEnglish = context.watch<LanguageProvider>().isEnglish;
     _isEnglish = isEnglish;
-    final l = AppL10n(isEnglish);
+    final e = isEnglish;
     final status = widget.run?.status ?? 'Draft';
     final actions = widget.run?.actions ?? const DocActions();
-    final canDelete = MenuScope.of(context)?.canDelete ?? true;
-    final canApprove = MenuScope.of(context)?.canApprove ?? true;
-    Widget headerAction(DocBlock? block, IconData icon, String label, Color color, VoidCallback onTap) => Padding(
-          padding: const EdgeInsets.only(left: 8),
-          child: _lockable(block, (onPressed) => TextButton.icon(
-                icon: Icon(icon, size: 16),
-                label: Text(label),
-                style: TextButton.styleFrom(foregroundColor: color, disabledForegroundColor: Colors.white54),
-                onPressed: onPressed,
-              ), onTap),
-        );
-
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      // ── Header bar ────────────────────────────────────────────────────
-      Container(
-        color: Colors.blue[300],
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(children: [
-          Text(
-            widget.run?.runNumber ?? (isEnglish ? '(new)' : '(ใหม่)'),
-            style: const TextStyle(
-                color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
-          ),
-          const SizedBox(width: 12),
-          if (widget.run != null) _statusChip(status, isEnglish),
-          const Spacer(),
-          if (_saving) const SizedBox(width: 20, height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
-          if (!_saving && _isDraft) ...[
-            TextButton.icon(
-              icon: const Icon(Icons.cancel_outlined, size: 16),
-              label: Text(l.cancel),
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
-              onPressed: widget.onCancel,
-            ),
-            const SizedBox(width: 4),
-            ElevatedButton.icon(
-              icon: const Icon(Icons.save, size: 16),
-              label: Text(l.save),
-              style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: Colors.blue[700]),
-              onPressed: _canPickOrSave ? _save : null,
-            ),
-          ],
-          if (!_saving && widget.run != null && status == 'Draft') ...[
-            const SizedBox(width: 8),
-            ElevatedButton.icon(
-              icon: const Icon(Icons.send, size: 16),
-              label: Text(isEnglish ? 'Submit' : 'ส่งอนุมัติ'),
-              style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.orange[100],
-                  foregroundColor: Colors.orange[800]),
-              onPressed: _submit,
-            ),
-          ],
-          if (!_saving && widget.run != null && status == 'Draft' && canDelete)
-            headerAction(actions.deleteBlock, Icons.delete_outline, isEnglish ? 'Delete' : 'ลบ', Colors.red[100]!, _delete),
-          // ถอนการส่งอนุมัติทำได้ทุกคน ส่วนถอยใบที่อนุมัติ/ส่งชำระแล้วต้องมีสิทธิ์อนุมัติ
-          if (!_saving && ['Submitted', 'Approved', 'Completed'].contains(status) && (status == 'Submitted' || canApprove))
-            headerAction(actions.reverseBlock, Icons.undo,
-                status == 'Completed' ? (isEnglish ? 'Reverse Payment' : 'ถอยการส่งชำระ') : (isEnglish ? 'Reverse to Draft' : 'ถอยเป็นร่าง'),
-                Colors.orange[100]!, _reverse),
-          if (!_saving && status == 'Approved' && canDelete)
-            headerAction(actions.voidBlock, Icons.block, isEnglish ? 'Void Document' : 'ยกเลิกเอกสาร', Colors.red[100]!, _void),
-          if (!_saving && !_isDraft) ...[
-            if (status == 'Approved' && widget.run!.lines.isNotEmpty) ...[
-              ElevatedButton.icon(
-                icon: const Icon(Icons.send_and_archive, size: 16),
-                label: Text(isEnglish ? 'Send for Payment' : 'ส่งชำระ'),
-                style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green[700],
-                    foregroundColor: Colors.white),
-                onPressed: _sendForPayment,
-              ),
-              const SizedBox(width: 8),
-            ],
-            if (['Approved', 'Completed'].contains(status) &&
-                widget.run!.lines.isNotEmpty) ...[
-              ElevatedButton.icon(
-                icon: const Icon(Icons.picture_as_pdf, size: 16),
-                label: Text(isEnglish ? 'Print RA' : 'พิมพ์ RA'),
-                style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.teal[600],
-                    foregroundColor: Colors.white),
-                onPressed: _showRaPreview,
-              ),
-              const SizedBox(width: 8),
-              if (_bankFmtId != null) ...[
-                ElevatedButton.icon(
-                  icon: const Icon(Icons.download, size: 16),
-                  label: Text(isEnglish ? 'Generate Bank File' : 'สร้างไฟล์ธนาคาร'),
-                  style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.indigo[600],
-                      foregroundColor: Colors.white),
-                  onPressed: _generateBankFile,
-                ),
-                const SizedBox(width: 8),
-              ],
-            ],
-            TextButton.icon(
-              icon: const Icon(Icons.arrow_back, size: 16),
-              label: Text(l.back),
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
-              onPressed: widget.onCancel,
-            ),
-          ],
-        ]),
-      ),
-      // ── Form fields ───────────────────────────────────────────────────
-      Container(
-        color: Colors.blue.shade50,
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          // Row 1: เลขที่อนุมัติจ่าย / วันที่ทำจ่าย / วันที่จ่าย
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            // เลขที่อนุมัติจ่าย — auto-generated, read-only
-            Expanded(flex: 1, child: InputDecorator(
-              decoration: InputDecoration(
-                  labelText: isEnglish ? 'Approval No.' : 'เลขที่อนุมัติจ่าย',
-                  isDense: true,
-                  filled: true,
-                  fillColor: Colors.grey[100],
-                  border: const OutlineInputBorder(),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
-              child: Text(widget.run?.runNumber ?? (isEnglish ? '(new)' : '(ใหม่)')),
-            )),
-            const SizedBox(width: 16),
-            // วันที่ทำจ่าย (เดิม "วันที่")
-            Expanded(flex: 1, child: InkWell(
-              onTap: _readOnly ? null : () async {
-                final d = await showDatePicker(
-                  context: context,
-                  initialDate: _runDate,
-                  firstDate: DateTime(2000),
-                  lastDate: DateTime(2099),
-                );
-                if (d != null) setState(() => _runDate = d);
-              },
-              child: InputDecorator(
-                decoration: InputDecoration(
-                    labelText: isEnglish ? 'Process Date' : 'วันที่ทำจ่าย',
-                    isDense: true,
-                    border: const OutlineInputBorder(),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
-                child: Row(children: [
-                  Expanded(child: Text(_dateFmt.format(_runDate))),
-                  const Icon(Icons.calendar_today, size: 16, color: Colors.grey),
-                ]),
-              ),
-            )),
-            const SizedBox(width: 16),
-            // วันที่จ่าย
-            Expanded(flex: 1, child: InkWell(
-              onTap: _readOnly ? null : () async {
-                final d = await showDatePicker(
-                  context: context,
-                  initialDate: _paymentDate ?? _runDate,
-                  firstDate: DateTime(2000),
-                  lastDate: DateTime(2099),
-                );
-                if (d != null) setState(() => _paymentDate = d);
-              },
-              child: InputDecorator(
-                decoration: InputDecoration(
-                    labelText: isEnglish ? 'Payment Date' : 'วันที่จ่าย',
-                    isDense: true,
-                    border: const OutlineInputBorder(),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
-                child: Row(children: [
-                  Expanded(child: Text(_paymentDate != null ? _dateFmt.format(_paymentDate!) : '-')),
-                  const Icon(Icons.calendar_today, size: 16, color: Colors.grey),
-                ]),
-              ),
-            )),
-          ]),
-          const SizedBox(height: 8),
-          // Row 2: คำอธิบาย — เต็มบรรทัด
-          TextField(
-            controller: _descCtrl,
-            readOnly: _readOnly,
-            decoration: InputDecoration(
-                labelText: l.description,
-                isDense: true,
-                border: const OutlineInputBorder(),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
-          ),
-          const SizedBox(height: 8),
-          // Row 3: วันที่ครบกำหนดไม่เกิน / ประเภทการชำระ / รูปแบบไฟล์ธนาคาร (TRANSFER) / รูปแบบเช็ค (CHECK)
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            // วันที่ครบกำหนดไม่เกิน — ใช้กรองใบแจ้งหนี้ที่ครบกำหนดชำระแล้วไม่เกินวันที่ระบุ
-            Expanded(flex: 1, child: InkWell(
-              onTap: _readOnly ? null : () async {
-                final d = await showDatePicker(
-                  context: context,
-                  initialDate: _dueDateFilter ?? DateTime.now(),
-                  firstDate: DateTime(2000),
-                  lastDate: DateTime(2099),
-                );
-                if (d != null) setState(() => _dueDateFilter = d);
-              },
-              child: InputDecorator(
-                decoration: InputDecoration(
-                    labelText: isEnglish ? 'Due On/Before' : 'ครบกำหนดชำระไม่เกิน',
-                    isDense: true,
-                    border: const OutlineInputBorder(),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    suffixIcon: _dueDateFilter != null && !_readOnly
-                        ? IconButton(
-                            icon: const Icon(Icons.clear, size: 16),
-                            onPressed: () => setState(() => _dueDateFilter = null),
-                          )
-                        : null),
-                child: Row(children: [
-                  Expanded(child: Text(_dueDateFilter != null ? _dateFmt.format(_dueDateFilter!) : '-')),
-                  if (_dueDateFilter == null) const Icon(Icons.calendar_today, size: 16, color: Colors.grey),
-                ]),
-              ),
-            )),
-            const SizedBox(width: 16),
-            // ประเภทการชำระ — เปลี่ยนแล้วต้อง reset รูปแบบไฟล์ธนาคาร/รูปแบบเช็ค ถ้าไม่ตรงประเภทอีกต่อไป
-            Expanded(flex: 1, child: DropdownButtonFormField<int?>(
-              value: _paymentMethodId,
-              isExpanded: true,
-              decoration: InputDecoration(
-                  labelText: isEnglish ? 'Payment Method' : 'ประเภทการชำระ',
-                  isDense: true,
-                  border: const OutlineInputBorder(),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
-              items: [
-                DropdownMenuItem(value: null, child: Text(isEnglish ? '(Not specified)' : '(ไม่ระบุ)')),
-                ..._paymentMethodOptions.map((m) => DropdownMenuItem(
-                      value: m.id,
-                      child: Text(m.displayName, overflow: TextOverflow.ellipsis),
-                    )),
-              ],
-              onChanged: _readOnly
-                  ? null
-                  : (v) => setState(() {
-                        _paymentMethodId = v;
-                        final newType = _selectedPaymentMethod?.methodType;
-                        if (newType != 'TRANSFER') _bankFmtId = null;
-                        if (newType != 'CHECK') _checkPrintConfigId = null;
-                      }),
-            )),
-            const SizedBox(width: 16),
-            // รูปแบบไฟล์ธนาคาร — enable เฉพาะเมื่อประเภทการชำระเป็น TRANSFER
-            Expanded(flex: 1, child: DropdownButtonFormField<int?>(
-              value: _bankFmtId,
-              isExpanded: true,
-              decoration: InputDecoration(
-                  labelText: isEnglish ? 'Bank File Format' : 'รูปแบบไฟล์ธนาคาร',
-                  isDense: true,
-                  border: const OutlineInputBorder(),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
-              items: [
-                DropdownMenuItem(value: null, child: Text(isEnglish ? '(Not specified)' : '(ไม่ระบุ)')),
-                ..._fmtOptions.map((f) => DropdownMenuItem(
-                      value: f.id,
-                      child: Text('${f.formatCode} - ${f.formatName}',
-                          overflow: TextOverflow.ellipsis),
-                    )),
-              ],
-              onChanged: (_readOnly || _selectedPaymentMethod?.methodType != 'TRANSFER')
-                  ? null
-                  : (v) => setState(() => _bankFmtId = v),
-            )),
-            const SizedBox(width: 16),
-            // รูปแบบเช็ค — enable เฉพาะเมื่อประเภทการชำระเป็น CHECK
-            Expanded(flex: 1, child: DropdownButtonFormField<int?>(
-              value: _checkPrintConfigId,
-              isExpanded: true,
-              decoration: InputDecoration(
-                  labelText: isEnglish ? 'Check Format' : 'รูปแบบเช็ค',
-                  isDense: true,
-                  border: const OutlineInputBorder(),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
-              items: [
-                DropdownMenuItem(value: null, child: Text(isEnglish ? '(Not specified)' : '(ไม่ระบุ)')),
-                ..._checkPrintConfigOptions.map((c) => DropdownMenuItem(
-                      value: c.id,
-                      child: Text(c.configName, overflow: TextOverflow.ellipsis),
-                    )),
-              ],
-              onChanged: (_readOnly || _selectedPaymentMethod?.methodType != 'CHECK')
-                  ? null
-                  : (v) => setState(() => _checkPrintConfigId = v),
-            )),
-          ]),
-          // GL reference — shown after posting
-          if (widget.run?.glDocNo != null) ...[
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: Colors.green[50],
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: Colors.green.shade300),
-              ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.account_balance, size: 14, color: Colors.green[700]),
-                const SizedBox(width: 4),
-                Text('GL: ${widget.run!.glDocNo}',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.green[800],
-                        fontSize: 13)),
-              ]),
-            ),
-          ],
-        ]),
-      ),
-      // ── Lines toolbar ─────────────────────────────────────────────────
+    final menu = MenuScope.of(context);
+    final canDelete = menu?.canDelete ?? true;
+    final canApprove = menu?.canApprove ?? true;
+    DocBarAction lock(DocBlock? b, String label, VoidCallback f, {Color? fg, Color bg = Colors.white, bool primary = false}) =>
+        DocBarAction(label, b == null && !_saving ? f : null, fg: fg ?? kInk, bg: bg, primary: primary, tooltip: b?.text(e));
+    final hasLines = widget.run != null && widget.run!.lines.isNotEmpty;
+    final acts = <DocBarAction>[
+      if (_isDraft) DocBarAction(e ? 'Cancel' : 'ยกเลิก', _saving ? null : widget.onCancel, fg: kInk),
+      if (widget.run != null && status == 'Draft' && canDelete) lock(actions.deleteBlock, e ? 'Delete' : 'ลบ', _delete, fg: ImKit.red),
+      if (['Submitted', 'Approved', 'Completed'].contains(status) && (status == 'Submitted' || canApprove))
+        lock(actions.reverseBlock, status == 'Completed' ? (e ? 'Reverse payment' : 'ถอยการส่งชำระ') : (e ? 'Reverse to draft' : 'ถอยเป็นร่าง'), _reverse),
+      if (status == 'Approved' && canDelete) lock(actions.voidBlock, e ? 'Void' : 'ยกเลิกเอกสาร', _void, fg: ImKit.red),
+      if (['Approved', 'Completed'].contains(status) && hasLines) DocBarAction(e ? 'Print RA' : 'พิมพ์ใบขออนุมัติจ่าย', _saving ? null : _showRaPreview, fg: kInk),
+      if (['Approved', 'Completed'].contains(status) && hasLines && _bankFmtId != null)
+        DocBarAction(e ? 'Bank file' : 'สร้างไฟล์ธนาคาร', _saving ? null : _generateBankFile, fg: kInk),
       if (_isDraft)
-        Container(
-          color: Colors.blue.shade50,
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: Row(children: [
-            ElevatedButton.icon(
-              icon: const Icon(Icons.add, size: 16),
-              label: Text(isEnglish ? 'Select Invoices' : 'เลือกใบแจ้งหนี้'),
-              style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue[600],
-                  foregroundColor: Colors.white),
-              onPressed: _canPickOrSave ? _openInvoicePicker : null,
-            ),
-            const SizedBox(width: 8),
-            if (_lineRows.isNotEmpty)
-              OutlinedButton.icon(
-                icon: const Icon(Icons.receipt_long, size: 16),
-                label: Text(isEnglish ? 'GL Entries' : 'รายการบัญชี GL'),
-                onPressed: _showGlEntriesDialog,
+        DocBarAction(e ? 'Save' : 'บันทึก', _saving || !(_canPickOrSave || widget.run != null) ? null : _save,
+            fg: widget.run != null && status == 'Draft' ? kInk : const Color(0xFF0B3A2A), bg: widget.run != null && status == 'Draft' ? Colors.white : ImKit.gold, primary: widget.run == null),
+      if (widget.run != null && status == 'Draft') DocBarAction(e ? 'Submit for approval' : 'ส่งอนุมัติ', _saving ? null : _submit, fg: const Color(0xFF0B3A2A), bg: ImKit.gold, primary: true),
+      if (status == 'Approved' && hasLines) DocBarAction(e ? 'Send for payment' : 'ส่งชำระ', _saving ? null : _sendForPayment, fg: const Color(0xFF0B3A2A), bg: ImKit.gold, primary: true),
+    ];
+
+    // ตัวเลขสรุป
+    double amt(_LineRow r) => double.tryParse(r.amtCtrl.text.replaceAll(',', '')) ?? r.source.paymentAmountLc;
+    final vendors = {for (final r in _lineRows) r.source.vendorId}.length;
+    final partial = _lineRows.where((r) => amt(r) < r.source.invoiceAmountLc - 0.005).length;
+    final noBank = {for (final r in _lineRows) if ((r.source.accountNumber ?? '').trim().isEmpty) r.source.vendorCode};
+    final today = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+    final overdue = _lineRows.where((r) => r.source.dueDate != null && r.source.dueDate!.isBefore(today)).toList();
+    final transfer = _selectedPaymentMethod?.methodType == 'TRANSFER';
+
+    Widget dateField(String label, DateTime? v, ValueChanged<DateTime?> on, {bool clearable = false}) => kDate(label, v, on);
+
+    final showApproval = widget.run != null && !['Draft', 'Void', 'Deleted'].contains(status);
+    final tabs = <(int, String)>[
+      (0, '${e ? 'Bills' : 'รายการ'} ${_lineRows.length}'),
+      (1, e ? 'Journal' : 'รายการบัญชี'),
+      if (showApproval) (2, e ? 'Approval' : 'การอนุมัติ'),
+      if (widget.run != null) (3, '${e ? 'History' : 'ประวัติการถอย/ยกเลิก'} ${actions.history.length}'),
+    ];
+    final tab = tabs.any((t) => t.$1 == _tab) ? _tab : 0;
+
+    return kPage(
+      header: kHeaderBar(
+        code: widget.run?.runNumber ?? (e ? '(new)' : '(ใหม่)'),
+        title: '${e ? 'pay' : 'จ่าย'} ${_fmtDate(_paymentDate ?? _runDate)}${_selectedPaymentMethod == null ? '' : ' · ${_selectedPaymentMethod!.displayName}'}',
+        badges: [
+          if (widget.run != null) _statusChip(status, e),
+          if (widget.run?.glDocNo != null) Text('GL ${widget.run!.glDocNo}', style: const TextStyle(color: Colors.white, fontSize: 12)),
+        ],
+        acts: acts,
+        busy: _saving,
+      ),
+      top: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        kKpis([
+          ImKpi(e ? 'Total to pay' : 'ยอดจ่ายรวม', _fmt.format(_totalPayment), e ? '$vendors vendors · ${_lineRows.length} bills' : '$vendors ผู้ขาย · ${_lineRows.length} ใบ'),
+          ImKpi(e ? 'Partial payments' : 'จ่ายบางส่วน', '$partial', e ? 'less than the bill amount' : 'ยอดจ่ายน้อยกว่ายอดใบตั้งหนี้', warn: partial > 0),
+          if (transfer) ImKpi(e ? 'No bank account' : 'ไม่มีบัญชีธนาคาร', '${noBank.length}', noBank.isEmpty ? (e ? 'all vendors can be paid by transfer' : 'โอนได้ทุกราย') : noBank.take(3).join(', '), warn: noBank.isNotEmpty),
+          ImKpi(e ? 'Already overdue' : 'เกินกำหนดแล้ว', _fmt.format(overdue.fold(0.0, (s, r) => s + amt(r))), e ? '${overdue.length} bills' : '${overdue.length} ใบ'),
+        ]),
+        if (widget.run?.status == 'Void' && (widget.run?.voidReason ?? '').isNotEmpty) ...[
+          const SizedBox(height: 8),
+          kNote('${e ? 'Void reason' : 'เหตุผลการยกเลิก'}: ${widget.run!.voidReason}', color: ImKit.red),
+        ],
+        const SizedBox(height: 12),
+        kCard(
+          title: e ? 'Payment' : 'การจ่าย',
+          count: _readOnly ? (e ? 'Read-only — not a draft' : 'อ่านอย่างเดียว — ไม่ใช่ร่าง') : null,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            kRow([
+              dateField(e ? 'Process date' : 'วันที่ทำจ่าย', _runDate, (d) {
+                if (d != null) setState(() => _runDate = d);
+              }),
+              dateField(e ? 'Payment date' : 'วันที่จ่าย', _paymentDate, (d) => setState(() => _paymentDate = d)),
+              dateField(e ? 'Due on/before' : 'ครบกำหนดชำระไม่เกิน', _dueDateFilter, (d) => setState(() => _dueDateFilter = d)),
+            ]),
+            const SizedBox(height: 8),
+            kRow([
+              DropdownButtonFormField<int?>(
+                value: _paymentMethodId,
+                isExpanded: true,
+                decoration: kDec(e ? 'Payment method' : 'ประเภทการชำระ'),
+                items: [
+                  DropdownMenuItem(value: null, child: Text(e ? '(Not specified)' : '(ไม่ระบุ)')),
+                  ..._paymentMethodOptions.map((m) => DropdownMenuItem(value: m.id, child: Text(m.displayName, overflow: TextOverflow.ellipsis))),
+                ],
+                onChanged: _readOnly
+                    ? null
+                    : (v) => setState(() {
+                          _paymentMethodId = v;
+                          final t = _selectedPaymentMethod?.methodType;
+                          if (t != 'TRANSFER') _bankFmtId = null;
+                          if (t != 'CHECK') _checkPrintConfigId = null;
+                        }),
               ),
-            const SizedBox(width: 8),
-            Text(
-                isEnglish ? '${_lineRows.length} lines' : '${_lineRows.length} รายการ',
-                style: TextStyle(color: Colors.grey[600], fontSize: 12)),
+              DropdownButtonFormField<int?>(
+                value: _bankFmtId,
+                isExpanded: true,
+                decoration: kDec(e ? 'Bank file format' : 'รูปแบบไฟล์ธนาคาร'),
+                items: [
+                  DropdownMenuItem(value: null, child: Text(e ? '(Not specified)' : '(ไม่ระบุ)')),
+                  ..._fmtOptions.map((x) => DropdownMenuItem(value: x.id, child: Text('${x.formatCode} - ${x.formatName}', overflow: TextOverflow.ellipsis))),
+                ],
+                onChanged: (_readOnly || _selectedPaymentMethod?.methodType != 'TRANSFER') ? null : (v) => setState(() => _bankFmtId = v),
+              ),
+              DropdownButtonFormField<int?>(
+                value: _checkPrintConfigId,
+                isExpanded: true,
+                decoration: kDec(e ? 'Cheque format' : 'รูปแบบเช็ค'),
+                items: [
+                  DropdownMenuItem(value: null, child: Text(e ? '(Not specified)' : '(ไม่ระบุ)')),
+                  ..._checkPrintConfigOptions.map((c) => DropdownMenuItem(value: c.id, child: Text(c.configName, overflow: TextOverflow.ellipsis))),
+                ],
+                onChanged: (_readOnly || _selectedPaymentMethod?.methodType != 'CHECK') ? null : (v) => setState(() => _checkPrintConfigId = v),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            kTxt(e ? 'Description' : 'คำอธิบาย', _descCtrl),
+            if (_isDraft && _filtersChanged && _lineRows.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              kNote(e ? 'Payment method or due date changed — select bills again if needed, then save.' : 'เปลี่ยนประเภทการชำระหรือวันครบกำหนดแล้ว — เลือกใบตั้งหนี้ใหม่ถ้าต้องการ แล้วกดบันทึก', color: ImKit.amber),
+            ],
           ]),
         ),
-      if (widget.run?.status == 'Void' && (widget.run?.voidReason ?? '').isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-          child: Text('${isEnglish ? 'Void reason' : 'เหตุผลการยกเลิก'}: ${widget.run!.voidReason}',
-              style: TextStyle(color: Colors.red[700], fontWeight: FontWeight.w600)),
-        ),
-      if (widget.run != null)
-        DocReverseHistoryPanel(
-          history: actions.history,
-          isDeleted: status == 'Deleted',
-          isEnglish: isEnglish,
-          margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-        ),
-      // ── Approvals panel (shown for non-Draft/non-Void) ───────────────
-      if (widget.run != null && !['Draft', 'Void', 'Deleted'].contains(status))
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          // แผงอนุมัติกลาง (ตามลำดับ / คนใดคนหนึ่ง) — ปฏิเสธ = รอบจ่ายกลับเป็นร่าง
-          child: DocApprovalPanel(
-            docNo: widget.run!.runNumber ?? '',
-            approvals: widget.run!.approvals,
-            approvalMode: widget.run!.approvalMode,
-            awaiting: status == 'Submitted',
-            onApprove: (r) => widget.svc.approveRun(widget.run!.id!, remarks: r),
-            onReject: (r) => widget.svc.rejectRun(widget.run!.id!, remarks: r),
-            onDone: () async {
-              widget.onRefresh();
-              final updated = await widget.svc.fetchRow(widget.run!.id!);
-              if (mounted) widget.onSaved(updated);
-            },
-          ),
-        ),
-      // ── Lines table ───────────────────────────────────────────────────
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          // Header + data share ONE horizontal scroll so they stay in sync
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: SizedBox(
-                width: _wVendor + _wVendorNm + _wBank + _wAccNo + _wInvNo +
-                    _wDate * 2 + _wAmt * 2 + (_isDraft ? _wAct : 0),
-                child: Column(children: [
-                  // Table header (moves with horizontal scroll)
-                  Container(
-                    color: Colors.blue[100],
-                    child: _TableHeader(isDraft: _isDraft, isEnglish: isEnglish),
-                  ),
-                  // Data rows — vertical scroll via ListView.builder
-                  Expanded(
-                    child: _lineRows.isEmpty
-                        ? Center(child: Text(isEnglish ? 'No lines yet' : 'ยังไม่มีรายการ',
-                            style: TextStyle(color: Colors.grey[500])))
-                        : ListView.builder(
-                            itemCount: _lineRows.length,
-                            itemBuilder: (ctx, i) {
-                              final row = _lineRows[i];
-                              return _LineWidget(
-                                key: ValueKey(row.source.apTransactionId),
-                                row: row,
-                                isDraft: _isDraft,
-                                vendorName: _vendorLabel(row.source.vendorId, row.source.vendorNameTh),
-                                onDelete: () => setState(() {
-                                  _lineRows.removeAt(i).dispose();
-                                }),
-                                onAmtChanged: () => setState(() {}),
-                              );
-                            },
-                          ),
-                  ),
-                ]),
-              ),
-            ),
-          ),
-          // Total row — always visible, outside of scroll area
-          Container(
-            color: Colors.blue[50],
-            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-            child: Row(children: [
-              const Spacer(),
-              Text(isEnglish ? 'Grand Total: ' : 'รวมทั้งสิ้น: ',
-                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue[800])),
-              SizedBox(
-                width: _wAmt,
-                child: Text(_fmt.format(_totalPayment),
-                    textAlign: TextAlign.right,
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.blue[800],
-                        fontSize: 14)),
-              ),
-              if (_isDraft) const SizedBox(width: _wAct),
-            ]),
-          ),
-        ]),
-      ),
-    ]);
-  }
-}
-
-// ── Table header row ──────────────────────────────────────────────────────────
-class _TableHeader extends StatelessWidget {
-  final bool isDraft;
-  final bool isEnglish;
-  const _TableHeader({required this.isDraft, required this.isEnglish});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(children: [
-      _hCell(isEnglish ? 'Vendor Code' : 'รหัสเจ้าหนี้',  _wVendor),
-      _hCell(isEnglish ? 'Vendor Name' : 'ชื่อเจ้าหนี้',  _wVendorNm),
-      _hCell(isEnglish ? 'Bank' : 'ธนาคาร',        _wBank),
-      _hCell(isEnglish ? 'Account No.' : 'เลขที่บัญชี',   _wAccNo),
-      _hCell(isEnglish ? 'Invoice No.' : 'เลขที่ใบแจ้งหนี้', _wInvNo),
-      _hCell(isEnglish ? 'Invoice Date' : 'วันที่ใบ',      _wDate),
-      _hCell(isEnglish ? 'Due Date' : 'วันครบกำหนด',   _wDate),
-      _hCell(isEnglish ? 'Invoice Amount' : 'ยอดใบแจ้งหนี้', _wAmt, right: true),
-      _hCell(isEnglish ? 'Payment Amount' : 'ยอดชำระ',       _wAmt, right: true),
-      if (isDraft) _hCell('',  _wAct),
-    ]);
-  }
-
-  Widget _hCell(String label, double w, {bool right = false}) => Container(
-        width: w,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        alignment: right ? Alignment.centerRight : Alignment.centerLeft,
-        child: Text(label,
-            style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                color: Colors.blue[800])),
-      );
-}
-
-// ── Line row widget ───────────────────────────────────────────────────────────
-class _LineWidget extends StatelessWidget {
-  final _LineRow row;
-  final bool isDraft;
-  final String vendorName;
-  final VoidCallback onDelete;
-  final VoidCallback onAmtChanged;
-
-  const _LineWidget({
-    super.key,
-    required this.row,
-    required this.isDraft,
-    required this.vendorName,
-    required this.onDelete,
-    required this.onAmtChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final s = row.source;
-    return Container(
-      decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: Color(0xFFE0E0E0)))),
-      child: Row(children: [
-        _cell(s.vendorCode,                                    _wVendor),
-        _cell(vendorName,                                      _wVendorNm),
-        _cell('${s.bankName ?? ''}\n${s.bankBranchName ?? ''}',_wBank, wrap: true),
-        _cell(s.accountNumber ?? '',                           _wAccNo),
-        _cell(s.invoiceNo,                                     _wInvNo),
-        _cell(_fmtDate(s.invoiceDate),                         _wDate),
-        _cell(_fmtDate(s.dueDate),                             _wDate),
-        _amtCell(_fmt.format(s.invoiceAmountLc)),
-        // Editable payment amount
-        isDraft
-            ? Container(
-                width: _wAmt,
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                child: TextField(
-                  controller: row.amtCtrl,
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(fontSize: 13),
-                  decoration: const InputDecoration(
-                      isDense: true,
-                      contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                      border: OutlineInputBorder()),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
-                  ],
-                  onChanged: (_) => onAmtChanged(),
-                ),
-              )
-            : _amtCell(_fmt.format(s.paymentAmountLc)),
-        if (isDraft)
-          SizedBox(
-            width: _wAct,
-            child: IconButton(
-                icon: const Icon(Icons.delete_outline, size: 16),
-                color: Colors.red[300],
-                onPressed: onDelete),
-          ),
+        const SizedBox(height: 12),
+        Wrap(spacing: 6, runSpacing: 6, children: [for (final t in tabs) ReportChip(t.$2, tab == t.$1, () => setState(() => _tab = t.$1))]),
       ]),
+      sections: [
+        (0, '', switch (tab) {
+          1 => _glCard(e),
+          2 => kCard(
+              title: e ? 'Approval' : 'การอนุมัติ',
+              // แผงอนุมัติกลาง (ตามลำดับ / คนใดคนหนึ่ง) — ปฏิเสธ = กลับเป็นร่าง
+              child: DocApprovalPanel(
+                docNo: widget.run!.runNumber ?? '',
+                approvals: widget.run!.approvals,
+                approvalMode: widget.run!.approvalMode,
+                awaiting: status == 'Submitted',
+                onApprove: (r) => widget.svc.approveRun(widget.run!.id!, remarks: r),
+                onReject: (r) => widget.svc.rejectRun(widget.run!.id!, remarks: r),
+                onDone: () async {
+                  widget.onRefresh();
+                  final updated = await widget.svc.fetchRow(widget.run!.id!);
+                  if (mounted) widget.onSaved(updated);
+                },
+              )),
+          3 => kCard(
+              title: e ? 'Reverse / void history' : 'ประวัติการถอย/ยกเลิก',
+              child: DocReverseHistoryPanel(history: actions.history, isDeleted: status == 'Deleted', isEnglish: e, margin: EdgeInsets.zero)),
+          _ => _linesCard(e),
+        }),
+      ],
     );
   }
-
-  Widget _cell(String text, double w, {bool wrap = false}) => Container(
-        width: w,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        alignment: Alignment.centerLeft,
-        child: Text(text,
-            maxLines: wrap ? 2 : 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12)),
-      );
-
-  Widget _amtCell(String text) => Container(
-        width: _wAmt,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        alignment: Alignment.centerRight,
-        child: Text(text, style: const TextStyle(fontSize: 12)),
-      );
 }
 
-// ── Invoice picker dialog ─────────────────────────────────────────────────────
 class _InvoicePickerDialog extends StatefulWidget {
+  final int? runId; // ฉบับที่กำลังแก้ — ไม่นับว่าซ้ำ
   final ApPaymentRunService svc;
   final Set<int> existingTxnIds;
   final int? paymentMethodId;
   final DateTime? dueDateMax;
 
   const _InvoicePickerDialog({
+    this.runId,
     required this.svc,
     required this.existingTxnIds,
     this.paymentMethodId,
@@ -2058,6 +1548,7 @@ class _InvoicePickerDialogState extends State<_InvoicePickerDialog> {
         paymentMethodId: widget.paymentMethodId,
         dueDateMax: widget.dueDateMax == null ? null : formatLocalDate(widget.dueDateMax!),
         refNo: _refNoCtrl.text.trim().isEmpty ? null : _refNoCtrl.text.trim(),
+        runId: widget.runId,
       );
       if (mounted) {
         setState(() {
@@ -2206,7 +1697,7 @@ class _InvoicePickerDialogState extends State<_InvoicePickerDialog> {
                 value: _selected.isEmpty ? false : (_selected.length == _invoices.length ? true : null),
                 onChanged: (v) => setState(() {
                   if (v == true) {
-                    _selected.addAll(_invoices.map((i) => i.txnId));
+                    _selected.addAll(_invoices.where((i) => i.inRef == null).map((i) => i.txnId));
                   } else {
                     _selected.clear();
                   }
@@ -2242,7 +1733,7 @@ class _InvoicePickerDialogState extends State<_InvoicePickerDialog> {
                                 border: const Border(
                                     bottom: BorderSide(color: Color(0xFFE0E0E0)))),
                             child: InkWell(
-                              onTap: () => setState(() {
+                              onTap: inv.inRef != null ? null : () => setState(() {
                                 if (sel) {
                                   _selected.remove(inv.txnId);
                                 } else {
@@ -2253,7 +1744,7 @@ class _InvoicePickerDialogState extends State<_InvoicePickerDialog> {
                                 SizedBox(width: 40,
                                     child: Checkbox(
                                         value: sel,
-                                        onChanged: (v) => setState(() {
+                                        onChanged: inv.inRef != null ? null : (v) => setState(() {
                                               if (v == true) {
                                                 _selected.add(inv.txnId);
                                               } else {
@@ -2267,7 +1758,7 @@ class _InvoicePickerDialogState extends State<_InvoicePickerDialog> {
                                         : inv.vendorNameTh,
                                     160),
                                 _pd(inv.accountNumber ?? '', 120),
-                                _pd(inv.docNo, 130),
+                                _pd(inv.inRef == null ? inv.docNo : '${inv.docNo}\n(${isEnglish ? 'in' : 'อยู่ใน'} ${inv.inRef})', 130),
                                 _pd(inv.refNo ?? '', 130),
                                 _pd(_fmtDate(inv.docDate), 90),
                                 _pd(_fmtDate(inv.dueDate), 90),

@@ -84,6 +84,7 @@ class _ArFxRevaluationScreenState extends State<ArFxRevaluationScreen> with ImMa
   Future<void> _loadAll() async {
     setState(() => _loading = true);
     try {
+      await ArFilter.loadLookups(); // สกุลเงินหลัก (หัวคอลัมน์) — ไม่ใช้ THB ตายตัว
       _rows = await _svc.fetchRevaluations(showDeleted: _showDeleted);
     } catch (e) {
       _err(e);
@@ -341,7 +342,7 @@ class _ArFxRevaluationScreenState extends State<ArFxRevaluationScreen> with ImMa
         colors.add(null);
       }
     }
-    final base = ArFilter.baseCurrency.isEmpty ? 'THB' : ArFilter.baseCurrency;
+    final base = ArFilter.baseCurrency;
     return kTable([
       KCol(e ? 'Customer / invoice' : 'ลูกค้า / ใบแจ้งหนี้', 7),
       KCol(e ? 'Cur.' : 'สกุล', 2),

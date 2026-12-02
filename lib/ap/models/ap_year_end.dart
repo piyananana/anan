@@ -55,43 +55,6 @@ class ApYearEndSetup {
   };
 }
 
-// ── Pre-Close Check ───────────────────────────────────────────────────────────
-class ApPreCloseResult {
-  final int periodYear;
-  final int draftCount;
-  final List<Map<String, dynamic>> draftDocs;
-  final int openAdvanceCount;
-  final List<Map<String, dynamic>> openAdvanceDocs;
-  final double apModuleBalance;
-  final double glApBalance;
-  final double reconcileDiff;
-  final bool canProceed;
-
-  const ApPreCloseResult({
-    required this.periodYear,
-    required this.draftCount,
-    required this.draftDocs,
-    required this.openAdvanceCount,
-    required this.openAdvanceDocs,
-    required this.apModuleBalance,
-    required this.glApBalance,
-    required this.reconcileDiff,
-    required this.canProceed,
-  });
-
-  factory ApPreCloseResult.fromJson(Map<String, dynamic> j) => ApPreCloseResult(
-    periodYear:        _toInt(j['period_year']),
-    draftCount:        _toInt(j['draft_count']),
-    draftDocs:         List<Map<String, dynamic>>.from(j['draft_docs'] ?? []),
-    openAdvanceCount:  _toInt(j['open_advance_count']),
-    openAdvanceDocs:   List<Map<String, dynamic>>.from(j['open_advance_docs'] ?? []),
-    apModuleBalance:   _toDouble(j['ap_module_balance']),
-    glApBalance:       _toDouble(j['gl_ap_balance']),
-    reconcileDiff:     _toDouble(j['reconcile_diff']),
-    canProceed:        j['can_proceed'] == true,
-  );
-}
-
 // ── FX Revaluation ────────────────────────────────────────────────────────────
 class ApFxRevaluationHeader {
   final int id;
