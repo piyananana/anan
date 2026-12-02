@@ -1,21 +1,27 @@
-﻿// lib/cm/screens/cm_bank_opening_balance_screen.dart
+﻿// lib/cm/screens/cm_bank_opening_balance_screen.dart — ยอดยกมาธนาคาร แบบ B ของ IM (user 2026-12-02, project_cm_redesign_parts ส่วนที่ 3)
+//   ซ้าย: ทุกบัญชี (ธนาคาร + เงินสดย่อย) กรอง มียอดยกมา / ยังไม่มี / ไม่ตรง GL
+//   ขวา: ตัวเลขสรุป (ยอดยกมา, ยอด GL ณ วันเดียวกัน, ผลต่าง, รายการก่อนวันยกมา) + ฟอร์ม + รายการที่ลงวันที่ก่อน/ตรงวันยกมา + ประวัติ
+//   ยอดยกมา = ยอดคงเหลือ ณ สิ้นวันที่ (รวมรายการของวันนั้นแล้ว) — ยอดคงเหลือฝั่ง CM นับเฉพาะรายการหลังวันยกมา (utils/cmBankBalance.js)
+//   แก้/ลบต้องมีเหตุผล เก็บประวัติที่ cm_bank_opening_balance_log (ไม่มีนำเข้าจาก Excel — user 2026-12-02 ข้อ 15)
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../cd/services/cd_currency_service.dart';
 import '../../config/app_config.dart';
+import '../../im/widgets/im_master_kit.dart';
 import '../../sa/services/sa_auth_service.dart';
-import '../../sa/utils/sa_app_l10n.dart';
 import '../../sa/services/sa_language_provider.dart';
 import '../../sa/utils/sa_menu_scope.dart';
-import '../../cm/models/cm_bank_account.dart';
+import '../../sa/widgets/sa_doc_appbar_actions.dart';
+import '../../sa/widgets/sa_document_reverse_widgets.dart';
 import '../../utils/date_utils.dart';
-import '../../cd/services/cd_currency_service.dart';
 
-const _kTheme = Color(0xFF1565C0);
-final _fmt     = NumberFormat('#,##0.00', 'en_US');
-final _dateFmt = DateFormat('dd/MM/yyyy');
+final _money = NumberFormat('#,##0.00', 'en_US');
+final _dmy = DateFormat('dd/MM/yyyy');
+final _dmyHm = DateFormat('dd/MM/yyyy HH:mm');
+double _num(dynamic v) => v is num ? v.toDouble() : (double.tryParse(v?.toString().replaceAll(',', '') ?? '') ?? 0);
 
 class CmBankOpeningBalanceScreen extends StatefulWidget {
   const CmBankOpeningBalanceScreen({super.key});
@@ -23,457 +29,445 @@ class CmBankOpeningBalanceScreen extends StatefulWidget {
   State<CmBankOpeningBalanceScreen> createState() => _State();
 }
 
-class _State extends State<CmBankOpeningBalanceScreen> with AutomaticKeepAliveClientMixin {
+enum _Mode { none, view, edit }
+
+class _State extends State<CmBankOpeningBalanceScreen> with AutomaticKeepAliveClientMixin, ImMasterKit {
   @override
   bool get wantKeepAlive => true;
-
   bool _isEnglish = false;
-  bool _leftExpanded = true;
-  double _leftWidth  = 240.0;
-  bool _isDragging   = false;
+  @override
+  bool get kitEnglish => _isEnglish;
+  @override
+  bool get kitReadOnly => _mode != _Mode.edit;
 
-  List<CmBankAccount> _accounts    = [];
-  CmBankAccount?      _selAccount;
-  bool _loadingAccounts = false;
+  final _search = TextEditingController();
+  String _filter = ''; // '' / HAS / NONE / GL
+  List<Map<String, dynamic>> _all = [];
+  bool _loading = false;
 
-  // Current opening balance record for selected account
-  Map<String, dynamic>? _currentOB;
-  bool _saving = false;
-
-  // Form state
-  DateTime  _asOfDate = DateTime(DateTime.now().year - 1, 12, 31);
-  final _balCtrl   = TextEditingController(text: '0.00'); // สกุลเงินหลัก (ทุกรายงานยอดธนาคารใช้)
-  final _balFcCtrl = TextEditingController(text: '0.00'); // สกุลเงินของบัญชี (บัญชีเงินตราต่างประเทศ — ใช้ปรับมูลค่าอัตราแลกเปลี่ยน)
+  _Mode _mode = _Mode.none;
+  Map<String, dynamic>? _sel;
+  List<Map<String, dynamic>> _before = [];
+  List<Map<String, dynamic>> _history = [];
+  bool _busy = false;
+  DateTime? _fDate;
+  final _balCtrl = TextEditingController();
+  final _fcCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
-
-  // All OB records (for reference table on right)
-  List<Map<String, dynamic>> _allOBs = [];
-  bool _loadingAll = false;
+  String _snapshot = '';
 
   @override
   void initState() {
     super.initState();
-    _loadAccounts();
-    _loadAll();
+    _load();
   }
 
   @override
   void dispose() {
-    _balCtrl.dispose();
-    _balFcCtrl.dispose();
-    _notesCtrl.dispose();
+    for (final c in [_search, _balCtrl, _fcCtrl, _notesCtrl]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  Future<void> _loadAccounts() async {
-    setState(() => _loadingAccounts = true);
-    try {
-      final headers = await AuthService().getAuthHeader();
-      final resp = await http.get(Uri.parse('${AppConfig.apiCm}/cm_bank_account/active'), headers: headers);
-      if (!mounted) return;
-      if (resp.statusCode == 200) {
-        final all = (json.decode(resp.body) as List)
-            .map((j) => CmBankAccount.fromJson(j as Map<String, dynamic>))
-            .where((a) => a.cmType == 'BANK')
-            .toList();
-        setState(() { _accounts = all; _loadingAccounts = false; });
-        if (all.isNotEmpty) {
-          _selAccount = all.first;
-          _fillFormFromOBs(all.first.id!);
-        }
-      } else {
-        throw Exception(json.decode(resp.body)['error'] ?? resp.body);
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _loadingAccounts = false);
-      _showError(e.toString());
-    }
+  Future<dynamic> _api(String method, String path, [Map<String, dynamic>? body]) async {
+    final h = {...await AuthService().getAuthHeader(), 'Content-Type': 'application/json'};
+    final uri = Uri.parse('${AppConfig.apiCm}/$path');
+    final b = body == null ? null : json.encode(body);
+    final r = switch (method) {
+      'PUT' => await http.put(uri, headers: h, body: b),
+      'DELETE' => await http.delete(uri, headers: h, body: b),
+      _ => await http.get(uri, headers: h),
+    };
+    final d = r.body.isEmpty ? null : json.decode(r.body);
+    if (r.statusCode >= 200 && r.statusCode < 300) return d;
+    throw (d is Map ? d['error']?.toString() : null) ?? r.body;
   }
 
-  Future<void> _loadAll() async {
-    setState(() => _loadingAll = true);
-    try {
-      final headers = await AuthService().getAuthHeader();
-      final resp = await http.get(Uri.parse('${AppConfig.apiCm}/cm_bank_opening_balance'), headers: headers);
-      if (!mounted) return;
-      if (resp.statusCode == 200) {
-        setState(() {
-          _allOBs = List<Map<String, dynamic>>.from(json.decode(resp.body) as List);
-          _loadingAll = false;
-        });
-      } else {
-        throw Exception(json.decode(resp.body)['error'] ?? resp.body);
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _loadingAll = false);
-    }
+  void _err(String m) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m.replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
   }
 
-  void _fillFormFromOBs(int bankAccountId) {
-    final match = _allOBs.where((o) => o['bank_account_id'] == bankAccountId).toList();
-    if (match.isNotEmpty) {
-      final ob = match.first;
+  void _ok(String m) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m), backgroundColor: Colors.green.shade700));
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final rows = await _api('GET', 'cm_bank_opening_balance');
+      if (mounted) setState(() => _all = [for (final x in (rows as List? ?? const [])) Map<String, dynamic>.from(x as Map)]);
+    } catch (ex) {
+      _err('$ex');
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _open(int accountId) async {
+    final r = _all.where((x) => x['bank_account_id'] == accountId).firstOrNull;
+    if (r == null) return;
+    setState(() {
+      _sel = r;
+      _mode = r['has_opening'] == true ? _Mode.view : _Mode.edit;
+      _before = [];
+      _history = [];
+    });
+    _apply(r);
+    try {
+      final d = await _api('GET', 'cm_bank_opening_balance/$accountId/detail');
+      if (!mounted || _sel?['bank_account_id'] != accountId) return;
       setState(() {
-        _currentOB = ob;
-        _asOfDate = parseLocalDate(ob['as_of_date']);
-        _balCtrl.text   = _fmt.format(double.tryParse(ob['opening_balance']?.toString() ?? '0') ?? 0);
-        _balFcCtrl.text = _fmt.format(double.tryParse(ob['opening_balance_fc']?.toString() ?? '0') ?? 0);
-        _notesCtrl.text = ob['notes'] ?? '';
+        _before = [for (final x in ((d as Map)['items_before'] as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
+        _history = [for (final x in (d['history'] as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
       });
+    } catch (ex) {
+      _err('$ex');
+    }
+  }
+
+  bool _isBase(Map<String, dynamic>? r) => (r?['currency_code'] ?? CurrencyService.baseCode) == CurrencyService.baseCode;
+  bool _glMismatch(Map<String, dynamic> r) => r['has_opening'] == true && r['gl_difference'] != null && _num(r['gl_difference']).abs() >= 0.005;
+
+  void _apply(Map<String, dynamic>? r) {
+    final has = r?['has_opening'] == true;
+    _fDate = has ? parseLocalDateNullable(r!['as_of_date']) : null;
+    _balCtrl.text = has ? _money.format(_num(r!['opening_balance'])) : '';
+    _fcCtrl.text = has ? _money.format(_num(r!['opening_balance_fc'] ?? r['opening_balance'])) : '';
+    _notesCtrl.text = has ? '${r!['notes'] ?? ''}' : '';
+    _snapshot = _fp();
+  }
+
+  String _fp() => [_fDate, _balCtrl.text, _fcCtrl.text, _notesCtrl.text].join('|');
+  bool get _dirty => _mode == _Mode.edit && _fp() != _snapshot;
+  Future<bool> _leave() async => !_dirty || await confirmDiscardChanges(context, _isEnglish);
+
+  Future<void> _onTap(Map<String, dynamic> r) async {
+    if (_sel?['bank_account_id'] == r['bank_account_id'] && _mode == _Mode.view) return;
+    if (!await _leave()) return;
+    _open(r['bank_account_id'] as int);
+  }
+
+  Future<void> _onCancel() async {
+    if (!await _leave()) return;
+    if (_sel?['has_opening'] == true) {
+      setState(() => _mode = _Mode.view);
+      _apply(_sel);
     } else {
       setState(() {
-        _currentOB = null;
-        _balCtrl.text   = '0.00';
-        _balFcCtrl.text = '0.00';
-        _notesCtrl.text = '';
+        _sel = null;
+        _mode = _Mode.none;
       });
     }
+  }
+
+  Future<void> _onClose() async {
+    if (!await _leave()) return;
+    setState(() {
+      _sel = null;
+      _mode = _Mode.none;
+    });
   }
 
   Future<void> _save() async {
-    if (!(MenuScope.of(context)?.canEdit ?? true)) return;
-    if (_selAccount == null) return;
-    final isEnglish = _isEnglish;
-    final balance = double.tryParse(_balCtrl.text.replaceAll(',', ''));
-    final isFcy = _selAccount!.isFcy;
-    final balanceFc = isFcy ? double.tryParse(_balFcCtrl.text.replaceAll(',', '')) : balance;
-    if (balance == null || balanceFc == null) {
-      _showError(isEnglish ? 'The balance must be a number' : 'ยอดเงินต้องเป็นตัวเลข');
-      return;
+    final e = _isEnglish;
+    final r = _sel;
+    if (r == null) return;
+    if (_fDate == null) return _err(e ? 'Please enter the opening date' : 'กรุณาระบุวันที่ยอดยกมา');
+    if (_balCtrl.text.trim().isEmpty) return _err(e ? 'Please enter the balance' : 'กรุณาระบุยอดยกมา');
+    if (!_isBase(r) && _fcCtrl.text.trim().isEmpty) {
+      return _err(e ? 'Please enter the balance in ${r['currency_code']}' : 'กรุณาระบุยอดเป็นสกุลเงิน ${r['currency_code']}');
     }
-    setState(() => _saving = true);
+    String? reason;
+    if (r['has_opening'] == true) {
+      reason = await showDocReasonDialog(context,
+          isEnglish: e,
+          title: e ? 'Edit opening balance' : 'แก้ไขยอดยกมา',
+          message: e
+              ? 'Changing the opening balance changes every CM balance of ${r['bank_account_code']}. Enter the reason.'
+              : 'การแก้ยอดยกมามีผลกับยอดคงเหลือ CM ทุกรายงานของ ${r['bank_account_code']} กรุณาระบุเหตุผล',
+          confirmLabel: e ? 'Save' : 'บันทึก',
+          confirmColor: Colors.orange);
+      if (reason == null) return;
+    }
+    setState(() => _busy = true);
     try {
-      final headers = {...await AuthService().getAuthHeader(), 'Content-Type': 'application/json'};
-      final resp = await http.put(
-        Uri.parse('${AppConfig.apiCm}/cm_bank_opening_balance'),
-        headers: headers,
-        body: json.encode({
-          'bank_account_id': _selAccount!.id,
-          'as_of_date':      formatLocalDate(_asOfDate),
-          'opening_balance': balance,
-          'opening_balance_fc': balanceFc,
-          'notes':           _notesCtrl.text.trim(),
-        }),
-      );
-      if (!mounted) return;
-      if (resp.statusCode == 200) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(isEnglish ? 'Opening balance saved' : 'บันทึกยอดยกมาแล้ว'), backgroundColor: Colors.green.shade700));
-        await _loadAll();
-        _fillFormFromOBs(_selAccount!.id!);
-      } else {
-        throw Exception(json.decode(resp.body)['error'] ?? resp.body);
-      }
-    } catch (e) {
-      if (!mounted) return;
-      _showError(e.toString());
-    } finally {
-      if (mounted) setState(() => _saving = false);
+      await _api('PUT', 'cm_bank_opening_balance', {
+        'bank_account_id': r['bank_account_id'],
+        'as_of_date': formatLocalDate(_fDate!),
+        'opening_balance': _num(_balCtrl.text),
+        'opening_balance_fc': _isBase(r) ? _num(_balCtrl.text) : _num(_fcCtrl.text),
+        'notes': _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
+        if (reason != null) 'reason': reason,
+      });
+      _ok(e ? 'Opening balance saved' : 'บันทึกยอดยกมาแล้ว');
+      _snapshot = _fp();
+      await _load();
+      await _open(r['bank_account_id'] as int);
+    } catch (ex) {
+      _err('$ex');
     }
+    if (mounted) setState(() => _busy = false);
   }
 
   Future<void> _delete() async {
-    if (!(MenuScope.of(context)?.canDelete ?? true)) return;
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    final l = AppL10n(isEnglish);
-    if (_selAccount == null || _currentOB == null) return;
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text(isEnglish ? 'Confirm Delete Opening Balance' : 'ยืนยันลบยอดยกมา'),
-        content: Text(isEnglish
-            ? 'Delete the opening balance for ${_selAccount!.accountCode}?'
-            : 'ลบยอดยกมาของ ${_selAccount!.accountCode} ใช่หรือไม่?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.cancel)),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l.delete),
-          ),
-        ],
-      ),
-    );
-    if (confirm != true || !mounted) return;
+    final e = _isEnglish;
+    final r = _sel;
+    if (r == null) return;
+    final reason = await showDocReasonDialog(context,
+        isEnglish: e,
+        title: e ? 'Delete opening balance' : 'ลบยอดยกมา',
+        message: e
+            ? 'Delete the opening balance of ${r['bank_account_code']}? CM balances will be computed from all transactions.'
+            : 'ลบยอดยกมาของ ${r['bank_account_code']}? ยอดคงเหลือ CM จะคิดจากรายการทั้งหมดแทน',
+        confirmLabel: e ? 'Delete' : 'ลบ',
+        confirmColor: Colors.red);
+    if (reason == null) return;
+    setState(() => _busy = true);
     try {
-      final headers = await AuthService().getAuthHeader();
-      final resp = await http.delete(
-          Uri.parse('${AppConfig.apiCm}/cm_bank_opening_balance/${_selAccount!.id}'), headers: headers);
-      if (!mounted) return;
-      if (resp.statusCode == 200) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(isEnglish ? 'Deleted' : 'ลบแล้ว'), backgroundColor: Colors.green.shade700));
-        await _loadAll();
-        _fillFormFromOBs(_selAccount!.id!);
-      } else {
-        throw Exception(json.decode(resp.body)['error'] ?? resp.body);
-      }
-    } catch (e) {
-      if (!mounted) return;
-      _showError(e.toString());
+      await _api('DELETE', 'cm_bank_opening_balance/${r['bank_account_id']}', {'reason': reason});
+      _ok(e ? 'Deleted' : 'ลบแล้ว');
+      await _load();
+      await _open(r['bank_account_id'] as int);
+    } catch (ex) {
+      _err('$ex');
     }
+    if (mounted) setState(() => _busy = false);
   }
 
-  void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg), backgroundColor: Colors.red.shade700));
+  // ─── รายการซ้าย ─────────────────────────────────────────────────────────────
+  String _name(Map<String, dynamic> r, bool e) =>
+      e && '${r['bank_account_name_en'] ?? ''}'.isNotEmpty ? '${r['bank_account_name_en']}' : '${r['bank_account_name'] ?? ''}';
+
+  bool _match(Map<String, dynamic> r) {
+    switch (_filter) {
+      case 'HAS':
+        if (r['has_opening'] != true) return false;
+      case 'NONE':
+        if (r['has_opening'] == true) return false;
+      case 'GL':
+        if (!_glMismatch(r)) return false;
+    }
+    final q = _search.text.trim().toLowerCase();
+    return q.isEmpty || '${r['bank_account_code']} ${r['bank_account_name']} ${r['bank_account_name_en'] ?? ''} ${r['bank_short_name'] ?? ''}'.toLowerCase().contains(q);
+  }
+
+  Widget _stateChip(Map<String, dynamic> r, bool e) {
+    if (r['has_opening'] != true) return ImKit.chip(e ? 'None' : 'ยังไม่มี', ImKit.ro, ImKit.ink2);
+    if (r['gl_balance'] == null) return ImKit.chip(e ? 'No GL account' : 'ไม่ผูก GL', ImKit.ro, ImKit.ink2);
+    return _glMismatch(r) ? ImKit.chip(e ? 'Differs from GL' : 'ไม่ตรง GL', ImKit.redSoft, ImKit.red) : ImKit.chip(e ? 'Matches GL' : 'ตรง GL', ImKit.okSoft, ImKit.ok);
+  }
+
+  Widget _list(bool e) {
+    final shown = _all.where(_match).toList();
+    final has = _all.where((r) => r['has_opening'] == true).length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ImMasterListHeader(
+        searchCtrl: _search,
+        hint: e ? 'Search account' : 'ค้นหาบัญชี',
+        onSearch: (_) => setState(() {}),
+        countText: _loading ? (e ? 'Loading...' : 'กำลังโหลด...') : (e ? '${shown.length} account(s)' : '${shown.length} บัญชี'),
+        filters: [
+          ImMasterFilterChip(label: '${e ? 'All' : 'ทั้งหมด'} ${_all.length}', on: _filter.isEmpty, onTap: () => setState(() => _filter = '')),
+          ImMasterFilterChip(label: '${e ? 'Has opening' : 'มียอดยกมา'} $has', on: _filter == 'HAS', onTap: () => setState(() => _filter = _filter == 'HAS' ? '' : 'HAS')),
+          ImMasterFilterChip(label: '${e ? 'None yet' : 'ยังไม่มี'} ${_all.length - has}', on: _filter == 'NONE', onTap: () => setState(() => _filter = _filter == 'NONE' ? '' : 'NONE')),
+          ImMasterFilterChip(label: '${e ? 'Differs from GL' : 'ไม่ตรง GL'} ${_all.where(_glMismatch).length}', on: _filter == 'GL', onTap: () => setState(() => _filter = _filter == 'GL' ? '' : 'GL')),
+        ],
+      ),
+      Expanded(
+        child: _loading && _all.isEmpty
+            ? const Center(child: CircularProgressIndicator())
+            : shown.isEmpty
+                ? Padding(padding: const EdgeInsets.all(16), child: Center(child: Text(e ? 'No accounts' : 'ไม่มีบัญชี', style: const TextStyle(color: ImKit.ink2))))
+                : ListView.builder(
+                    padding: const EdgeInsets.only(top: 2, bottom: 12),
+                    itemCount: shown.length,
+                    itemBuilder: (_, i) {
+                      final r = shown[i];
+                      final has = r['has_opening'] == true;
+                      return ImMasterListCard(
+                        code: '${r['bank_account_code'] ?? ''}',
+                        chips: [
+                          _stateChip(r, e),
+                          if (r['cm_type'] == 'PETTY_CASH') ImKit.chip(e ? 'Petty cash' : 'เงินสดย่อย', ImKit.purSoft, ImKit.pur),
+                        ],
+                        name: '${r['bank_short_name'] ?? ''} ${_name(r, e)}'.trim(),
+                        meta: TextSpan(
+                            text: has
+                                ? '${_dmy.format(parseLocalDate(r['as_of_date']))} · ${_money.format(_num(r['opening_balance']))}${_isBase(r) ? '' : ' (${_money.format(_num(r['opening_balance_fc']))} ${r['currency_code']})'}'
+                                : (e ? 'No opening balance' : 'ยังไม่มียอดยกมา')),
+                        selected: _sel?['bank_account_id'] == r['bank_account_id'],
+                        active: r['is_active'] != false,
+                        onTap: () => _onTap(r),
+                      );
+                    },
+                  ),
+      ),
+    ]);
+  }
+
+  // ─── รายละเอียด ─────────────────────────────────────────────────────────────
+  Widget _kpis(bool e) {
+    final r = _sel!;
+    if (r['has_opening'] != true) return const SizedBox.shrink();
+    final diff = r['gl_difference'] == null ? null : _num(r['gl_difference']);
+    final glName = e && '${r['gl_account_name_en'] ?? ''}'.isNotEmpty ? r['gl_account_name_en'] : r['gl_account_name'];
+    final date = _dmy.format(parseLocalDate(r['as_of_date']));
+    final nBefore = (r['items_before_count'] as num?)?.toInt() ?? 0;
+    return kKpis([
+      ImKpi(e ? 'Opening (CM)' : 'ยอดยกมา (CM)', _money.format(_num(r['opening_balance'])), '${e ? 'as of' : 'ณ'} $date'),
+      ImKpi(e ? 'GL on the same date' : 'ยอด GL ณ วันเดียวกัน', r['gl_balance'] == null ? '-' : _money.format(_num(r['gl_balance'])),
+          r['gl_account_code'] == null ? (e ? 'no GL account linked' : 'ยังไม่ผูกบัญชี GL') : '${r['gl_account_code']} ${glName ?? ''}'),
+      ImKpi(e ? 'Difference' : 'ผลต่าง', diff == null ? '-' : _money.format(diff.abs()),
+          diff == null || diff.abs() < 0.005 ? (e ? 'matches GL' : 'ตรงกับ GL') : (diff < 0 ? (e ? 'CM lower than GL' : 'CM น้อยกว่า GL') : (e ? 'CM higher than GL' : 'CM มากกว่า GL')),
+          warn: diff != null && diff.abs() >= 0.005),
+      ImKpi(e ? 'Items before opening' : 'รายการก่อนวันยกมา', '$nBefore', e ? 'not counted in CM balance' : 'ไม่ถูกนับในยอด CM', warn: nBefore > 0),
+    ]);
+  }
+
+  Widget _form(bool e) {
+    final r = _sel!;
+    final ro = kitReadOnly;
+    final base = _isBase(r);
+    return kCard(
+      title: e ? 'Opening balance' : 'ยอดยกมา',
+      count: e ? 'Balance at the end of the date (that day\'s items included)' : 'ยอดคงเหลือ ณ สิ้นวันที่ (รวมรายการของวันนั้นแล้ว)',
+      child: kGroups([
+        kGroup(1, e ? 'Balance' : 'ยอดเงิน', ImKit.gFin, [
+          kRow([
+            kDate(e ? 'As of date *' : 'ณ วันที่ *', _fDate, ro ? null : (d) => setState(() => _fDate = d)),
+            kTxt('${e ? 'Amount' : 'ยอด'} (${CurrencyService.baseCode}) *', _balCtrl, numeric: true),
+          ]),
+          if (!base) kTxt('${e ? 'Amount' : 'ยอด'} (${r['currency_code']}) *', _fcCtrl, numeric: true),
+          kTxt(e ? 'Note' : 'หมายเหตุ', _notesCtrl),
+          if (!base)
+            kNote(e ? 'Foreign currency revaluation starts from the ${r['currency_code']} amount' : 'การปรับมูลค่าอัตราแลกเปลี่ยนเริ่มจากยอด ${r['currency_code']}'),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _beforeCard(bool e) => kCard(
+        title: e ? 'Items dated on or before the opening date' : 'รายการที่ลงวันที่ก่อนหรือตรงวันยกมา',
+        count: e ? 'CM balance = opening + items after the opening date only' : 'ยอดคงเหลือคิดจากยอดยกมา + รายการหลังวันยกมาเท่านั้น',
+        padding: EdgeInsets.zero,
+        child: kTable(
+          [
+            KCol(e ? 'Date' : 'วันที่', 10),
+            KCol(e ? 'Doc no.' : 'เลขที่', 16),
+            KCol(e ? 'Source' : 'ที่มา', 7),
+            KCol(e ? 'Name' : 'ชื่อ', 18),
+            KCol(e ? 'In' : 'รับ', 11, num: true),
+            KCol(e ? 'Out' : 'จ่าย', 11, num: true),
+          ],
+          [
+            for (final x in _before)
+              [
+                kCell(_dmy.format(parseLocalDate(x['date']))),
+                kCell('${x['doc_no'] ?? ''}${'${x['check_no'] ?? ''}'.isNotEmpty ? ' / ${x['check_no']}' : ''}'),
+                kCell('${x['source_type'] ?? ''}'.isEmpty ? '' : '${x['source_type']}'.substring(0, 2)),
+                kCell('${x['party_name'] ?? ''}'),
+                kCell(_num(x['amount']) > 0 ? _money.format(_num(x['amount'])) : ''),
+                kCell(_num(x['amount']) < 0 ? _money.format(-_num(x['amount'])) : ''),
+              ],
+          ],
+          minWidth: 720,
+          empty: e ? 'None — good' : 'ไม่มี',
+        ),
+      );
+
+  String _actName(String a, bool e) => switch (a) {
+        'CREATE' => e ? 'Created' : 'สร้าง',
+        'EDIT' => e ? 'Edited' : 'แก้ไข',
+        'DELETE' => e ? 'Deleted' : 'ลบ',
+        _ => a,
+      };
+
+  Widget _historyCard(bool e) => kCard(
+        title: e ? 'Change history' : 'ประวัติการแก้ไข',
+        count: e ? 'Edit/delete needs a reason' : 'แก้/ลบต้องมีเหตุผล',
+        padding: EdgeInsets.zero,
+        child: kTable(
+          [
+            KCol(e ? 'When' : 'เมื่อ', 12),
+            KCol(e ? 'By' : 'โดย', 9),
+            KCol(e ? 'Action' : 'การกระทำ', 7),
+            KCol(e ? 'Change' : 'รายการ', 26),
+            KCol(e ? 'Reason' : 'เหตุผล', 16),
+          ],
+          [
+            for (final h in _history)
+              [
+                kCell(DateTime.tryParse('${h['created_at'] ?? ''}') == null ? '' : _dmyHm.format(DateTime.parse('${h['created_at']}').toLocal())),
+                kCell('${h['user_name'] ?? ''}'),
+                kCell(_actName('${h['action']}', e)),
+                kCell([
+                  if (h['old_as_of_date'] != null) '${_dmy.format(parseLocalDate(h['old_as_of_date']))} ${_money.format(_num(h['old_balance']))}',
+                  if (h['new_as_of_date'] != null) '${_dmy.format(parseLocalDate(h['new_as_of_date']))} ${_money.format(_num(h['new_balance']))}',
+                ].join('  ->  ')),
+                kCell('${h['reason'] ?? ''}'),
+              ],
+          ],
+          minWidth: 760,
+          empty: e ? 'No changes yet' : 'ยังไม่มีการแก้ไข',
+        ),
+      );
+
+  List<DocBarAction> _acts(bool e) {
+    final perm = MenuScope.of(context);
+    final r = _sel;
+    if (r == null) return const [];
+    if (_mode == _Mode.edit) return kStdActs(saving: _busy, onClose: _onClose, onCancel: _onCancel, onSave: _save);
+    return [
+      if ((perm?.canDelete ?? true) && r['has_opening'] == true) DocBarAction(e ? 'Delete' : 'ลบ', _delete, fg: ImKit.red),
+      DocBarAction(e ? 'Close' : 'ปิด', _onClose, fg: kInk),
+      if (perm?.canEdit ?? true)
+        DocBarAction(e ? 'Edit' : 'แก้ไข', () => setState(() => _mode = _Mode.edit), fg: const Color(0xFF0B3A2A), bg: ImKit.gold, primary: true),
+    ];
+  }
+
+  Widget _detail(bool e) {
+    final r = _sel;
+    if (r == null) {
+      return kPlaceholder(Icons.account_balance_wallet_outlined, e ? 'Select an account on the left' : 'เลือกบัญชีจากรายการด้านซ้าย');
+    }
+    return kPage(
+      header: kHeaderBar(
+        code: '${r['bank_account_code'] ?? ''}',
+        title: '${r['bank_short_name'] ?? ''} ${_name(r, e)}'.trim(),
+        badges: [_stateChip(r, e), if (_mode == _Mode.edit) kEditingBadge()],
+        busy: _busy,
+        acts: _acts(e),
+      ),
+      top: _kpis(e),
+      sections: [
+        (0, e ? 'Opening balance' : 'ยอดยกมา', _form(e)),
+        if (r['has_opening'] == true) (1, e ? 'Items before' : 'รายการก่อนวันยกมา', _beforeCard(e)),
+        (2, e ? 'History' : 'ประวัติ', _historyCard(e)),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: _kTheme,
-        foregroundColor: Colors.white,
-        title: const MenuTitle(),
-        titleTextStyle: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
-        toolbarHeight: 40,
-      ),
-      body: LayoutBuilder(builder: (_, constraints) {
-        final maxLeft = (constraints.maxWidth - 36 - 5 - 320).clamp(100.0, double.infinity);
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              width: 36, color: _kTheme,
-              child: IconButton(
-                padding: EdgeInsets.zero, iconSize: 20, color: Colors.white,
-                icon: Icon(_leftExpanded ? Icons.chevron_left : Icons.chevron_right),
-                onPressed: () => setState(() => _leftExpanded = !_leftExpanded),
-              ),
-            ),
-            AnimatedContainer(
-              duration: _isDragging ? Duration.zero : const Duration(milliseconds: 200),
-              width: _leftExpanded ? _leftWidth : 0,
-              child: ClipRect(child: OverflowBox(
-                alignment: Alignment.centerLeft, maxWidth: _leftWidth, minWidth: _leftWidth,
-                child: _buildLeftPanel(),
-              )),
-            ),
-            if (_leftExpanded)
-              MouseRegion(
-                cursor: SystemMouseCursors.resizeColumn,
-                child: GestureDetector(
-                  onHorizontalDragStart: (_) => setState(() => _isDragging = true),
-                  onHorizontalDragUpdate: (d) => setState(() {
-                    _leftWidth = (_leftWidth + d.delta.dx).clamp(200.0, maxLeft);
-                  }),
-                  onHorizontalDragEnd: (_) => setState(() => _isDragging = false),
-                  child: Container(width: 5, color: Colors.grey[400]),
-                ),
-              ),
-            Expanded(child: _buildRightPanel()),
-          ],
-        );
-      }),
-    );
-  }
-
-  Widget _buildLeftPanel() {
-    final isEnglish = _isEnglish;
-    return Container(
-      color: Colors.blueGrey.shade100,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Container(height: 36, color: Colors.blueGrey.shade200,
-            alignment: Alignment.centerLeft,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Text(isEnglish ? 'Bank Accounts' : 'บัญชีธนาคาร', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13))),
-        Expanded(child: _loadingAccounts
-            ? const Center(child: CircularProgressIndicator())
-            : ListView.builder(
-                itemCount: _accounts.length,
-                itemBuilder: (_, i) {
-                  final a = _accounts[i];
-                  final sel = _selAccount?.id == a.id;
-                  final hasOB = _allOBs.any((o) => o['bank_account_id'] == a.id);
-                  final name = isEnglish && (a.accountNameEn ?? '').isNotEmpty ? a.accountNameEn! : a.accountNameTh;
-                  return InkWell(
-                    onTap: () {
-                      setState(() => _selAccount = a);
-                      _fillFormFromOBs(a.id!);
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      color: sel ? _kTheme.withOpacity(0.12) : null,
-                      child: Row(children: [
-                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(a.accountCode, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold,
-                              color: sel ? _kTheme : Colors.black87)),
-                          Text('$name (${a.bankShortName})',
-                              style: const TextStyle(fontSize: 11, color: Colors.black54)),
-                        ])),
-                        if (hasOB)
-                          Icon(Icons.check_circle, size: 14, color: Colors.green.shade600),
-                      ]),
-                    ),
-                  );
-                },
-              )),
-      ]),
-    );
-  }
-
-  Widget _buildRightPanel() {
-    final isEnglish = _isEnglish;
-    final selName = _selAccount == null
-        ? ''
-        : (isEnglish && (_selAccount!.accountNameEn ?? '').isNotEmpty ? _selAccount!.accountNameEn! : _selAccount!.accountNameTh);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      // Form panel
-      if (_selAccount != null)
-        Container(
-          padding: const EdgeInsets.all(16),
-          color: Colors.grey.shade50,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Text('${isEnglish ? 'Opening Balance' : 'ยอดยกมา'}: ${_selAccount!.accountCode} $selName',
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-              const Spacer(),
-              if (_currentOB != null)
-                TextButton.icon(
-                  icon: Icon(Icons.delete_outline, size: 14, color: Colors.red.shade400),
-                  label: Text(isEnglish ? 'Delete' : 'ลบ', style: TextStyle(fontSize: 12, color: Colors.red.shade400)),
-                  onPressed: _delete,
-                ),
-            ]),
-            const SizedBox(height: 12),
-            Wrap(spacing: 16, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.end, children: [
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(isEnglish ? 'Opening Balance as of:' : 'ยอดยกมา ณ วันที่:', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 4),
-                InkWell(
-                  onTap: () async {
-                    final p = await showDatePicker(context: context, initialDate: _asOfDate,
-                        firstDate: DateTime(2000), lastDate: DateTime(2100));
-                    if (p != null) setState(() => _asOfDate = p);
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: Colors.white, border: Border.all(color: Colors.grey.shade400),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text(_dateFmt.format(_asOfDate), style: const TextStyle(fontSize: 12)),
-                      const SizedBox(width: 8),
-                      Icon(Icons.calendar_today, size: 13, color: Colors.grey.shade500),
-                    ]),
-                  ),
-                ),
-              ]),
-              if (_selAccount!.isFcy) Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${isEnglish ? 'Amount' : 'ยอดเงิน'} (${_selAccount!.currencyCode}):', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 4),
-                SizedBox(
-                  width: 160,
-                  child: TextField(
-                    controller: _balFcCtrl,
-                    textAlign: TextAlign.right,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                    decoration: const InputDecoration(
-                      isDense: true, contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      border: OutlineInputBorder(), filled: true, fillColor: Colors.white,
-                    ),
-                  ),
-                ),
-              ]),
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${isEnglish ? 'Amount' : 'ยอดเงิน'} (${CurrencyService.baseCode}${_selAccount!.isFcy ? (isEnglish ? ', base currency' : ' สกุลเงินหลัก') : ''}):',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 4),
-                SizedBox(
-                  width: 160,
-                  child: TextField(
-                    controller: _balCtrl,
-                    textAlign: TextAlign.right,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                    decoration: const InputDecoration(
-                      isDense: true, contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      border: OutlineInputBorder(), filled: true, fillColor: Colors.white,
-                    ),
-                  ),
-                ),
-              ]),
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(isEnglish ? 'Note:' : 'หมายเหตุ:', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 4),
-                SizedBox(
-                  width: 220,
-                  child: TextField(
-                    controller: _notesCtrl,
-                    style: const TextStyle(fontSize: 12),
-                    decoration: const InputDecoration(
-                      isDense: true, contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      border: OutlineInputBorder(), filled: true, fillColor: Colors.white,
-                    ),
-                  ),
-                ),
-              ]),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(backgroundColor: _kTheme, foregroundColor: Colors.white),
-                onPressed: _saving ? null : _save,
-                icon: _saving
-                    ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : const Icon(Icons.save, size: 16),
-                label: Text(isEnglish ? 'Save' : 'บันทึก', style: const TextStyle(fontSize: 12)),
-              ),
-            ]),
-          ]),
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    return ImMasterShell(
+      isEnglish: e,
+      initialListWidth: 320,
+      barActions: [
+        IconButton(
+          icon: const Icon(Icons.refresh),
+          tooltip: e ? 'Refresh' : 'รีเฟรช',
+          onPressed: () async {
+            if (!await _leave()) return;
+            await _load();
+            if (_sel != null) await _open(_sel!['bank_account_id'] as int);
+          },
         ),
-      const Divider(height: 1),
-      // All OB table
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Row(children: [
-          Text(isEnglish ? 'All Opening Balances' : 'รายการยอดยกมาทั้งหมด', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-          const Spacer(),
-          IconButton(icon: const Icon(Icons.refresh, size: 16), onPressed: _loadAll, tooltip: isEnglish ? 'Refresh' : 'รีเฟรช'),
-        ]),
-      ),
-      Expanded(child: _loadingAll
-          ? const Center(child: CircularProgressIndicator())
-          : _allOBs.isEmpty
-              ? Center(child: Text(isEnglish ? 'No opening balances yet' : 'ยังไม่มียอดยกมา',
-                  style: TextStyle(color: Colors.grey.shade400, fontSize: 13)))
-              : SingleChildScrollView(
-                  child: DataTable(
-                    headingRowHeight: 34, dataRowMinHeight: 32, dataRowMaxHeight: 38,
-                    columnSpacing: 20,
-                    headingRowColor: WidgetStateProperty.all(Colors.blueGrey.shade50),
-                    headingTextStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                    columns: [
-                      DataColumn(label: Text(isEnglish ? 'Account Code' : 'รหัสบัญชี')),
-                      DataColumn(label: Text(isEnglish ? 'Account Name' : 'ชื่อบัญชี')),
-                      DataColumn(label: Text(isEnglish ? 'Bank' : 'ธนาคาร')),
-                      DataColumn(label: Text(isEnglish ? 'Opening Balance as of' : 'ยอดยกมา ณ วันที่')),
-                      DataColumn(label: Text(isEnglish ? 'Amount (account currency)' : 'ยอดเงิน (สกุลเงินบัญชี)'), numeric: true),
-                      DataColumn(label: Text(isEnglish ? 'Amount (base currency)' : 'ยอดเงิน (สกุลเงินหลัก)'), numeric: true),
-                      DataColumn(label: Text(isEnglish ? 'Note' : 'หมายเหตุ')),
-                    ],
-                    rows: _allOBs.map((o) {
-                      final bal = double.tryParse(o['opening_balance']?.toString() ?? '0') ?? 0;
-                      final balFc = double.tryParse(o['opening_balance_fc']?.toString() ?? '');
-                      final dt = parseLocalDateNullable(o['as_of_date']);
-                      return DataRow(cells: [
-                        DataCell(Text(o['bank_account_code'] ?? '', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-                        DataCell(Text(o['bank_account_name'] ?? '', style: const TextStyle(fontSize: 12))),
-                        DataCell(Text(o['bank_short_name'] ?? '', style: const TextStyle(fontSize: 12))),
-                        DataCell(Text(dt != null ? _dateFmt.format(dt) : '', style: const TextStyle(fontSize: 12))),
-                        DataCell(Text(balFc != null ? '${_fmt.format(balFc)} ${o['currency_code'] ?? ''}' : '-', style: const TextStyle(fontSize: 12))),
-                        DataCell(Text(_fmt.format(bal), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold,
-                            color: bal >= 0 ? Colors.black87 : Colors.red.shade700))),
-                        DataCell(Text(o['notes'] ?? '', style: const TextStyle(fontSize: 12))),
-                      ]);
-                    }).toList(),
-                  ),
-                )),
-    ]);
+      ],
+      list: _list(e),
+      detail: _detail(e),
+    );
   }
 }

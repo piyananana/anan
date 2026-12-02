@@ -1,660 +1,608 @@
-﻿// lib/cm/screens/cm_bank_reconcile_screen.dart
+﻿// lib/cm/screens/cm_bank_reconcile_screen.dart — กระทบยอดเงินฝากธนาคาร บนชุดรายงานกลาง (user 2026-12-02, project_cm_redesign_parts ส่วนที่ 3)
+//   ซ้าย: 1 บัญชีและวันที่กระทบยอด (รายการที่ยังไม่จับคู่จากงวดก่อนแสดงด้วยเสมอ) / 2 จับคู่อัตโนมัติ / 3 แสดง
+//   ขวา: ตัวเลขสรุป + แท็บ จับคู่รายการ (บรรทัด Statement ⇄ เอกสาร — หนึ่งบรรทัดหลายเอกสารได้) / งบกระทบยอด (PDF/Excel)
+//   backend: GET /cm_reconcile/items (บรรทัด, เอกสาร, คู่ที่แนะนำ, ตัวเลขงบกระทบยอด)
+//            POST /cm_reconcile/match (ตรวจยอด ทิศทาง จับคู่ซ้ำ บัญชี — เอกสารรอเคลียร์เป็นเคลียร์แล้วอัตโนมัติ)
+//            PUT /cm_reconcile/statement_line/:id/unreconcile (กลับเป็นรอเคลียร์เฉพาะที่เคลียร์โดยการจับคู่)
+//            POST /cm_reconcile/statement_line/:id/record_fee (สร้างธุรกรรม CM ร่าง 70/90 จากบรรทัดที่ไม่มีเอกสาร)
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../im/widgets/im_master_kit.dart';
+import '../../sa/models/sa_company.dart';
+import '../../sa/models/sa_module_document.dart';
+import '../../sa/services/sa_auth_service.dart';
+import '../../sa/services/sa_company_service.dart';
 import '../../sa/services/sa_language_provider.dart';
 import '../../sa/utils/sa_menu_scope.dart';
+import '../../sa/utils/sa_menu_theme.dart';
+import '../../sa/widgets/sa_report_kit.dart';
 import '../models/cm_bank_account.dart';
 import '../models/cm_bank_statement.dart';
 import '../services/cm_bank_account_service.dart';
 import '../services/cm_bank_statement_service.dart';
-import '../../utils/date_utils.dart';
-
-const _kTheme = Color(0xFF1565C0);
-final _fmt = NumberFormat('#,##0.00', 'en_US');
-final _dateFmt = DateFormat('dd/MM/yyyy');
+import '../services/cm_transaction_service.dart';
+import '../widgets/cm_report_kit.dart';
 
 class CmBankReconcileScreen extends StatefulWidget {
   const CmBankReconcileScreen({super.key});
   @override
-  State<CmBankReconcileScreen> createState() => _CmBankReconcileScreenState();
+  State<CmBankReconcileScreen> createState() => _State();
 }
 
-class _CmBankReconcileScreenState extends State<CmBankReconcileScreen>
-    with AutomaticKeepAliveClientMixin {
+class _State extends State<CmBankReconcileScreen> with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
-
-  final _accSvc  = CmBankAccountService();
-  final _svc     = CmBankStatementService();
-
+  final _svc = CmBankStatementService();
   bool _isEnglish = false;
+  bool _loading = true, _generating = false, _busy = false;
+  Company? _company;
+  String _userName = '';
 
-  bool _leftExpanded = true;
-  double _leftWidth  = 420.0;
-  bool _isDragging   = false;
   List<CmBankAccount> _accounts = [];
-  CmBankAccount? _selectedAccount;
-  String _acctSearch = '';
+  int? _accId;
+  DateTime _asOf = DateTime(DateTime.now().year, DateTime.now().month, 0); // สิ้นเดือนก่อน
+  int _days = 3;
+  bool _useRef = true;
+  bool _showAll = false;
 
-  List<CmBankAccount> get _filteredAccounts {
-    if (_acctSearch.isEmpty) return _accounts;
-    final q = _acctSearch.toLowerCase();
-    return _accounts.where((a) =>
-        a.accountCode.toLowerCase().contains(q) ||
-        (a.bankShortName ?? '').toLowerCase().contains(q) ||
-        (a.accountNumber ?? '').toLowerCase().contains(q)).toList();
-  }
-
-  DateTime? _dateFrom;
-  DateTime? _dateTo;
-  bool _unreconciledOnly = true;
-
-  List<CmBankStatementLine> _stmtLines = [];
-  List<CmReconcileRecord>   _cmRecords = [];
-  bool _loading = false;
-
-  // Selection
-  CmBankStatementLine? _selLine;
-  CmReconcileRecord?   _selRecord;
-
-  // Summary data
-  Map<String, dynamic>? _summary;
+  CmReconcileData? _data;
+  String _runCond = '';
+  int _version = 0;
+  int _tab = 0;
+  int? _lineId; // บรรทัด Statement ที่เลือก
+  final Set<String> _docKeys = {}; // เอกสารที่ติ๊ก (type+id)
 
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    _dateFrom = DateTime(now.year, now.month, 1);
-    _dateTo   = DateTime(now.year, now.month + 1, 0);
-    _loadAccounts();
+    _init();
   }
 
-  Future<void> _loadAccounts() async {
+  Future<void> _init() async {
     try {
-      final all = await _accSvc.fetchRows();
-      if (!mounted) return;
-      setState(() => _accounts = all.where((a) => a.cmType == 'BANK' && a.isActive).toList());
-    } catch (e) {
-      _showError(e.toString());
+      _userName = (await AuthService().getAuthHeader())['UserName'] ?? '';
+      _company = await CompanyService().fetchCompany();
+      final acc = await CmBankAccountService().fetchRows();
+      _accounts = acc.where((a) => a.cmType == 'BANK' && a.isActive).toList()..sort((a, b) => a.accountCode.compareTo(b.accountCode));
+      if (_accounts.isNotEmpty) _accId = _accounts.first.id;
+    } catch (ex) {
+      _err('$ex');
     }
+    if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _loadItems() async {
-    if (_selectedAccount?.id == null || _dateFrom == null || _dateTo == null) return;
-    setState(() { _loading = true; _selLine = null; _selRecord = null; });
+  void _err(String m) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m.replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
+  }
+
+  void _ok(String m, {SnackBarAction? action}) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m), backgroundColor: Colors.green.shade700, action: action));
+  }
+
+  CmBankAccount? get _acc => _accounts.where((a) => a.id == _accId).firstOrNull;
+
+  Future<void> _generate({bool keepSelection = false}) async {
+    final e = _isEnglish;
+    if (_accId == null) return _err(e ? 'Please select a bank account' : 'กรุณาเลือกบัญชีธนาคาร');
+    setState(() => _generating = true);
     try {
-      final data = await _svc.fetchReconcileItems(
-        bankAccountId: _selectedAccount!.id!,
-        dateFrom: formatLocalDate(_dateFrom!),
-        dateTo:   formatLocalDate(_dateTo!),
-        unreconciledOnly: _unreconciledOnly,
-      );
-      final summary = await _svc.getReconcileSummary(
-        bankAccountId: _selectedAccount!.id!,
-        dateFrom: formatLocalDate(_dateFrom!),
-        dateTo:   formatLocalDate(_dateTo!),
-      );
+      final d = await _svc.fetchReconcile(bankAccountId: _accId!, asOfDate: arYmd.format(_asOf), showAll: _showAll, days: _days, useRef: _useRef);
       if (!mounted) return;
-      final lines = (data['statement_lines'] as List)
-          .map((e) => CmBankStatementLine.fromJson(e as Map<String, dynamic>))
-          .toList();
-      final records = (data['cm_records'] as List)
-          .map((e) => CmReconcileRecord.fromJson(e as Map<String, dynamic>))
-          .toList();
       setState(() {
-        _stmtLines = lines;
-        _cmRecords = records;
-        _summary   = summary;
-        _loading   = false;
+        _data = d;
+        _version++;
+        if (!keepSelection || !d.lines.any((l) => l.id == _lineId)) _lineId = null;
+        _docKeys.removeWhere((k) => !d.docs.any((x) => x.key == k && !x.isReconciled));
+        _runCond = [
+          '${_acc?.accountCode ?? ''} ${e ? 'as of' : 'ณ'} ${arDmy.format(_asOf)}',
+          _showAll ? (e ? 'all items' : 'ทั้งหมด') : (e ? 'unmatched' : 'ยังไม่จับคู่'),
+        ].join('  |  ');
       });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _loading = false);
-      _showError(e.toString());
+    } catch (ex) {
+      _err('$ex');
     }
+    if (mounted) setState(() => _generating = false);
   }
 
-  Future<void> _reconcilePair() async {
+  // คู่ที่แนะนำ: บรรทัด → เอกสาร
+  Map<int, List<String>> get _suggest => {
+        for (final s in _data?.suggestions ?? const <Map<String, dynamic>>[])
+          s['statement_line_id'] as int: [for (final x in (s['docs'] as List? ?? const [])) '${(x as Map)['type']}${x['id']}'],
+      };
+  Set<String> get _suggestedDocs => {for (final v in _suggest.values) ...v};
+
+  CmBankStatementLine? get _line => _data?.lines.where((l) => l.id == _lineId).firstOrNull;
+  List<CmReconcileDoc> get _pickedDocs => (_data?.docs ?? const []).where((d) => _docKeys.contains(d.key)).toList();
+
+  void _pickLine(CmBankStatementLine l) {
+    setState(() {
+      _lineId = _lineId == l.id ? null : l.id;
+      _docKeys.clear();
+      final sug = _suggest[l.id];
+      if (_lineId != null && sug != null && !l.isReconciled) _docKeys.addAll(sug);
+    });
+  }
+
+  Future<void> _match(List<Map<String, dynamic>> matches, String okMsg) async {
+    final e = _isEnglish;
     if (!(MenuScope.of(context)?.canEdit ?? true)) return;
-    if (_selLine == null || _selRecord == null) return;
+    setState(() => _busy = true);
     try {
-      await _svc.reconcilePair(
-        statementLineId: _selLine!.id,
-        cmRecordType:    _selRecord!.recordType,
-        cmRecordId:      _selRecord!.id,
-        reconcileDate:   formatLocalDate(DateTime.now()),
-      );
-      _showSuccess(_isEnglish ? 'Matched successfully' : 'จับคู่สำเร็จ');
-      await _loadItems();
-    } catch (e) { _showError(e.toString()); }
+      final r = await _svc.match(matches);
+      final notCleared = (r['not_cleared'] as num?)?.toInt() ?? 0;
+      _ok(notCleared > 0
+          ? '$okMsg${e ? ' ($notCleared document(s) stay pending: CM period closed)' : ' ($notCleared เอกสารยังรอเคลียร์: งวด CM ปิดแล้ว)'}'
+          : okMsg);
+      _docKeys.clear();
+      _lineId = null;
+      await _generate();
+    } catch (ex) {
+      _err('$ex');
+    }
+    if (mounted) setState(() => _busy = false);
   }
 
-  Future<void> _unreconcileLine(CmBankStatementLine line) async {
-    if (!(MenuScope.of(context)?.canDelete ?? true)) return;
+  Future<void> _matchSelected() async {
+    final l = _line;
+    if (l == null) return;
+    await _match([
+      {
+        'statement_line_id': l.id,
+        'docs': [for (final d in _pickedDocs) {'type': d.type, 'id': d.id}],
+      }
+    ], _isEnglish ? 'Matched' : 'จับคู่แล้ว');
+  }
+
+  Future<void> _matchSuggested() async {
+    final e = _isEnglish;
+    final s = _data?.suggestions ?? const [];
+    if (s.isEmpty) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(e ? 'Match suggestions' : 'จับคู่ตามที่แนะนำ'),
+        content: Text(e
+            ? 'Match ${s.length} suggested pair(s)? Pending documents will be marked cleared on the statement date.'
+            : 'จับคู่ตามที่แนะนำ ${s.length} คู่? เอกสารที่รอเคลียร์จะเปลี่ยนเป็นเคลียร์แล้วตามวันที่ใน Statement'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(e ? 'Cancel' : 'ยกเลิก')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(e ? 'Match' : 'จับคู่')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _match([for (final x in s) {'statement_line_id': x['statement_line_id'], 'docs': x['docs']}], e ? 'Matched ${s.length} pair(s)' : 'จับคู่แล้ว ${s.length} คู่');
+  }
+
+  Future<void> _unmatch() async {
+    final l = _line;
+    if (l == null) return;
+    final e = _isEnglish;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(e ? 'Unmatch' : 'ยกเลิกจับคู่'),
+        content: Text(e
+            ? 'Unmatch this line from ${l.matchedDocs.map((m) => m.label).join(', ')}? Documents cleared by the match go back to pending.'
+            : 'ยกเลิกการจับคู่บรรทัดนี้กับ ${l.matchedDocs.map((m) => m.label).join(', ')}? เอกสารที่เคลียร์จากการจับคู่จะกลับเป็นรอเคลียร์'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(e ? 'Cancel' : 'ยกเลิก')),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.orange), onPressed: () => Navigator.pop(c, true), child: Text(e ? 'Unmatch' : 'ยกเลิกจับคู่')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() => _busy = true);
     try {
-      await _svc.unreconcileStatementLine(line.id);
-      _showSuccess(_isEnglish ? 'Unmatched successfully' : 'ยกเลิกการจับคู่สำเร็จ');
-      await _loadItems();
-    } catch (e) { _showError(e.toString()); }
+      await _svc.unreconcileStatementLine(l.id);
+      _ok(e ? 'Unmatched' : 'ยกเลิกจับคู่แล้ว');
+      await _generate(keepSelection: true);
+    } catch (ex) {
+      _err('$ex');
+    }
+    if (mounted) setState(() => _busy = false);
   }
 
-  void _showError(String msg) {
+  // บรรทัดค่าธรรมเนียม/ดอกเบี้ยที่ไม่มีเอกสาร → ธุรกรรม CM ร่าง
+  Future<void> _recordFee() async {
+    final l = _line;
+    if (l == null) return;
+    final e = _isEnglish;
+    List<ModuleDocument> docs;
+    try {
+      docs = (await CmTransactionService().fetchDocTypesByUser())
+          .where((d) => d.isActive && (d.sysDocType == '90' || (d.sysDocType == '70' && !l.isDeposit)))
+          .toList();
+    } catch (ex) {
+      return _err('$ex');
+    }
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: Colors.red.shade700));
+    if (docs.isEmpty) {
+      return _err(e
+          ? 'You have no document type for bank charges (70) or interest (90)'
+          : 'ไม่มีประเภทเอกสารค่าธรรมเนียมธนาคาร (70) หรือดอกเบี้ย (90) ที่มีสิทธิ์ใช้');
+    }
+    int docId = (docs.where((d) => d.sysDocType == (l.isDeposit ? '90' : '70')).firstOrNull ?? docs.first).id;
+    final picked = await showDialog<int>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: Text(e ? 'Record bank charge / interest' : 'บันทึกค่าธรรมเนียม / ดอกเบี้ย'),
+          content: SizedBox(
+            width: 440,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${arDmy.format(l.lineDate)}  ${l.description ?? ''}  ${l.reference ?? ''}'),
+              Text('${l.isDeposit ? (e ? 'Deposit' : 'ฝาก') : (e ? 'Withdrawal' : 'ถอน')} ${arMoney.format(l.amount)}',
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<int>(
+                value: docId,
+                isExpanded: true,
+                decoration: InputDecoration(labelText: e ? 'Document type' : 'ประเภทเอกสาร', border: const OutlineInputBorder(), isDense: true),
+                items: [
+                  for (final d in docs)
+                    DropdownMenuItem(value: d.id, child: Text('${d.docCode} ${e && d.docNameEng.isNotEmpty ? d.docNameEng : d.docNameThai}', overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (v) => set(() => docId = v ?? docId),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                  e
+                      ? 'A draft CM transaction is created with this amount and date. Review and post it on the CM transaction screen, then match it here.'
+                      : 'ระบบสร้างธุรกรรม CM ร่างตามยอดและวันที่ของบรรทัดนี้ ตรวจและผ่านรายการที่หน้าธุรกรรม CM แล้วกลับมาจับคู่ที่หน้านี้',
+                  style: const TextStyle(fontSize: 12, color: ImKit.ink2)),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(e ? 'Cancel' : 'ยกเลิก')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, docId), child: Text(e ? 'Create draft' : 'สร้างร่าง')),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return;
+    setState(() => _busy = true);
+    try {
+      final r = await _svc.recordFee(l.id, docId: picked);
+      _ok(e ? 'Draft ${r['doc_no'] ?? ''} created' : 'สร้างร่าง ${r['doc_no'] ?? ''} แล้ว',
+          action: SnackBarAction(
+              label: e ? 'Open CM transactions' : 'เปิดธุรกรรม CM',
+              textColor: Colors.white,
+              onPressed: () => ImKit.openMenu(context, 'CmTransactionScreen', 'ธุรกรรม CM', 'CM Transactions', e)));
+      await _generate(keepSelection: true);
+    } catch (ex) {
+      _err('$ex');
+    }
+    if (mounted) setState(() => _busy = false);
   }
 
-  void _showSuccess(String msg) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: Colors.green.shade700));
-  }
+  // ── UI ──────────────────────────────────────────────────────────────────────
+  List<Widget> _filters(bool e) => [
+        ReportFilterCard(no: 1, title: e ? 'Account and date' : 'บัญชีและงวด', color: ImKit.gDoc, children: [
+          ReportLabel(e ? 'Bank account' : 'บัญชีธนาคาร'),
+          DropdownButtonFormField<int>(
+            value: _accId,
+            isExpanded: true,
+            isDense: true,
+            decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true, filled: true, fillColor: Colors.white),
+            items: [for (final a in _accounts) DropdownMenuItem(value: a.id, child: Text('${a.accountCode} ${a.name(e)}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)))],
+            onChanged: (v) => setState(() => _accId = v),
+          ),
+          ReportLabel(e ? 'Reconcile as of' : 'กระทบยอด ณ วันที่'),
+          ArDateField('', _asOf, (d) => setState(() => _asOf = d ?? _asOf)),
+          Text(e ? 'Unmatched items of earlier periods are always shown' : 'รายการที่ยังไม่จับคู่จากงวดก่อนแสดงด้วยเสมอ',
+              style: const TextStyle(fontSize: 11.5, color: ImKit.ink3)),
+        ]),
+        ReportFilterCard(no: 2, title: e ? 'Auto-match' : 'จับคู่อัตโนมัติ', color: ImKit.gFin, children: [
+          ReportLabel(e ? 'Date difference up to' : 'วันที่ต่างกันได้ไม่เกิน'),
+          ReportSeg<int>(options: [(0, e ? 'same day' : 'วันเดียวกัน'), (3, e ? '3 days' : '3 วัน'), (7, e ? '7 days' : '7 วัน'), (15, e ? '15 days' : '15 วัน')], value: _days, onChanged: (v) => setState(() => _days = v)),
+          Text(e ? 'Amount and direction must be equal' : 'ยอดเงินและทิศทางต้องเท่ากัน', style: const TextStyle(fontSize: 11.5, color: ImKit.ink3)),
+          ReportCheck(e ? 'Use cheque / document no. found in the description' : 'ใช้เลขเช็ค/เลขที่เอกสารในคำอธิบายช่วยจับ', _useRef, (v) => setState(() => _useRef = v)),
+        ]),
+        ReportFilterCard(no: 3, title: e ? 'Show' : 'แสดง', color: ImKit.gParty, children: [
+          ReportSeg<bool>(options: [(false, e ? 'Unmatched' : 'ยังไม่จับคู่'), (true, e ? 'All (this month)' : 'ทั้งหมด (เดือนนี้)')], value: _showAll, onChanged: (v) => setState(() => _showAll = v)),
+        ]),
+      ];
 
-  // ── Build ──────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final menu = MenuScope.of(context);
+    final title = e && menu != null && menu.menuNameEn.isNotEmpty ? menu.menuNameEn : (menu?.menuName ?? (e ? 'Bank Reconciliation' : 'กระทบยอดเงินฝากธนาคาร'));
+    final d = _data;
+    final canEdit = menu?.canEdit ?? true;
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: _kTheme,
-        foregroundColor: Colors.white,
-        title: const MenuTitle(),
-        toolbarHeight: 40,
-      ),
-      body: LayoutBuilder(
-        builder: (_, constraints) {
-          final maxLeft = (constraints.maxWidth - 36 - 5 - 320).clamp(100.0, double.infinity);
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Toggle strip
-              Container(
-                width: 36,
-                color: _kTheme,
-                child: IconButton(
-                  padding: EdgeInsets.zero,
-                  iconSize: 20,
-                  color: Colors.white,
-                  icon: Icon(_leftExpanded ? Icons.filter_list_off : Icons.filter_list),
-                  onPressed: () => setState(() => _leftExpanded = !_leftExpanded),
-                ),
-              ),
-              // Left panel
-              AnimatedContainer(
-                duration: _isDragging ? Duration.zero : const Duration(milliseconds: 200),
-                width: _leftExpanded ? _leftWidth : 0,
-                child: ClipRect(
-                  child: OverflowBox(
-                    alignment: Alignment.centerLeft,
-                    maxWidth: _leftWidth,
-                    minWidth: _leftWidth,
-                    child: _buildAccountPanel(),
-                  ),
-                ),
-              ),
-              if (_leftExpanded)
-                MouseRegion(
-                  cursor: SystemMouseCursors.resizeColumn,
-                  child: GestureDetector(
-                    onHorizontalDragStart: (_) => setState(() => _isDragging = true),
-                    onHorizontalDragUpdate: (d) => setState(() {
-                      _leftWidth = (_leftWidth + d.delta.dx).clamp(180.0, maxLeft);
-                    }),
-                    onHorizontalDragEnd: (_) => setState(() => _isDragging = false),
-                    child: Container(width: 5, color: Colors.grey[400]),
-                  ),
-                ),
-              // Right panel
-              Expanded(child: _buildRightPanel()),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildAccountPanel() {
-    final isEnglish = _isEnglish;
-    final list = _filteredAccounts;
-    return Container(
-      color: Colors.blueGrey.shade100,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            height: 36,
-            color: Colors.blueGrey.shade200,
-            alignment: Alignment.centerLeft,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Text(isEnglish ? 'Bank Accounts' : 'บัญชีธนาคาร',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: isEnglish ? 'Search account...' : 'ค้นหาบัญชี...',
-                prefixIcon: const Icon(Icons.search),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                border: const OutlineInputBorder(),
-              ),
-              onChanged: (v) => setState(() => _acctSearch = v),
-            ),
-          ),
-          Expanded(
-            child: list.isEmpty
-                ? Center(child: Text(isEnglish ? 'No accounts' : 'ไม่มีบัญชี', style: TextStyle(color: Colors.grey.shade400)))
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    itemCount: list.length,
-                    itemBuilder: (_, i) {
-                      final acc = list[i];
-                      final selected = acc.id == _selectedAccount?.id;
-                      final name = isEnglish && (acc.accountNameEn ?? '').isNotEmpty ? acc.accountNameEn! : acc.accountNameTh;
-                      return Card(
-                        margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        child: ListTile(
-                          selected: selected,
-                          selectedTileColor: _kTheme.withOpacity(0.12),
-                          leading: CircleAvatar(
-                            backgroundColor: Colors.indigo.shade100,
-                            child: const Icon(Icons.savings, size: 18),
-                          ),
-                          title: Text(acc.accountCode,
-                              style: TextStyle(fontWeight: FontWeight.bold, color: acc.isActive ? null : Colors.grey)),
-                          subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(name,
-                                style: TextStyle(fontSize: 13, color: acc.isActive ? Colors.black87 : Colors.grey),
-                                overflow: TextOverflow.ellipsis),
-                            Text(
-                              [
-                                cmCmTypeLabel(acc.cmType, isEnglish),
-                                if (acc.bankDisplay.isNotEmpty) acc.bankDisplay,
-                                if ((acc.accountNumber ?? '').isNotEmpty) acc.accountNumber!,
-                                if (!acc.isPettyCash) cmAccountTypeLabel(acc.accountType, isEnglish),
-                                if (acc.isFcy) acc.currencyCode,
-                                if (acc.isCheckAccount) (isEnglish ? 'Check' : 'เช็ค'),
-                              ].join(' · '),
-                              style: const TextStyle(fontSize: 11, color: Colors.grey),
-                            ),
-                          ]),
-                          trailing: !acc.isActive
-                              ? Chip(
-                                  label: Text(isEnglish ? 'Inactive' : 'หยุดใช้', style: const TextStyle(fontSize: 11)),
-                                  backgroundColor: const Color(0xFFEEEEEE),
-                                )
-                              : null,
-                          onTap: () {
-                            setState(() {
-                              _selectedAccount = acc;
-                              _stmtLines = [];
-                              _cmRecords = [];
-                              _summary   = null;
-                              _selLine   = null;
-                              _selRecord = null;
-                            });
-                          },
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRightPanel() {
-    final isEnglish = _isEnglish;
-    if (_selectedAccount == null) {
-      return Center(child: Text(isEnglish ? 'Select a bank account' : 'เลือกบัญชีธนาคาร',
-          style: const TextStyle(color: Colors.grey)));
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _buildFilterBar(),
-        const Divider(height: 1),
-        if (_summary != null) _buildSummaryBar(),
-        // Reconcile action bar
-        if (_stmtLines.isNotEmpty || _cmRecords.isNotEmpty)
-          _buildActionBar(),
-        const Divider(height: 1),
-        Expanded(
-          child: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : (_stmtLines.isEmpty && _cmRecords.isEmpty)
-                  ? Center(child: Text(
-                      isEnglish ? 'No data. Press "Load Data" to view items.' : 'ไม่มีข้อมูล กด "โหลดข้อมูล" เพื่อดูรายการ',
-                      style: const TextStyle(color: Colors.grey)))
-                  : _buildReconcileView(),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildFilterBar() {
-    final isEnglish = _isEnglish;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      color: Colors.grey.shade100,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(flex: 2, child: _datePicker(isEnglish ? 'From' : 'ตั้งแต่', _dateFrom, (d) => setState(() => _dateFrom = d))),
-          const SizedBox(width: 10),
-          Expanded(flex: 2, child: _datePicker(isEnglish ? 'To' : 'ถึง', _dateTo, (d) => setState(() => _dateTo = d))),
-          const SizedBox(width: 16),
-          Row(children: [
-            Checkbox(
-              value: _unreconciledOnly,
-              onChanged: (v) => setState(() => _unreconciledOnly = v ?? true),
-              visualDensity: VisualDensity.compact,
-            ),
-            Text(isEnglish ? 'Unmatched only' : 'เฉพาะที่ยังไม่จับคู่', style: const TextStyle(fontSize: 12)),
-          ]),
-          const SizedBox(width: 16),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.blue.shade700,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            ),
-            onPressed: _loadItems,
-            icon: const Icon(Icons.refresh),
-            label: Text(isEnglish ? 'Load Data' : 'โหลดข้อมูล'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _datePicker(String label, DateTime? value, void Function(DateTime) onPick) {
-    return InkWell(
-      onTap: () async {
-        final p = await showDatePicker(
-          context: context,
-          initialDate: value ?? DateTime.now(),
-          firstDate: DateTime(2000),
-          lastDate: DateTime(2100),
-        );
-        if (p != null) onPick(p);
-      },
-      child: InputDecorator(
-        decoration: InputDecoration(
-            labelText: label,
-            border: const OutlineInputBorder(),
-            suffixIcon: const Icon(Icons.calendar_today, size: 18)),
-        child: Text(value != null ? _dateFmt.format(value) : '—'),
-      ),
-    );
-  }
-
-  Widget _buildSummaryBar() {
-    final isEnglish = _isEnglish;
-    final s = _summary!;
-    final stmtDep  = double.tryParse(s['statement']?['total_deposit']?.toString()    ?? '0') ?? 0;
-    final stmtWd   = double.tryParse(s['statement']?['total_withdrawal']?.toString() ?? '0') ?? 0;
-    final recAmt   = double.tryParse(s['receipts']?['total']?.toString()             ?? '0') ?? 0;
-    final payAmt   = double.tryParse(s['payments']?['total']?.toString()             ?? '0') ?? 0;
-    final stmtRec  = int.tryParse(s['statement']?['reconciled_count']?.toString()   ?? '0') ?? 0;
-    final stmtUnr  = int.tryParse(s['statement']?['unreconciled_count']?.toString() ?? '0') ?? 0;
-    final cmRec    = (int.tryParse(s['receipts']?['reconciled_count']?.toString()   ?? '0') ?? 0)
-                   + (int.tryParse(s['payments']?['reconciled_count']?.toString()   ?? '0') ?? 0);
-    final cmUnr    = (int.tryParse(s['receipts']?['unreconciled_count']?.toString() ?? '0') ?? 0)
-                   + (int.tryParse(s['payments']?['unreconciled_count']?.toString() ?? '0') ?? 0);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      color: Colors.blue.shade50,
-      child: Row(
-        children: [
-          _summaryItem(isEnglish ? 'Deposits per Statement' : 'รับเข้าตาม Statement', _fmt.format(stmtDep), Colors.green.shade700),
-          const SizedBox(width: 24),
-          _summaryItem(isEnglish ? 'Withdrawals per Statement' : 'จ่ายออกตาม Statement', _fmt.format(stmtWd), Colors.red.shade700),
-          const SizedBox(width: 24),
-          _summaryItem(isEnglish ? 'Receipts per CM' : 'ยอดรับตามระบบ CM', _fmt.format(recAmt), Colors.green.shade600),
-          const SizedBox(width: 24),
-          _summaryItem(isEnglish ? 'Payments per CM' : 'ยอดจ่ายตามระบบ CM', _fmt.format(payAmt), Colors.red.shade600),
-          const Spacer(),
-          _summaryItem(isEnglish ? 'Statement (matched/unmatched)' : 'Statement (จับคู่/ยังไม่จับ)', '$stmtRec / $stmtUnr', Colors.blue.shade700),
-          const SizedBox(width: 16),
-          _summaryItem(isEnglish ? 'CM Record (matched/unmatched)' : 'CM Record (จับคู่/ยังไม่จับ)', '$cmRec / $cmUnr', Colors.blue.shade700),
-        ],
-      ),
-    );
-  }
-
-  Widget _summaryItem(String label, String value, Color color) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
-      Text(value, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: color)),
-    ],
-  );
-
-  Widget _buildActionBar() {
-    final isEnglish = _isEnglish;
-    final canMatch = _selLine != null && _selRecord != null
-        && !_selLine!.isReconciled && !_selRecord!.isReconciled;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      color: Colors.amber.shade50,
-      child: Row(
-        children: [
-          const Icon(Icons.info_outline, size: 14, color: Colors.orange),
-          const SizedBox(width: 6),
-          Text(
-            _selLine == null && _selRecord == null
-                ? (isEnglish ? 'Select a Statement Line and a CM Record to match' : 'เลือก Statement Line และ CM Record เพื่อจับคู่')
-                : _selLine == null
-                    ? (isEnglish ? 'Select a Statement Line' : 'เลือก Statement Line')
-                    : _selRecord == null
-                        ? (isEnglish ? 'Select a CM Record' : 'เลือก CM Record')
-                        : canMatch
-                            ? '${isEnglish ? 'Ready to match' : 'พร้อมจับคู่'}: ${_dateFmt.format(_selLine!.lineDate)} ↔ ${_selRecord!.docNo ?? ''}'
-                            : (isEnglish ? 'Selected items are already matched' : 'รายการที่เลือกถูกจับคู่แล้ว'),
-            style: const TextStyle(fontSize: 12),
-          ),
-          const Spacer(),
-          if (_selLine != null && _selLine!.isReconciled)
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(foregroundColor: Colors.red,
-                  minimumSize: const Size(0, 28), padding: const EdgeInsets.symmetric(horizontal: 10)),
-              onPressed: () => _unreconcileLine(_selLine!),
-              child: Text(isEnglish ? 'Unmatch Statement Line' : 'ยกเลิกจับคู่ Statement Line', style: const TextStyle(fontSize: 12)),
-            ),
-          if (canMatch) ...[
-            const SizedBox(width: 8),
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700, foregroundColor: Colors.white,
-                  minimumSize: const Size(0, 28), padding: const EdgeInsets.symmetric(horizontal: 12)),
-              onPressed: _reconcilePair,
-              icon: const Icon(Icons.link, size: 16),
-              label: Text(isEnglish ? 'Match' : 'จับคู่', style: const TextStyle(fontSize: 12)),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildReconcileView() {
-    final isEnglish = _isEnglish;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Statement lines
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                height: 36,
-                color: Colors.blueGrey.shade200,
-                alignment: Alignment.center,
-                child: Text('Bank Statement Lines (${_stmtLines.length})',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-              ),
-              Expanded(
-                child: _stmtLines.isEmpty
-                    ? Center(child: Text(isEnglish ? 'No Statement items' : 'ไม่มีรายการ Statement',
-                        style: const TextStyle(color: Colors.grey)))
-                    : ListView.builder(
-                        itemCount: _stmtLines.length,
-                        itemBuilder: (_, i) => _buildStmtLineCard(_stmtLines[i]),
-                      ),
-              ),
-            ],
-          ),
-        ),
-        const VerticalDivider(width: 1, thickness: 1),
-        // CM Records
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                height: 36,
-                color: Colors.blueGrey.shade200,
-                alignment: Alignment.center,
-                child: Text('CM Records (${_cmRecords.length})',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-              ),
-              Expanded(
-                child: _cmRecords.isEmpty
-                    ? Center(child: Text(isEnglish ? 'No CM Records' : 'ไม่มี CM Record',
-                        style: const TextStyle(color: Colors.grey)))
-                    : ListView.builder(
-                        itemCount: _cmRecords.length,
-                        itemBuilder: (_, i) => _buildCmRecordCard(_cmRecords[i]),
-                      ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStmtLineCard(CmBankStatementLine line) {
-    final selected  = _selLine?.id == line.id;
-    final isReconciled = line.isReconciled;
-    return InkWell(
-      onTap: () => setState(() => _selLine = selected ? null : line),
-      child: Container(
-        decoration: BoxDecoration(
-          color: selected
-              ? _kTheme.withOpacity(0.12)
-              : isReconciled
-                  ? Colors.green.shade50
-                  : null,
-          border: Border(
-            left: BorderSide(width: 4, color: selected ? _kTheme : isReconciled ? Colors.green.shade400 : Colors.transparent),
-            bottom: BorderSide(color: Colors.grey.shade200),
-          ),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(
-          children: [
-            isReconciled
-                ? const Icon(Icons.check_circle, color: Colors.green, size: 16)
-                : const Icon(Icons.radio_button_unchecked, color: Colors.grey, size: 16),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(children: [
-                    Text(_dateFmt.format(line.lineDate), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                    if (line.reference != null) ...[
-                      const SizedBox(width: 8),
-                      Text(line.reference!, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
-                    ],
-                  ]),
-                  if (line.description != null)
-                    Text(line.description!, style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis),
-                ],
-              ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                if (line.depositAmount > 0)
-                  Text('+${_fmt.format(line.depositAmount)}',
-                      style: TextStyle(fontSize: 12, color: Colors.green.shade700, fontWeight: FontWeight.bold)),
-                if (line.withdrawalAmount > 0)
-                  Text('-${_fmt.format(line.withdrawalAmount)}',
-                      style: TextStyle(fontSize: 12, color: Colors.red.shade700, fontWeight: FontWeight.bold)),
-                Text(_fmt.format(line.balance), style: const TextStyle(fontSize: 11, color: Colors.grey)),
+      appBar: AppBar(title: const MenuTitle(), backgroundColor: ScreenTheme.of(context).bar, foregroundColor: Colors.white),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ReportShell(
+              title: title,
+              condition: d == null ? '' : _runCond,
+              generating: _generating,
+              onGenerate: _generate,
+              filters: _filters(e),
+              actions: [
+                if (d != null && canEdit)
+                  ReportBarButton(e ? 'Match suggestions (${d.suggestions.length})' : 'จับคู่ตามที่แนะนำ (${d.suggestions.length})', Icons.auto_fix_high,
+                      d.suggestions.isEmpty || _busy ? null : _matchSuggested),
+                if (d != null) ReportBarButton(e ? 'Reconciliation statement' : 'งบกระทบยอด', Icons.print, () => setState(() => _tab = 1)),
               ],
+              body: _accounts.isEmpty
+                  ? Center(child: Text(e ? 'No active bank account' : 'ยังไม่มีบัญชีธนาคารที่ใช้งาน', style: const TextStyle(color: ImKit.ink2)))
+                  : d == null
+                      ? Center(child: Text(e ? 'Choose the account and date, then press Generate' : 'เลือกบัญชีและวันที่ แล้วกด "ประมวลผล"', style: const TextStyle(color: ImKit.ink2)))
+                      : _result(e, d, canEdit),
             ),
-          ],
-        ),
-      ),
     );
   }
 
-  Widget _buildCmRecordCard(CmReconcileRecord rec) {
-    final selected = _selRecord?.id == rec.id && _selRecord?.recordType == rec.recordType;
-    final isReceipt = rec.recordType == 'RECEIPT';
-    final isReconciled = rec.isReconciled;
-    final amtStr = isReceipt ? '+${_fmt.format(rec.amount)}' : '-${_fmt.format(rec.amount.abs())}';
-    final amtColor = isReceipt ? Colors.green.shade700 : Colors.red.shade700;
-    return InkWell(
-      onTap: () => setState(() => _selRecord = selected ? null : rec),
-      child: Container(
-        decoration: BoxDecoration(
-          color: selected
-              ? _kTheme.withOpacity(0.12)
-              : isReconciled
-                  ? Colors.green.shade50
-                  : null,
-          border: Border(
-            left: BorderSide(width: 4, color: selected ? _kTheme : isReconciled ? Colors.green.shade400 : Colors.transparent),
-            bottom: BorderSide(color: Colors.grey.shade200),
-          ),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(
-          children: [
-            isReconciled
-                ? const Icon(Icons.check_circle, color: Colors.green, size: 16)
-                : const Icon(Icons.radio_button_unchecked, color: Colors.grey, size: 16),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: (isReceipt ? Colors.green.shade100 : Colors.red.shade100),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(isReceipt ? (_isEnglish ? 'Receipt' : 'รับ') : (_isEnglish ? 'Payment' : 'จ่าย'),
-                  style: TextStyle(fontSize: 11, color: isReceipt ? Colors.green.shade800 : Colors.red.shade800)),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(children: [
-                    Text(_dateFmt.format(rec.recordDate), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                    if (rec.docNo != null) ...[
-                      const SizedBox(width: 8),
-                      Text(rec.docNo!, style: TextStyle(fontSize: 11, color: Colors.grey.shade700)),
-                    ],
-                  ]),
-                  if (rec.description != null)
-                    Text(rec.description!, style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis),
-                ],
-              ),
-            ),
-            Text(amtStr, style: TextStyle(fontSize: 12, color: amtColor, fontWeight: FontWeight.bold)),
-          ],
-        ),
+  Widget _result(bool e, CmReconcileData d, bool canEdit) {
+    final unLines = d.lines.where((l) => !l.isReconciled).length;
+    final unDocs = d.docs.where((x) => !x.isReconciled).length;
+    final cur = d.currencyCode;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+        child: ReportKpiRow([
+          ImKpi(e ? 'Per statement' : 'ยอดตาม Statement', d.statementBalance == null ? '-' : arMoney.format(d.statementBalance),
+              d.statementBalance == null ? (e ? 'no confirmed statement' : 'ยังไม่มี Statement ที่ยืนยัน') : '${e ? 'as of' : 'ณ'} ${arDmy.format(_asOf)} $cur',
+              warn: d.statementBalance == null),
+          ImKpi(e ? 'Per books (CM)' : 'ยอดตามบัญชี (CM)', arMoney.format(d.bookBalance), '${e ? 'as of' : 'ณ'} ${arDmy.format(_asOf)} $cur'),
+          ImKpi(e ? 'Unmatched' : 'ยังไม่จับคู่', '$unLines / $unDocs', e ? 'statement lines / documents' : 'Statement / เอกสาร'),
+          ImKpi(e ? 'Suggested matches' : 'แนะนำให้จับคู่', '${d.suggestions.length}', e ? 'same amount, close dates' : 'ยอดเท่ากันและวันที่ใกล้กัน'),
+          ImKpi(e ? 'Unexplained difference' : 'ผลต่างที่อธิบายไม่ได้', d.difference == null ? '-' : arMoney.format(d.difference),
+              e ? 'see reconciliation statement' : 'ดูงบกระทบยอด',
+              warn: (d.difference ?? 0).abs() >= 0.005, onTap: () => setState(() => _tab = 1)),
+        ]),
       ),
+      if (d.openingDate != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
+          child: Text(
+              e
+                  ? 'Items dated on or before the opening balance date (${arDmy.format(d.openingDate!)}) are not included'
+                  : 'ไม่รวมรายการที่ลงวันที่ก่อนหรือตรงวันยอดยกมา (${arDmy.format(d.openingDate!)})',
+              style: const TextStyle(fontSize: 11.5, color: ImKit.ink3)),
+        ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+        child: ReportTabs(labels: [e ? 'Match items' : 'จับคู่รายการ', e ? 'Reconciliation statement' : 'งบกระทบยอด'], index: _tab, onChanged: (i) => setState(() => _tab = i)),
+      ),
+      Expanded(child: _tab == 0 ? _matchTab(e, d, canEdit) : _reconTab(e, d)),
+    ]);
+  }
+
+  // ── แท็บจับคู่ ───────────────────────────────────────────────────────────────
+  Widget _box(String title, String sub, Widget child) => Container(
+        decoration: BoxDecoration(color: Colors.white, border: Border.all(color: ImKit.line), borderRadius: BorderRadius.circular(10)),
+        clipBehavior: Clip.antiAlias,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 9, 12, 7),
+            child: Row(children: [
+              Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5))),
+              Text(sub, style: const TextStyle(fontSize: 11.5, color: ImKit.ink3)),
+            ]),
+          ),
+          const Divider(height: 1, color: ImKit.line),
+          Expanded(child: child),
+        ]),
+      );
+
+  Widget _row(List<(String, int, bool)> cells, {bool head = false, Color? bg, VoidCallback? onTap, Widget? lead, Color? color}) => InkWell(
+        onTap: onTap,
+        child: Container(
+          color: bg ?? (head ? const Color(0xFFF6F8FA) : null),
+          padding: EdgeInsets.symmetric(horizontal: 8, vertical: head ? 6 : 5),
+          decoration: null,
+          child: Row(children: [
+            SizedBox(width: 28, child: lead),
+            for (final (t, f, right) in cells)
+              Expanded(
+                flex: f,
+                child: Text(t,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: right ? TextAlign.right : TextAlign.left,
+                    style: TextStyle(fontSize: 12.5, fontWeight: head ? FontWeight.w600 : null, color: head ? ImKit.ink2 : color)),
+              ),
+          ]),
+        ),
+      );
+
+  String _m(double v) => v == 0 ? '' : arMoney.format(v);
+
+  Widget _matchTab(bool e, CmReconcileData d, bool canEdit) {
+    final sel = _line;
+    final sug = _suggest;
+    final sugDocs = _suggestedDocs;
+    final docs = d.docs.where((x) => sel == null || x.isReceipt == sel.isDeposit).toList();
+    final picked = _pickedDocs;
+    final sum = picked.fold<double>(0, (t, x) => t + x.amount);
+    final equal = sel != null && picked.isNotEmpty && (sum - sel.amount).abs() < 0.005;
+    const pick = Color(0xFFFFFCF2), sugBg = Color(0xFFF2FAF5);
+
+    final lines = _box(
+      e ? 'Statement' : 'Statement',
+      e ? '${d.lines.where((l) => !l.isReconciled).length} unmatched' : 'ยังไม่จับคู่ ${d.lines.where((l) => !l.isReconciled).length} รายการ',
+      Column(children: [
+        _row([(e ? 'Date' : 'วันที่', 9, false), (e ? 'Description' : 'คำอธิบาย', 18, false), (e ? 'Withdrawal' : 'ถอน', 10, true), (e ? 'Deposit' : 'ฝาก', 10, true)], head: true),
+        Expanded(
+          child: d.lines.isEmpty
+              ? Center(child: Text(e ? 'No statement lines' : 'ไม่มีรายการใน Statement', style: const TextStyle(color: ImKit.ink3)))
+              : ListView(children: [
+                  for (final l in d.lines)
+                    Tooltip(
+                      message: l.isReconciled
+                          ? '${e ? 'Matched with' : 'จับคู่กับ'} ${l.matchedDocs.map((m) => m.label).join(', ')}'
+                          : [l.reference ?? '', if (l.hasLiveFee) '${e ? 'Draft' : 'ร่าง'} ${l.feeDocNo}'].where((s) => s.isNotEmpty).join(' · '),
+                      child: _row(
+                        [
+                          (arDmy.format(l.lineDate), 9, false),
+                          ('${l.description ?? ''}${l.isReconciled ? '  [${l.matchedDocs.map((m) => m.docNo ?? '').join(', ')}]' : ''}', 18, false),
+                          (_m(l.withdrawalAmount), 10, true),
+                          (_m(l.depositAmount), 10, true),
+                        ],
+                        bg: l.id == _lineId ? pick : (sug.containsKey(l.id) ? sugBg : null),
+                        color: l.isReconciled ? ImKit.ink3 : null,
+                        lead: Icon(
+                            l.isReconciled
+                                ? Icons.link
+                                : (l.id == _lineId ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+                            size: 16,
+                            color: l.isReconciled ? ImKit.ok : (sug.containsKey(l.id) ? ImKit.ok : ImKit.ink3)),
+                        onTap: () => _pickLine(l),
+                      ),
+                    ),
+                ]),
+        ),
+      ]),
+    );
+
+    final mid = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (sel != null && !sel.isReconciled) ...[
+        Text(arMoney.format(sum), textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold, color: equal ? ImKit.ok : ImKit.ink2)),
+        Text(equal ? '=' : '≠', textAlign: TextAlign.center, style: TextStyle(color: equal ? ImKit.ok : ImKit.red)),
+        Text(arMoney.format(sel.amount), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+      ],
+      FilledButton.icon(
+        onPressed: canEdit && equal && !_busy && !sel.isReconciled ? _matchSelected : null,
+        icon: const Icon(Icons.compare_arrows, size: 16),
+        label: Text(e ? 'Match' : 'จับคู่'),
+      ),
+      const SizedBox(height: 6),
+      OutlinedButton(
+        onPressed: canEdit && sel != null && !sel.isReconciled && picked.isEmpty && !sel.hasLiveFee && !_busy ? _recordFee : null,
+        child: Text(e ? 'Record fee' : 'บันทึกค่าธรรมเนียม', textAlign: TextAlign.center),
+      ),
+      if (sel != null && sel.hasLiveFee)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text('${e ? 'Draft' : 'ร่าง'} ${sel.feeDocNo ?? ''}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5, color: ImKit.amber)),
+        ),
+      if (sel != null && sel.isReconciled) ...[
+        const SizedBox(height: 6),
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(foregroundColor: Colors.orange.shade800),
+          onPressed: canEdit && !_busy ? _unmatch : null,
+          child: Text(e ? 'Unmatch' : 'ยกเลิกจับคู่'),
+        ),
+      ],
+      const SizedBox(height: 8),
+      Text(
+          sel == null
+              ? (e ? 'Select a statement line, then tick documents' : 'เลือกบรรทัด Statement แล้วติ๊กเอกสาร')
+              : (e ? 'Tick one or more documents' : 'ติ๊กเอกสารได้หลายรายการ'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 11.5, color: ImKit.ink3)),
+    ]);
+
+    final docBox = _box(
+      e ? 'Documents in the system' : 'เอกสารในระบบ',
+      sel == null ? (e ? 'select several' : 'เลือกได้หลายรายการ') : (sel.isDeposit ? (e ? 'money in only' : 'เฉพาะเงินเข้า') : (e ? 'money out only' : 'เฉพาะเงินออก')),
+      Column(children: [
+        _row([(e ? 'Date' : 'วันที่', 9, false), (e ? 'Doc no.' : 'เลขที่', 14, false), (e ? 'Name' : 'ชื่อ', 12, false), (e ? 'In' : 'รับ', 10, true), (e ? 'Out' : 'จ่าย', 10, true)],
+            head: true),
+        Expanded(
+          child: docs.isEmpty
+              ? Center(child: Text(e ? 'No documents' : 'ไม่มีเอกสาร', style: const TextStyle(color: ImKit.ink3)))
+              : ListView(children: [
+                  for (final x in docs)
+                    _row(
+                      [
+                        (arDmy.format(x.date), 9, false),
+                        ('${x.docNo ?? ''}${(x.checkNo ?? '').isNotEmpty ? ' ${e ? 'chq' : 'เช็ค'} ${x.checkNo}' : ''}', 14, false),
+                        (x.partyName ?? '', 12, false),
+                        (x.isReceipt ? _m(x.amount) : '', 10, true),
+                        (x.isReceipt ? '' : _m(x.amount), 10, true),
+                      ],
+                      bg: _docKeys.contains(x.key) ? pick : (sugDocs.contains(x.key) ? sugBg : null),
+                      color: x.isReconciled ? ImKit.ink3 : null,
+                      lead: x.isReconciled
+                          ? const Icon(Icons.link, size: 16, color: ImKit.ok)
+                          : Icon(_docKeys.contains(x.key) ? Icons.check_box : Icons.check_box_outline_blank, size: 16, color: ImKit.ink2),
+                      onTap: x.isReconciled || sel == null || sel.isReconciled
+                          ? null
+                          : () => setState(() => _docKeys.contains(x.key) ? _docKeys.remove(x.key) : _docKeys.add(x.key)),
+                    ),
+                ]),
+        ),
+      ]),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: LayoutBuilder(builder: (c, cons) {
+        if (cons.maxWidth < 900) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(child: lines),
+            Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: mid),
+            Expanded(child: docBox),
+          ]);
+        }
+        return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(child: lines),
+          SizedBox(width: 150, child: Padding(padding: const EdgeInsets.fromLTRB(10, 40, 10, 0), child: mid)),
+          Expanded(child: docBox),
+        ]);
+      }),
+    );
+  }
+
+  // ── แท็บงบกระทบยอด ──────────────────────────────────────────────────────────
+  Widget _reconTab(bool e, CmReconcileData d) {
+    final dit = d.docs.where((x) => !x.isReconciled && x.isReceipt).toList();
+    final outs = d.docs.where((x) => !x.isReconciled && !x.isReceipt).toList();
+    final unDep = d.lines.where((l) => !l.isReconciled && l.isDeposit).toList();
+    final unWd = d.lines.where((l) => !l.isReconciled && !l.isDeposit).toList();
+    final asOf = arDmy.format(_asOf);
+    final rows = <ArRow>[
+      ArRow(ArRowKind.total, [e ? 'Balance per bank statement as of $asOf' : 'ยอดคงเหลือตาม Statement ณ $asOf', null, null, null, d.statementBalance ?? 0]),
+      ArRow(ArRowKind.group, [e ? 'Add: deposits in transit (recorded, not yet in bank)' : 'บวก เงินฝากระหว่างทาง (บันทึกแล้ว ธนาคารยังไม่ขึ้น)', null, null, null, d.depositsInTransit]),
+      for (final x in dit) ArRow(ArRowKind.detail, [x.partyName ?? '', arDmy.format(x.date), x.docNo ?? '', x.amount, null], indent: 1),
+      ArRow(ArRowKind.group, [e ? 'Less: outstanding payments / cheques' : 'หัก เช็คจ่าย/รายการจ่ายที่ยังไม่ขึ้นเงิน', null, null, null, -d.outstandingPayments]),
+      for (final x in outs)
+        ArRow(ArRowKind.detail, ['${x.partyName ?? ''}${(x.checkNo ?? '').isNotEmpty ? ' (${e ? 'chq' : 'เช็ค'} ${x.checkNo})' : ''}', arDmy.format(x.date), x.docNo ?? '', -x.amount, null],
+            indent: 1),
+      ArRow(ArRowKind.group, [e ? 'Less: bank deposits not recorded' : 'หัก รายการฝากในธนาคารที่ยังไม่บันทึก', null, null, null, -d.unrecordedDeposits]),
+      for (final l in unDep) ArRow(ArRowKind.detail, [l.description ?? '', arDmy.format(l.lineDate), l.reference ?? '', -l.depositAmount, null], indent: 1),
+      ArRow(ArRowKind.group, [e ? 'Add: bank withdrawals not recorded (fees, charges)' : 'บวก รายการถอนในธนาคารที่ยังไม่บันทึก (ค่าธรรมเนียม ฯลฯ)', null, null, null, d.unrecordedWithdrawals]),
+      for (final l in unWd) ArRow(ArRowKind.detail, [l.description ?? '', arDmy.format(l.lineDate), l.reference ?? '', l.withdrawalAmount, null], indent: 1),
+      ArRow(ArRowKind.total, [e ? 'Adjusted balance (explained)' : 'ยอดคงเหลือตามบัญชีที่อธิบายได้', null, null, null, d.explainedBook ?? 0]),
+      ArRow(ArRowKind.detail, [e ? 'Balance per books (CM)' : 'ยอดคงเหลือตามบัญชี (CM)', null, null, null, d.bookBalance]),
+      ArRow(ArRowKind.total, [e ? 'Unexplained difference' : 'ผลต่างที่อธิบายไม่ได้', null, null, null, d.difference ?? 0],
+          color: (d.difference ?? 0).abs() >= 0.005 ? ImKit.red : null),
+    ];
+    final menu = MenuScope.of(context);
+    return ArReportResult(
+      key: const ValueKey('cmrecon'),
+      kpis: const [],
+      cols: [
+        ArCol(e ? 'Item' : 'รายการ', 14),
+        ArCol(e ? 'Date' : 'วันที่', 3.2),
+        ArCol(e ? 'Doc / ref.' : 'เลขที่/อ้างอิง', 4.5),
+        ArCol(e ? 'Amount' : 'จำนวนเงิน', 4, fmt: ArFmt.money),
+        ArCol(d.currencyCode, 4.4, fmt: ArFmt.money, blankZero: false),
+      ],
+      rows: rows,
+      title: e ? 'Bank Reconciliation Statement' : 'งบกระทบยอดเงินฝากธนาคาร',
+      fileTh: 'งบกระทบยอดเงินฝากธนาคาร',
+      fileEn: 'BankReconciliation',
+      condition: '${d.accountCode} ${e && (d.accountNameEn ?? '').isNotEmpty ? d.accountNameEn : d.accountNameTh}  |  ${e ? 'as of' : 'ณ'} $asOf',
+      summary: e
+          ? 'Statement ${arMoney.format(d.statementBalance ?? 0)} · books ${arMoney.format(d.bookBalance)} · unexplained ${arMoney.format(d.difference ?? 0)}'
+          : 'Statement ${arMoney.format(d.statementBalance ?? 0)} · บัญชี ${arMoney.format(d.bookBalance)} · ผลต่างที่อธิบายไม่ได้ ${arMoney.format(d.difference ?? 0)}',
+      company: _company,
+      userName: _userName,
+      isEnglish: e,
+      version: _version,
+      landscape: false,
+      groupsCollapsible: true,
+      canPrint: menu?.canPrint ?? true,
+      canExport: menu?.canExport ?? true,
     );
   }
 }

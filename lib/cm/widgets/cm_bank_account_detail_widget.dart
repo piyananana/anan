@@ -69,6 +69,7 @@ class CmBankAccountDetailWidgetState extends State<CmBankAccountDetailWidget> wi
   final _taxIdCtrl = TextEditingController();
   final _taxBranchCtrl = TextEditingController();
   final _remarkCtrl = TextEditingController();
+  final _limitCtrl = TextEditingController(); // วงเงินกองเงินสดย่อย
 
   String _accountType = 'SAVING';
   String _cmType = 'BANK';
@@ -128,7 +129,7 @@ class CmBankAccountDetailWidgetState extends State<CmBankAccountDetailWidget> wi
 
   @override
   void dispose() {
-    for (final c in [_codeCtrl, _nameTh, _nameEn, _accountNumberCtrl, _taxIdCtrl, _taxBranchCtrl, _remarkCtrl]) {
+    for (final c in [_codeCtrl, _nameTh, _nameEn, _accountNumberCtrl, _taxIdCtrl, _taxBranchCtrl, _remarkCtrl, _limitCtrl]) {
       c.dispose();
     }
     super.dispose();
@@ -150,6 +151,7 @@ class CmBankAccountDetailWidgetState extends State<CmBankAccountDetailWidget> wi
     _taxIdCtrl.text = d?.taxId ?? '';
     _taxBranchCtrl.text = d?.taxBranchCode ?? '';
     _remarkCtrl.text = d?.remark ?? '';
+    _limitCtrl.text = d?.pettyCashLimit == null ? '' : _money.format(d!.pettyCashLimit);
     _accountType = d?.accountType ?? 'SAVING';
     _cmType = d?.cmType ?? 'BANK';
     _currencyCode = d?.currencyCode ?? CurrencyService.baseCode;
@@ -228,6 +230,7 @@ class CmBankAccountDetailWidgetState extends State<CmBankAccountDetailWidget> wi
       cmType: _cmType,
       currencyCode: _currencyCode,
       isCheckAccount: _isCheckAccount,
+      pettyCashLimit: bank ? null : double.tryParse(_limitCtrl.text.replaceAll(',', '').trim()),
       glAccountId: _glAccountId,
       branchId: _branchId,
       isActive: _isActive,
@@ -504,6 +507,10 @@ class CmBankAccountDetailWidgetState extends State<CmBankAccountDetailWidget> wi
           kNote(e ? 'Postable accounts only · the branch is used for bank FX revaluation entries' : 'แสดงเฉพาะบัญชีที่ลงรายการได้ · สาขาใช้ลงรายการตีราคา FX ธนาคาร'),
         ]),
         kGroup(bank ? 4 : 3, e ? 'More' : 'เพิ่มเติม', ImKit.gMore, [
+          if (!bank) ...[
+            kTxt(e ? 'Petty cash fund limit' : 'วงเงินกองเงินสดย่อย', _limitCtrl, numeric: true),
+            kNote(e ? 'Shown on the CM dashboard as limit / balance' : 'แสดงที่แดชบอร์ด CM เทียบกับยอดคงเหลือ'),
+          ],
           kChecks([
             if (bank) kCk(e ? 'Issue / receive cheques' : 'ใช้ออก/รับเช็ค', _isCheckAccount, ro ? null : (v) => setState(() => _isCheckAccount = v)),
             kCk(e ? 'Active' : 'ใช้งาน', _isActive, ro ? null : (v) => setState(() => _isActive = v)),

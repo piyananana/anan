@@ -1,33 +1,40 @@
-﻿// lib/cm/screens/cm_dashboard_screen.dart
+﻿// lib/cm/screens/cm_dashboard_screen.dart — แดชบอร์ด CM แบบ B (user 2026-12-02, project_cm_redesign_parts ส่วนที่ 2)
+//   แถบหัว: ณ วันที่ (เดิมรวมรายการลงวันที่อนาคต) + รีเฟรช
+//   ตัวเลขสรุป: เงินฝากสกุลหลัก / สกุลต่างประเทศ (มูลค่าสกุลหลัก) / เงินสดย่อย (วงเงิน) / เช็ครับ-จ่ายรอเคลียร์ / ต้องดำเนินการ
+//   การ์ด: ยอดเงินตามบัญชี (กด = รายการเคลื่อนไหว), เงินสดย่อย (วงเงิน คงเหลือ รอเบิกชดเชย), แจ้งเตือน (กด = เปิดเมนู),
+//          เช็คครบกำหนดใน 7 วัน, ธุรกรรมล่าสุด (AR/AP/CM)
+//   backend: GET /cm_dashboard?as_of_date — วงเงินกองเงินสดย่อยจาก cm_bank_account.petty_cash_limit (user 2026-12-02)
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../config/app_config.dart';
+import '../../im/widgets/im_master_kit.dart';
 import '../../sa/services/sa_auth_service.dart';
 import '../../sa/services/sa_language_provider.dart';
 import '../../sa/utils/sa_menu_scope.dart';
-import '../../utils/date_utils.dart';
-import '../../cd/services/cd_currency_service.dart';
-
-const _kTheme = Color(0xFF1565C0);
-final _fmt     = NumberFormat('#,##0.00', 'en_US');
-final _dateFmt = DateFormat('dd/MM/yyyy');
+import '../../sa/utils/sa_menu_theme.dart';
+import '../widgets/cm_report_kit.dart';
 
 class CmDashboardScreen extends StatefulWidget {
   const CmDashboardScreen({super.key});
   @override
-  State<CmDashboardScreen> createState() => _State();
+  State<CmDashboardScreen> createState() => _CmDashboardScreenState();
 }
 
-class _State extends State<CmDashboardScreen> with AutomaticKeepAliveClientMixin {
+class _CmDashboardScreenState extends State<CmDashboardScreen> with AutomaticKeepAliveClientMixin, ImMasterKit {
   @override
   bool get wantKeepAlive => true;
-
-  bool _loading = false;
   bool _isEnglish = false;
-  Map<String, dynamic>? _data;
+  @override
+  bool get kitEnglish => _isEnglish;
+  @override
+  bool get kitReadOnly => true;
+
+  DateTime _asOf = DateTime.now();
+  Map<String, dynamic>? _d;
+  bool _loading = false;
+  String? _error;
 
   @override
   void initState() {
@@ -36,308 +43,274 @@ class _State extends State<CmDashboardScreen> with AutomaticKeepAliveClientMixin
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
-      final headers = await AuthService().getAuthHeader();
-      final resp = await http.get(Uri.parse('${AppConfig.apiCm}/cm_dashboard'), headers: headers);
-      if (!mounted) return;
-      if (resp.statusCode == 200) {
-        setState(() { _data = json.decode(resp.body) as Map<String, dynamic>; _loading = false; });
-      } else {
-        throw Exception(json.decode(resp.body)['error'] ?? resp.body);
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _loading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red.shade700));
+      final r = await http.get(Uri.parse('${AppConfig.apiCm}/cm_dashboard').replace(queryParameters: {'as_of_date': arYmd.format(_asOf)}),
+          headers: await AuthService().getAuthHeader());
+      final d = json.decode(r.body);
+      if (r.statusCode != 200) throw (d is Map ? d['error'] : null) ?? r.body;
+      if (mounted) setState(() => _d = Map<String, dynamic>.from(d as Map));
+    } catch (ex) {
+      if (mounted) setState(() => _error = '$ex');
     }
+    if (mounted) setState(() => _loading = false);
   }
 
-  double _parseD(dynamic v) => double.tryParse(v?.toString() ?? '0') ?? 0;
+  List<Map<String, dynamic>> _list(String k) => [for (final x in (_d?[k] as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
+  Map<String, dynamic> _map(String k) => Map<String, dynamic>.from((_d?[k] as Map?) ?? const {});
+
+  String _name(Map<String, dynamic> a, bool e) =>
+      e && '${a['bank_account_name_en'] ?? ''}'.trim().isNotEmpty ? '${a['bank_account_name_en']}' : '${a['bank_account_name'] ?? ''}';
+
+  void _movement(Map<String, dynamic> a, bool e) => showCmAccountMovement(context,
+      accountId: a['bank_account_id'] as int, code: '${a['bank_account_code']}', name: _name(a, e), from: DateTime(_asOf.year, _asOf.month, 1), to: _asOf, isEnglish: e);
+
+  Widget _bar(double v) => ClipRRect(
+        borderRadius: BorderRadius.circular(4),
+        child: LinearProgressIndicator(value: v.clamp(0, 1).toDouble(), minHeight: 8, backgroundColor: const Color(0xFFE3E8EC), color: ImKit.gParty),
+      );
+
+  Widget _kpis(bool e) {
+    final base = '${_d?['base_currency'] ?? ''}';
+    final foreign = _list('foreign');
+    final pc = _map('petty_cash');
+    final pr = _map('pending_checks_received'), pi = _map('pending_checks_issued');
+    final alerts = _list('alerts');
+    return kKpis([
+      ImKpi(e ? 'Bank deposits ($base)' : 'เงินฝากธนาคาร ($base)', arMoney.format(arNum(_d?['total_bank_balance_lc'])),
+          e ? '${_d?['base_bank_accounts'] ?? 0} accounts' : '${_d?['base_bank_accounts'] ?? 0} บัญชี'),
+      ImKpi(
+          e ? 'Foreign currency accounts' : 'บัญชีสกุลเงินต่างประเทศ',
+          foreign.isEmpty ? '-' : foreign.map((f) => f['currency_code']).join(' / '),
+          foreign.isEmpty ? (e ? 'none' : 'ไม่มี') : '${arMoney.format(foreign.fold(0.0, (s, f) => s + arNum(f['balance_lc'])))} $base'),
+      ImKpi(
+          e ? 'Petty cash' : 'เงินสดย่อย',
+          arMoney.format(arNum(pc['balance'])),
+          arNum(pc['limit']) > 0
+              ? (e ? 'limit ${arMoney.format(arNum(pc['limit']))} · to reimburse ${arMoney.format(arNum(pc['pending_reimburse']))}' : 'วงเงิน ${arMoney.format(arNum(pc['limit']))} · รอเบิกชดเชย ${arMoney.format(arNum(pc['pending_reimburse']))}')
+              : (e ? '${pc['accounts'] ?? 0} fund(s) · no limit set' : '${pc['accounts'] ?? 0} กอง · ยังไม่กำหนดวงเงิน')),
+      ImKpi(e ? 'Received cheques not cleared' : 'เช็ครับรอเคลียร์', arMoney.format(arNum(pr['amount'])), e ? '${pr['count'] ?? 0} cheques' : '${pr['count'] ?? 0} ใบ',
+          onTap: () => ImKit.openMenu(context, 'CmCheckReportScreen', 'รายงานทะเบียนเช็ค', 'Cheque Register', e)),
+      ImKpi(e ? 'Issued cheques not cleared' : 'เช็คจ่ายรอเคลียร์', arMoney.format(arNum(pi['amount'])), e ? '${pi['count'] ?? 0} cheques' : '${pi['count'] ?? 0} ใบ',
+          onTap: () => ImKit.openMenu(context, 'CmCheckReportScreen', 'รายงานทะเบียนเช็ค', 'Cheque Register', e)),
+      ImKpi(e ? 'Action required' : 'ต้องดำเนินการ', '${alerts.length}', alerts.isEmpty ? (e ? 'nothing to do' : 'ไม่มีเรื่องค้าง') : (e ? 'see alerts' : 'ดูแจ้งเตือนด้านล่าง'),
+          warn: alerts.any((a) => a['severity'] == 'ERROR')),
+    ], loading: _loading && _d == null);
+  }
+
+  Widget _accounts(bool e) {
+    final base = '${_d?['base_currency'] ?? ''}';
+    final banks = _list('accounts').where((a) => a['cm_type'] != 'PETTY_CASH').toList();
+    final total = arNum(_d?['total_bank_balance_lc']);
+    return kCard(
+      title: e ? 'Balance by account' : 'ยอดเงินตามบัญชี',
+      count: e ? 'Tap a row for its movements' : 'กดที่แถวเพื่อดูรายการเคลื่อนไหว',
+      padding: EdgeInsets.zero,
+      child: kTable(
+        [KCol(e ? 'Account' : 'บัญชี', 6), KCol(e ? 'Cur.' : 'สกุล', 2), KCol(e ? 'Balance ($base)' : 'ยอดคงเหลือ ($base)', 4, num: true), KCol(e ? 'Share' : 'สัดส่วน', 3)],
+        [
+          for (final a in banks)
+            [
+              Text.rich(TextSpan(children: [
+                TextSpan(text: '${a['bank_account_code']} ', style: const TextStyle(fontWeight: FontWeight.w600)),
+                TextSpan(text: _name(a, e)),
+              ]), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+              kCell('${a['currency_code']}'),
+              kCell(arMoney.format(arNum(a['balance'])), mono: true, color: arNum(a['balance']) < 0 ? ImKit.red : null),
+              arNum(a['balance']) < 0
+                  ? Align(alignment: Alignment.centerLeft, child: ImKit.chip(e ? 'Negative' : 'ติดลบ', ImKit.redSoft, ImKit.red))
+                  : a['currency_code'] == base && total > 0
+                      ? _bar(arNum(a['balance']) / total)
+                      : const SizedBox.shrink(),
+            ],
+        ],
+        onTap: [for (final a in banks) () => _movement(a, e)],
+        minWidth: 520,
+        empty: e ? 'No active bank accounts' : 'ไม่มีบัญชีธนาคารที่ใช้งาน',
+      ),
+    );
+  }
+
+  Widget _petty(bool e) {
+    final petty = _list('accounts').where((a) => a['cm_type'] == 'PETTY_CASH').toList();
+    return kCard(
+      title: e ? 'Petty cash funds' : 'กองเงินสดย่อย',
+      count: e ? 'Limit is set on the bank account screen' : 'วงเงินกำหนดที่หน้าเลขที่บัญชีธนาคาร',
+      padding: EdgeInsets.zero,
+      child: kTable(
+        [
+          KCol(e ? 'Fund' : 'กอง', 5),
+          KCol(e ? 'Limit' : 'วงเงิน', 3, num: true),
+          KCol(e ? 'Balance' : 'คงเหลือ', 3, num: true),
+          KCol(e ? 'To top up' : 'ต้องเติม', 3, num: true),
+          KCol(e ? 'To reimburse' : 'รอเบิกชดเชย', 3, num: true),
+          KCol(e ? 'Used' : 'ใช้ไป', 3),
+        ],
+        [
+          for (final a in petty)
+            () {
+              final limit = a['petty_cash_limit'] == null ? null : arNum(a['petty_cash_limit']);
+              final bal = arNum(a['balance']);
+              return [
+                Text('${a['bank_account_code']} ${_name(a, e)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+                kCell(limit == null ? '-' : arMoney.format(limit), mono: true),
+                kCell(arMoney.format(bal), mono: true, color: bal < 0 ? ImKit.red : null),
+                kCell(limit == null ? '-' : arMoney.format((limit - bal).clamp(0, double.infinity)), mono: true, color: limit != null && bal < limit * 0.2 ? ImKit.amber : null),
+                kCell('${arMoney.format(arNum(a['pending_reimburse']))}${(a['pending_reimburse_count'] ?? 0) > 0 ? ' (${a['pending_reimburse_count']})' : ''}', mono: true),
+                limit == null || limit <= 0 ? kCell(e ? 'no limit' : 'ไม่มีวงเงิน', color: ImKit.ink3) : _bar((limit - bal) / limit),
+              ];
+            }(),
+        ],
+        onTap: [for (final a in petty) () => _movement(a, e)],
+        minWidth: 620,
+        empty: e ? 'No petty cash fund' : 'ไม่มีกองเงินสดย่อย',
+      ),
+    );
+  }
+
+  Widget _alerts(bool e) {
+    final alerts = _list('alerts');
+    Color sev(String s) => s == 'ERROR' ? ImKit.red : (s == 'WARNING' ? ImKit.gold : ImKit.gDoc);
+    return kCard(
+      title: e ? 'Alerts' : 'แจ้งเตือน',
+      count: e ? 'Tap to open the menu' : 'กดเพื่อเปิดเมนูที่เกี่ยวข้อง',
+      padding: EdgeInsets.zero,
+      child: alerts.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(children: [
+                const Icon(Icons.check_circle_outline, color: ImKit.ok, size: 20),
+                const SizedBox(width: 8),
+                Text(e ? 'No issues' : 'ไม่มีเรื่องค้าง', style: const TextStyle(color: ImKit.ok)),
+              ]))
+          : Column(children: [
+              for (final a in alerts)
+                InkWell(
+                  onTap: () => ImKit.openMenu(context, '${a['menu']}', '${a['menu_name_th']}', '${a['menu_name_en']}', e),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFEEF1F4)))),
+                    child: Row(children: [
+                      Container(width: 8, height: 8, decoration: BoxDecoration(color: sev('${a['severity']}'), shape: BoxShape.circle)),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text('${e ? a['title_en'] : a['title_th']} ${a['count']} ${e ? '' : 'รายการ'}'.trim(), style: const TextStyle(fontSize: 13))),
+                      Text('${e ? a['menu_name_en'] : a['menu_name_th']} ›', style: const TextStyle(fontSize: 12, color: ImKit.blue)),
+                    ]),
+                  ),
+                ),
+            ]),
+    );
+  }
+
+  Widget _due(bool e) {
+    final rows = _list('due_checks');
+    return kCard(
+      title: e ? 'Cheques due within 7 days' : 'เช็คครบกำหนดใน 7 วัน',
+      count: e ? 'Post-dated + cheques not cleared' : 'เช็คล่วงหน้า + เช็ครับ/จ่ายรอเคลียร์',
+      padding: EdgeInsets.zero,
+      child: kTable(
+        [KCol(e ? 'Cheque date' : 'วันที่เช็ค', 3), KCol(e ? 'Type' : 'ประเภท', 3), KCol(e ? 'Cheque no.' : 'เลขที่', 3), KCol(e ? 'Party' : 'คู่ค้า', 5), KCol(e ? 'Amount' : 'จำนวนเงิน', 3, num: true)],
+        [
+          for (final r in rows)
+            [
+              kCell(arDate(r['check_date']), mono: true, color: r['overdue'] == true ? ImKit.red : null),
+              kCell('${r['kind'] == 'RECEIVED' ? (e ? 'Received' : 'รับ') : (e ? 'Issued' : 'จ่าย')}${r['pdc'] == true ? (e ? ' (post-dated)' : ' (ล่วงหน้า)') : ''}'),
+              kCell('${r['check_no'] ?? ''}', mono: true),
+              kCell('${r['party'] ?? ''}'),
+              kCell(arMoney.format(arNum(r['amount'])), mono: true),
+            ],
+        ],
+        onTap: [
+          for (final r in rows)
+            () => r['pdc'] == true
+                ? ImKit.openMenu(context, 'CmPostDatedCheckScreen', 'เช็คลงวันที่ล่วงหน้า', 'Post-Dated Cheques', e)
+                : ImKit.openMenu(context, 'CmCheckReportScreen', 'รายงานทะเบียนเช็ค', 'Cheque Register', e),
+        ],
+        minWidth: 560,
+        empty: e ? 'No cheques due' : 'ไม่มีเช็คครบกำหนด',
+      ),
+    );
+  }
+
+  Widget _recent(bool e) {
+    final rows = _list('recent_transactions');
+    return kCard(
+      title: e ? 'Recent transactions' : 'ธุรกรรมล่าสุด',
+      count: e ? 'From AR, AP and CM' : 'จาก AR, AP และ CM',
+      padding: EdgeInsets.zero,
+      child: kTable(
+        [KCol(e ? 'Date' : 'วันที่', 3), KCol(e ? 'Doc no.' : 'เลขที่', 4), KCol(e ? 'Source' : 'ที่มา', 2), KCol(e ? 'Description' : 'คำอธิบาย', 5), KCol(e ? 'In' : 'รับ', 3, num: true), KCol(e ? 'Out' : 'จ่าย', 3, num: true)],
+        [
+          for (final t in rows)
+            [
+              kCell(arDate(t['tx_date']), mono: true),
+              kCell('${t['doc_no'] ?? ''}', mono: true),
+              kCell('${t['source'] ?? ''}'),
+              kCell('${t['description'] ?? ''}'),
+              kCell(t['tx_type'] == 'RECEIPT' ? arMoney.format(arNum(t['amount_lc'])) : '', mono: true),
+              kCell(t['tx_type'] == 'PAYMENT' ? arMoney.format(arNum(t['amount_lc'])) : '', mono: true),
+            ],
+        ],
+        minWidth: 620,
+        empty: e ? 'No transactions' : 'ไม่มีธุรกรรม',
+      ),
+    );
+  }
+
+  Widget _pair(Widget a, Widget b) => LayoutBuilder(
+        builder: (_, c) => c.maxWidth >= 1000
+            ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), const SizedBox(width: 12), Expanded(child: b)])
+            : Column(children: [a, const SizedBox(height: 12), b]),
+      );
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final hasPetty = _list('accounts').any((a) => a['cm_type'] == 'PETTY_CASH');
     return Scaffold(
+      backgroundColor: ImKit.pageBg,
       appBar: AppBar(
-        backgroundColor: _kTheme,
-        foregroundColor: Colors.white,
         title: const MenuTitle(),
-        toolbarHeight: 40,
+        backgroundColor: ScreenTheme.of(context).bar,
+        foregroundColor: Colors.white,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh, size: 18),
-            tooltip: isEnglish ? 'Refresh' : 'รีเฟรช',
-            onPressed: _loading ? null : _load,
+          Text(e ? 'As of ' : 'ณ วันที่ ', style: const TextStyle(fontSize: 13)),
+          TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: Colors.white),
+            icon: const Icon(Icons.event, size: 18),
+            label: Text(arDmy.format(_asOf)),
+            onPressed: () async {
+              final d = await showDatePicker(context: context, initialDate: _asOf, firstDate: DateTime(2000), lastDate: DateTime(2100));
+              if (d != null) {
+                setState(() => _asOf = d);
+                _load();
+              }
+            },
           ),
+          IconButton(icon: const Icon(Icons.refresh), tooltip: e ? 'Refresh' : 'รีเฟรช', onPressed: _loading ? null : _load),
+          const SizedBox(width: 6),
         ],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _data == null
-              ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.dashboard, size: 48, color: Colors.grey.shade300),
-                  const SizedBox(height: 8),
-                  TextButton.icon(
-                    onPressed: _load,
-                    icon: const Icon(Icons.refresh),
-                    label: Text(isEnglish ? 'Load Data' : 'โหลดข้อมูล'),
-                  ),
-                ]))
-              : _buildDashboard(),
+      body: _error != null && _d == null
+          ? Center(child: Text(_error!, style: const TextStyle(color: ImKit.red)))
+          : Stack(children: [
+              ListView(padding: const EdgeInsets.all(14), children: [
+                _kpis(e),
+                const SizedBox(height: 12),
+                if (_d != null) ...[
+                  _pair(_accounts(e), _alerts(e)),
+                  if (hasPetty) ...[const SizedBox(height: 12), _petty(e)],
+                  const SizedBox(height: 12),
+                  _pair(_due(e), _recent(e)),
+                ],
+              ]),
+              if (_loading) const Positioned(top: 0, left: 0, right: 0, child: LinearProgressIndicator(minHeight: 2)),
+            ]),
     );
   }
-
-  Widget _buildDashboard() {
-    final isEnglish = _isEnglish;
-    final bankBalances       = List<Map<String, dynamic>>.from(_data!['bank_balances'] as List);
-    final pettyCash          = List<Map<String, dynamic>>.from(_data!['petty_cash_balances'] as List);
-    final alerts             = List<Map<String, dynamic>>.from(_data!['alerts'] as List);
-    final recentTx           = List<Map<String, dynamic>>.from(_data!['recent_transactions'] as List);
-    final checksReceived     = _data!['pending_checks_received'] as Map<String, dynamic>;
-    final checksIssued       = _data!['pending_checks_issued']   as Map<String, dynamic>;
-    final totalBankBalance   = _parseD(_data!['total_bank_balance_lc']);
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── Summary cards ─────────────────────────────────────────────────
-          Wrap(spacing: 16, runSpacing: 16, children: [
-            _summaryCard(isEnglish ? 'Cash Balance (${CurrencyService.baseCode})' : 'ยอดเงินคงเหลือ (${CurrencyService.baseCode})',
-                _fmt.format(totalBankBalance),
-                Icons.account_balance, Colors.blue.shade700,
-                subtitle: isEnglish ? '${bankBalances.length} accounts' : '${bankBalances.length} บัญชี'),
-            _summaryCard(isEnglish ? 'Pending Checks — Received' : 'เช็คค้าง — รับ',
-                isEnglish ? '${checksReceived['count']} checks' : '${checksReceived['count']} ฉบับ',
-                Icons.receipt_long, Colors.orange.shade700,
-                subtitle: '${_fmt.format(_parseD(checksReceived['amount']))} ${CurrencyService.baseCode}'),
-            _summaryCard(isEnglish ? 'Pending Checks — Issued' : 'เช็คค้าง — จ่าย',
-                isEnglish ? '${checksIssued['count']} checks' : '${checksIssued['count']} ฉบับ',
-                Icons.payment, Colors.deepOrange.shade700,
-                subtitle: '${_fmt.format(_parseD(checksIssued['amount']))} ${CurrencyService.baseCode}'),
-            _summaryCard(isEnglish ? 'Alerts' : 'แจ้งเตือน',
-                isEnglish ? '${alerts.length} items' : '${alerts.length} รายการ',
-                alerts.isEmpty ? Icons.check_circle : Icons.warning_amber_rounded,
-                alerts.isEmpty ? Colors.green.shade700 : Colors.red.shade700,
-                subtitle: alerts.isEmpty
-                    ? (isEnglish ? 'No issues' : 'ไม่มีปัญหา')
-                    : (isEnglish ? 'Action required' : 'ต้องดำเนินการ')),
-          ]),
-          const SizedBox(height: 24),
-
-          // ── Alerts ────────────────────────────────────────────────────────
-          if (alerts.isNotEmpty) ...[
-            _sectionTitle(isEnglish ? 'Alerts' : 'แจ้งเตือน', Icons.notifications_active),
-            const SizedBox(height: 8),
-            ...alerts.map(_buildAlertCard),
-            const SizedBox(height: 24),
-          ],
-
-          // ── Bank balances ─────────────────────────────────────────────────
-          _sectionTitle(isEnglish ? 'Bank Account Balances' : 'ยอดเงินคงเหลือในบัญชีธนาคาร', Icons.account_balance),
-          const SizedBox(height: 8),
-          if (bankBalances.isEmpty)
-            _emptyState(isEnglish ? 'No bank accounts' : 'ไม่มีบัญชีธนาคาร')
-          else
-            _buildBankTable(bankBalances),
-          const SizedBox(height: 24),
-
-          // ── Petty cash ────────────────────────────────────────────────────
-          if (pettyCash.isNotEmpty) ...[
-            _sectionTitle(isEnglish ? 'Petty Cash' : 'เงินสดย่อย', Icons.savings),
-            const SizedBox(height: 8),
-            _buildPettyCashTable(pettyCash),
-            const SizedBox(height: 24),
-          ],
-
-          // ── Recent transactions ───────────────────────────────────────────
-          _sectionTitle(isEnglish ? 'Recent Transactions' : 'ธุรกรรมล่าสุด', Icons.history),
-          const SizedBox(height: 8),
-          if (recentTx.isEmpty)
-            _emptyState(isEnglish ? 'No transactions' : 'ไม่มีธุรกรรม')
-          else
-            _buildRecentTxTable(recentTx),
-        ],
-      ),
-    );
-  }
-
-  Widget _summaryCard(String title, String value, IconData icon, Color color, {String? subtitle}) {
-    return Container(
-      width: 200, padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: Colors.grey.shade200),
-        borderRadius: BorderRadius.circular(10),
-        boxShadow: [BoxShadow(color: Colors.grey.shade100, blurRadius: 4, offset: const Offset(0, 2))],
-      ),
-      child: Row(children: [
-        Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-          child: Icon(icon, color: color, size: 22),
-        ),
-        const SizedBox(width: 12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
-          const SizedBox(height: 2),
-          Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: color)),
-          if (subtitle != null)
-            Text(subtitle, style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
-        ])),
-      ]),
-    );
-  }
-
-  Widget _buildAlertCard(Map<String, dynamic> alert) {
-    final sev = alert['severity'] as String? ?? 'INFO';
-    Color color;
-    IconData icon;
-    switch (sev) {
-      case 'ERROR':   color = Colors.red.shade700;    icon = Icons.error_outline;
-      case 'WARNING': color = Colors.orange.shade700; icon = Icons.warning_amber_rounded;
-      default:        color = Colors.blue.shade700;   icon = Icons.info_outline;
-    }
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.06),
-        border: Border.all(color: color.withOpacity(0.3)),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(children: [
-        Icon(icon, color: color, size: 18),
-        const SizedBox(width: 10),
-        Expanded(child: Text(alert['title'] ?? '', style: TextStyle(fontSize: 13, color: color))),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          decoration: BoxDecoration(color: color.withOpacity(0.15), borderRadius: BorderRadius.circular(4)),
-          child: Text('${alert['count']}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: color)),
-        ),
-      ]),
-    );
-  }
-
-  Widget _buildBankTable(List<Map<String, dynamic>> rows) {
-    final isEnglish = _isEnglish;
-    return Card(
-      margin: EdgeInsets.zero,
-      child: DataTable(
-        headingRowHeight: 36, dataRowMinHeight: 34, dataRowMaxHeight: 40,
-        columnSpacing: 20,
-        headingRowColor: WidgetStateProperty.all(Colors.blueGrey.shade50),
-        headingTextStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-        columns: [
-          DataColumn(label: Text(isEnglish ? 'Account Code' : 'รหัสบัญชี')),
-          DataColumn(label: Text(isEnglish ? 'Account Name' : 'ชื่อบัญชี')),
-          DataColumn(label: Text(isEnglish ? 'Bank' : 'ธนาคาร')),
-          DataColumn(label: Text(isEnglish ? 'Currency' : 'สกุลเงิน')),
-          DataColumn(label: Text(isEnglish ? 'Balance' : 'ยอดคงเหลือ'), numeric: true),
-        ],
-        rows: rows.map((r) {
-          final bal = _parseD(r['balance']);
-          return DataRow(cells: [
-            DataCell(Text(r['bank_account_code'] ?? '', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-            DataCell(Text(r['bank_account_name'] ?? '', style: const TextStyle(fontSize: 12))),
-            DataCell(Text(r['bank_short_name'] ?? '', style: const TextStyle(fontSize: 12))),
-            DataCell(Text(r['currency_code'] ?? CurrencyService.baseCode, style: const TextStyle(fontSize: 12))),
-            DataCell(Text(_fmt.format(bal), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold,
-                color: bal >= 0 ? Colors.black87 : Colors.red.shade700))),
-          ]);
-        }).toList(),
-      ),
-    );
-  }
-
-  Widget _buildPettyCashTable(List<Map<String, dynamic>> rows) {
-    final isEnglish = _isEnglish;
-    return Card(
-      margin: EdgeInsets.zero,
-      child: DataTable(
-        headingRowHeight: 36, dataRowMinHeight: 34, dataRowMaxHeight: 40,
-        columnSpacing: 20,
-        headingRowColor: WidgetStateProperty.all(Colors.blueGrey.shade50),
-        headingTextStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-        columns: [
-          DataColumn(label: Text(isEnglish ? 'Fund' : 'กองทุน')),
-          DataColumn(label: Text(isEnglish ? 'Limit' : 'วงเงิน'), numeric: true),
-          DataColumn(label: Text(isEnglish ? 'Used' : 'เบิกแล้ว'), numeric: true),
-          DataColumn(label: Text(isEnglish ? 'Available' : 'คงเหลือ'),  numeric: true),
-        ],
-        rows: rows.map((r) {
-          final avail = _parseD(r['available']);
-          return DataRow(cells: [
-            DataCell(Text('${r['bank_account_code']} ${r['bank_account_name']}', style: const TextStyle(fontSize: 12))),
-            DataCell(Text(_fmt.format(_parseD(r['fund_amount'])),  style: const TextStyle(fontSize: 12))),
-            DataCell(Text(_fmt.format(_parseD(r['used_amount'])),  style: TextStyle(fontSize: 12, color: Colors.red.shade700))),
-            DataCell(Text(_fmt.format(avail), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold,
-                color: avail >= 0 ? Colors.green.shade700 : Colors.red.shade700))),
-          ]);
-        }).toList(),
-      ),
-    );
-  }
-
-  Widget _buildRecentTxTable(List<Map<String, dynamic>> rows) {
-    final isEnglish = _isEnglish;
-    return Card(
-      margin: EdgeInsets.zero,
-      child: DataTable(
-        headingRowHeight: 36, dataRowMinHeight: 32, dataRowMaxHeight: 38,
-        columnSpacing: 16,
-        headingRowColor: WidgetStateProperty.all(Colors.blueGrey.shade50),
-        headingTextStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-        columns: [
-          DataColumn(label: Text(isEnglish ? 'Date' : 'วันที่')),
-          DataColumn(label: Text(isEnglish ? 'Doc No.' : 'เลขที่')),
-          DataColumn(label: Text(isEnglish ? 'Type' : 'ประเภท')),
-          DataColumn(label: Text(isEnglish ? 'Description' : 'คำอธิบาย')),
-          DataColumn(label: Text(isEnglish ? 'Amount' : 'จำนวนเงิน'), numeric: true),
-        ],
-        rows: rows.map((r) {
-          final txType = r['tx_type'] as String? ?? '';
-          Color typeColor;
-          String typeLabel;
-          switch (txType) {
-            case 'RECEIPT':  typeColor = Colors.green.shade700;  typeLabel = isEnglish ? 'Receipt' : 'รับเงิน';
-            case 'PAYMENT':  typeColor = Colors.red.shade700;    typeLabel = isEnglish ? 'Payment' : 'จ่ายเงิน';
-            default:         typeColor = Colors.blue.shade700;   typeLabel = isEnglish ? 'Transfer' : 'โอนเงิน';
-          }
-          return DataRow(cells: [
-            DataCell(Text(
-              r['tx_date'] != null ? _dateFmt.format(parseLocalDate(r['tx_date'])) : '',
-              style: const TextStyle(fontSize: 12))),
-            DataCell(Text(r['doc_no'] ?? '', style: const TextStyle(fontSize: 12))),
-            DataCell(Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-              decoration: BoxDecoration(color: typeColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
-              child: Text(typeLabel, style: TextStyle(fontSize: 11, color: typeColor, fontWeight: FontWeight.bold)),
-            )),
-            DataCell(SizedBox(width: 180, child: Text(r['description'] ?? '',
-                style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis))),
-            DataCell(Text(_fmt.format(_parseD(r['amount_lc'])),
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: typeColor))),
-          ]);
-        }).toList(),
-      ),
-    );
-  }
-
-  Widget _sectionTitle(String title, IconData icon) {
-    return Row(children: [
-      Icon(icon, size: 18, color: _kTheme),
-      const SizedBox(width: 8),
-      Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-    ]);
-  }
-
-  Widget _emptyState(String msg) =>
-      Padding(padding: const EdgeInsets.all(16),
-          child: Text(msg, style: TextStyle(color: Colors.grey.shade400, fontSize: 13)));
 }

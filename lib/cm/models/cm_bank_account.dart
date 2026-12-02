@@ -22,6 +22,7 @@ class CmBankAccount {
   final String cmType;          // BANK / PETTY_CASH (ประเภทหลัก)
   final String currencyCode;    // THB / USD / ...
   final bool isCheckAccount;    // รองรับการออก/รับเช็ค
+  final double? pettyCashLimit; // วงเงินกองเงินสดย่อย (เฉพาะ PETTY_CASH) — แดชบอร์ด CM
   final int? glAccountId;
   final String? glAccountCode;
   final String? glAccountName;
@@ -54,6 +55,7 @@ class CmBankAccount {
     this.cmType = 'BANK',
     this.currencyCode = 'THB',
     this.isCheckAccount = false,
+    this.pettyCashLimit,
     this.glAccountId,
     this.glAccountCode,
     this.glAccountName,
@@ -87,6 +89,7 @@ class CmBankAccount {
         cmType: json['cm_type'] ?? 'BANK',
         currencyCode: json['currency_code'] ?? CurrencyService.baseCode,
         isCheckAccount: json['is_check_account'] ?? false,
+        pettyCashLimit: json['petty_cash_limit'] == null ? null : double.tryParse('${json['petty_cash_limit']}'),
         glAccountId: json['gl_account_id'],
         glAccountCode: json['gl_account_code'],
         glAccountName: json['gl_account_name'],
@@ -114,6 +117,7 @@ class CmBankAccount {
         'cm_type': cmType,
         'currency_code': currencyCode,
         'is_check_account': isCheckAccount,
+        'petty_cash_limit': pettyCashLimit,
         'gl_account_id': glAccountId,
         'is_active': isActive,
         'remark': remark,

@@ -1,14 +1,19 @@
-// lib/cm/screens/cm_pre_close_check_screen.dart
+// lib/cm/screens/cm_pre_close_check_screen.dart — ตรวจสอบก่อนปิดงวด CM บนชุดรายงานกลาง (user 2026-12-02, project_cm_redesign_parts ส่วนที่ 4)
+//   ซ้าย: 1 ปีบัญชีและงวด (ค่าเริ่มต้น = งวด CM แรกที่ยังเปิด) / 2 บัญชี (ทั้งหมด / ธนาคาร / เงินสดย่อย)
+//   ขวา: ตัวเลขสรุป + แท็บ รายการตรวจ (ปุ่มเปิดเมนู) / ยอด CM เทียบ GL รายบัญชี (กดดูความเคลื่อนไหว)
+//   backend: GET /cm_pre_close_check/periods, GET /cm_pre_close_check?period_id&cm_type
+//   แก้: เทียบ GL ภายในปีบัญชี (เดิมรวมทุกปี + ยอดยกมา GL นับซ้ำหลังปิดปี) และรวมเงินสดย่อย
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../ar/widgets/ar_report_kit.dart' show ArFilter;
+import '../../im/widgets/im_master_kit.dart';
 import '../../sa/services/sa_language_provider.dart';
 import '../../sa/utils/sa_menu_scope.dart';
-import '../services/cm_pre_close_check_service.dart';
+import '../../sa/utils/sa_menu_theme.dart';
+import '../../sa/widgets/sa_report_kit.dart';
 import '../../utils/date_utils.dart';
-
-const _kTheme = Color(0xFF1565C0);
-final _dateFmt = DateFormat('dd/MM/yyyy');
+import '../widgets/cm_close_check_kit.dart';
+import '../widgets/cm_report_kit.dart';
 
 class CmPreCloseCheckScreen extends StatefulWidget {
   const CmPreCloseCheckScreen({super.key});
@@ -16,217 +21,186 @@ class CmPreCloseCheckScreen extends StatefulWidget {
   State<CmPreCloseCheckScreen> createState() => _State();
 }
 
-class _State extends State<CmPreCloseCheckScreen>
-    with AutomaticKeepAliveClientMixin {
+class _State extends State<CmPreCloseCheckScreen> with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
-
-  final _svc = CmPreCloseCheckService();
   bool _isEnglish = false;
+  bool _loading = true, _generating = false;
 
-  DateTime? _periodDate;
-  bool _loading = false;
-  List<Map<String, dynamic>> _checks = [];
-  bool _hasErrors = false;
-  bool _hasRun    = false;
+  List<Map<String, dynamic>> _years = [];
+  int? _fyId, _periodId;
+  String _cmType = '';
+
+  Map<String, dynamic>? _data;
+  String _runCond = '';
+  int _tab = 0;
 
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    _periodDate = DateTime(now.year, now.month + 1, 0); // last day of current month
+    _init();
   }
 
-  Future<void> _runChecks() async {
-    if (_periodDate == null) return;
-    setState(() { _loading = true; _hasRun = false; });
+  void _err(String m) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m.replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
+  }
+
+  Future<void> _init() async {
     try {
-      final result = await _svc.runChecks(formatLocalDate(_periodDate!));
-      if (!mounted) return;
-      setState(() {
-        _checks    = List<Map<String, dynamic>>.from(result['checks'] as List);
-        _hasErrors = result['has_errors'] == true;
-        _hasRun    = true;
-        _loading   = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _loading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red.shade700));
+      await ArFilter.loadLookups();
+      _years = cmMaps(await cmCloseApi('GET', 'cm_pre_close_check/periods'));
+      // ค่าเริ่มต้น: ปีบัญชีที่ใช้งาน + งวด CM แรกที่ยังเปิด (ไม่นับงวดยอดยกมา)
+      final fy = _years.where((y) => y['is_active'] == true).firstOrNull ?? _years.firstOrNull;
+      if (fy != null) _pickYear(fy['id'] as int);
+    } catch (ex) {
+      _err('$ex');
     }
+    if (mounted) setState(() => _loading = false);
   }
 
-  Widget _checkItem(Map<String, dynamic> check) {
-    final isEnglish = _isEnglish;
-    final count    = (check['count'] as num?)?.toInt() ?? 0;
-    final severity = check['severity'] as String? ?? 'INFO';
-    final ok       = count == 0;
-    final isWarning = severity == 'WARNING' || severity == 'INFO';
-    final docs = List<Map<String, dynamic>>.from(check['docs'] as List? ?? []);
+  Map<String, dynamic>? get _fy => _years.where((y) => y['id'] == _fyId).firstOrNull;
+  List<Map<String, dynamic>> get _periods => cmMaps(_fy?['periods']).where((p) => (p['period_number'] ?? 1) != 0).toList();
+  Map<String, dynamic>? get _period => _periods.where((p) => p['id'] == _periodId).firstOrNull;
 
-    final icon = ok
-        ? const Icon(Icons.check_circle, color: _kTheme, size: 20)
-        : isWarning
-            ? const Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 20)
-            : const Icon(Icons.cancel, color: Colors.red, size: 20);
-    final color = ok ? _kTheme : isWarning ? Colors.orange : Colors.red;
-    final label = isEnglish ? (check['title_en'] as String? ?? '') : (check['title'] as String? ?? '');
-    final value = isEnglish ? '$count items' : '$count รายการ';
+  void _pickYear(int id) {
+    _fyId = id;
+    final ps = _periods;
+    _periodId = (ps.where((p) => p['cm_status'] == 'OPEN').firstOrNull ?? ps.lastOrNull)?['id'] as int?;
+  }
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        icon,
-        const SizedBox(width: 8),
-        Expanded(child: Text(label, style: const TextStyle(fontSize: 14))),
-        Text(value, style: TextStyle(fontWeight: FontWeight.bold, color: color, fontSize: 14)),
-      ]),
-      if (docs.isNotEmpty) ...[
-        const SizedBox(height: 4),
-        Padding(
-          padding: const EdgeInsets.only(left: 28),
-          child: Wrap(
-            spacing: 8, runSpacing: 4,
-            children: docs.take(5).map((d) => Chip(
-              label: Text(d['doc_no']?.toString() ?? '', style: const TextStyle(fontSize: 11)),
-              padding: EdgeInsets.zero,
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              backgroundColor: Colors.orange[50],
-            )).toList()
-              ..addAll(count > 5
-                  ? [Chip(label: Text(isEnglish ? '+${count - 5} items' : '+${count - 5} รายการ', style: const TextStyle(fontSize: 11)), padding: EdgeInsets.zero, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap)]
-                  : []),
-          ),
+  String _cmStatus(String s, bool e) => s == 'OPEN' ? (e ? 'open' : 'เปิด') : (e ? 'closed' : 'ปิดแล้ว');
+
+  Future<void> _generate() async {
+    final e = _isEnglish;
+    if (_periodId == null) return _err(e ? 'Please select a period' : 'กรุณาเลือกงวด');
+    setState(() => _generating = true);
+    try {
+      final d = await cmCloseApi('GET', 'cm_pre_close_check?period_id=$_periodId${_cmType.isEmpty ? '' : '&cm_type=$_cmType'}');
+      if (!mounted) return;
+      final p = _period;
+      setState(() {
+        _data = Map<String, dynamic>.from(d as Map);
+        _runCond = [
+          '${e ? 'FY' : 'ปีบัญชี'} ${_fy?['fy_code'] ?? ''}',
+          '${e ? 'as of' : 'ณ'} ${arDate(p?['period_end_date'])}',
+          switch (_cmType) { 'BANK' => e ? 'bank' : 'ธนาคาร', 'PETTY_CASH' => e ? 'petty cash' : 'เงินสดย่อย', _ => e ? 'all accounts' : 'ทุกบัญชี' },
+        ].join('  |  ');
+      });
+    } catch (ex) {
+      _err('$ex');
+    }
+    if (mounted) setState(() => _generating = false);
+  }
+
+  List<Widget> _filters(bool e) {
+    final p = _period;
+    return [
+      ReportFilterCard(no: 1, title: e ? 'Fiscal year and period' : 'ปีบัญชีและงวด', color: ImKit.gDoc, children: [
+        ReportLabel(e ? 'Fiscal year' : 'ปีบัญชี'),
+        DropdownButtonFormField<int>(
+          value: _fyId,
+          isExpanded: true,
+          isDense: true,
+          decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true, filled: true, fillColor: Colors.white),
+          items: [
+            for (final y in _years)
+              DropdownMenuItem(
+                  value: y['id'] as int,
+                  child: Text('${y['fy_code']} (${arDate(y['year_start_date'])} - ${arDate(y['year_end_date'])})', style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged: (v) => setState(() => v == null ? null : _pickYear(v)),
         ),
-      ],
-      const Divider(height: 20),
-    ]);
+        ReportLabel(e ? 'Check as of the end of period' : 'ตรวจ ณ สิ้นงวด'),
+        DropdownButtonFormField<int>(
+          value: _periodId,
+          isExpanded: true,
+          isDense: true,
+          decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true, filled: true, fillColor: Colors.white),
+          items: [
+            for (final p in _periods)
+              DropdownMenuItem(
+                  value: p['id'] as int,
+                  child: Text('${p['period_name']} (${arDate(p['period_end_date'])}) · CM ${_cmStatus('${p['cm_status']}', e)}',
+                      style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged: (v) => setState(() => _periodId = v),
+        ),
+        if (p != null)
+          Text(
+              e
+                  ? 'Default = first CM period still open · this period: ${_cmStatus('${p['cm_status']}', e)}'
+                  : 'ค่าเริ่มต้น = งวด CM แรกที่ยังเปิด · งวดนี้ CM: ${_cmStatus('${p['cm_status']}', e)}',
+              style: const TextStyle(fontSize: 11.5, color: ImKit.ink3)),
+      ]),
+      ReportFilterCard(no: 2, title: e ? 'Accounts' : 'บัญชี', color: ImKit.gParty, children: [
+        ReportSeg<String>(
+            options: [('', e ? 'All' : 'ทั้งหมด'), ('BANK', e ? 'Bank' : 'ธนาคาร'), ('PETTY_CASH', e ? 'Petty cash' : 'เงินสดย่อย')],
+            value: _cmType,
+            onChanged: (v) => setState(() => _cmType = v)),
+      ]),
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final menu = MenuScope.of(context);
+    final title = e && menu != null && menu.menuNameEn.isNotEmpty ? menu.menuNameEn : (menu?.menuName ?? (e ? 'CM Pre-close Check' : 'ตรวจสอบก่อนปิดงวด CM'));
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: _kTheme,
-        foregroundColor: Colors.white,
-        title: const MenuTitle(),
-        toolbarHeight: 40,
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          // Period selector
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(children: [
-                Text(isEnglish ? 'Period Close Date:' : 'วันที่ปิดงวด:', style: const TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(width: 16),
-                _datePicker(),
-                const SizedBox(width: 16),
-                FilledButton.icon(
-                  icon: _loading
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : const Icon(Icons.search, size: 16),
-                  label: Text(isEnglish ? 'Check' : 'ตรวจสอบ'),
-                  style: FilledButton.styleFrom(backgroundColor: _kTheme),
-                  onPressed: _loading ? null : _runChecks,
-                ),
-              ]),
+      appBar: AppBar(title: const MenuTitle(), backgroundColor: ScreenTheme.of(context).bar, foregroundColor: Colors.white),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ReportShell(
+              title: title,
+              condition: _data == null ? '' : _runCond,
+              generating: _generating,
+              onGenerate: _generate,
+              filters: _filters(e),
+              body: _years.isEmpty
+                  ? Center(child: Text(e ? 'No fiscal year set up' : 'ยังไม่มีปีบัญชี', style: const TextStyle(color: ImKit.ink2)))
+                  : _data == null
+                      ? Center(child: Text(e ? 'Choose the period and press Generate' : 'เลือกงวดแล้วกด "ประมวลผล"', style: const TextStyle(color: ImKit.ink2)))
+                      : _result(e, _data!),
             ),
-          ),
-
-          if (_loading) ...[
-            const SizedBox(height: 40),
-            const Center(child: CircularProgressIndicator()),
-          ] else if (!_hasRun) ...[
-            const SizedBox(height: 40),
-            Center(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.search, size: 48, color: Colors.grey.shade300),
-                const SizedBox(height: 8),
-                Text(isEnglish ? 'Press "Check" to see results' : 'กด "ตรวจสอบ" เพื่อดูผลลัพธ์',
-                    style: TextStyle(fontSize: 13, color: Colors.grey.shade400)),
-              ]),
-            ),
-          ] else ...[
-            const SizedBox(height: 20),
-            // Result checklist
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(
-                      isEnglish
-                          ? 'Check result for period through ${_dateFmt.format(_periodDate!)}'
-                          : 'ผลการตรวจสอบงวดถึงวันที่ ${_dateFmt.format(_periodDate!)}',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                  const Divider(height: 24),
-                  for (final check in _checks) _checkItem(check),
-                  if (!_hasErrors)
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: _kTheme.withOpacity(0.08),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(children: [
-                        Icon(Icons.check_circle, color: _kTheme, size: 18),
-                        const SizedBox(width: 8),
-                        Expanded(child: Text(
-                            isEnglish
-                                ? 'Ready to close the period — no blocking issues found'
-                                : 'พร้อมดำเนินการปิดงวด — ไม่พบรายการที่ขัดขวางการปิดงวด',
-                            style: TextStyle(color: _kTheme, fontWeight: FontWeight.bold))),
-                      ]),
-                    )
-                  else
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.red[50],
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(children: [
-                        const Icon(Icons.block, color: Colors.red, size: 18),
-                        const SizedBox(width: 8),
-                        Expanded(child: Text(
-                            isEnglish
-                                ? 'Please resolve the items above before closing the period'
-                                : 'กรุณาแก้ไขรายการข้างต้นก่อนปิดงวด',
-                            style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold))),
-                      ]),
-                    ),
-                ]),
-              ),
-            ),
-          ],
-        ]),
-      ),
     );
   }
 
-  Widget _datePicker() {
-    return InkWell(
-      onTap: () async {
-        final p = await showDatePicker(context: context,
-            initialDate: _periodDate ?? DateTime.now(),
-            firstDate: DateTime(2000), lastDate: DateTime(2100));
-        if (p != null) setState(() => _periodDate = p);
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade400), borderRadius: BorderRadius.circular(4)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Text(_periodDate != null ? _dateFmt.format(_periodDate!) : '—',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-          const SizedBox(width: 6),
-          Icon(Icons.calendar_today, size: 15, color: Colors.grey.shade500),
-        ]),
+  Widget _result(bool e, Map<String, dynamic> d) {
+    final checks = cmMaps(d['checks']);
+    final accounts = cmMaps(d['accounts']);
+    final mism = accounts.where((a) => a['difference'] != null && arNum(a['difference']).abs() >= 0.01).length;
+    final linked = accounts.where((a) => a['gl_balance'] != null).length;
+    final passed = checks.where((c) => (c['count'] ?? 0) == 0).length;
+    final asOf = parseLocalDate(d['as_of_date']);
+    final fyStart = parseLocalDateNullable(_fy?['year_start_date']) ?? DateTime(asOf.year, 1, 1);
+    return ListView(padding: const EdgeInsets.all(14), children: [
+      ReportKpiRow([
+        ImKpi(e ? 'Must fix before closing' : 'ต้องแก้ก่อนปิด', '${d['error_count'] ?? 0}', e ? 'errors' : 'ข้อผิดพลาด', warn: (d['error_count'] ?? 0) > 0),
+        ImKpi(e ? 'Should check' : 'ควรตรวจ', '${d['warning_count'] ?? 0}', e ? 'warnings' : 'คำเตือน'),
+        ImKpi(e ? 'CM differs from GL' : 'บัญชีที่ CM ≠ GL', '$mism / $linked', e ? 'tap to see the table' : 'กดเพื่อดูตาราง', warn: mism > 0, onTap: () => setState(() => _tab = 1)),
+        ImKpi(e ? 'Passed' : 'ผ่านแล้ว', '$passed', e ? 'of ${checks.length} checks' : 'จาก ${checks.length} ข้อ'),
+      ]),
+      const SizedBox(height: 12),
+      ReportTabs(labels: [e ? 'Checks' : 'รายการตรวจ', '${e ? 'CM vs GL by account' : 'ยอด CM เทียบ GL รายบัญชี'} (${accounts.length})'], index: _tab, onChanged: (i) => setState(() => _tab = i)),
+      const SizedBox(height: 10),
+      Container(
+        decoration: BoxDecoration(color: Colors.white, border: Border.all(color: ImKit.line), borderRadius: BorderRadius.circular(10)),
+        clipBehavior: Clip.antiAlias,
+        child: _tab == 0
+            ? CmCheckList(checks: checks, isEnglish: e)
+            : CmAccountReconTable(accounts: accounts, isEnglish: e, asOf: asOf, from: fyStart, baseCurrency: ArFilter.baseCurrency),
       ),
-    );
+      if (_tab == 1)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+              e
+                  ? 'GL = posted entries of the fiscal year up to the date (incl. the carry-forward period). Tap a row for its movements.'
+                  : 'ยอด GL = รายการที่ผ่านแล้วในปีบัญชีถึงวันที่ (รวมงวดยกยอด) · กดแถวเพื่อดูความเคลื่อนไหว',
+              style: const TextStyle(fontSize: 11.5, color: ImKit.ink3)),
+        ),
+    ]);
   }
 }

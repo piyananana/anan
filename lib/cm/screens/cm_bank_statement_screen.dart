@@ -1,22 +1,33 @@
-﻿// lib/cm/screens/cm_bank_statement_screen.dart
-import 'dart:convert';
-import 'package:file_picker/file_picker.dart';
+﻿// lib/cm/screens/cm_bank_statement_screen.dart — Bank Statement แบบ B ของ IM (user 2026-12-02, project_cm_redesign_parts ส่วนที่ 3)
+//   ซ้าย: เลือกบัญชี + กรองสถานะ, การ์ด Statement (จำนวนรายการ ยอดปิด กระทบยอดแล้วกี่รายการ)
+//   ขวา: ตัวเลขสรุป (ยกมา เทียบยอดปิดงวดก่อน / ฝาก / ถอน / ยอดปิด / ผลต่าง / กระทบยอดแล้ว) + ข้อมูล Statement + รายการ
+//        (คอลัมน์ "จับคู่กับ" = เอกสารที่จับคู่ในหน้ากระทบยอด) + ประวัติ
+//   ยืนยันได้เมื่อ ยกมา + ฝาก − ถอน = ยอดปิด และช่วงวันที่ไม่ซ้อนกับ Statement ที่ยืนยันแล้ว (backend ตรวจ — เดิมยืนยันได้เสมอ)
+//   นำเข้าไฟล์ใช้หน้านำเข้า Bank Statement (CmBankStatementImportScreen) ชุดเดียว — หน้าต่างนำเข้าเดิมของหน้านี้ถูกลบแล้ว
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import '../../sa/utils/sa_app_l10n.dart';
+import '../../im/widgets/im_master_kit.dart';
 import '../../sa/services/sa_language_provider.dart';
 import '../../sa/utils/sa_menu_scope.dart';
+import '../../sa/widgets/sa_doc_appbar_actions.dart';
 import '../../sa/widgets/sa_document_reverse_widgets.dart';
-import 'package:intl/intl.dart';
+import '../../utils/date_utils.dart';
 import '../models/cm_bank_account.dart';
 import '../models/cm_bank_statement.dart';
 import '../services/cm_bank_account_service.dart';
 import '../services/cm_bank_statement_service.dart';
-import '../../utils/date_utils.dart';
 
-const _kTheme = Color(0xFF1565C0);
-final _fmt = NumberFormat('#,##0.00', 'en_US');
-final _dateFmt = DateFormat('dd/MM/yyyy');
+final _money = NumberFormat('#,##0.00', 'en_US');
+final _dmy = DateFormat('dd/MM/yyyy');
+final _dm = DateFormat('dd/MM');
+double _num(String s) => double.tryParse(s.replaceAll(',', '').trim()) ?? 0;
+
+Widget _statusChip(String s, bool e) => switch (s) {
+      'Draft' => ImKit.chip(cmStmtStatusLabel(s, e), ImKit.goldSoft, ImKit.amber),
+      'Confirmed' => ImKit.chip(cmStmtStatusLabel(s, e), ImKit.okSoft, ImKit.ok),
+      _ => ImKit.chip(cmStmtStatusLabel(s, e), ImKit.ro, ImKit.ink2),
+    };
 
 class CmBankStatementScreen extends StatefulWidget {
   const CmBankStatementScreen({super.key});
@@ -24,1338 +35,653 @@ class CmBankStatementScreen extends StatefulWidget {
   State<CmBankStatementScreen> createState() => _CmBankStatementScreenState();
 }
 
-class _CmBankStatementScreenState extends State<CmBankStatementScreen>
-    with AutomaticKeepAliveClientMixin {
+enum _Mode { none, view, edit, add }
+
+class _CmBankStatementScreenState extends State<CmBankStatementScreen> with AutomaticKeepAliveClientMixin, ImMasterKit {
   @override
   bool get wantKeepAlive => true;
-
-  final _accSvc  = CmBankAccountService();
-  final _stmtSvc = CmBankStatementService();
-
   bool _isEnglish = false;
+  @override
+  bool get kitEnglish => _isEnglish;
+  @override
+  bool get kitReadOnly => _mode == _Mode.view || _mode == _Mode.none;
 
-  bool _leftExpanded = true;
-  double _leftWidth  = 420.0;
-  bool _isDragging   = false;
+  final _svc = CmBankStatementService();
+
+  // รายการ
+  final _search = TextEditingController();
   List<CmBankAccount> _accounts = [];
-  CmBankAccount? _selectedAccount;
-  String _acctSearch = '';
+  int? _accId; // null = ทุกบัญชี
+  String _status = ''; // '' = ทั้งหมด (ไม่รวมลบแล้ว)
+  List<CmBankStatement> _all = [];
+  bool _loading = false;
 
-  List<CmBankAccount> get _filteredAccounts {
-    if (_acctSearch.isEmpty) return _accounts;
-    final q = _acctSearch.toLowerCase();
-    return _accounts.where((a) =>
-        a.accountCode.toLowerCase().contains(q) ||
-        (a.bankShortName ?? '').toLowerCase().contains(q) ||
-        (a.accountNumber ?? '').toLowerCase().contains(q)).toList();
-  }
-
-  List<CmBankStatement> _statements = [];
-  CmBankStatement? _selectedStatement;
-  bool _loadingStmts = false;
-
+  // รายละเอียด
+  _Mode _mode = _Mode.none;
+  CmBankStatement? _sel;
   List<CmBankStatementLine> _lines = [];
-  bool _loadingLines = false;
-
-  // filters
-  String _statusFilter = 'All';
-  DateTime? _filterFrom;
-  DateTime? _filterTo;
-  String _stmtSearch = '';
-
-  List<CmBankStatement> get _filteredStatements {
-    if (_stmtSearch.isEmpty) return _statements;
-    final q = _stmtSearch.toLowerCase();
-    return _statements.where((s) =>
-        (s.fileName ?? '').toLowerCase().contains(q) ||
-        _dateFmt.format(s.statementDateFrom).contains(q) ||
-        _dateFmt.format(s.statementDateTo).contains(q)).toList();
-  }
+  bool _busy = false;
+  int? _fAccId;
+  DateTime? _fFrom, _fTo;
+  final _openCtrl = TextEditingController();
+  final _closeCtrl = TextEditingController();
+  final _notesCtrl = TextEditingController();
+  String _snapshot = '';
 
   @override
   void initState() {
     super.initState();
-    _loadAccounts();
+    _init();
   }
 
-  Future<void> _loadAccounts() async {
+  @override
+  void dispose() {
+    for (final c in [_search, _openCtrl, _closeCtrl, _notesCtrl]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _init() async {
     try {
-      final all = await _accSvc.fetchRows();
+      final acc = await CmBankAccountService().fetchRows();
+      _accounts = acc.where((a) => a.cmType == 'BANK').toList()..sort((a, b) => a.accountCode.compareTo(b.accountCode));
+      final active = _accounts.where((a) => a.isActive).toList();
+      if (active.length == 1) _accId = active.first.id;
+    } catch (ex) {
+      _err('$ex');
+    }
+    await _load();
+  }
+
+  void _err(String m) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m.replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
+  }
+
+  void _ok(String m) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m), backgroundColor: Colors.green.shade700));
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final rows = await _svc.fetchStatements(bankAccountId: _accId);
+      if (mounted) setState(() => _all = rows);
+    } catch (ex) {
+      _err('$ex');
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _open(int id) async {
+    setState(() => _busy = true);
+    try {
+      final s = await _svc.fetchStatement(id);
+      final lines = await _svc.fetchLines(id);
       if (!mounted) return;
       setState(() {
-        _accounts = all.where((a) => a.cmType == 'BANK' && a.isActive).toList();
+        _sel = s;
+        _lines = lines;
+        _mode = _Mode.view;
       });
-    } catch (e) {
-      _showError(e.toString());
+      _apply(s);
+    } catch (ex) {
+      _err('$ex');
     }
+    if (mounted) setState(() => _busy = false);
   }
 
-  Future<void> _loadStatements() async {
-    if (_selectedAccount?.id == null) return;
-    setState(() { _loadingStmts = true; });
-    try {
-      final list = await _stmtSvc.fetchStatements(
-        bankAccountId: _selectedAccount!.id,
-        status:   _statusFilter == 'All' ? null : _statusFilter,
-        dateFrom: _filterFrom != null ? formatLocalDate(_filterFrom!) : null,
-        dateTo:   _filterTo   != null ? formatLocalDate(_filterTo!)   : null,
-      );
-      if (!mounted) return;
-      setState(() { _statements = list; _loadingStmts = false; });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() { _loadingStmts = false; });
-      _showError(e.toString());
-    }
+  // ─── ฟอร์ม ───────────────────────────────────────────────────────────────
+  void _apply(CmBankStatement? s) {
+    _fAccId = s?.bankAccountId;
+    _fFrom = s?.statementDateFrom;
+    _fTo = s?.statementDateTo;
+    _openCtrl.text = s == null ? '' : _money.format(s.openingBalance);
+    _closeCtrl.text = s == null ? '' : _money.format(s.closingBalance);
+    _notesCtrl.text = s?.notes ?? '';
+    _snapshot = _fp();
   }
 
-  Future<void> _loadLines() async {
-    if (_selectedStatement == null) return;
-    setState(() { _loadingLines = true; });
-    try {
-      final list = await _stmtSvc.fetchLines(_selectedStatement!.id);
-      if (!mounted) return;
-      setState(() { _lines = list; _loadingLines = false; });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() { _loadingLines = false; });
-      _showError(e.toString());
-    }
+  String _fp() => [_fAccId, _fFrom, _fTo, _openCtrl.text, _closeCtrl.text, _notesCtrl.text].join('|');
+  bool get _dirty => (_mode == _Mode.add || _mode == _Mode.edit) && _fp() != _snapshot;
+  Future<bool> _leave() async => !_dirty || await confirmDiscardChanges(context, _isEnglish);
+
+  Future<void> _onTap(CmBankStatement s) async {
+    if (_sel?.id == s.id && _mode == _Mode.view) return;
+    if (!await _leave()) return;
+    _open(s.id);
   }
 
-  void _selectAccount(CmBankAccount acc) {
+  Future<void> _onAdd() async {
+    if (!await _leave()) return;
     setState(() {
-      _selectedAccount   = acc;
-      _selectedStatement = null;
-      _lines             = [];
-      _statements        = [];
+      _sel = null;
+      _lines = [];
+      _mode = _Mode.add;
     });
-    _loadStatements();
+    _apply(null);
+    // ค่าเริ่มต้น: ต่อจาก Statement ที่ยืนยันแล้วล่าสุดของบัญชี (วันเริ่ม = วันถัดไป, ยกมา = ยอดปิด)
+    _fAccId = _accId ?? _accounts.where((a) => a.isActive).firstOrNull?.id;
+    _prefillFromLast();
+    _snapshot = _fp();
+    kScrollTop();
   }
 
-  void _selectStatement(CmBankStatement s) {
-    setState(() { _selectedStatement = s; _lines = []; });
-    _loadLines();
-    _refreshSelected();
+  void _prefillFromLast() {
+    final last = _all.where((s) => s.bankAccountId == _fAccId && s.isConfirmed).fold<CmBankStatement?>(
+        null, (m, s) => m == null || s.statementDateTo.isAfter(m.statementDateTo) ? s : m);
+    final now = DateTime.now();
+    if (last != null) {
+      final f = last.statementDateTo.add(const Duration(days: 1));
+      _fFrom = f;
+      _fTo = DateTime(f.year, f.month + 1, 0);
+      _openCtrl.text = _money.format(last.closingBalance);
+    } else {
+      _fFrom = DateTime(now.year, now.month, 1);
+      _fTo = DateTime(now.year, now.month + 1, 0);
+      _openCtrl.text = '';
+    }
+    setState(() {});
   }
 
-  Future<void> _refreshSelected() async {
-    final id = _selectedStatement?.id;
-    if (id == null) return;
-    try {
-      final full = await _stmtSvc.fetchStatement(id);
-      if (mounted && _selectedStatement?.id == id) setState(() => _selectedStatement = full);
-    } catch (e) { _showError(e.toString()); }
-  }
-
-  String? _blockMessage(String? code, int reconciledCount) {
-    final isEnglish = _isEnglish;
-    switch (code) {
-      case null: return null;
-      case 'NOT_CONFIRMED': return isEnglish
-          ? 'Only confirmed statements (delete a draft instead)'
-          : 'ทำได้เฉพาะ Statement ที่ยืนยันแล้ว (ร่างให้ลบแทน)';
-      case 'NOT_DRAFT': return isEnglish
-          ? 'Only drafts can be deleted — reverse to draft first'
-          : 'ลบได้เฉพาะร่าง (ที่ยืนยันแล้วให้ถอยเป็นร่างก่อน)';
-      case 'RECONCILED': return isEnglish
-          ? '$reconciledCount line(s) are reconciled — unreconcile them first'
-          : 'มีรายการที่กระทบยอดแล้ว $reconciledCount รายการ กรุณายกเลิกการกระทบยอดก่อน';
-      default: return code;
+  Future<void> _onCancel() async {
+    if (!await _leave()) return;
+    if (_mode == _Mode.add) {
+      setState(() => _mode = _Mode.none);
+    } else {
+      setState(() => _mode = _Mode.view);
+      _apply(_sel);
     }
   }
 
-  // ปุ่มที่ล็อกเมื่อทำรายการไม่ได้ — ชี้เมาส์เห็นเหตุผล
-  Widget _lockable(String? blockMsg, Widget Function(VoidCallback? onPressed) build, VoidCallback action) =>
-      blockMsg == null ? build(action) : Tooltip(message: blockMsg, child: build(null));
-
-  void _showError(String msg) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: Colors.red.shade700));
+  Future<void> _onClose() async {
+    if (!await _leave()) return;
+    setState(() {
+      _sel = null;
+      _lines = [];
+      _mode = _Mode.none;
+    });
   }
 
-  void _showSuccess(String msg) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: Colors.green.shade700));
-  }
-
-  // ── Create / Edit statement header ─────────────────────────────────────────
-  Future<void> _openStatementForm({CmBankStatement? existing}) async {
-    final perm = MenuScope.of(context);
-    if (!(existing == null ? (perm?.canCreate ?? true) : (perm?.canEdit ?? true))) return;
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (_) => _StatementFormDialog(
-        accountId: _selectedAccount!.id!,
-        existing: existing,
-        service: _stmtSvc,
-      ),
-    );
-    if (result == true) {
-      await _loadStatements();
-      if (existing != null) {
-        // Refresh selected statement
-        final updated = _statements.where((s) => s.id == existing.id).firstOrNull;
-        if (updated != null) setState(() => _selectedStatement = updated);
-        await _refreshSelected();
-      }
+  Future<void> _save() async {
+    final e = _isEnglish;
+    String? err;
+    if (_fAccId == null) err = e ? 'Please select a bank account' : 'กรุณาเลือกบัญชีธนาคาร';
+    if (_fFrom == null || _fTo == null) err ??= e ? 'Please enter the statement period' : 'กรุณาระบุช่วงวันที่ของ Statement';
+    if (_fFrom != null && _fTo != null && _fTo!.isBefore(_fFrom!)) err ??= e ? 'The end date is before the start date' : 'วันที่สิ้นสุดก่อนวันที่เริ่ม';
+    if (err != null) return _err(err);
+    setState(() => _busy = true);
+    try {
+      final body = {
+        'bank_account_id': _fAccId,
+        'statement_date_from': formatLocalDate(_fFrom!),
+        'statement_date_to': formatLocalDate(_fTo!),
+        'opening_balance': _num(_openCtrl.text),
+        'closing_balance': _num(_closeCtrl.text),
+        'notes': _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
+      };
+      final s = _mode == _Mode.add ? await _svc.createStatement(body) : await _svc.updateStatement(_sel!.id, body);
+      _ok(e ? 'Saved' : 'บันทึกแล้ว');
+      _snapshot = _fp();
+      await _load();
+      await _open(s.id);
+    } catch (ex) {
+      _err('$ex');
     }
+    if (mounted) setState(() => _busy = false);
   }
 
-  Future<void> _confirmStatement() async {
-    if (!(MenuScope.of(context)?.canEdit ?? true)) return;
-    if (_selectedStatement == null) return;
-    try {
-      final updated = await _stmtSvc.confirmStatement(_selectedStatement!.id);
-      setState(() { _selectedStatement = updated; });
-      await _loadLines();
-      await _loadStatements();
-      _showSuccess(_isEnglish ? 'Statement confirmed successfully' : 'ยืนยัน Statement สำเร็จ');
-    } catch (e) { _showError(e.toString()); }
-  }
-
-  Future<void> _reverseStatement() async {
-    if (!(MenuScope.of(context)?.canEdit ?? true)) return;
-    final isEnglish = _isEnglish;
-    if (_selectedStatement == null) return;
-    final reason = await showDocReasonDialog(context,
-        isEnglish: isEnglish,
-        title: isEnglish ? 'Reverse to Draft' : 'ถอยเป็นร่าง',
-        message: isEnglish
-            ? 'The statement goes back to Draft so it can be edited, then confirmed again.'
-            : 'Statement จะกลับเป็นร่าง แก้ไขได้ แล้วยืนยันใหม่',
-        confirmLabel: isEnglish ? 'Reverse to Draft' : 'ถอยเป็นร่าง',
-        confirmColor: Colors.orange);
-    if (reason == null) return;
-    try {
-      final updated = await _stmtSvc.reverseStatement(_selectedStatement!.id, reason);
-      setState(() { _selectedStatement = updated; });
-      await _loadStatements();
-      await _loadLines();
-      _showSuccess(isEnglish ? 'Reversed to draft' : 'ถอยเป็นร่างแล้ว');
-    } catch (e) { _showError(e.toString()); }
-  }
-
-  Future<void> _voidStatement() async {
-    if (!(MenuScope.of(context)?.canDelete ?? true)) return;
-    final isEnglish = _isEnglish;
-    if (_selectedStatement == null) return;
-    final reason = await showDocReasonDialog(context,
-        isEnglish: isEnglish,
-        title: isEnglish ? 'Void Statement' : 'ยกเลิก Statement',
-        message: isEnglish ? 'Void this Bank Statement?' : 'ต้องการยกเลิก Bank Statement นี้ใช่หรือไม่?',
-        confirmLabel: isEnglish ? 'Void' : 'ยกเลิก');
-    if (reason == null) return;
-    try {
-      final updated = await _stmtSvc.voidStatement(_selectedStatement!.id, reason);
-      setState(() { _selectedStatement = updated; });
-      await _loadStatements();
-      _showSuccess(isEnglish ? 'Statement voided successfully' : 'ยกเลิก Statement สำเร็จ');
-    } catch (e) { _showError(e.toString()); }
-  }
-
-  Future<void> _deleteStatement() async {
-    if (!(MenuScope.of(context)?.canDelete ?? true)) return;
-    final isEnglish = _isEnglish;
-    if (_selectedStatement == null) return;
-    final reason = await showDocReasonDialog(context,
-        isEnglish: isEnglish,
-        title: isEnglish ? 'Delete Statement' : 'ลบ Statement',
-        message: isEnglish
-            ? 'The statement is kept for audit (status Deleted) and cannot be used again.'
-            : 'Statement จะถูกเก็บไว้เพื่อตรวจสอบ (สถานะ Deleted) และนำกลับมาใช้ต่อไม่ได้',
-        confirmLabel: isEnglish ? 'Delete' : 'ลบ');
-    if (reason == null) return;
-    try {
-      await _stmtSvc.deleteStatement(_selectedStatement!.id, reason);
-      setState(() { _selectedStatement = null; _lines = []; });
-      await _loadStatements();
-      _showSuccess(isEnglish ? 'Deleted successfully' : 'ลบสำเร็จ');
-    } catch (e) { _showError(e.toString()); }
-  }
-
-  // ── Line operations ────────────────────────────────────────────────────────
-  Future<void> _openLineForm({CmBankStatementLine? existing}) async {
-    if (_selectedStatement == null) return;
-    final perm = MenuScope.of(context);
-    if (!(existing == null ? (perm?.canCreate ?? true) : (perm?.canEdit ?? true))) return;
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (_) => _LineFormDialog(
-        statementId: _selectedStatement!.id,
-        existing: existing,
-        service: _stmtSvc,
-      ),
-    );
-    if (result == true) await _loadLines();
-  }
-
-  Future<void> _deleteLine(CmBankStatementLine line) async {
-    if (!(MenuScope.of(context)?.canDelete ?? true)) return;
-    try {
-      await _stmtSvc.deleteLine(line.id);
-      await _loadLines();
-    } catch (e) { _showError(e.toString()); }
-  }
-
-  Future<void> _importCsv() async {
-    if (_selectedStatement == null) return;
-    if (!(MenuScope.of(context)?.canCreate ?? true)) return;
-    final result = await showDialog<List<Map<String, dynamic>>>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const _CsvImportDialog(),
-    );
-    if (result == null || result.isEmpty) return;
-    try {
-      final resp = await _stmtSvc.bulkInsertLines(
-        _selectedStatement!.id,
-        result,
+  // ─── การเปลี่ยนสถานะ ───────────────────────────────────────────────────────
+  Future<void> _confirm() async {
+    final s = _sel;
+    if (s == null) return;
+    final e = _isEnglish;
+    if (s.openingMismatch) {
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(e ? 'Opening balance differs' : 'ยอดยกมาไม่ตรงงวดก่อน'),
+          content: Text(e
+              ? 'The opening balance ${_money.format(s.openingBalance)} does not match the closing balance of the previous statement (${_money.format(s.prevClosingBalance!)}). Confirm anyway?'
+              : 'ยอดยกมา ${_money.format(s.openingBalance)} ไม่ตรงกับยอดปิดของ Statement ก่อนหน้า (${_money.format(s.prevClosingBalance!)}) ต้องการยืนยันต่อหรือไม่?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(e ? 'Cancel' : 'ยกเลิก')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(e ? 'Confirm' : 'ยืนยัน')),
+          ],
+        ),
       );
-      await _loadLines();
-      // Refresh statement to get updated closing_balance
-      final stmts = await _stmtSvc.fetchStatements(bankAccountId: _selectedAccount!.id);
-      final updated = stmts.where((s) => s.id == _selectedStatement!.id).firstOrNull;
-      if (mounted && updated != null) {
-        setState(() {
-          _statements = stmts;
-          _selectedStatement = updated;
-        });
-      }
-      _showSuccess('${resp['message']}');
-    } catch (e) { _showError(e.toString()); }
+      if (go != true) return;
+    }
+    setState(() => _busy = true);
+    try {
+      await _svc.confirmStatement(s.id);
+      _ok(e ? 'Statement confirmed' : 'ยืนยัน Statement แล้ว');
+      await _load();
+      await _open(s.id);
+    } catch (ex) {
+      _err('$ex');
+    }
+    if (mounted) setState(() => _busy = false);
   }
 
-  // ── Build ──────────────────────────────────────────────────────────────────
-  @override
-  Widget build(BuildContext context) {
-    super.build(context);
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: _kTheme,
-        foregroundColor: Colors.white,
-        title: const MenuTitle(),
-        toolbarHeight: 40,
-      ),
-      body: LayoutBuilder(
-        builder: (_, constraints) {
-          final maxLeft = (constraints.maxWidth - 36 - 5 - 320).clamp(100.0, double.infinity);
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Toggle strip
-              Container(
-                width: 36,
-                color: _kTheme,
-                child: IconButton(
-                  padding: EdgeInsets.zero,
-                  iconSize: 20,
-                  color: Colors.white,
-                  icon: Icon(_leftExpanded ? Icons.filter_list_off : Icons.filter_list),
-                  onPressed: () => setState(() => _leftExpanded = !_leftExpanded),
-                ),
+  Future<void> _withReason(String kind) async {
+    final s = _sel;
+    if (s == null) return;
+    final e = _isEnglish;
+    final name = '${s.bankAccountCode ?? ''} ${_dmy.format(s.statementDateFrom)} - ${_dmy.format(s.statementDateTo)}';
+    final (title, msg) = switch (kind) {
+      'reverse' => (e ? 'Revert to draft' : 'ถอยเป็นร่าง', e ? 'Statement $name goes back to draft.' : 'Statement $name จะกลับเป็นร่าง'),
+      'void' => (e ? 'Void statement' : 'ยกเลิก Statement', e ? 'Void statement $name?' : 'ยกเลิก Statement $name?'),
+      _ => (e ? 'Delete statement' : 'ลบ Statement', e ? 'Statement $name is kept for audit (status Deleted).' : 'Statement $name จะถูกเก็บไว้เพื่อตรวจสอบ (สถานะ ลบแล้ว)'),
+    };
+    final reason = await showDocReasonDialog(context,
+        isEnglish: e, title: title, message: msg, confirmLabel: title, confirmColor: kind == 'reverse' ? Colors.orange : Colors.red);
+    if (reason == null) return;
+    setState(() => _busy = true);
+    try {
+      switch (kind) {
+        case 'reverse':
+          await _svc.reverseStatement(s.id, reason);
+        case 'void':
+          await _svc.voidStatement(s.id, reason);
+        default:
+          await _svc.deleteStatement(s.id, reason);
+      }
+      _ok(e ? 'Done' : 'เรียบร้อย');
+      await _load();
+      if (kind == 'delete') {
+        setState(() {
+          _sel = null;
+          _lines = [];
+          _mode = _Mode.none;
+        });
+      } else {
+        await _open(s.id);
+      }
+    } catch (ex) {
+      _err('$ex');
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  // ─── บรรทัดรายการ (ร่างเท่านั้น) ───────────────────────────────────────────────
+  Future<void> _editLine([CmBankStatementLine? l]) async {
+    final s = _sel;
+    if (s == null || !s.isDraft) return;
+    final e = _isEnglish;
+    var d = l?.lineDate ?? (_lines.isNotEmpty ? _lines.last.lineDate : s.statementDateFrom);
+    final desc = TextEditingController(text: l?.description ?? '');
+    final ref = TextEditingController(text: l?.reference ?? '');
+    final wd = TextEditingController(text: l == null || l.withdrawalAmount == 0 ? '' : _money.format(l.withdrawalAmount));
+    final dep = TextEditingController(text: l == null || l.depositAmount == 0 ? '' : _money.format(l.depositAmount));
+    final prevBal = _lines.isEmpty ? s.openingBalance : _lines.last.balance;
+    final bal = TextEditingController(text: l == null ? '' : _money.format(l.balance));
+    InputDecoration dec(String t) => InputDecoration(labelText: t, isDense: true, border: const OutlineInputBorder());
+    final res = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: Text(l == null ? (e ? 'Add line' : 'เพิ่มรายการ') : (e ? 'Edit line' : 'แก้ไขรายการ')),
+          content: SizedBox(
+            width: 420,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              OutlinedButton.icon(
+                icon: const Icon(Icons.event, size: 18),
+                label: Text('${e ? 'Date' : 'วันที่'} ${_dmy.format(d)}'),
+                onPressed: () async {
+                  final p = await showDatePicker(context: ctx, initialDate: d, firstDate: DateTime(2000), lastDate: DateTime(2100));
+                  if (p != null) set(() => d = p);
+                },
               ),
-              // Left panel — account list
-              AnimatedContainer(
-                duration: _isDragging ? Duration.zero : const Duration(milliseconds: 200),
-                width: _leftExpanded ? _leftWidth : 0,
-                child: ClipRect(
-                  child: OverflowBox(
-                    alignment: Alignment.centerLeft,
-                    maxWidth: _leftWidth,
-                    minWidth: _leftWidth,
-                    child: _buildAccountPanel(),
-                  ),
-                ),
+              const SizedBox(height: 10),
+              TextField(controller: desc, decoration: dec(e ? 'Description' : 'คำอธิบาย')),
+              const SizedBox(height: 10),
+              TextField(controller: ref, decoration: dec(e ? 'Reference' : 'เลขอ้างอิง')),
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(child: TextField(controller: wd, textAlign: TextAlign.right, decoration: dec(e ? 'Withdrawal' : 'ถอน'), onChanged: (_) => set(() {}))),
+                const SizedBox(width: 8),
+                Expanded(child: TextField(controller: dep, textAlign: TextAlign.right, decoration: dec(e ? 'Deposit' : 'ฝาก'), onChanged: (_) => set(() {}))),
+              ]),
+              const SizedBox(height: 10),
+              TextField(
+                controller: bal,
+                textAlign: TextAlign.right,
+                decoration: dec(e ? 'Balance' : 'คงเหลือ').copyWith(
+                    helperText: l == null
+                        ? '${e ? 'Expected' : 'ควรเป็น'} ${_money.format(prevBal + _num(dep.text) - _num(wd.text))}'
+                        : null),
               ),
-              // Divider
-              if (_leftExpanded)
-                MouseRegion(
-                  cursor: SystemMouseCursors.resizeColumn,
-                  child: GestureDetector(
-                    onHorizontalDragStart: (_) => setState(() => _isDragging = true),
-                    onHorizontalDragUpdate: (d) => setState(() {
-                      _leftWidth = (_leftWidth + d.delta.dx).clamp(180.0, maxLeft);
-                    }),
-                    onHorizontalDragEnd: (_) => setState(() => _isDragging = false),
-                    child: Container(width: 5, color: Colors.grey[400]),
-                  ),
-                ),
-              // Right panel
-              Expanded(child: _buildRightPanel()),
-            ],
-          );
-        },
+            ]),
+          ),
+          actions: [
+            if (l != null) TextButton(onPressed: () => Navigator.pop(ctx, 'delete'), child: Text(e ? 'Delete' : 'ลบ', style: const TextStyle(color: Colors.red))),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(e ? 'Cancel' : 'ยกเลิก')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, 'save'), child: Text(e ? 'Save' : 'บันทึก')),
+          ],
+        ),
       ),
     );
+    if (res == null) return;
+    final w = _num(wd.text), p = _num(dep.text);
+    if (res == 'save' && ((w == 0 && p == 0) || (w != 0 && p != 0))) {
+      return _err(e ? 'Enter either a withdrawal or a deposit' : 'กรุณาระบุยอดถอนหรือฝากอย่างใดอย่างหนึ่ง');
+    }
+    setState(() => _busy = true);
+    try {
+      if (res == 'delete') {
+        await _svc.deleteLine(l!.id);
+      } else {
+        final body = {
+          'line_date': formatLocalDate(d),
+          'description': desc.text.trim(),
+          'reference': ref.text.trim().isEmpty ? null : ref.text.trim(),
+          'withdrawal_amount': w.abs(),
+          'deposit_amount': p.abs(),
+          'balance': bal.text.trim().isEmpty ? prevBal + p.abs() - w.abs() : _num(bal.text),
+        };
+        if (l == null) {
+          await _svc.addLine(s.id, body);
+        } else {
+          await _svc.updateLine(l.id, body);
+        }
+      }
+      await _load();
+      await _open(s.id);
+    } catch (ex) {
+      _err('$ex');
+    }
+    for (final c in [desc, ref, wd, dep, bal]) {
+      c.dispose();
+    }
+    if (mounted) setState(() => _busy = false);
   }
 
-  Widget _buildAccountPanel() {
-    final isEnglish = _isEnglish;
-    final list = _filteredAccounts;
-    return Container(
-      color: Colors.blueGrey.shade100,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            height: 36,
-            color: Colors.blueGrey.shade200,
-            alignment: Alignment.centerLeft,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Text(isEnglish ? 'Bank Accounts' : 'บัญชีธนาคาร',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: isEnglish ? 'Search account...' : 'ค้นหาบัญชี...',
-                prefixIcon: const Icon(Icons.search),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                border: const OutlineInputBorder(),
-              ),
-              onChanged: (v) => setState(() => _acctSearch = v),
-            ),
-          ),
-          Expanded(
-            child: list.isEmpty
-                ? Center(child: Text(isEnglish ? 'No accounts' : 'ไม่มีบัญชี', style: TextStyle(color: Colors.grey.shade400)))
+  // ─── รายการซ้าย ─────────────────────────────────────────────────────────────
+  bool _match(CmBankStatement s) {
+    if (_status.isNotEmpty && s.status != _status) return false;
+    final q = _search.text.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return '${s.bankAccountCode} ${s.bankAccountName} ${s.fileName ?? ''} ${s.notes ?? ''} ${_dmy.format(s.statementDateFrom)}'.toLowerCase().contains(q);
+  }
+
+  Widget _list(bool e) {
+    final shown = _all.where(_match).toList();
+    int n(String st) => _all.where((s) => s.status == st).length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+        child: DropdownButtonFormField<int?>(
+          value: _accId,
+          isExpanded: true,
+          isDense: true,
+          decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true, filled: true, fillColor: Colors.white),
+          items: [
+            DropdownMenuItem<int?>(value: null, child: Text(e ? 'All bank accounts' : 'ทุกบัญชีธนาคาร', style: const TextStyle(fontSize: 13))),
+            for (final a in _accounts)
+              DropdownMenuItem<int?>(value: a.id, child: Text('${a.accountCode} ${a.name(e)}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))),
+          ],
+          onChanged: (v) async {
+            if (!await _leave()) return;
+            setState(() => _accId = v);
+            _load();
+          },
+        ),
+      ),
+      ImMasterListHeader(
+        searchCtrl: _search,
+        hint: e ? 'Search account / file / note' : 'ค้นหาบัญชี / ไฟล์ / หมายเหตุ',
+        onSearch: (_) => setState(() {}),
+        countText: _loading ? (e ? 'Loading...' : 'กำลังโหลด...') : (e ? '${shown.length} statement(s)' : '${shown.length} ฉบับ'),
+        filters: [
+          ImMasterFilterChip(label: '${e ? 'All' : 'ทั้งหมด'} ${_all.length}', on: _status.isEmpty, onTap: () => setState(() => _status = '')),
+          for (final st in const ['Draft', 'Confirmed', 'Voided'])
+            ImMasterFilterChip(label: '${cmStmtStatusLabel(st, e)} ${n(st)}', on: _status == st, onTap: () => setState(() => _status = _status == st ? '' : st)),
+        ],
+      ),
+      Expanded(
+        child: _loading && _all.isEmpty
+            ? const Center(child: CircularProgressIndicator())
+            : shown.isEmpty
+                ? Padding(padding: const EdgeInsets.all(16), child: Center(child: Text(e ? 'No statements' : 'ไม่มี Statement', style: const TextStyle(color: ImKit.ink2))))
                 : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    itemCount: list.length,
+                    padding: const EdgeInsets.only(top: 2, bottom: 12),
+                    itemCount: shown.length,
                     itemBuilder: (_, i) {
-                      final acc = list[i];
-                      final selected = acc.id == _selectedAccount?.id;
-                      final name = isEnglish && (acc.accountNameEn ?? '').isNotEmpty ? acc.accountNameEn! : acc.accountNameTh;
-                      return Card(
-                        margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        child: ListTile(
-                          selected: selected,
-                          selectedTileColor: _kTheme.withOpacity(0.12),
-                          leading: CircleAvatar(
-                            backgroundColor: Colors.indigo.shade100,
-                            child: const Icon(Icons.savings, size: 18),
-                          ),
-                          title: Text(acc.accountCode,
-                              style: TextStyle(fontWeight: FontWeight.bold, color: acc.isActive ? null : Colors.grey)),
-                          subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(name,
-                                style: TextStyle(fontSize: 13, color: acc.isActive ? Colors.black87 : Colors.grey),
-                                overflow: TextOverflow.ellipsis),
-                            Text(
-                              [
-                                cmCmTypeLabel(acc.cmType, isEnglish),
-                                if (acc.bankDisplay.isNotEmpty) acc.bankDisplay,
-                                if ((acc.accountNumber ?? '').isNotEmpty) acc.accountNumber!,
-                                if (!acc.isPettyCash) cmAccountTypeLabel(acc.accountType, isEnglish),
-                                if (acc.isFcy) acc.currencyCode,
-                                if (acc.isCheckAccount) (isEnglish ? 'Check' : 'เช็ค'),
-                              ].join(' · '),
-                              style: const TextStyle(fontSize: 11, color: Colors.grey),
-                            ),
-                          ]),
-                          trailing: !acc.isActive
-                              ? Chip(
-                                  label: Text(isEnglish ? 'Inactive' : 'หยุดใช้', style: const TextStyle(fontSize: 11)),
-                                  backgroundColor: const Color(0xFFEEEEEE),
-                                )
-                              : null,
-                          onTap: () => _selectAccount(acc),
-                        ),
+                      final s = shown[i];
+                      final full = s.lineCount > 0 && s.reconciledCount == s.lineCount;
+                      return ImMasterListCard(
+                        code: '${_dm.format(s.statementDateFrom)} - ${_dmy.format(s.statementDateTo)}',
+                        chips: [_statusChip(s.status, e)],
+                        name: _accId == null ? '${s.bankAccountCode ?? ''} ${s.accountName(e)}' : (s.fileName ?? s.notes ?? ''),
+                        meta: TextSpan(children: [
+                          TextSpan(text: '${e ? '${s.lineCount} lines' : '${s.lineCount} รายการ'} · ${e ? 'closing' : 'ปิด'} ${_money.format(s.closingBalance)}'),
+                          if (s.isConfirmed)
+                            TextSpan(
+                                text: full
+                                    ? (e ? ' · fully reconciled' : ' · กระทบยอดครบ')
+                                    : (e ? ' · reconciled ${s.reconciledCount} / ${s.lineCount}' : ' · กระทบยอดแล้ว ${s.reconciledCount} / ${s.lineCount}'),
+                                style: TextStyle(color: full ? ImKit.ok : ImKit.amber)),
+                        ]),
+                        selected: _sel?.id == s.id,
+                        active: !s.isVoided,
+                        onTap: () => _onTap(s),
                       );
                     },
                   ),
-          ),
+      ),
+    ]);
+  }
+
+  // ─── รายละเอียด ─────────────────────────────────────────────────────────────
+  void _openReconcile() => ImKit.openMenu(context, 'CmBankReconcileScreen', 'กระทบยอดเงินฝากธนาคาร', 'Bank Reconciliation', _isEnglish);
+
+  Widget _kpis(bool e) {
+    final s = _sel;
+    if (s == null) return const SizedBox.shrink();
+    final diff = s.difference;
+    return kKpis([
+      ImKpi(
+          e ? 'Opening' : 'ยอดยกมา',
+          _money.format(s.openingBalance),
+          s.prevClosingBalance == null
+              ? (e ? 'no previous statement' : 'ไม่มี Statement ก่อนหน้า')
+              : s.openingMismatch
+                  ? (e ? 'previous closing ${_money.format(s.prevClosingBalance!)}' : 'ยอดปิดงวดก่อน ${_money.format(s.prevClosingBalance!)}')
+                  : (e ? 'matches previous closing' : 'ตรงกับยอดปิดงวดก่อน'),
+          warn: s.openingMismatch),
+      ImKpi(e ? 'Deposits' : 'ฝาก', _money.format(s.totalDeposit), e ? '${_lines.where((l) => l.isDeposit).length} lines' : '${_lines.where((l) => l.isDeposit).length} รายการ'),
+      ImKpi(e ? 'Withdrawals' : 'ถอน', _money.format(s.totalWithdrawal), e ? '${_lines.where((l) => !l.isDeposit).length} lines' : '${_lines.where((l) => !l.isDeposit).length} รายการ'),
+      ImKpi(e ? 'Closing' : 'ยอดปิด', _money.format(s.closingBalance), e ? 'per bank' : 'ตามธนาคาร'),
+      ImKpi(e ? 'Difference' : 'ผลต่าง', _money.format(diff), e ? 'opening + deposits - withdrawals - closing' : 'ยกมา + ฝาก − ถอน − ยอดปิด', warn: diff.abs() >= 0.005),
+      ImKpi(e ? 'Reconciled' : 'กระทบยอดแล้ว', '${s.reconciledCount} / ${s.lineCount}',
+          s.isConfirmed ? (e ? 'tap to open reconciliation' : 'กดเพื่อไปหน้ากระทบยอด') : (e ? 'after confirming' : 'หลังยืนยัน'),
+          onTap: s.isConfirmed ? _openReconcile : null),
+    ], loading: _busy);
+  }
+
+  String _blockText(CmBankStatement s, bool e) => switch (s.confirmBlock) {
+        'DIFFERENCE' => e
+            ? 'Cannot confirm: opening + deposits - withdrawals does not equal the closing balance (difference ${s.confirmBlockRef})'
+            : 'ยืนยันไม่ได้: ยอดยกมา + ฝาก − ถอน ไม่เท่ากับยอดปิด (ผลต่าง ${s.confirmBlockRef})',
+        'OVERLAP' => e
+            ? 'Cannot confirm: the period overlaps a confirmed statement (${s.confirmBlockRef})'
+            : 'ยืนยันไม่ได้: ช่วงวันที่ซ้อนกับ Statement ที่ยืนยันแล้ว (${s.confirmBlockRef})',
+        'NO_LINES' => e ? 'Cannot confirm: the statement has no lines' : 'ยืนยันไม่ได้: Statement ยังไม่มีรายการ',
+        _ => '',
+      };
+
+  Widget _form(bool e) {
+    final add = _mode == _Mode.add;
+    final ro = kitReadOnly;
+    final s = _sel;
+    return kCard(
+      title: add ? (e ? 'New statement' : 'Statement ใหม่') : (e ? 'Statement details' : 'ข้อมูล Statement'),
+      count: add ? null : (ro ? (s?.isDraft == true ? (e ? 'Editable while draft' : 'แก้ไขได้เมื่อเป็นร่าง') : null) : (e ? 'Editing' : 'กำลังแก้ไข')),
+      child: kGroups([
+        kGroup(1, e ? 'Account and period' : 'บัญชีและช่วงวันที่', ImKit.gDoc, [
+          kDd<int?>(e ? 'Bank account *' : 'บัญชีธนาคาร *', _fAccId, [
+            for (final a in _accounts.where((a) => a.isActive || a.id == _fAccId))
+              DropdownMenuItem<int?>(value: a.id, child: Text('${a.accountCode} ${a.name(e)}', overflow: TextOverflow.ellipsis)),
+          ], add ? (v) {
+            _fAccId = v;
+            _prefillFromLast();
+          } : null, auto: false),
+          kRow([
+            kDate(e ? 'From *' : 'ตั้งแต่ *', _fFrom, ro ? null : (d) => setState(() => _fFrom = d)),
+            kDate(e ? 'To *' : 'ถึง *', _fTo, ro ? null : (d) => setState(() => _fTo = d)),
+          ]),
+          if (!add && (s?.fileName ?? '').isNotEmpty) kNote('${e ? 'Imported from' : 'นำเข้าจากไฟล์'}: ${s!.fileName}'),
+        ]),
+        kGroup(2, e ? 'Balances' : 'ยอดเงิน', ImKit.gFin, [
+          kRow([
+            kTxt(e ? 'Opening balance' : 'ยอดยกมา', _openCtrl, numeric: true),
+            kTxt(e ? 'Closing balance' : 'ยอดปิด', _closeCtrl, numeric: true),
+          ]),
+          kTxt(e ? 'Note' : 'หมายเหตุ', _notesCtrl),
+          if (s != null && s.overlaps != null && s.isDraft)
+            kNote('${e ? 'Overlaps confirmed statement(s)' : 'ช่วงวันที่ซ้อนกับ Statement ที่ยืนยันแล้ว'}: ${s.overlaps}', color: ImKit.red),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _linesCard(bool e) {
+    final s = _sel!;
+    final canEdit = (MenuScope.of(context)?.canEdit ?? true) && s.isDraft;
+    return kCard(
+      title: e ? 'Statement lines' : 'รายการใน Statement',
+      count: canEdit ? (e ? 'Tap a row to edit' : 'กดแถวเพื่อแก้ไข') : '${_lines.length} ${e ? 'lines' : 'รายการ'}',
+      trailing: canEdit ? TextButton.icon(onPressed: () => _editLine(), icon: const Icon(Icons.add, size: 16), label: Text(e ? 'Add line' : 'เพิ่มรายการ')) : null,
+      padding: EdgeInsets.zero,
+      child: kTable(
+        [
+          KCol(e ? 'Date' : 'วันที่', 10),
+          KCol(e ? 'Description' : 'คำอธิบาย', 22),
+          KCol(e ? 'Reference' : 'เลขอ้างอิง', 12),
+          KCol(e ? 'Withdrawal' : 'ถอน', 11, num: true),
+          KCol(e ? 'Deposit' : 'ฝาก', 11, num: true),
+          KCol(e ? 'Balance' : 'คงเหลือ', 12, num: true),
+          KCol(e ? 'Matched with' : 'จับคู่กับ', 16),
         ],
-      ),
-    );
-  }
-
-  Widget _buildRightPanel() {
-    if (_selectedAccount == null) {
-      return Center(child: Text(_isEnglish ? 'Select a bank account' : 'เลือกบัญชีธนาคาร',
-          style: const TextStyle(color: Colors.grey)));
-    }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Statement list sub-panel (280px)
-        SizedBox(
-          width: 280,
-          child: _buildStatementListPanel(),
-        ),
-        const VerticalDivider(width: 1, thickness: 1),
-        // Statement detail
-        Expanded(child: _buildStatementDetailPanel()),
-      ],
-    );
-  }
-
-  Widget _buildStatementListPanel() {
-    final isEnglish = _isEnglish;
-    return Container(
-      color: Colors.grey.shade50,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Filter bar
-          Container(
-            padding: const EdgeInsets.all(8),
-            color: Colors.grey.shade200,
-            child: Column(
-              children: [
-                TextField(
-                  decoration: InputDecoration(
-                    hintText: isEnglish ? 'Search statement...' : 'ค้นหา statement...',
-                    prefixIcon: const Icon(Icons.search),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                    border: const OutlineInputBorder(),
-                  ),
-                  onChanged: (v) => setState(() => _stmtSearch = v),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  value: _statusFilter,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                      labelText: isEnglish ? 'Status' : 'สถานะ',
-                      border: const OutlineInputBorder()),
-                  items: ['All', ...cmStmtStatusOptions.keys]
-                      .map((s) => DropdownMenuItem(value: s,
-                          child: Text(s == 'All' ? (isEnglish ? 'All' : 'ทั้งหมด') : cmStmtStatusLabel(s, isEnglish))))
-                      .toList(),
-                  onChanged: (v) { setState(() => _statusFilter = v!); _loadStatements(); },
-                ),
-                const SizedBox(height: 10),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue.shade700,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(double.infinity, 0),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  onPressed: () => _openStatementForm(),
-                  icon: const Icon(Icons.add),
-                  label: Text(isEnglish ? 'Create Statement' : 'สร้าง Statement'),
-                ),
-              ],
-            ),
-          ),
-          // List
-          Expanded(
-            child: _loadingStmts
-                ? const Center(child: CircularProgressIndicator())
-                : _filteredStatements.isEmpty
-                    ? Center(child: Text(isEnglish ? 'No data' : 'ไม่มีข้อมูล', style: const TextStyle(color: Colors.grey)))
-                    : ListView.builder(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        itemCount: _filteredStatements.length,
-                        itemBuilder: (_, i) => _buildStatementCard(_filteredStatements[i]),
-                      ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatementCard(CmBankStatement s) {
-    final selected = s.id == _selectedStatement?.id;
-    Color statusColor;
-    switch (s.status) {
-      case 'Confirmed': statusColor = Colors.green.shade700; break;
-      case 'Voided':    statusColor = Colors.red.shade700;   break;
-      case 'Deleted':   statusColor = Colors.grey.shade700;  break;
-      default:          statusColor = Colors.orange.shade700;
-    }
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: ListTile(
-        selected: selected,
-        selectedTileColor: _kTheme.withOpacity(0.12),
-        title: Text(
-          '${_dateFmt.format(s.statementDateFrom)} – ${_dateFmt.format(s.statementDateTo)}',
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${_isEnglish ? 'Closing Balance' : 'ยอดปิด'}: ${_fmt.format(s.closingBalance)}', style: const TextStyle(fontSize: 13)),
-            if (s.fileName != null)
-              Text(s.fileName!, style: const TextStyle(fontSize: 11, color: Colors.grey), overflow: TextOverflow.ellipsis),
-          ],
-        ),
-        trailing: Chip(
-          label: Text(cmStmtStatusLabel(s.status, _isEnglish), style: TextStyle(fontSize: 11, color: statusColor)),
-          backgroundColor: statusColor.withOpacity(0.12),
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          visualDensity: VisualDensity.compact,
-        ),
-        onTap: () => _selectStatement(s),
-      ),
-    );
-  }
-
-  Widget _buildStatementDetailPanel() {
-    final isEnglish = _isEnglish;
-    if (_selectedStatement == null) {
-      return Center(child: Text(isEnglish ? 'Select a Statement' : 'เลือก Statement',
-          style: const TextStyle(color: Colors.grey)));
-    }
-    final s = _selectedStatement!;
-    final canEdit   = s.isDraft;
-    final canAddLine = s.isDraft || s.isConfirmed;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Header info bar
-        Container(
-          color: Colors.grey.shade100,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Row(
-            children: [
-              Expanded(
-                child: Wrap(
-                  spacing: 24,
-                  children: [
-                    _infoChip(isEnglish ? 'Date Range' : 'ช่วงวันที่', '${_dateFmt.format(s.statementDateFrom)} – ${_dateFmt.format(s.statementDateTo)}'),
-                    _infoChip(isEnglish ? 'Opening Balance' : 'ยอดเปิด', _fmt.format(s.openingBalance)),
-                    _infoChip(isEnglish ? 'Closing Balance' : 'ยอดปิด', _fmt.format(s.closingBalance)),
-                    _infoChip(isEnglish ? 'Currency' : 'สกุลเงิน', s.currencyCode),
-                    if (s.notes != null) _infoChip(isEnglish ? 'Note' : 'หมายเหตุ', s.notes!),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              _buildHeaderActions(s, canEdit),
+        [
+          for (final l in _lines)
+            [
+              kCell(_dmy.format(l.lineDate)),
+              kCell(l.description ?? ''),
+              kCell(l.reference ?? '', mono: true),
+              kCell(l.withdrawalAmount == 0 ? '' : _money.format(l.withdrawalAmount)),
+              kCell(l.depositAmount == 0 ? '' : _money.format(l.depositAmount)),
+              kCell(_money.format(l.balance)),
+              s.isConfirmed
+                  ? (l.isReconciled
+                      ? kCell(l.matchedDocs.map((m) => m.label).join(', '), color: ImKit.ok)
+                      : kCell(l.hasLiveFee ? '${e ? 'draft' : 'ร่าง'} ${l.feeDocNo ?? ''}' : (e ? 'Not matched' : 'ยังไม่จับคู่'), color: ImKit.amber))
+                  : kCell(''),
             ],
-          ),
-        ),
-        if (s.reverseHistory.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: DocReverseHistoryPanel(history: s.reverseHistory, isDeleted: s.isDeleted, isEnglish: isEnglish),
-          ),
-        const Divider(height: 1),
-        // Lines toolbar
-        if (canAddLine)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            color: Colors.grey.shade50,
-            child: Row(
-              children: [
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(backgroundColor: _kTheme, foregroundColor: Colors.white,
-                      minimumSize: const Size(0, 30), padding: const EdgeInsets.symmetric(horizontal: 10)),
-                  onPressed: () => _openLineForm(),
-                  icon: const Icon(Icons.add, size: 14),
-                  label: Text(isEnglish ? 'Add Item' : 'เพิ่มรายการ', style: const TextStyle(fontSize: 12)),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(backgroundColor: Colors.teal.shade700, foregroundColor: Colors.white,
-                      minimumSize: const Size(0, 30), padding: const EdgeInsets.symmetric(horizontal: 10)),
-                  onPressed: _importCsv,
-                  icon: const Icon(Icons.upload_file, size: 14),
-                  label: const Text('Import CSV', style: TextStyle(fontSize: 12)),
-                ),
-                const Spacer(),
-                Text(isEnglish ? '${_lines.length} items' : '${_lines.length} รายการ', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-              ],
-            ),
-          ),
-        // Lines table
-        Expanded(
-          child: _loadingLines
-              ? const Center(child: CircularProgressIndicator())
-              : _lines.isEmpty
-                  ? Center(child: Text(isEnglish ? 'No items yet' : 'ยังไม่มีรายการ', style: const TextStyle(color: Colors.grey)))
-                  : _buildLinesTable(s),
-        ),
-      ],
-    );
-  }
-
-  Widget _infoChip(String label, String value) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Text('$label: ', style: const TextStyle(fontSize: 11, color: Colors.grey)),
-      Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-    ],
-  );
-
-  Widget _buildHeaderActions(CmBankStatement s, bool canEdit) {
-    final isEnglish = _isEnglish;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (canEdit) ...[
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 30), padding: const EdgeInsets.symmetric(horizontal: 10)),
-            onPressed: () => _openStatementForm(existing: s),
-            child: Text(isEnglish ? 'Edit' : 'แก้ไข', style: const TextStyle(fontSize: 12)),
-          ),
-          const SizedBox(width: 6),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700, foregroundColor: Colors.white,
-                minimumSize: const Size(0, 30), padding: const EdgeInsets.symmetric(horizontal: 10)),
-            onPressed: _confirmStatement,
-            child: Text(isEnglish ? 'Confirm' : 'ยืนยัน', style: const TextStyle(fontSize: 12)),
-          ),
-          const SizedBox(width: 6),
         ],
-        if (s.isConfirmed) ...[
-          _lockable(_blockMessage(s.reverseBlock, s.reconciledCount), (onPressed) => OutlinedButton(
-            style: OutlinedButton.styleFrom(foregroundColor: Colors.orange.shade800,
-                minimumSize: const Size(0, 30), padding: const EdgeInsets.symmetric(horizontal: 10)),
-            onPressed: onPressed,
-            child: Text(isEnglish ? 'Reverse to Draft' : 'ถอยเป็นร่าง', style: const TextStyle(fontSize: 12)),
-          ), _reverseStatement),
-          const SizedBox(width: 6),
-        ],
-        if (s.isDraft || s.isConfirmed)
-          _lockable(_blockMessage(canEdit ? s.deleteBlock : s.voidBlock, s.reconciledCount), (onPressed) => OutlinedButton(
-            style: OutlinedButton.styleFrom(foregroundColor: Colors.red,
-                minimumSize: const Size(0, 30), padding: const EdgeInsets.symmetric(horizontal: 10)),
-            onPressed: onPressed,
-            child: Text(canEdit ? (isEnglish ? 'Delete' : 'ลบ') : (isEnglish ? 'Void' : 'ยกเลิก'), style: const TextStyle(fontSize: 12)),
-          ), canEdit ? _deleteStatement : _voidStatement),
-      ],
-    );
-  }
-
-  Widget _buildLinesTable(CmBankStatement stmt) {
-    final isEnglish = _isEnglish;
-    final canEdit = stmt.isDraft;
-    return SingleChildScrollView(
-      child: DataTable(
-        headingRowHeight: 36,
-        dataRowMinHeight: 32,
-        dataRowMaxHeight: 38,
-        columnSpacing: 12,
-        headingTextStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.black87),
-        columns: [
-          DataColumn(label: Text(isEnglish ? 'Date' : 'วันที่')),
-          DataColumn(label: Text(isEnglish ? 'Description' : 'รายการ')),
-          DataColumn(label: Text(isEnglish ? 'Withdrawal' : 'ถอน'), numeric: true),
-          DataColumn(label: Text(isEnglish ? 'Deposit' : 'ฝาก'), numeric: true),
-          DataColumn(label: Text(isEnglish ? 'Balance' : 'คงเหลือ'), numeric: true),
-          DataColumn(label: Text(isEnglish ? 'Reference' : 'เลขอ้างอิง')),
-          DataColumn(label: Text(isEnglish ? 'Status' : 'สถานะ')),
-          if (canEdit) const DataColumn(label: Text('')),
-        ],
-        rows: _lines.map((line) {
-          return DataRow(cells: [
-            DataCell(Text(_dateFmt.format(line.lineDate), style: const TextStyle(fontSize: 12))),
-            DataCell(SizedBox(
-              width: 200,
-              child: Text(line.description ?? '', style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis),
-            )),
-            DataCell(Text(line.withdrawalAmount > 0 ? _fmt.format(line.withdrawalAmount) : '', style: const TextStyle(fontSize: 12))),
-            DataCell(Text(line.depositAmount > 0 ? _fmt.format(line.depositAmount) : '', style: const TextStyle(fontSize: 12))),
-            DataCell(Text(_fmt.format(line.balance), style: const TextStyle(fontSize: 12))),
-            DataCell(Text(line.reference ?? '', style: const TextStyle(fontSize: 12))),
-            DataCell(line.isReconciled
-                ? const Icon(Icons.check_circle, color: Colors.green, size: 16)
-                : const Icon(Icons.radio_button_unchecked, color: Colors.grey, size: 16)),
-            if (canEdit)
-              DataCell(Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.edit, size: 14),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                    onPressed: () => _openLineForm(existing: line),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline, size: 14, color: Colors.red),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                    onPressed: () => _deleteLine(line),
-                  ),
-                ],
-              )),
-          ]);
-        }).toList(),
+        minWidth: 900,
+        onTap: canEdit ? [for (final l in _lines) () => _editLine(l)] : null,
+        empty: e ? 'No lines — add lines or import a file' : 'ยังไม่มีรายการ — เพิ่มรายการหรือนำเข้าไฟล์',
       ),
     );
   }
-}
 
-// ─── Statement form dialog ──────────────────────────────────────────────────
-class _StatementFormDialog extends StatefulWidget {
-  final int accountId;
-  final CmBankStatement? existing;
-  final CmBankStatementService service;
-  const _StatementFormDialog({required this.accountId, this.existing, required this.service});
-  @override
-  State<_StatementFormDialog> createState() => _StatementFormDialogState();
-}
-
-class _StatementFormDialogState extends State<_StatementFormDialog> {
-  final _openCtrl   = TextEditingController();
-  final _closeCtrl  = TextEditingController();
-  final _notesCtrl  = TextEditingController();
-  DateTime? _dateFrom;
-  DateTime? _dateTo;
-  bool _saving = false;
-
-  @override
-  void initState() {
-    super.initState();
-    final e = widget.existing;
-    if (e != null) {
-      _dateFrom = e.statementDateFrom;
-      _dateTo   = e.statementDateTo;
-      _openCtrl.text  = e.openingBalance.toString();
-      _closeCtrl.text = e.closingBalance.toString();
-      _notesCtrl.text = e.notes ?? '';
-    } else {
-      final now = DateTime.now();
-      _dateFrom = DateTime(now.year, now.month, 1);
-      _dateTo   = DateTime(now.year, now.month + 1, 0);
-    }
-  }
-
-  @override
-  void dispose() {
-    _openCtrl.dispose(); _closeCtrl.dispose(); _notesCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _pickDate(bool isFrom) async {
-    final initial = (isFrom ? _dateFrom : _dateTo) ?? DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
-    );
-    if (picked != null) setState(() { if (isFrom) { _dateFrom = picked; } else { _dateTo = picked; } });
-  }
-
-  Future<void> _save() async {
-    if (_dateFrom == null || _dateTo == null) {
-      final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(isEnglish ? 'Please specify the date range' : 'กรุณาระบุช่วงวันที่')));
-      return;
-    }
-    setState(() => _saving = true);
-    try {
-      final body = {
-        'bank_account_id':      widget.accountId,
-        'statement_date_from':  formatLocalDate(_dateFrom!),
-        'statement_date_to':    formatLocalDate(_dateTo!),
-        'opening_balance':      double.tryParse(_openCtrl.text) ?? 0,
-        'closing_balance':      double.tryParse(_closeCtrl.text) ?? 0,
-        'notes':                _notesCtrl.text.isEmpty ? null : _notesCtrl.text,
-      };
-      if (widget.existing != null) {
-        await widget.service.updateStatement(widget.existing!.id, body);
-      } else {
-        await widget.service.createStatement(body);
-      }
-      if (mounted) Navigator.pop(context, true);
-    } catch (e) {
-      if (mounted) {
-        setState(() => _saving = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Colors.red.shade700));
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    final l = AppL10n(isEnglish);
-    return AlertDialog(
-      title: Text(widget.existing != null
-          ? (isEnglish ? 'Edit Statement' : 'แก้ไข Statement')
-          : (isEnglish ? 'Create Bank Statement' : 'สร้าง Bank Statement')),
-      content: SizedBox(
-        width: 400,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Expanded(child: InkWell(
-                  onTap: () => _pickDate(true),
-                  child: InputDecorator(
-                    decoration: InputDecoration(
-                        labelText: isEnglish ? 'Start Date' : 'วันที่เริ่ม', border: const OutlineInputBorder(), isDense: true),
-                    child: Text(_dateFrom != null ? _dateFmt.format(_dateFrom!) : '—'),
-                  ),
-                )),
-                const SizedBox(width: 12),
-                Expanded(child: InkWell(
-                  onTap: () => _pickDate(false),
-                  child: InputDecorator(
-                    decoration: InputDecoration(
-                        labelText: isEnglish ? 'End Date' : 'วันที่สิ้นสุด', border: const OutlineInputBorder(), isDense: true),
-                    child: Text(_dateTo != null ? _dateFmt.format(_dateTo!) : '—'),
-                  ),
-                )),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(child: TextField(
-                  controller: _openCtrl,
-                  decoration: InputDecoration(
-                      labelText: isEnglish ? 'Opening Balance' : 'ยอดเปิด', border: const OutlineInputBorder(), isDense: true),
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                )),
-                const SizedBox(width: 12),
-                Expanded(child: TextField(
-                  controller: _closeCtrl,
-                  decoration: InputDecoration(
-                      labelText: isEnglish ? 'Closing Balance' : 'ยอดปิด', border: const OutlineInputBorder(), isDense: true),
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                )),
-              ],
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _notesCtrl,
-              decoration: InputDecoration(
-                  labelText: isEnglish ? 'Note' : 'หมายเหตุ', border: const OutlineInputBorder(), isDense: true),
-              maxLines: 2,
-            ),
-          ],
+  Widget _history(bool e) => kCard(
+        title: e ? 'Status change history' : 'ประวัติการเปลี่ยนสถานะ',
+        child: DocReverseHistoryPanel(
+          history: _sel?.reverseHistory ?? const [],
+          isDeleted: _sel?.isDeleted ?? false,
+          isEnglish: e,
+          margin: EdgeInsets.zero,
+          title: '',
         ),
+      );
+
+  List<DocBarAction> _acts(bool e) {
+    final perm = MenuScope.of(context);
+    final canEdit = perm?.canEdit ?? true;
+    final s = _sel;
+    if (_mode == _Mode.add || _mode == _Mode.edit) {
+      return kStdActs(saving: _busy, onClose: _onClose, onCancel: _onCancel, onSave: _save);
+    }
+    if (s == null) return const [];
+    const g = (fg: Color(0xFF0B3A2A), bg: ImKit.gold);
+    return [
+      if ((perm?.canDelete ?? true) && s.isDraft) DocBarAction(e ? 'Delete' : 'ลบ', s.deleteBlock == null ? () => _withReason('delete') : null, fg: ImKit.red),
+      if (canEdit && s.isConfirmed)
+        DocBarAction(e ? 'Revert to draft' : 'ถอยเป็นร่าง', s.reverseBlock == null ? () => _withReason('reverse') : null,
+            fg: ImKit.amber, tooltip: s.reverseBlock == 'RECONCILED' ? (e ? 'Unmatch the reconciled lines first' : 'ยกเลิกการกระทบยอดก่อน') : null),
+      if (canEdit && s.isConfirmed)
+        DocBarAction(e ? 'Void' : 'ยกเลิก', s.voidBlock == null ? () => _withReason('void') : null,
+            fg: ImKit.red, tooltip: s.voidBlock == 'RECONCILED' ? (e ? 'Unmatch the reconciled lines first' : 'ยกเลิกการกระทบยอดก่อน') : null),
+      DocBarAction(e ? 'Close' : 'ปิด', _onClose, fg: kInk),
+      if (canEdit && s.isDraft) DocBarAction(e ? 'Edit' : 'แก้ไข', () => setState(() => _mode = _Mode.edit), fg: kInk),
+      if (canEdit && s.isDraft) DocBarAction(e ? '+ Add line' : '+ เพิ่มรายการ', () => _editLine(), fg: kInk),
+      if (canEdit && s.isDraft)
+        DocBarAction(e ? 'Confirm' : 'ยืนยัน', s.confirmBlock == null ? _confirm : null,
+            fg: g.fg, bg: g.bg, primary: true, tooltip: s.confirmBlock == null ? null : _blockText(s, e)),
+      if (s.isConfirmed) DocBarAction(e ? 'Reconcile' : 'กระทบยอด', _openReconcile, fg: g.fg, bg: g.bg, primary: true),
+    ];
+  }
+
+  Widget _detail(bool e) {
+    if (_mode == _Mode.none) {
+      return kPlaceholder(Icons.account_balance_outlined, e ? 'Select a statement on the left, or press "Create statement"' : 'เลือก Statement จากรายการด้านซ้าย หรือกด "สร้าง Statement"');
+    }
+    final s = _sel;
+    return kPage(
+      header: kHeaderBar(
+        code: s == null ? null : '${s.bankAccountCode ?? ''} · ${_dm.format(s.statementDateFrom)} - ${_dmy.format(s.statementDateTo)}',
+        title: s == null ? (e ? 'New statement' : 'สร้าง Statement') : s.accountName(e),
+        badges: [
+          if (s != null) _statusChip(s.status, e),
+          if (_mode == _Mode.edit || _mode == _Mode.add) kEditingBadge(),
+        ],
+        busy: _busy,
+        acts: _acts(e),
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.cancel)),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: _kTheme, foregroundColor: Colors.white),
-          onPressed: _saving ? null : _save,
-          child: _saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(l.save),
-        ),
-      ],
-    );
-  }
-}
-
-// ─── Line form dialog ────────────────────────────────────────────────────────
-class _LineFormDialog extends StatefulWidget {
-  final int statementId;
-  final CmBankStatementLine? existing;
-  final CmBankStatementService service;
-  const _LineFormDialog({required this.statementId, this.existing, required this.service});
-  @override
-  State<_LineFormDialog> createState() => _LineFormDialogState();
-}
-
-class _LineFormDialogState extends State<_LineFormDialog> {
-  DateTime? _date;
-  final _descCtrl   = TextEditingController();
-  final _wdCtrl     = TextEditingController(text: '0');
-  final _depCtrl    = TextEditingController(text: '0');
-  final _balCtrl    = TextEditingController(text: '0');
-  final _refCtrl    = TextEditingController();
-  bool _saving = false;
-
-  @override
-  void initState() {
-    super.initState();
-    final e = widget.existing;
-    if (e != null) {
-      _date = e.lineDate;
-      _descCtrl.text = e.description ?? '';
-      _wdCtrl.text   = e.withdrawalAmount.toString();
-      _depCtrl.text  = e.depositAmount.toString();
-      _balCtrl.text  = e.balance.toString();
-      _refCtrl.text  = e.reference ?? '';
-    } else {
-      _date = DateTime.now();
-    }
-  }
-
-  @override
-  void dispose() {
-    _descCtrl.dispose(); _wdCtrl.dispose(); _depCtrl.dispose();
-    _balCtrl.dispose(); _refCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    if (_date == null) return;
-    setState(() => _saving = true);
-    try {
-      final body = {
-        'line_date':         formatLocalDate(_date!),
-        'description':       _descCtrl.text.isEmpty ? null : _descCtrl.text,
-        'withdrawal_amount': double.tryParse(_wdCtrl.text)  ?? 0,
-        'deposit_amount':    double.tryParse(_depCtrl.text) ?? 0,
-        'balance':           double.tryParse(_balCtrl.text) ?? 0,
-        'reference':         _refCtrl.text.isEmpty ? null : _refCtrl.text,
-      };
-      if (widget.existing != null) {
-        await widget.service.updateLine(widget.existing!.id, body);
-      } else {
-        await widget.service.addLine(widget.statementId, body);
-      }
-      if (mounted) Navigator.pop(context, true);
-    } catch (e) {
-      if (mounted) {
-        setState(() => _saving = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Colors.red.shade700));
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    final l = AppL10n(isEnglish);
-    return AlertDialog(
-      title: Text(widget.existing != null
-          ? (isEnglish ? 'Edit Item' : 'แก้ไขรายการ')
-          : (isEnglish ? 'Add Item' : 'เพิ่มรายการ')),
-      content: SizedBox(
-        width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            InkWell(
-              onTap: () async {
-                final p = await showDatePicker(context: context, initialDate: _date ?? DateTime.now(), firstDate: DateTime(2000), lastDate: DateTime(2100));
-                if (p != null) setState(() => _date = p);
-              },
-              child: InputDecorator(
-                decoration: InputDecoration(labelText: isEnglish ? 'Date' : 'วันที่', border: const OutlineInputBorder(), isDense: true),
-                child: Text(_date != null ? _dateFmt.format(_date!) : '—'),
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(controller: _descCtrl, decoration: InputDecoration(labelText: isEnglish ? 'Description' : 'รายการ', border: const OutlineInputBorder(), isDense: true)),
-            const SizedBox(height: 10),
-            Row(children: [
-              Expanded(child: TextField(controller: _wdCtrl, decoration: InputDecoration(labelText: isEnglish ? 'Withdrawal' : 'ถอน', border: const OutlineInputBorder(), isDense: true), keyboardType: const TextInputType.numberWithOptions(decimal: true))),
-              const SizedBox(width: 10),
-              Expanded(child: TextField(controller: _depCtrl, decoration: InputDecoration(labelText: isEnglish ? 'Deposit' : 'ฝาก', border: const OutlineInputBorder(), isDense: true), keyboardType: const TextInputType.numberWithOptions(decimal: true))),
-              const SizedBox(width: 10),
-              Expanded(child: TextField(controller: _balCtrl, decoration: InputDecoration(labelText: isEnglish ? 'Balance' : 'คงเหลือ', border: const OutlineInputBorder(), isDense: true), keyboardType: const TextInputType.numberWithOptions(decimal: true))),
+      top: s == null
+          ? null
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _kpis(e),
+              if (s.isDraft && s.confirmBlock != null && s.confirmBlock != 'NOT_DRAFT_CONFIRM')
+                Padding(padding: const EdgeInsets.only(top: 8), child: kNote(_blockText(s, e), color: ImKit.red)),
             ]),
-            const SizedBox(height: 10),
-            TextField(controller: _refCtrl, decoration: InputDecoration(labelText: isEnglish ? 'Reference' : 'เลขอ้างอิง', border: const OutlineInputBorder(), isDense: true)),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.cancel)),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: _kTheme, foregroundColor: Colors.white),
-          onPressed: _saving ? null : _save,
-          child: _saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(l.save),
-        ),
+      sections: [
+        (0, e ? 'Statement' : 'ข้อมูล Statement', _form(e)),
+        if (s != null) (1, e ? 'Lines' : 'รายการ', _linesCard(e)),
+        if (s != null) (2, e ? 'History' : 'ประวัติ', _history(e)),
       ],
-    );
-  }
-}
-
-// ─── CSV Import Dialog ───────────────────────────────────────────────────────
-class _CsvImportDialog extends StatefulWidget {
-  const _CsvImportDialog();
-  @override
-  State<_CsvImportDialog> createState() => _CsvImportDialogState();
-}
-
-class _CsvImportDialogState extends State<_CsvImportDialog> {
-  String? _fileName;
-  List<List<String>> _rawRows = [];
-  List<List<String>> _previewRows = [];
-
-  int _skipHeader = 1;
-  int _skipFooter = 0;
-  String _delimiter = ',';
-  String _dateFormat = 'DD/MM/YYYY';
-
-  // Column mapping: null = ignore
-  int? _dateCol;
-  int? _descCol;
-  int? _wdCol;
-  int? _depCol;
-  int? _balCol;
-  int? _refCol;
-  // Single amount mode: positive = deposit, negative = withdrawal
-  bool _singleAmount = false;
-  int? _amtCol;
-
-  static const _dateFormats = ['DD/MM/YYYY', 'YYYY-MM-DD', 'DD-MM-YYYY', 'DDMMYYYY', 'YYYYMMDD', 'MM/DD/YYYY'];
-
-  Future<void> _pickFile() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.any,
-      allowMultiple: false,
-      withData: true,
-    );
-    if (result == null || result.files.isEmpty) return;
-    final file = result.files.first;
-    if (file.bytes == null) return;
-    final content = utf8.decode(file.bytes!, allowMalformed: true);
-    final rawLines = content.split(RegExp(r'\r?\n')).where((l) => l.trim().isNotEmpty).toList();
-    final delim = _detectDelimiter(rawLines.isNotEmpty ? rawLines[0] : '');
-    final parsed = rawLines.map((l) => _splitLine(l, delim)).toList();
-    setState(() {
-      _fileName = file.name;
-      _rawRows  = parsed;
-      _delimiter = delim;
-      _updatePreview();
-    });
-  }
-
-  String _detectDelimiter(String line) {
-    final counts = {',': 0, ';': 0, '\t': 0, '|': 0};
-    for (final e in counts.entries) {
-      counts[e.key] = e.key.allMatches(line).length;
-    }
-    return counts.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
-  }
-
-  List<String> _splitLine(String line, String delim) {
-    // Handle quoted CSV fields
-    final result = <String>[];
-    var current = StringBuffer();
-    var inQuotes = false;
-    for (var i = 0; i < line.length; i++) {
-      final ch = line[i];
-      if (ch == '"') {
-        inQuotes = !inQuotes;
-      } else if (ch == delim && !inQuotes) {
-        result.add(current.toString().trim());
-        current = StringBuffer();
-      } else {
-        current.write(ch);
-      }
-    }
-    result.add(current.toString().trim());
-    return result;
-  }
-
-  void _updatePreview() {
-    if (_rawRows.isEmpty) { _previewRows = []; return; }
-    final start = _skipHeader.clamp(0, _rawRows.length);
-    final end   = (_rawRows.length - _skipFooter).clamp(start, _rawRows.length);
-    _previewRows = _rawRows.sublist(start, end.clamp(start, start + 5));
-  }
-
-  int get _numCols => _rawRows.isNotEmpty && _rawRows.length > _skipHeader ? _rawRows[_skipHeader].length : 0;
-
-  DateTime? _parseDate(String s) {
-    s = s.replaceAll('"', '').trim();
-    try {
-      switch (_dateFormat) {
-        case 'DD/MM/YYYY': return DateFormat('dd/MM/yyyy').parseStrict(s);
-        case 'YYYY-MM-DD': return DateFormat('yyyy-MM-dd').parseStrict(s);
-        case 'DD-MM-YYYY': return DateFormat('dd-MM-yyyy').parseStrict(s);
-        case 'DDMMYYYY':   return DateFormat('ddMMyyyy').parseStrict(s);
-        case 'YYYYMMDD':   return DateFormat('yyyyMMdd').parseStrict(s);
-        case 'MM/DD/YYYY': return DateFormat('MM/dd/yyyy').parseStrict(s);
-        default:           return DateFormat('dd/MM/yyyy').parseStrict(s);
-      }
-    } catch (_) {
-      return null;
-    }
-  }
-
-  double _parseAmt(String s) {
-    s = s.replaceAll('"', '').replaceAll(',', '').trim();
-    return double.tryParse(s) ?? 0;
-  }
-
-  List<Map<String, dynamic>>? _buildLines() {
-    if (_rawRows.isEmpty || _dateCol == null) return null;
-    final start = _skipHeader.clamp(0, _rawRows.length);
-    final end   = (_rawRows.length - _skipFooter).clamp(start, _rawRows.length);
-    final result = <Map<String, dynamic>>[];
-    for (final row in _rawRows.sublist(start, end)) {
-      if (row.isEmpty) continue;
-      String? cell(int? col) => col != null && col < row.length ? row[col] : null;
-      final dateStr = cell(_dateCol);
-      if (dateStr == null || dateStr.isEmpty) continue;
-      final date = _parseDate(dateStr);
-      if (date == null) continue;
-      double wd = 0, dep = 0;
-      if (_singleAmount && _amtCol != null) {
-        final amt = _parseAmt(cell(_amtCol) ?? '');
-        if (amt >= 0) { dep = amt; } else { wd = -amt; }
-      } else {
-        wd  = _parseAmt(cell(_wdCol) ?? '');
-        dep = _parseAmt(cell(_depCol) ?? '');
-      }
-      result.add({
-        'line_date':         DateFormat('yyyy-MM-dd').format(date),
-        'description':       cell(_descCol),
-        'withdrawal_amount': wd,
-        'deposit_amount':    dep,
-        'balance':           _parseAmt(cell(_balCol) ?? ''),
-        'reference':         cell(_refCol),
-      });
-    }
-    return result;
-  }
-
-  Widget _colDrop(String label, int? value, void Function(int?) onChanged, bool isEnglish) {
-    return DropdownButtonFormField<int?>(
-      value: value,
-      isExpanded: true,
-      isDense: true,
-      decoration: InputDecoration(labelText: label, isDense: true, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6)),
-      items: [
-        const DropdownMenuItem<int?>(value: null, child: Text('—', style: TextStyle(fontSize: 12))),
-        ...List.generate(_numCols, (i) => DropdownMenuItem<int?>(value: i,
-            child: Text('${isEnglish ? 'Column' : 'คอลัมน์'} ${i + 1}', style: const TextStyle(fontSize: 12)))),
-      ],
-      onChanged: (v) { setState(() { onChanged(v); _updatePreview(); }); },
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    final l = AppL10n(isEnglish);
-    final lines = _buildLines();
-    final colCount = _numCols;
-    return AlertDialog(
-      title: const Text('Import CSV'),
-      content: SizedBox(
-        width: 700,
-        height: 560,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // File picker row
-            Row(
-              children: [
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(backgroundColor: _kTheme, foregroundColor: Colors.white),
-                  onPressed: _pickFile,
-                  icon: const Icon(Icons.folder_open, size: 16),
-                  label: Text(isEnglish ? 'Choose File' : 'เลือกไฟล์'),
-                ),
-                const SizedBox(width: 12),
-                Expanded(child: Text(_fileName ?? (isEnglish ? 'No file selected' : 'ยังไม่ได้เลือกไฟล์'), style: const TextStyle(fontSize: 12))),
-                if (_rawRows.isNotEmpty)
-                  Text(isEnglish ? '${_rawRows.length} lines' : '${_rawRows.length} บรรทัด', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-              ],
-            ),
-            if (_rawRows.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              // Settings row
-              Row(children: [
-                SizedBox(width: 120, child: DropdownButtonFormField<String>(
-                  value: _delimiter,
-                  isDense: true,
-                  decoration: InputDecoration(labelText: isEnglish ? 'Delimiter' : 'ตัวคั่น', isDense: true, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6)),
-                  items: const [
-                    DropdownMenuItem(value: ',', child: Text('Comma ,', style: TextStyle(fontSize: 12))),
-                    DropdownMenuItem(value: ';', child: Text('Semicolon ;', style: TextStyle(fontSize: 12))),
-                    DropdownMenuItem(value: '\t', child: Text('Tab', style: TextStyle(fontSize: 12))),
-                    DropdownMenuItem(value: '|', child: Text('Pipe |', style: TextStyle(fontSize: 12))),
-                  ],
-                  onChanged: (v) { setState(() { _delimiter = v!; _rawRows = _rawRows.map((r) => _splitLine(r.join(_delimiter), _delimiter)).toList(); _updatePreview(); }); },
-                )),
-                const SizedBox(width: 8),
-                SizedBox(width: 80, child: TextFormField(
-                  initialValue: _skipHeader.toString(),
-                  decoration: InputDecoration(labelText: isEnglish ? 'Skip Head' : 'ข้ามหัว', isDense: true, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6)),
-                  keyboardType: TextInputType.number,
-                  onChanged: (v) { setState(() { _skipHeader = int.tryParse(v) ?? 0; _updatePreview(); }); },
-                )),
-                const SizedBox(width: 8),
-                SizedBox(width: 80, child: TextFormField(
-                  initialValue: _skipFooter.toString(),
-                  decoration: InputDecoration(labelText: isEnglish ? 'Skip Tail' : 'ข้ามท้าย', isDense: true, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6)),
-                  keyboardType: TextInputType.number,
-                  onChanged: (v) { setState(() { _skipFooter = int.tryParse(v) ?? 0; _updatePreview(); }); },
-                )),
-                const SizedBox(width: 8),
-                SizedBox(width: 150, child: DropdownButtonFormField<String>(
-                  value: _dateFormat,
-                  isDense: true,
-                  decoration: InputDecoration(labelText: isEnglish ? 'Date Format' : 'รูปแบบวันที่', isDense: true, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6)),
-                  items: _dateFormats.map((f) => DropdownMenuItem(value: f, child: Text(f, style: const TextStyle(fontSize: 11)))).toList(),
-                  onChanged: (v) => setState(() => _dateFormat = v!),
-                )),
-                const SizedBox(width: 8),
-                Row(children: [
-                  Checkbox(value: _singleAmount, onChanged: (v) => setState(() => _singleAmount = v ?? false), visualDensity: VisualDensity.compact),
-                  Text(isEnglish ? 'Single amount column' : 'ยอดเดียว', style: const TextStyle(fontSize: 12)),
-                ]),
-              ]),
-              const SizedBox(height: 10),
-              // Column mapping
-              if (colCount > 0)
-                Row(children: [
-                  Expanded(child: _colDrop(isEnglish ? 'Date *' : 'วันที่ *', _dateCol, (v) => _dateCol = v, isEnglish)),
-                  const SizedBox(width: 6),
-                  Expanded(child: _colDrop(isEnglish ? 'Description' : 'รายการ', _descCol, (v) => _descCol = v, isEnglish)),
-                  const SizedBox(width: 6),
-                  if (!_singleAmount) ...[
-                    Expanded(child: _colDrop(isEnglish ? 'Withdrawal' : 'ถอน', _wdCol, (v) => _wdCol = v, isEnglish)),
-                    const SizedBox(width: 6),
-                    Expanded(child: _colDrop(isEnglish ? 'Deposit' : 'ฝาก', _depCol, (v) => _depCol = v, isEnglish)),
-                  ] else ...[
-                    Expanded(child: _colDrop(isEnglish ? 'Amount (+ Deposit)' : 'ยอด (+ ฝาก)', _amtCol, (v) => _amtCol = v, isEnglish)),
-                    const SizedBox(width: 6),
-                  ],
-                  Expanded(child: _colDrop(isEnglish ? 'Balance' : 'คงเหลือ', _balCol, (v) => _balCol = v, isEnglish)),
-                  const SizedBox(width: 6),
-                  Expanded(child: _colDrop(isEnglish ? 'Reference' : 'อ้างอิง', _refCol, (v) => _refCol = v, isEnglish)),
-                ]),
-              const SizedBox(height: 10),
-              // Raw preview
-              Expanded(
-                child: Container(
-                  decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: BorderRadius.circular(4)),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: SingleChildScrollView(
-                      child: DataTable(
-                        headingRowHeight: 30,
-                        dataRowMinHeight: 26,
-                        dataRowMaxHeight: 30,
-                        columnSpacing: 10,
-                        headingTextStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                        columns: List.generate(colCount, (i) => DataColumn(
-                          label: Text('${isEnglish ? 'Col' : 'คอล'} ${i + 1}', style: const TextStyle(fontSize: 11)),
-                        )),
-                        rows: _previewRows.map((row) => DataRow(
-                          cells: List.generate(colCount, (i) => DataCell(
-                            Text(i < row.length ? row[i] : '', style: const TextStyle(fontSize: 11)),
-                          )),
-                        )).toList(),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              if (lines != null)
-                Text(isEnglish ? 'Ready to import ${lines.length} items' : 'พร้อม import ${lines.length} รายการ',
-                    style: TextStyle(fontSize: 12, color: Colors.green.shade700)),
-            ],
-          ],
+    super.build(context);
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final perm = MenuScope.of(context);
+    return ImMasterShell(
+      isEnglish: e,
+      initialListWidth: 320,
+      barActions: [
+        if (perm?.canCreate ?? true)
+          ImKit.barButton(context, e ? 'Import file' : 'นำเข้าไฟล์', Icons.upload_file,
+              () => ImKit.openMenu(context, 'CmBankStatementImportScreen', 'นำเข้า Bank Statement', 'Import Bank Statement', e)),
+        IconButton(
+          icon: const Icon(Icons.refresh),
+          tooltip: e ? 'Refresh' : 'รีเฟรช',
+          onPressed: () async {
+            if (!await _leave()) return;
+            await _load();
+            if (_sel != null) await _open(_sel!.id);
+          },
         ),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, null), child: Text(l.cancel)),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: _kTheme, foregroundColor: Colors.white),
-          onPressed: (lines != null && lines.isNotEmpty) ? () => Navigator.pop(context, lines) : null,
-          child: Text(isEnglish ? 'Import ${lines?.length ?? 0} items' : 'นำเข้า ${lines?.length ?? 0} รายการ'),
-        ),
+        if (perm?.canCreate ?? true) ImKit.barButton(context, e ? 'Create statement' : 'สร้าง Statement', Icons.add, _onAdd, primary: true),
       ],
+      list: _list(e),
+      detail: _detail(e),
     );
   }
 }

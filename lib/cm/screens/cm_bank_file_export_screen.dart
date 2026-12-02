@@ -1,23 +1,26 @@
-﻿// lib/cm/screens/cm_bank_file_export_screen.dart
-// ignore: avoid_web_libraries_in_flutter
-import 'dart:html' as html;
+﻿// lib/cm/screens/cm_bank_file_export_screen.dart — สร้างไฟล์โอนจ่าย บนชุดรายงานกลาง (user 2026-12-02, project_cm_redesign_parts ส่วนที่ 2)
+//   ซ้าย: บัญชีที่จ่ายออก + รูปแบบไฟล์ (เลือกรูปแบบของธนาคารเดียวกันให้อัตโนมัติ) / ช่วงวันที่จ่าย / วิธีจ่าย + การส่งออก / เงื่อนไขที่บันทึกไว้
+//   ขวา: ตัวเลขสรุป + แท็บ รายการจ่าย (ติ๊กเลือก) / เนื้อไฟล์ / ประวัติไฟล์ (ดาวน์โหลดไฟล์เดิมซ้ำได้)
+//   รายการที่ไม่มีเลขบัญชีผู้รับเลือกไม่ได้ (user 2026-12-02) — backend ปฏิเสธด้วย; รายการที่ยกเลิกไม่แสดง (แก้ 2026-12-02)
+//   backend: GET /cm_bank_file_export/payments, POST /generate (บันทึก cm_bank_file_export_log/_line), GET /logs, /logs/:id
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../cd/services/cd_currency_service.dart';
 import '../../config/app_config.dart';
+import '../../im/widgets/im_master_kit.dart';
 import '../../sa/services/sa_auth_service.dart';
 import '../../sa/services/sa_language_provider.dart';
 import '../../sa/utils/sa_menu_scope.dart';
+import '../../sa/utils/sa_menu_theme.dart';
+import '../../sa/widgets/sa_report_kit.dart';
+import '../../utils/file_download.dart';
 import '../models/cm_bank_account.dart';
 import '../models/cm_bank_file_format.dart';
-import '../../utils/date_utils.dart';
-import '../../cd/services/cd_currency_service.dart';
-
-const _kTheme = Color(0xFF1565C0);
-final _fmt     = NumberFormat('#,##0.00', 'en_US');
-final _dateFmt = DateFormat('dd/MM/yyyy');
+import '../services/cm_bank_account_service.dart';
+import '../services/cm_bank_file_format_service.dart';
+import '../widgets/cm_report_kit.dart';
 
 class CmBankFileExportScreen extends StatefulWidget {
   const CmBankFileExportScreen({super.key});
@@ -28,511 +31,435 @@ class CmBankFileExportScreen extends StatefulWidget {
 class _State extends State<CmBankFileExportScreen> with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
-
   bool _isEnglish = false;
-  bool _leftExpanded = true;
-  double _leftWidth  = 420.0;
-  bool _isDragging   = false;
+  bool _loading = true, _generating = false, _loaded = false;
 
-  // Accounts
-  List<CmBankAccount> _bankAccounts  = [];
-  CmBankAccount?      _selAccount;
-  List<CmBankFileFormat> _formats    = [];
-  CmBankFileFormat?      _selFormat;
-  String _acctSearch = '';
+  List<CmBankAccount> _accounts = [];
+  List<CmBankFileFormat> _formats = [];
+  int? _accId;
+  int? _fmtId;
+  DateTime _from = DateTime.now();
+  DateTime _to = DateTime.now().add(const Duration(days: 7));
+  final Set<String> _methods = {'TRANSFER'};
+  String _exported = 'no'; // no / yes / ''
 
-  List<CmBankAccount> get _filteredAccounts {
-    if (_acctSearch.isEmpty) return _bankAccounts;
-    final q = _acctSearch.toLowerCase();
-    return _bankAccounts.where((a) {
-      final name = _isEnglish && (a.accountNameEn ?? '').isNotEmpty ? a.accountNameEn! : a.accountNameTh;
-      return a.accountCode.toLowerCase().contains(q) ||
-          name.toLowerCase().contains(q) ||
-          (a.bankShortName ?? '').toLowerCase().contains(q);
-    }).toList();
-  }
-
-  // Filter
-  DateTime _dateFrom = DateTime.now().copyWith(day: 1);
-  DateTime _dateTo   = DateTime.now();
-  String   _statusFilter = 'All';
-
-  // Data
-  List<Map<String, dynamic>> _payments = [];
-  bool _loadingPayments = false;
+  List<Map<String, dynamic>> _rows = [];
+  List<Map<String, dynamic>> _logs = [];
   final Set<int> _selected = {};
-
-  bool _generating = false;
+  int _tab = 0;
+  String _content = '';
+  String _contentTitle = '';
+  String _runCond = '';
 
   @override
   void initState() {
     super.initState();
-    _loadData();
+    _init();
   }
 
-  Future<void> _loadData() async {
+  Future<Map<String, String>> _h() async => {...await AuthService().getAuthHeader(), 'Content-Type': 'application/json'};
+
+  Future<dynamic> _call(String method, String path, {Map<String, String>? q, Map<String, dynamic>? body}) async {
+    final uri = Uri.parse('${AppConfig.apiCm}/$path').replace(queryParameters: q);
+    final r = method == 'POST' ? await http.post(uri, headers: await _h(), body: json.encode(body)) : await http.get(uri, headers: await _h());
+    final d = r.body.isEmpty ? null : json.decode(r.body);
+    if (r.statusCode != 200) throw (d is Map ? d['error']?.toString() : null) ?? r.body;
+    return d;
+  }
+
+  Future<void> _init() async {
     try {
-      final headers = await AuthService().getAuthHeader();
-      final acctResp = await http.get(Uri.parse('${AppConfig.apiCm}/cm_bank_account/active'), headers: headers);
-      final fmtResp  = await http.get(Uri.parse('${AppConfig.apiCm}/cm_bank_file_format'), headers: headers);
-      if (!mounted) return;
-      if (acctResp.statusCode == 200) {
-        final all = (json.decode(acctResp.body) as List)
-            .map((j) => CmBankAccount.fromJson(j as Map<String, dynamic>))
-            .toList();
-        setState(() {
-          _bankAccounts = all.where((a) => a.cmType == 'BANK').toList();
-          if (_bankAccounts.isNotEmpty) _selAccount = _bankAccounts.first;
-        });
-      }
-      if (fmtResp.statusCode == 200) {
-        final fmts = (json.decode(fmtResp.body) as List)
-            .map((j) => CmBankFileFormat.fromJson(j as Map<String, dynamic>))
-            .toList();
-        setState(() {
-          _formats = fmts.where((f) => f.isActive).toList();
-          if (_formats.isNotEmpty) _selFormat = _formats.first;
-        });
-      }
-    } catch (e) { _showError(e.toString()); }
-  }
-
-  Future<void> _loadPayments() async {
-    if (_selAccount == null) {
-      _showError(_isEnglish ? 'Please select a bank account' : 'กรุณาเลือกบัญชีธนาคาร');
-      return;
+      final a = await CmBankAccountService().fetchRows();
+      final f = await CmBankFileFormatService().fetchRows();
+      _accounts = a.where((x) => x.cmType == 'BANK' && x.isActive).toList()..sort((x, y) => x.accountCode.compareTo(y.accountCode));
+      _formats = f.where((x) => x.isActive).toList();
+      if (_accounts.isNotEmpty) _pickAccount(_accounts.first.id);
+    } catch (ex) {
+      _err('$ex');
     }
-    setState(() { _loadingPayments = true; _payments = []; _selected.clear(); });
-    try {
-      final headers = await AuthService().getAuthHeader();
-      final params = {
-        'bank_account_id': _selAccount!.id!.toString(),
-        'date_from': formatLocalDate(_dateFrom),
-        'date_to':   formatLocalDate(_dateTo),
-        if (_statusFilter != 'All') 'status': _statusFilter,
+    if (mounted) setState(() => _loading = false);
+  }
+
+  CmBankAccount? get _acc => _accounts.where((a) => a.id == _accId).firstOrNull;
+  CmBankFileFormat? get _fmt => _formats.where((f) => f.id == _fmtId).firstOrNull;
+
+  // รูปแบบไฟล์ของธนาคารเดียวกับบัญชีที่จ่าย (ไม่มี = คงที่เลือกไว้)
+  void _pickAccount(int? id) {
+    _accId = id;
+    final code = (_acc?.bankCode ?? '').toUpperCase();
+    final same = _formats.where((f) => (f.bankCode ?? '').toUpperCase() == code && code.isNotEmpty).firstOrNull;
+    if (same != null) {
+      _fmtId = same.id;
+    } else {
+      _fmtId ??= _formats.firstOrNull?.id;
+    }
+  }
+
+  void _err(String m) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m.replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
+  }
+
+  bool _hasAcct(Map<String, dynamic> r) => '${r['payee_account_number'] ?? ''}'.trim().isNotEmpty;
+
+  String _methodName(String m, bool e) => switch (m) {
+        'TRANSFER' => e ? 'Transfer' : 'โอน',
+        'CHECK' => e ? 'Cheque' : 'เช็ค',
+        'OTHER' => e ? 'Other' : 'อื่น ๆ',
+        'CASH' => e ? 'Cash' : 'เงินสด',
+        _ => m,
       };
-      final resp = await http.get(
-          Uri.parse('${AppConfig.apiCm}/cm_bank_file_export/payments').replace(queryParameters: params),
-          headers: headers);
+
+  Future<void> _generate() async {
+    final e = _isEnglish;
+    if (_accId == null) return _err(e ? 'Please select a bank account' : 'กรุณาเลือกบัญชีธนาคาร');
+    setState(() => _generating = true);
+    try {
+      final rows = await _call('GET', 'cm_bank_file_export/payments', q: {
+        'bank_account_id': '$_accId',
+        'date_from': arYmd.format(_from),
+        'date_to': arYmd.format(_to),
+        if (_methods.isNotEmpty) 'methods': _methods.join(','),
+        if (_exported.isNotEmpty) 'exported': _exported,
+      });
+      final logs = await _call('GET', 'cm_bank_file_export/logs', q: {'bank_account_id': '$_accId'});
       if (!mounted) return;
-      if (resp.statusCode == 200) {
-        setState(() {
-          _payments = List<Map<String, dynamic>>.from(json.decode(resp.body) as List);
-          _loadingPayments = false;
-        });
-      } else {
-        throw Exception(json.decode(resp.body)['error'] ?? resp.body);
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _loadingPayments = false);
-      _showError(e.toString());
+      setState(() {
+        _rows = [for (final x in (rows as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
+        _logs = [for (final x in (logs as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
+        _selected
+          ..clear()
+          ..addAll(_rows.where((r) => _hasAcct(r) && r['export_count'] == 0).map((r) => r['id'] as int));
+        _loaded = true;
+        _runCond = [
+          _acc?.accountCode ?? '',
+          _fmt?.formatName ?? '',
+          '${arDmy.format(_from)} - ${arDmy.format(_to)}',
+          [
+            if (_methods.isNotEmpty) _methods.map((m) => _methodName(m, e)).join('/'),
+            _exported == 'no' ? (e ? 'not exported' : 'ยังไม่ส่งออก') : (_exported == 'yes' ? (e ? 'exported' : 'ส่งออกแล้ว') : (e ? 'all' : 'ทั้งหมด')),
+          ].join(' · '),
+        ].join('  |  ');
+      });
+    } catch (ex) {
+      _err('$ex');
     }
+    if (mounted) setState(() => _generating = false);
   }
 
-  Future<void> _generateFile() async {
-    if (!(MenuScope.of(context)?.canExport ?? true)) return;
-    final isEnglish = _isEnglish;
-    if (_selFormat == null) {
-      _showError(isEnglish ? 'Please select a file format' : 'กรุณาเลือก Format ไฟล์');
-      return;
-    }
-    if (_selected.isEmpty) {
-      _showError(isEnglish ? 'Please select at least 1 payment' : 'กรุณาเลือกรายการจ่ายเงินอย่างน้อย 1 รายการ');
-      return;
+  Future<void> _create() async {
+    final e = _isEnglish;
+    final sel = _rows.where((r) => _selected.contains(r['id'])).toList();
+    if (_fmtId == null) return _err(e ? 'Please select a file format' : 'กรุณาเลือกรูปแบบไฟล์');
+    if (sel.isEmpty) return _err(e ? 'Please tick payments first' : 'กรุณาติ๊กเลือกรายการจ่ายก่อน');
+    final again = sel.where((r) => (r['export_count'] as int? ?? 0) > 0).toList();
+    if (again.isNotEmpty) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(e ? 'Export again?' : 'ส่งออกซ้ำ?'),
+          content: Text(e
+              ? '${again.length} payment(s) are already in an earlier file — the bank may transfer them twice.'
+              : 'มี ${again.length} รายการที่อยู่ในไฟล์ก่อนหน้าแล้ว ธนาคารอาจโอนซ้ำ'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(e ? 'Cancel' : 'ยกเลิก')),
+            FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.orange), onPressed: () => Navigator.pop(ctx, true), child: Text(e ? 'Export again' : 'ส่งออกซ้ำ')),
+          ],
+        ),
+      );
+      if (ok != true) return;
     }
     setState(() => _generating = true);
     try {
-      final headers = {...await AuthService().getAuthHeader(), 'Content-Type': 'application/json'};
-      final resp = await http.post(
-          Uri.parse('${AppConfig.apiCm}/cm_bank_file_export/generate'),
-          headers: headers,
-          body: json.encode({
-            'format_id':   _selFormat!.id,
-            'payment_ids': _selected.toList(),
-          }));
-      if (!mounted) return;
-      if (resp.statusCode == 200) {
-        final result = json.decode(resp.body) as Map<String, dynamic>;
-        final content  = result['content'] as String;
-        final filename = result['filename'] as String;
-        final rowCount = result['row_count'] ?? 0;
-
-        // Download via dart:html Blob
-        final bytes  = utf8.encode(content);
-        final blob   = html.Blob([bytes], 'text/plain');
-        final url    = html.Url.createObjectUrlFromBlob(blob);
-        final anchor = html.AnchorElement(href: url)
-          ..setAttribute('download', filename)
-          ..click();
-        html.Url.revokeObjectUrl(url);
-
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text(isEnglish
-                  ? 'Generated file $filename successfully ($rowCount items)'
-                  : 'สร้างไฟล์ $filename สำเร็จ ($rowCount รายการ)'),
-              backgroundColor: Colors.green.shade700));
-        }
-      } else {
-        throw Exception(json.decode(resp.body)['error'] ?? resp.body);
+      final d = await _call('POST', 'cm_bank_file_export/generate',
+          body: {'format_id': _fmtId, 'payment_ids': [for (final r in sel) r['id']], 'bank_account_id': _accId}) as Map;
+      await downloadFile(utf8.encode('${d['content'] ?? ''}'), '${d['filename']}');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(e ? 'Created ${d['filename']} (${d['row_count']} items)' : 'สร้างไฟล์ ${d['filename']} แล้ว (${d['row_count']} รายการ)'),
+            backgroundColor: Colors.green.shade700));
       }
-    } catch (e) {
+      _content = '${d['content'] ?? ''}';
+      _contentTitle = '${d['filename']}';
+      await _generate();
+      if (mounted) setState(() => _tab = 1);
+    } catch (ex) {
+      _err('$ex');
+    }
+    if (mounted) setState(() => _generating = false);
+  }
+
+  Future<void> _openLog(Map<String, dynamic> l, {bool download = false}) async {
+    try {
+      final d = await _call('GET', 'cm_bank_file_export/logs/${l['id']}') as Map;
+      if (download) await downloadFile(utf8.encode('${d['content'] ?? ''}'), '${d['file_name']}');
       if (!mounted) return;
-      _showError(e.toString());
-    } finally {
-      if (mounted) setState(() => _generating = false);
+      setState(() {
+        _content = '${d['content'] ?? ''}';
+        _contentTitle = '${d['file_name']}';
+        if (!download) _tab = 1;
+      });
+    } catch (ex) {
+      _err('$ex');
     }
   }
 
-  void _toggleAll(bool? val) {
+  Map<String, dynamic> _presetNow() => {'acc': _accId, 'fmt': _fmtId, 'm': _methods.toList(), 'ex': _exported};
+  void _applyPreset(Map<String, dynamic> p) {
     setState(() {
-      if (val == true) {
-        for (final p in _payments) { _selected.add(p['id'] as int); }
-      } else {
-        _selected.clear();
-      }
+      if (_accounts.any((a) => a.id == p['acc'])) _pickAccount(p['acc'] as int?);
+      if (_formats.any((f) => f.id == p['fmt'])) _fmtId = p['fmt'] as int?;
+      _methods
+        ..clear()
+        ..addAll(((p['m'] as List?) ?? const ['TRANSFER']).map((x) => '$x'));
+      _exported = '${p['ex'] ?? 'no'}';
     });
+    _generate();
   }
 
-  void _toggleOne(int id, bool? val) {
-    setState(() {
-      if (val == true) { _selected.add(id); } else { _selected.remove(id); }
-    });
-  }
-
-  void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg), backgroundColor: Colors.red.shade700));
-  }
+  List<Widget> _filters(bool e) => [
+        ReportFilterCard(no: 1, title: e ? 'Account and file format' : 'บัญชีและรูปแบบไฟล์', color: ImKit.gDoc, children: [
+          ReportLabel(e ? 'Paid from' : 'บัญชีที่จ่ายออก'),
+          DropdownButtonFormField<int>(
+            value: _accId,
+            isExpanded: true,
+            isDense: true,
+            decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true, filled: true, fillColor: Colors.white),
+            items: [for (final a in _accounts) DropdownMenuItem(value: a.id, child: Text('${a.accountCode} ${a.name(e)}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)))],
+            onChanged: (v) => setState(() => _pickAccount(v)),
+          ),
+          ReportLabel(e ? 'File format' : 'รูปแบบไฟล์'),
+          DropdownButtonFormField<int>(
+            value: _fmtId,
+            isExpanded: true,
+            isDense: true,
+            decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true, filled: true, fillColor: Colors.white),
+            items: [
+              for (final f in _formats)
+                DropdownMenuItem(value: f.id, child: Text('${f.formatName} (${f.fileExtension.toUpperCase()})', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))),
+            ],
+            onChanged: (v) => setState(() => _fmtId = v),
+          ),
+          Text(e ? 'The format of the same bank is picked automatically' : 'เลือกรูปแบบของธนาคารเดียวกันให้อัตโนมัติ', style: const TextStyle(fontSize: 11.5, color: ImKit.ink3)),
+        ]),
+        ArDateRangeCard(no: 2, isEnglish: e, label: e ? 'Payment date' : 'ช่วงวันที่จ่าย', from: _from, to: _to, onChanged: (a, b) => setState(() {
+              _from = a;
+              _to = b;
+            })),
+        ReportFilterCard(no: 3, title: e ? 'Payments' : 'รายการจ่าย', color: ImKit.gFin, children: [
+          ReportLabel(e ? 'Payment method' : 'วิธีจ่าย'),
+          Wrap(spacing: 4, runSpacing: 4, children: [
+            for (final m in const ['TRANSFER', 'CHECK', 'OTHER'])
+              ReportChip(_methodName(m, e), _methods.contains(m), () => setState(() => _methods.contains(m) ? _methods.remove(m) : _methods.add(m))),
+          ]),
+          ReportLabel(e ? 'Export' : 'การส่งออก'),
+          ReportSeg<String>(
+              options: [('no', e ? 'Not exported' : 'ยังไม่ส่งออก'), ('yes', e ? 'Exported' : 'ส่งออกแล้ว'), ('', e ? 'All' : 'ทั้งหมด')],
+              value: _exported,
+              onChanged: (v) => setState(() => _exported = v)),
+          Text(e ? 'Voided payments are never listed' : 'รายการที่ยกเลิกแล้วไม่แสดง', style: const TextStyle(fontSize: 11.5, color: ImKit.ink3)),
+        ]),
+        ReportFilterCard(no: 4, title: e ? 'Saved conditions' : 'เงื่อนไขที่บันทึกไว้', color: ImKit.gMore, children: [
+          ReportPresetBar(reportKey: 'cm_bank_file', current: _presetNow, onApply: _applyPreset),
+        ]),
+      ];
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final menu = MenuScope.of(context);
+    final title = e && menu != null && menu.menuNameEn.isNotEmpty ? menu.menuNameEn : (menu?.menuName ?? (e ? 'Bank File Export' : 'สร้างไฟล์โอนจ่าย'));
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: _kTheme,
-        foregroundColor: Colors.white,
-        title: const MenuTitle(),
-        toolbarHeight: 40,
-        actions: [
-          if (_selected.isNotEmpty)
-            TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
-              onPressed: _generating ? null : _generateFile,
-              icon: _generating
-                  ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Icon(Icons.download, size: 16),
-              label: Text(isEnglish ? 'Generate File (${_selected.length})' : 'สร้างไฟล์ (${_selected.length})', style: const TextStyle(fontSize: 13)),
+      appBar: AppBar(title: const MenuTitle(), backgroundColor: ScreenTheme.of(context).bar, foregroundColor: Colors.white),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ReportShell(
+              title: title,
+              condition: _loaded ? _runCond : '',
+              generating: _generating,
+              onGenerate: _generate,
+              filters: _filters(e),
+              body: !_loaded
+                  ? Center(child: Text(e ? 'Choose conditions and press Generate' : 'เลือกเงื่อนไขแล้วกด "ประมวลผล"', style: const TextStyle(color: ImKit.ink2)))
+                  : _result(e, menu?.canExport ?? true),
             ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: LayoutBuilder(builder: (_, constraints) {
-        final maxLeft = (constraints.maxWidth - 36 - 5 - 320).clamp(100.0, double.infinity);
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              width: 36, color: _kTheme,
-              child: IconButton(
-                padding: EdgeInsets.zero, iconSize: 20, color: Colors.white,
-                icon: Icon(_leftExpanded ? Icons.chevron_left : Icons.chevron_right),
-                onPressed: () => setState(() => _leftExpanded = !_leftExpanded),
-              ),
-            ),
-            AnimatedContainer(
-              duration: _isDragging ? Duration.zero : const Duration(milliseconds: 200),
-              width: _leftExpanded ? _leftWidth : 0,
-              child: ClipRect(child: OverflowBox(
-                alignment: Alignment.centerLeft, maxWidth: _leftWidth, minWidth: _leftWidth,
-                child: _buildLeftPanel(),
-              )),
-            ),
-            if (_leftExpanded)
-              MouseRegion(
-                cursor: SystemMouseCursors.resizeColumn,
-                child: GestureDetector(
-                  onHorizontalDragStart: (_) => setState(() => _isDragging = true),
-                  onHorizontalDragUpdate: (d) => setState(() {
-                    _leftWidth = (_leftWidth + d.delta.dx).clamp(200.0, maxLeft);
-                  }),
-                  onHorizontalDragEnd: (_) => setState(() => _isDragging = false),
-                  child: Container(width: 5, color: Colors.grey[400]),
-                ),
-              ),
-            Expanded(child: _buildRightPanel()),
-          ],
-        );
-      }),
     );
   }
 
-  Widget _buildLeftPanel() {
-    final isEnglish = _isEnglish;
-    final list = _filteredAccounts;
-    return Container(
-      color: Colors.blueGrey.shade100,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Container(height: 36, color: Colors.blueGrey.shade200,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            alignment: Alignment.centerLeft,
-            child: Text(isEnglish ? 'Bank Accounts' : 'บัญชีธนาคาร', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13))),
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: TextField(
-            decoration: InputDecoration(
-              hintText: isEnglish ? 'Search account...' : 'ค้นหาบัญชี...',
-              prefixIcon: const Icon(Icons.search),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-              border: const OutlineInputBorder(),
-            ),
-            onChanged: (v) => setState(() => _acctSearch = v),
-          ),
-        ),
-        Expanded(
-          child: list.isEmpty
-              ? Center(child: Text(isEnglish ? 'No accounts' : 'ไม่มีบัญชี', style: TextStyle(color: Colors.grey.shade400)))
-              : ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  itemCount: list.length,
+  Widget _head(List<(String, int)> cols, {Widget? lead}) => Container(
+        color: const Color(0xFFF6F8FA),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Row(children: [
+          if (lead != null) lead,
+          for (final (t, f) in cols) Expanded(flex: f, child: Text(t, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ImKit.ink2))),
+        ]),
+      );
+
+  Widget _result(bool e, bool canExport) {
+    final th = ScreenTheme.of(context);
+    const ts = TextStyle(fontSize: 12.5);
+    final sel = _rows.where((r) => _selected.contains(r['id'])).toList();
+    final selectable = _rows.where(_hasAcct).toList();
+    double sum(Iterable<Map<String, dynamic>> x) => x.fold(0.0, (s, r) => s + arNum(r['amount_lc']));
+    final waiting = _rows.where((r) => r['export_count'] == 0);
+    final missing = _rows.where((r) => !_hasAcct(r)).toList();
+    final last = _logs.firstOrNull;
+    final lastAt = DateTime.tryParse('${last?['created_at'] ?? ''}')?.toLocal();
+    String hm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    final allOn = selectable.isNotEmpty && sel.length == selectable.length;
+    Widget body;
+    if (_tab == 1) {
+      body = _content.isEmpty
+          ? Center(child: Text(e ? 'Create a file, or open one from the file history' : 'สร้างไฟล์ หรือเปิดไฟล์จากแท็บประวัติไฟล์', style: const TextStyle(color: ImKit.ink2)))
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Container(
+                  color: const Color(0xFFF6F8FA),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  child: Text('$_contentTitle · ${const LineSplitter().convert(_content).length} ${e ? 'lines' : 'บรรทัด'}', style: const TextStyle(fontWeight: FontWeight.w600))),
+              Expanded(
+                child: Container(
+                  color: const Color(0xFF1F2933),
+                  padding: const EdgeInsets.all(12),
+                  child: SingleChildScrollView(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: SelectableText(_content, style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5, color: Color(0xFFE6EDF3), height: 1.5)),
+                    ),
+                  ),
+                ),
+              ),
+            ]);
+    } else if (_tab == 2) {
+      body = _logs.isEmpty
+          ? Center(child: Text(e ? 'No files created for this account yet' : 'ยังไม่เคยสร้างไฟล์ของบัญชีนี้', style: const TextStyle(color: ImKit.ink2)))
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _head([(e ? 'Created at' : 'วันเวลา', 3), (e ? 'Format' : 'รูปแบบ', 3), (e ? 'File' : 'ไฟล์', 4), (e ? 'Items' : 'รายการ', 1), (e ? 'Total' : 'ยอด', 2), (e ? 'By' : 'โดย', 2), ('', 3)]),
+              const Divider(height: 1),
+              Expanded(
+                child: ListView.separated(
+                  itemCount: _logs.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFEEF1F4)),
                   itemBuilder: (_, i) {
-                    final a = list[i];
-                    final sel = a.id == _selAccount?.id;
-                    final name = isEnglish && (a.accountNameEn ?? '').isNotEmpty ? a.accountNameEn! : a.accountNameTh;
-                    return Card(
-                      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      child: ListTile(
-                        selected: sel,
-                        selectedTileColor: _kTheme.withOpacity(0.12),
-                        leading: CircleAvatar(
-                          backgroundColor: Colors.indigo.shade100,
-                          child: const Icon(Icons.savings, size: 18),
+                    final l = _logs[i];
+                    final at = DateTime.tryParse('${l['created_at'] ?? ''}')?.toLocal();
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      child: Row(children: [
+                        Expanded(flex: 3, child: Text(at == null ? '' : '${arDmy.format(at)} ${hm(at)}', style: ts)),
+                        Expanded(flex: 3, child: Text('${l['format_name'] ?? ''}', overflow: TextOverflow.ellipsis, style: ts)),
+                        Expanded(flex: 4, child: Text('${l['file_name'] ?? ''}', overflow: TextOverflow.ellipsis, style: ts)),
+                        Expanded(flex: 1, child: Text('${l['row_count'] ?? 0}', style: ts)),
+                        Expanded(flex: 2, child: Text(arMoney.format(arNum(l['total_amount'])), style: ts)),
+                        Expanded(flex: 2, child: Text('${l['created_by'] ?? ''}', style: ts)),
+                        Expanded(
+                          flex: 3,
+                          child: Wrap(children: [
+                            TextButton(onPressed: () => _openLog(l), child: Text(e ? 'View' : 'ดู', style: const TextStyle(fontSize: 12))),
+                            TextButton(onPressed: canExport ? () => _openLog(l, download: true) : null, child: Text(e ? 'Download' : 'ดาวน์โหลด', style: const TextStyle(fontSize: 12))),
+                          ]),
                         ),
-                        title: Text(a.accountCode,
-                            style: TextStyle(fontWeight: FontWeight.bold, color: a.isActive ? null : Colors.grey)),
-                        subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(name,
-                              style: TextStyle(fontSize: 13, color: a.isActive ? Colors.black87 : Colors.grey),
-                              overflow: TextOverflow.ellipsis),
-                          Text(
-                            [
-                              cmCmTypeLabel(a.cmType, isEnglish),
-                              if (a.bankDisplay.isNotEmpty) a.bankDisplay,
-                              if ((a.accountNumber ?? '').isNotEmpty) a.accountNumber!,
-                              if (!a.isPettyCash) cmAccountTypeLabel(a.accountType, isEnglish),
-                              if (a.isFcy) a.currencyCode,
-                              if (a.isCheckAccount) (isEnglish ? 'Check' : 'เช็ค'),
-                            ].join(' · '),
-                            style: const TextStyle(fontSize: 11, color: Colors.grey),
+                      ]),
+                    );
+                  },
+                ),
+              ),
+            ]);
+    } else {
+      body = _rows.isEmpty
+          ? Center(child: Text(e ? 'No payments match the conditions' : 'ไม่พบรายการจ่ายตามเงื่อนไข', style: const TextStyle(color: ImKit.ink2)))
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _head(
+                [(e ? 'Document' : 'เลขที่เอกสาร', 3), (e ? 'Date' : 'วันที่', 2), (e ? 'Payee' : 'ผู้รับเงิน', 5), (e ? 'Payee bank / account' : 'ธนาคาร / เลขบัญชีผู้รับ', 4), (e ? 'Amount' : 'จำนวนเงิน', 2), (e ? 'Exported' : 'ส่งออก', 2)],
+                lead: Checkbox(value: allOn, onChanged: (v) => setState(() => v == true ? _selected.addAll(selectable.map((r) => r['id'] as int)) : _selected.clear())),
+              ),
+              const Divider(height: 1, color: Color(0xFFDDE3EA)),
+              Expanded(
+                child: ListView.separated(
+                  itemCount: _rows.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFEEF1F4)),
+                  itemBuilder: (_, i) {
+                    final r = _rows[i];
+                    final id = r['id'] as int;
+                    final ok = _hasAcct(r);
+                    final on = _selected.contains(id);
+                    final cnt = r['export_count'] as int? ?? 0;
+                    final at = DateTime.tryParse('${r['last_exported_at'] ?? ''}')?.toLocal();
+                    void toggle() => setState(() => on ? _selected.remove(id) : _selected.add(id));
+                    final fc = '${r['currency_code'] ?? ''}'.isNotEmpty && r['currency_code'] != CurrencyService.baseCode;
+                    return InkWell(
+                      onTap: ok ? toggle : null,
+                      child: Container(
+                        color: on ? th.soft : null,
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        child: Row(children: [
+                          Tooltip(
+                            message: ok ? '' : (e ? 'No payee bank account — set it on the vendor' : 'ไม่มีเลขบัญชีผู้รับ — แก้ที่ข้อมูลผู้ขาย'),
+                            child: Checkbox(value: on, onChanged: ok ? (_) => toggle() : null),
                           ),
+                          Expanded(flex: 3, child: Text('${r['ap_doc_no'] ?? ''}', style: ts.copyWith(fontWeight: FontWeight.w600, color: ok ? null : ImKit.ink3))),
+                          Expanded(flex: 2, child: Text(arDate(r['payment_date']), style: ts)),
+                          Expanded(flex: 5, child: Text('${r['payee_code'] ?? ''}  ${r['payee_name_th'] ?? ''}', overflow: TextOverflow.ellipsis, style: ts)),
+                          Expanded(
+                              flex: 4,
+                              child: ok
+                                  ? Text('${r['payee_bank_code'] != '' ? r['payee_bank_code'] : r['payee_bank_name'] ?? ''} ${r['payee_account_number']}', overflow: TextOverflow.ellipsis, style: ts)
+                                  : Align(alignment: Alignment.centerLeft, child: ImKit.chip(e ? 'No account number' : 'ไม่มีเลขบัญชี', ImKit.redSoft, ImKit.red))),
+                          Expanded(
+                              flex: 2,
+                              child: Text('${arMoney.format(arNum(r['amount_lc']))}${fc ? '\n${r['currency_code']} ${arMoney.format(arNum(r['amount_fc']))}' : ''}',
+                                  style: ts.copyWith(fontFeatures: const [FontFeature.tabularFigures()]))),
+                          Expanded(
+                              flex: 2,
+                              child: cnt > 0
+                                  ? Align(alignment: Alignment.centerLeft, child: ImKit.chip('${e ? 'Exported' : 'ส่งออกแล้ว'}${at == null ? '' : ' ${arDmy.format(at)}'}', ImKit.okSoft, ImKit.ok))
+                                  : Text('-', style: ts.copyWith(color: ImKit.ink3))),
                         ]),
-                        trailing: !a.isActive
-                            ? Chip(
-                                label: Text(isEnglish ? 'Inactive' : 'หยุดใช้', style: const TextStyle(fontSize: 11)),
-                                backgroundColor: const Color(0xFFEEEEEE),
-                              )
-                            : null,
-                        onTap: () => setState(() {
-                          _selAccount = a;
-                          _payments = [];
-                          _selected.clear();
-                        }),
                       ),
                     );
                   },
                 ),
+              ),
+              Container(
+                color: const Color(0xFFF6F8FA),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text(e ? 'Selected ${sel.length} of ${_rows.length} · ${arMoney.format(sum(sel))}' : 'เลือก ${sel.length} จาก ${_rows.length} รายการ · ${arMoney.format(sum(sel))}',
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ]);
+    }
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ReportKpiRow([
+          ImKpi(e ? 'Waiting to export' : 'รอส่งออก', '${waiting.length}', arMoney.format(sum(waiting))),
+          ImKpi(e ? 'Selected' : 'เลือกแล้ว', '${sel.length}', arMoney.format(sum(sel))),
+          ImKpi(e ? 'No payee account number' : 'ไม่มีเลขบัญชีผู้รับ', '${missing.length}', e ? 'cannot be selected · fix on the vendor' : 'เลือกไม่ได้ · แก้ที่ผู้ขาย', warn: missing.isNotEmpty),
+          ImKpi(e ? 'Last file' : 'ไฟล์ล่าสุด', lastAt == null ? '-' : '${arDmy.format(lastAt)} ${hm(lastAt)}',
+              last == null ? '' : (e ? '${last['row_count']} items · by ${last['created_by'] ?? ''}' : '${last['row_count']} รายการ · โดย ${last['created_by'] ?? ''}'),
+              onTap: () => setState(() => _tab = 2)),
+        ]),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            child: ReportTabs(
+                labels: [e ? 'Payments' : 'รายการจ่าย', e ? 'File content' : 'เนื้อไฟล์', e ? 'File history' : 'ประวัติไฟล์'], index: _tab, onChanged: (i) => setState(() => _tab = i)),
+          ),
+          FilledButton.icon(
+            onPressed: canExport && sel.isNotEmpty && !_generating ? _create : null,
+            icon: const Icon(Icons.file_download_outlined, size: 16),
+            label: Text(e ? 'Create file (${sel.length})' : 'สร้างไฟล์ (${sel.length})'),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        Expanded(
+          child: Container(
+            decoration: BoxDecoration(color: Colors.white, border: Border.all(color: ImKit.line), borderRadius: BorderRadius.circular(10)),
+            clipBehavior: Clip.antiAlias,
+            child: body,
+          ),
         ),
       ]),
-    );
-  }
-
-  Widget _buildRightPanel() {
-    final isEnglish = _isEnglish;
-    return Column(children: [
-      // Toolbar
-      Container(
-        padding: const EdgeInsets.all(10),
-        color: Colors.grey.shade50,
-        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          // Format
-          Expanded(
-            flex: 2,
-            child: DropdownButtonFormField<CmBankFileFormat?>(
-              value: _selFormat,
-              isExpanded: true,
-              decoration: InputDecoration(
-                  labelText: isEnglish ? 'File Format' : 'Format ไฟล์',
-                  border: const OutlineInputBorder()),
-              hint: Text(isEnglish ? '— Select format —' : '— เลือก format —'),
-              items: _formats.map((f) => DropdownMenuItem<CmBankFileFormat?>(
-                value: f,
-                child: Text('${f.formatCode} ${f.formatName}', overflow: TextOverflow.ellipsis),
-              )).toList(),
-              onChanged: (v) => setState(() => _selFormat = v),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(flex: 1, child: _datePicker(isEnglish ? 'Date From' : 'วันที่จาก', _dateFrom, (d) => setState(() => _dateFrom = d))),
-          const SizedBox(width: 8),
-          Expanded(flex: 1, child: _datePicker(isEnglish ? 'To Date' : 'ถึงวันที่', _dateTo,   (d) => setState(() => _dateTo   = d))),
-          const SizedBox(width: 8),
-          // Status
-          Expanded(
-            flex: 1,
-            child: DropdownButtonFormField<String>(
-              value: _statusFilter,
-              isExpanded: true,
-              decoration: InputDecoration(
-                  labelText: isEnglish ? 'Status' : 'สถานะ',
-                  border: const OutlineInputBorder()),
-              items: [
-                DropdownMenuItem(value: 'All',      child: Text(isEnglish ? 'All' : 'ทั้งหมด')),
-                const DropdownMenuItem(value: 'Posted',   child: Text('Posted')),
-                const DropdownMenuItem(value: 'Cleared',  child: Text('Cleared')),
-              ],
-              onChanged: (v) => setState(() => _statusFilter = v ?? 'All'),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(flex: 1, child: ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.blue.shade700, foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16)),
-            onPressed: _loadPayments,
-            icon: const Icon(Icons.search, size: 18),
-            label: Text(isEnglish ? 'Load' : 'โหลด'),
-          )),
-        ]),
-      ),
-      const Divider(height: 1),
-      Expanded(child: _buildPaymentTable()),
-    ]);
-  }
-
-  Widget _buildPaymentTable() {
-    final isEnglish = _isEnglish;
-    if (_loadingPayments) return const Center(child: CircularProgressIndicator());
-    if (_payments.isEmpty) {
-      return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.file_download_off, size: 48, color: Colors.grey.shade300),
-        const SizedBox(height: 8),
-        Text(isEnglish ? 'Press Load to show payments' : 'กดโหลดเพื่อแสดงรายการจ่ายเงิน', style: TextStyle(color: Colors.grey.shade400)),
-      ]));
-    }
-
-    final allSel = _payments.isNotEmpty && _selected.length == _payments.length;
-    final totalSel = _selected.fold<double>(0, (s, id) {
-      final p = _payments.where((x) => x['id'] == id).toList();
-      return s + (p.isNotEmpty ? (double.tryParse(p.first['amount_lc']?.toString() ?? '0') ?? 0) : 0);
-    });
-
-    return Column(children: [
-      if (_selected.isNotEmpty)
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          color: _kTheme.withOpacity(0.08),
-          child: Row(children: [
-            Text(isEnglish
-                ? 'Selected ${_selected.length} items, total ${_fmt.format(totalSel)} ${CurrencyService.baseCode}'
-                : 'เลือก ${_selected.length} รายการ รวม ${_fmt.format(totalSel)} ${CurrencyService.baseCode}',
-                style: TextStyle(fontSize: 13, color: _kTheme, fontWeight: FontWeight.w600)),
-          ]),
-        ),
-      Expanded(
-        child: SingleChildScrollView(
-          scrollDirection: Axis.vertical,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: DataTable(
-              headingRowHeight: 34, dataRowMinHeight: 30, dataRowMaxHeight: 36,
-              columnSpacing: 12,
-              headingRowColor: WidgetStateProperty.all(Colors.blueGrey.shade50),
-              headingTextStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-              columns: [
-                DataColumn(label: Checkbox(
-                  value: allSel, tristate: true,
-                  onChanged: _toggleAll,
-                )),
-                DataColumn(label: Text(isEnglish ? 'Doc No.' : 'เลขที่เอกสาร')),
-                DataColumn(label: Text(isEnglish ? 'Date' : 'วันที่')),
-                DataColumn(label: Text(isEnglish ? 'Payee' : 'ผู้รับเงิน')),
-                DataColumn(label: Text(isEnglish ? 'Payment Method' : 'วิธีจ่าย')),
-                DataColumn(label: Text(isEnglish ? 'Check/Ref No.' : 'เช็ค/เลขที่')),
-                DataColumn(label: Text(isEnglish ? 'Currency' : 'สกุลเงิน')),
-                DataColumn(label: Text(isEnglish ? 'Amount' : 'จำนวนเงิน'), numeric: true),
-                DataColumn(label: Text(isEnglish ? 'Status' : 'สถานะ')),
-              ],
-              rows: _payments.map((p) {
-                final id   = p['id'] as int;
-                final isSel = _selected.contains(id);
-                final dt = parseLocalDateNullable(p['payment_date']);
-                return DataRow(
-                  selected: isSel,
-                  onSelectChanged: (v) => _toggleOne(id, v),
-                  cells: [
-                    DataCell(Checkbox(value: isSel, onChanged: (v) => _toggleOne(id, v))),
-                    DataCell(Text(p['ap_doc_no'] ?? '', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-                    DataCell(Text(dt != null ? _dateFmt.format(dt) : '', style: const TextStyle(fontSize: 12))),
-                    DataCell(SizedBox(width: 130, child: Text(p['payee_name_th'] ?? '',
-                        style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis))),
-                    DataCell(Text(p['payment_method'] ?? '', style: const TextStyle(fontSize: 12))),
-                    DataCell(Text(p['check_no'] ?? '', style: const TextStyle(fontSize: 12))),
-                    DataCell(Text(p['currency_code'] ?? CurrencyService.baseCode, style: const TextStyle(fontSize: 12))),
-                    DataCell(Text(_fmt.format(double.tryParse(p['amount_lc']?.toString() ?? '0') ?? 0),
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-                    DataCell(Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: _statusBg(p['status'] ?? ''),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(p['status'] ?? '',
-                          style: TextStyle(fontSize: 11, color: _statusFg(p['status'] ?? ''))),
-                    )),
-                  ],
-                );
-              }).toList(),
-            ),
-          ),
-        ),
-      ),
-    ]);
-  }
-
-  Color _statusBg(String s) {
-    switch (s) {
-      case 'Posted':  return Colors.blue.shade50;
-      case 'Cleared': return Colors.green.shade50;
-      case 'Voided':  return Colors.red.shade50;
-      default:        return Colors.orange.shade50;
-    }
-  }
-
-  Color _statusFg(String s) {
-    switch (s) {
-      case 'Posted':  return Colors.blue.shade700;
-      case 'Cleared': return Colors.green.shade700;
-      case 'Voided':  return Colors.red.shade700;
-      default:        return Colors.orange.shade700;
-    }
-  }
-
-  Widget _datePicker(String label, DateTime value, void Function(DateTime) onPick) {
-    return InkWell(
-      onTap: () async {
-        final p = await showDatePicker(context: context, initialDate: value,
-            firstDate: DateTime(2000), lastDate: DateTime(2100));
-        if (p != null) onPick(p);
-      },
-      child: InputDecorator(
-        decoration: InputDecoration(
-            labelText: label,
-            border: const OutlineInputBorder(),
-            suffixIcon: const Icon(Icons.calendar_today, size: 18)),
-        child: Text(_dateFmt.format(value)),
-      ),
     );
   }
 }

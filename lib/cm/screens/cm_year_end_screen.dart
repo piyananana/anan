@@ -1,19 +1,19 @@
-﻿// lib/cm/screens/cm_year_end_screen.dart
-import 'dart:convert';
+﻿// lib/cm/screens/cm_year_end_screen.dart — ปิดสิ้นปี CM แบบ IM design B (user 2026-12-02, project_cm_redesign_parts ส่วนที่ 4)
+//   ซ้าย: ปีบัญชี (จากผังปีบัญชี GL — เดิมใช้ 1 ม.ค.-31 ธ.ค.) กรองปิดแล้ว/ยังไม่ปิด
+//   ขวา: ขั้นตอน + ตัวเลขสรุป + รายการตรวจ ณ วันสิ้นปี (ชุดเดียวกับตรวจสอบก่อนปิดงวด) + ยอดสิ้นปีที่เก็บ + ประวัติ
+//   ปิดปีไม่ได้เมื่อยังมีข้อผิดพลาด (backend ตรวจซ้ำ) · การปิดปีไม่ปิดงวด CM (user 2026-12-02 ข้อ 13)
+//   เปิดปีอีกครั้งต้องมีเหตุผล (cm_year_end_log)
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import '../../config/app_config.dart';
-import '../../sa/services/sa_auth_service.dart';
+import '../../ar/widgets/ar_report_kit.dart' show ArFilter;
+import '../../im/widgets/im_master_kit.dart';
 import '../../sa/services/sa_language_provider.dart';
 import '../../sa/utils/sa_menu_scope.dart';
+import '../../sa/widgets/sa_doc_appbar_actions.dart';
+import '../../sa/widgets/sa_document_reverse_widgets.dart';
 import '../../utils/date_utils.dart';
-import '../../cd/services/cd_currency_service.dart';
-
-const _kTheme = Color(0xFF1565C0);
-final _dateFmt = DateFormat('dd/MM/yyyy');
-final _fmt      = NumberFormat('#,##0.00', 'en_US');
+import '../widgets/cm_close_check_kit.dart';
+import '../widgets/cm_report_kit.dart';
 
 class CmYearEndScreen extends StatefulWidget {
   const CmYearEndScreen({super.key});
@@ -21,477 +21,325 @@ class CmYearEndScreen extends StatefulWidget {
   State<CmYearEndScreen> createState() => _State();
 }
 
-class _State extends State<CmYearEndScreen> with AutomaticKeepAliveClientMixin {
+class _State extends State<CmYearEndScreen> with AutomaticKeepAliveClientMixin, ImMasterKit {
   @override
   bool get wantKeepAlive => true;
-
   bool _isEnglish = false;
-  bool _leftExpanded = true;
-  double _leftWidth  = 280.0;
-  bool _isDragging   = false;
+  @override
+  bool get kitEnglish => _isEnglish;
+  @override
+  bool get kitReadOnly => true;
 
-  // Left panel state
-  int _fiscalYear = DateTime.now().year;
-  final _notesCtrl = TextEditingController();
-
-  // Data
-  bool _loadingReadiness = false;
-  Map<String, dynamic>? _readiness;
-  bool _closing = false;
-
-  // History list
-  bool _loadingHistory = false;
-  List<Map<String, dynamic>> _history = [];
+  final _search = TextEditingController();
+  String _filter = '';
+  List<Map<String, dynamic>> _rows = [];
+  bool _loading = true, _busy = false;
+  int? _selId; // fiscal_year_id
+  Map<String, dynamic>? _ready;
 
   @override
   void initState() {
     super.initState();
-    _loadHistory();
+    _init();
   }
 
   @override
   void dispose() {
-    _notesCtrl.dispose();
+    _search.dispose();
     super.dispose();
   }
 
-  Future<void> _loadHistory() async {
-    setState(() => _loadingHistory = true);
-    try {
-      final headers = await AuthService().getAuthHeader();
-      final resp = await http.get(Uri.parse('${AppConfig.apiCm}/cm_year_end'), headers: headers);
-      if (!mounted) return;
-      if (resp.statusCode == 200) {
-        setState(() {
-          _history = List<Map<String, dynamic>>.from(json.decode(resp.body) as List);
-          _loadingHistory = false;
-        });
-      } else {
-        throw Exception(json.decode(resp.body)['error'] ?? resp.body);
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _loadingHistory = false);
-      _showError(e.toString());
-    }
+  void _err(Object m) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$m'.replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
   }
 
-  Future<void> _checkReadiness() async {
-    setState(() { _loadingReadiness = true; _readiness = null; });
-    try {
-      final headers = await AuthService().getAuthHeader();
-      final uri = Uri.parse('${AppConfig.apiCm}/cm_year_end/readiness')
-          .replace(queryParameters: {'fiscal_year': _fiscalYear.toString()});
-      final resp = await http.get(uri, headers: headers);
-      if (!mounted) return;
-      if (resp.statusCode == 200) {
-        setState(() {
-          _readiness = json.decode(resp.body) as Map<String, dynamic>;
-          _loadingReadiness = false;
-        });
-      } else {
-        throw Exception(json.decode(resp.body)['error'] ?? resp.body);
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _loadingReadiness = false);
-      _showError(e.toString());
-    }
+  void _ok(String m) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m), backgroundColor: ImKit.ok));
   }
 
-  Future<void> _closeYear() async {
-    if (!(MenuScope.of(context)?.canApprove ?? true)) return;
-    final isEnglish = _isEnglish;
-    final confirm = await showDialog<bool>(
+  Future<void> _init() async {
+    try {
+      await ArFilter.loadLookups();
+    } catch (_) {}
+    await _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      _rows = cmMaps(await cmCloseApi('GET', 'cm_year_end'));
+    } catch (e) {
+      _err(e);
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _open(int fyId) async {
+    setState(() {
+      _selId = fyId;
+      _busy = true;
+      _ready = null;
+    });
+    kScrollTop();
+    try {
+      final d = await cmCloseApi('GET', 'cm_year_end/readiness?fiscal_year_id=$fyId');
+      if (mounted && _selId == fyId) setState(() => _ready = Map<String, dynamic>.from(d as Map));
+    } catch (e) {
+      _err(e);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Map<String, dynamic>? get _row => _rows.where((r) => r['fiscal_year_id'] == _selId).firstOrNull;
+
+  Future<void> _close() async {
+    final e = _isEnglish;
+    final r = _row;
+    if (r == null) return;
+    final notes = TextEditingController();
+    final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: Text(isEnglish ? 'Confirm Year-End Close' : 'ยืนยันปิดปีบัญชี'),
-        content: Text(isEnglish
-            ? 'Close CM fiscal year $_fiscalYear?\nThis will record a snapshot of balances as of Dec 31, $_fiscalYear'
-            : 'ต้องการปิดปี CM $_fiscalYear ใช่หรือไม่?\nการดำเนินการนี้จะบันทึก snapshot ยอดเงินคงเหลือ ณ 31 ธ.ค. $_fiscalYear'),
+      builder: (c) => AlertDialog(
+        title: Text(e ? 'Close CM fiscal year ${r['fy_code']}' : 'ปิดปี CM ${r['fy_code']}'),
+        content: SizedBox(
+          width: 420,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(e
+                ? 'The year-end balances of every account are kept. CM periods are not closed by this step (close them on the period screen).'
+                : 'ระบบเก็บยอดคงเหลือสิ้นปีของทุกบัญชีไว้ ขั้นตอนนี้ไม่ปิดงวด CM (ปิดงวดที่หน้างวดบัญชี)'),
+            const SizedBox(height: 12),
+            TextField(controller: notes, decoration: InputDecoration(labelText: e ? 'Note' : 'หมายเหตุ', border: const OutlineInputBorder(), isDense: true)),
+          ]),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(isEnglish ? 'Cancel' : 'ยกเลิก')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(isEnglish ? 'Close Fiscal Year' : 'ปิดปีบัญชี'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(e ? 'Cancel' : 'ยกเลิก')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(e ? 'Close year' : 'ปิดปี')),
         ],
       ),
     );
-    if (confirm != true || !mounted) return;
-
-    setState(() => _closing = true);
+    final note = notes.text.trim();
+    notes.dispose();
+    if (ok != true) return;
+    setState(() => _busy = true);
     try {
-      final headers = {...await AuthService().getAuthHeader(), 'Content-Type': 'application/json'};
-      final resp = await http.post(
-        Uri.parse('${AppConfig.apiCm}/cm_year_end/close'),
-        headers: headers,
-        body: json.encode({'fiscal_year': _fiscalYear, 'notes': _notesCtrl.text}),
+      await cmCloseApi('POST', 'cm_year_end/close', {'fiscal_year_id': r['fiscal_year_id'], if (note.isNotEmpty) 'notes': note});
+      _ok(e ? 'CM fiscal year ${r['fy_code']} closed' : 'ปิดปี CM ${r['fy_code']} แล้ว');
+      await _load();
+      await _open(r['fiscal_year_id'] as int);
+    } catch (ex) {
+      _err(ex);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _reopen() async {
+    final e = _isEnglish;
+    final r = _row;
+    if (r == null || r['id'] == null) return;
+    final why = await showDocReasonDialog(context,
+        isEnglish: e,
+        title: e ? 'Reopen CM fiscal year' : 'เปิดปี CM อีกครั้ง',
+        message: e ? 'Reopen fiscal year ${r['fy_code']}? The kept year-end balances are recalculated when it is closed again.' : 'เปิดปีบัญชี ${r['fy_code']} อีกครั้ง? ยอดสิ้นปีจะคำนวณใหม่เมื่อปิดปีอีกครั้ง',
+        confirmLabel: e ? 'Reopen' : 'เปิดอีกครั้ง',
+        confirmColor: Colors.orange);
+    if (why == null) return;
+    setState(() => _busy = true);
+    try {
+      await cmCloseApi('PUT', 'cm_year_end/${r['id']}/reopen', {'reason': why});
+      _ok(e ? 'Reopened' : 'เปิดปีอีกครั้งแล้ว');
+      await _load();
+      await _open(r['fiscal_year_id'] as int);
+    } catch (ex) {
+      _err(ex);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  // ── รายการซ้าย ──
+  Widget _list(bool e) {
+    final q = _search.text.trim().toLowerCase();
+    final shown = _rows.where((r) {
+      if (_filter == 'Closed' && r['status'] != 'Closed') return false;
+      if (_filter == 'Open' && r['status'] == 'Closed') return false;
+      return q.isEmpty || '${r['fy_code']}'.toLowerCase().contains(q);
+    }).toList();
+    final closed = _rows.where((r) => r['status'] == 'Closed').length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ImMasterListHeader(
+        searchCtrl: _search,
+        hint: e ? 'Search fiscal year' : 'ค้นหาปีบัญชี',
+        onSearch: (_) => setState(() {}),
+        countText: _loading ? (e ? 'Loading...' : 'กำลังโหลด...') : (e ? '${shown.length} year(s)' : '${shown.length} ปี'),
+        filters: [
+          ImMasterFilterChip(label: '${e ? 'All' : 'ทั้งหมด'} ${_rows.length}', on: _filter.isEmpty, onTap: () => setState(() => _filter = '')),
+          ImMasterFilterChip(label: '${e ? 'Closed' : 'ปิดแล้ว'} $closed', on: _filter == 'Closed', onTap: () => setState(() => _filter = _filter == 'Closed' ? '' : 'Closed')),
+          ImMasterFilterChip(label: '${e ? 'Not closed' : 'ยังไม่ปิด'} ${_rows.length - closed}', on: _filter == 'Open', onTap: () => setState(() => _filter = _filter == 'Open' ? '' : 'Open')),
+        ],
+      ),
+      Expanded(
+        child: _loading && _rows.isEmpty
+            ? const Center(child: CircularProgressIndicator())
+            : shown.isEmpty
+                ? Padding(padding: const EdgeInsets.all(16), child: Center(child: Text(e ? 'No fiscal years' : 'ไม่มีปีบัญชี', style: const TextStyle(color: ImKit.ink2))))
+                : ListView(padding: const EdgeInsets.only(top: 2, bottom: 12), children: [
+                    for (final r in shown)
+                      ImMasterListCard(
+                        code: 'FY${r['fy_code']}',
+                        chips: [
+                          r['status'] == 'Closed'
+                              ? ImKit.chip(e ? 'Closed' : 'ปิดแล้ว', ImKit.okSoft, ImKit.ok)
+                              : ImKit.chip(e ? 'Not closed' : 'ยังไม่ปิด', ImKit.goldSoft, ImKit.amber),
+                        ],
+                        name: '${arDate(r['year_start_date'])} - ${arDate(r['year_end_date'])}',
+                        meta: TextSpan(
+                            text: r['status'] == 'Closed'
+                                ? '${e ? 'closed' : 'ปิด'} ${r['closed_at'] == null ? '' : arDmy.format(DateTime.parse('${r['closed_at']}').toLocal())}${r['closed_by'] == null ? '' : ' ${e ? 'by' : 'โดย'} ${r['closed_by']}'} · ${r['account_count']} ${e ? 'accounts' : 'บัญชี'}'
+                                : '${e ? 'CM periods open' : 'งวด CM ที่เปิด'} ${r['open_cm_periods']}'),
+                        selected: _selId == r['fiscal_year_id'],
+                        onTap: () => _open(r['fiscal_year_id'] as int),
+                      ),
+                  ]),
+      ),
+    ]);
+  }
+
+  // ── รายละเอียด ──
+  Widget _steps(bool e, bool closed, int errors, int accounts) {
+    Widget box(int i, String t, String s, {required bool done, required bool now}) => Expanded(
+          child: Container(
+            margin: EdgeInsets.only(left: i == 0 ? 0 : 6),
+            padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
+            decoration: BoxDecoration(
+              color: done ? ImKit.okSoft : (now ? ImKit.goldSoft : Colors.white),
+              border: Border.all(color: done ? const Color(0xFFB7DCC4) : (now ? ImKit.gold : ImKit.line)),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${i + 1} $t', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: done ? ImKit.ok : (now ? ImKit.amber : ImKit.ink2))),
+              Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: ImKit.ink3)),
+            ]),
+          ),
+        );
+    return Row(children: [
+      box(0, e ? 'Readiness' : 'ตรวจความพร้อม', errors > 0 ? (e ? '$errors to fix' : 'ต้องแก้ $errors ข้อ') : (e ? 'ready' : 'พร้อม'), done: closed || errors == 0, now: !closed && errors > 0),
+      box(1, e ? 'Year-end balances' : 'ยอดคงเหลือสิ้นปี', e ? '$accounts accounts' : '$accounts บัญชี', done: closed, now: !closed && errors == 0),
+      box(2, e ? 'Close year' : 'ปิดปี', closed ? (e ? 'closed' : 'ปิดแล้ว') : (e ? 'keep balances' : 'เก็บยอดสิ้นปี'), done: closed, now: false),
+    ]);
+  }
+
+  Widget _historyCard(bool e, List<Map<String, dynamic>> h) => kCard(
+        title: e ? 'Close / reopen history' : 'ประวัติการปิด/เปิดปี',
+        count: e ? 'Reopening needs a reason' : 'เปิดปีอีกครั้งต้องมีเหตุผล',
+        padding: EdgeInsets.zero,
+        child: kTable([
+          KCol(e ? 'When' : 'เมื่อ', 4),
+          KCol(e ? 'By' : 'โดย', 3),
+          KCol(e ? 'Action' : 'การกระทำ', 3),
+          KCol(e ? 'Reason / note' : 'เหตุผล / หมายเหตุ', 8),
+        ], [
+          for (final x in h)
+            [
+              kCell(DateTime.tryParse('${x['created_at'] ?? ''}') == null ? '' : DateTime.parse('${x['created_at']}').toLocal().toString().substring(0, 16)),
+              kCell('${x['user_name'] ?? ''}'),
+              kCell(x['action'] == 'CLOSE' ? (e ? 'Closed' : 'ปิดปี') : (e ? 'Reopened' : 'เปิดอีกครั้ง'), color: x['action'] == 'CLOSE' ? ImKit.ok : ImKit.amber),
+              kCell('${x['reason'] ?? ''}'),
+            ],
+        ], minWidth: 640, empty: e ? 'Not closed yet' : 'ยังไม่เคยปิดปี'),
       );
-      if (!mounted) return;
-      if (resp.statusCode == 200) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(isEnglish ? 'Fiscal year $_fiscalYear closed successfully' : 'ปิดปี $_fiscalYear เรียบร้อยแล้ว'), backgroundColor: Colors.green.shade700));
-        await _loadHistory();
-        await _checkReadiness();
-      } else {
-        throw Exception(json.decode(resp.body)['error'] ?? resp.body);
-      }
-    } catch (e) {
-      if (!mounted) return;
-      _showError(e.toString());
-    } finally {
-      if (mounted) setState(() => _closing = false);
-    }
-  }
 
-  Future<void> _reopenYear(int id, int year) async {
-    final isEnglish = _isEnglish;
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text(isEnglish ? 'Confirm Reopen Fiscal Year' : 'ยืนยันเปิดปีบัญชีอีกครั้ง'),
-        content: Text(isEnglish ? 'Reopen CM fiscal year $year?' : 'ต้องการเปิดปี CM $year อีกครั้งใช่หรือไม่?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(isEnglish ? 'Cancel' : 'ยกเลิก')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: _kTheme, foregroundColor: Colors.white),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(isEnglish ? 'Reopen' : 'เปิดอีกครั้ง'),
-          ),
-        ],
+  Widget _detail(bool e) {
+    final r = _row;
+    if (r == null) return kPlaceholder(Icons.event_available_outlined, e ? 'Select a fiscal year on the left' : 'เลือกปีบัญชีจากรายการด้านซ้าย');
+    final d = _ready;
+    final closed = r['status'] == 'Closed';
+    final perm = MenuScope.of(context);
+    final checks = d == null ? <Map<String, dynamic>>[] : cmMaps((d['checks'] as Map?)?['checks']);
+    final errors = d == null ? 0 : ((d['checks'] as Map?)?['error_count'] as num? ?? 0).toInt();
+    final balances = d == null ? <Map<String, dynamic>>[] : cmMaps(d['balances']);
+    final history = d == null ? <Map<String, dynamic>>[] : cmMaps(d['history']);
+    final bank = balances.where((b) => b['cm_type'] != 'PETTY_CASH').fold<double>(0, (s, b) => s + arNum(b['balance'] ?? b['cm_balance']));
+    final petty = balances.where((b) => b['cm_type'] == 'PETTY_CASH');
+    final yearEnd = parseLocalDate(r['year_end_date']);
+    final acts = <DocBarAction>[
+      DocBarAction(e ? 'Check again' : 'ตรวจอีกครั้ง', _busy ? null : () => _open(r['fiscal_year_id'] as int), fg: kInk),
+      if (closed && (perm?.canEdit ?? true)) DocBarAction(e ? 'Reopen year' : 'เปิดปีอีกครั้ง', _busy ? null : _reopen, fg: ImKit.amber),
+      if (!closed && (perm?.canEdit ?? true))
+        DocBarAction(e ? 'Close CM year' : 'ปิดปี CM', _busy || d == null || errors > 0 ? null : _close,
+            fg: const Color(0xFF0B3A2A),
+            bg: ImKit.gold,
+            primary: true,
+            tooltip: errors > 0 ? (e ? 'Fix the $errors error(s) first' : 'แก้ข้อผิดพลาด $errors ข้อก่อน') : null),
+    ];
+    return kPage(
+      header: kHeaderBar(
+        code: 'FY${r['fy_code']}',
+        title: '${arDate(r['year_start_date'])} - ${arDate(r['year_end_date'])}',
+        badges: [closed ? ImKit.chip(e ? 'Closed' : 'ปิดแล้ว', ImKit.okSoft, ImKit.ok) : ImKit.chip(e ? 'Not closed' : 'ยังไม่ปิด', ImKit.goldSoft, ImKit.amber)],
+        busy: _busy,
+        acts: acts,
       ),
+      top: d == null
+          ? const SizedBox(height: 60, child: Center(child: CircularProgressIndicator()))
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _steps(e, closed, errors, balances.length),
+              const SizedBox(height: 10),
+              kKpis([
+                ImKpi(e ? 'Must fix before closing' : 'ต้องแก้ก่อนปิด', '$errors',
+                    errors > 0 ? (e ? 'the close button is locked' : 'ปุ่มปิดปีใช้ไม่ได้จนกว่าจะแก้') : (e ? 'none' : 'ไม่มี'), warn: errors > 0),
+                ImKpi('${e ? 'Bank balances' : 'ยอดเงินฝากรวม'} (${ArFilter.baseCurrency})', arMoney.format(bank), '${e ? 'as of' : 'ณ'} ${arDmy.format(yearEnd)}'),
+                ImKpi(e ? 'Petty cash' : 'เงินสดย่อย', arMoney.format(petty.fold<double>(0, (s, b) => s + arNum(b['balance'] ?? b['cm_balance']))),
+                    e ? '${petty.length} funds' : '${petty.length} กอง'),
+                ImKpi(e ? 'CM periods open' : 'งวด CM ที่ยังเปิด', '${r['open_cm_periods'] ?? 0}',
+                    e ? 'closing the year does not close periods' : 'ปิดปีไม่ปิดงวด CM'),
+              ]),
+              if (closed && '${r['notes'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: kNote('${e ? 'Note' : 'หมายเหตุ'}: ${r['notes']}')),
+            ]),
+      sections: d == null
+          ? const []
+          : [
+              (0, e ? 'Readiness' : 'ความพร้อม', kCard(
+                  title: e ? 'Checks as of year end' : 'ตรวจความพร้อม ณ วันสิ้นปี',
+                  count: e ? 'Same checks as the pre-close check' : 'ชุดตรวจเดียวกับหน้าตรวจสอบก่อนปิดงวด',
+                  padding: EdgeInsets.zero,
+                  child: CmCheckList(checks: checks, isEnglish: e))),
+              (1, e ? 'Balances' : 'ยอดสิ้นปี', kCard(
+                  title: closed ? (e ? 'Year-end balances kept' : 'ยอดคงเหลือสิ้นปีที่เก็บไว้') : (e ? 'Year-end balances to keep' : 'ยอดคงเหลือสิ้นปีที่จะเก็บไว้'),
+                  count: e ? 'Bank and petty cash, account currency and GL' : 'ธนาคารและเงินสดย่อย ยอดสกุลเงินของบัญชี และยอด GL',
+                  padding: EdgeInsets.zero,
+                  child: CmAccountReconTable(
+                      accounts: balances,
+                      isEnglish: e,
+                      asOf: yearEnd,
+                      from: parseLocalDate(r['year_start_date']),
+                      showFc: true,
+                      baseCurrency: ArFilter.baseCurrency))),
+              (2, e ? 'History' : 'ประวัติ', _historyCard(e, history)),
+            ],
     );
-    if (confirm != true || !mounted) return;
-    try {
-      final headers = await AuthService().getAuthHeader();
-      final resp = await http.put(
-          Uri.parse('${AppConfig.apiCm}/cm_year_end/$id/reopen'), headers: headers);
-      if (!mounted) return;
-      if (resp.statusCode == 200) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(isEnglish ? 'Fiscal year $year reopened' : 'เปิดปี $year แล้ว'), backgroundColor: Colors.green.shade700));
-        await _loadHistory();
-        if (_readiness?['fiscal_year'] == year) await _checkReadiness();
-      } else {
-        throw Exception(json.decode(resp.body)['error'] ?? resp.body);
-      }
-    } catch (e) {
-      if (!mounted) return;
-      _showError(e.toString());
-    }
-  }
-
-  void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg), backgroundColor: Colors.red.shade700));
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: _kTheme,
-        foregroundColor: Colors.white,
-        title: const MenuTitle(),
-        toolbarHeight: 40,
-      ),
-      body: LayoutBuilder(builder: (_, constraints) {
-        final maxLeft = (constraints.maxWidth - 36 - 5 - 320).clamp(100.0, double.infinity);
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              width: 36, color: _kTheme,
-              child: IconButton(
-                padding: EdgeInsets.zero, iconSize: 20, color: Colors.white,
-                icon: Icon(_leftExpanded ? Icons.chevron_left : Icons.chevron_right),
-                onPressed: () => setState(() => _leftExpanded = !_leftExpanded),
-              ),
-            ),
-            AnimatedContainer(
-              duration: _isDragging ? Duration.zero : const Duration(milliseconds: 200),
-              width: _leftExpanded ? _leftWidth : 0,
-              child: ClipRect(child: OverflowBox(
-                alignment: Alignment.centerLeft, maxWidth: _leftWidth, minWidth: _leftWidth,
-                child: _buildLeftPanel(),
-              )),
-            ),
-            if (_leftExpanded)
-              MouseRegion(
-                cursor: SystemMouseCursors.resizeColumn,
-                child: GestureDetector(
-                  onHorizontalDragStart: (_) => setState(() => _isDragging = true),
-                  onHorizontalDragUpdate: (d) => setState(() {
-                    _leftWidth = (_leftWidth + d.delta.dx).clamp(200.0, maxLeft);
-                  }),
-                  onHorizontalDragEnd: (_) => setState(() => _isDragging = false),
-                  child: Container(width: 5, color: Colors.grey[400]),
-                ),
-              ),
-            Expanded(child: _buildRightPanel()),
-          ],
-        );
-      }),
-    );
-  }
-
-  Widget _buildLeftPanel() {
-    final isEnglish = _isEnglish;
-    final issues   = _readiness == null ? <dynamic>[] : List.from(_readiness!['issues'] as List);
-    final hasErrors = _readiness?['has_errors'] == true;
-    final alreadyClosed = _readiness?['already_closed'] == true;
-
-    return Container(
-      color: Colors.blueGrey.shade100,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Container(height: 36, color: Colors.blueGrey.shade200,
-            alignment: Alignment.centerLeft,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Text(isEnglish ? 'Year-End Close Settings' : 'ตั้งค่าปิดปี', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13))),
-        Expanded(child: SingleChildScrollView(
-          padding: const EdgeInsets.all(12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            InputDecorator(
-              decoration: InputDecoration(
-                  labelText: isEnglish ? 'Fiscal Year (AD)' : 'ปีบัญชี (ค.ศ.)',
-                  border: const OutlineInputBorder()),
-              child: Row(children: [
-                IconButton(
-                  icon: const Icon(Icons.remove_circle_outline, size: 20),
-                  onPressed: () => setState(() { _fiscalYear--; _readiness = null; }),
-                  padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 28),
-                ),
-                Expanded(child: Center(child: Text(
-                  '$_fiscalYear',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ))),
-                IconButton(
-                  icon: const Icon(Icons.add_circle_outline, size: 20),
-                  onPressed: () => setState(() { _fiscalYear++; _readiness = null; }),
-                  padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 28),
-                ),
-              ]),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _notesCtrl,
-              maxLines: 3,
-              decoration: InputDecoration(
-                  labelText: isEnglish ? 'Note' : 'หมายเหตุ',
-                  border: const OutlineInputBorder(),
-                  alignLabelWithHint: true),
-            ),
-            const SizedBox(height: 12),
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.blueGrey.shade700, foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 12)),
-              onPressed: _loadingReadiness ? null : _checkReadiness,
-              icon: _loadingReadiness
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Icon(Icons.checklist),
-              label: Text(isEnglish ? 'Check' : 'ตรวจสอบ'),
-            ),
-            const SizedBox(height: 8),
-            if (_readiness != null)
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: (hasErrors || alreadyClosed) ? Colors.grey.shade400 : Colors.red.shade700,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
-                onPressed: (hasErrors || alreadyClosed || _closing) ? null : _closeYear,
-                icon: _closing
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : const Icon(Icons.lock),
-                label: Text(alreadyClosed ? (isEnglish ? 'Already Closed' : 'ปิดไปแล้ว') : (isEnglish ? 'Close Fiscal Year' : 'ปิดปีบัญชี')),
-              ),
-
-            if (_readiness != null) ...[
-              const SizedBox(height: 16),
-              Card(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(isEnglish ? 'Readiness Check' : 'ผลการตรวจสอบ',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                    const Divider(height: 20),
-                    if (issues.isEmpty)
-                      Row(children: [
-                        Icon(Icons.check_circle, color: _kTheme, size: 20),
-                        const SizedBox(width: 8),
-                        Expanded(child: Text(isEnglish ? 'Ready to close fiscal year' : 'พร้อมปิดปีบัญชี',
-                            style: TextStyle(fontSize: 14, color: _kTheme, fontWeight: FontWeight.bold))),
-                      ])
-                    else
-                      for (final issue in issues) _issueItem(issue),
-                  ]),
-                ),
-              ),
-            ],
-          ]),
-        )),
-      ]),
-    );
-  }
-
-  Widget _issueItem(dynamic issue) {
-    final isEnglish = _isEnglish;
-    final sev = issue['severity'] as String? ?? 'INFO';
-    final count = issue['count'] ?? 0;
-    Color color;
-    IconData icon;
-    switch (sev) {
-      case 'ERROR':   color = Colors.red.shade700;    icon = Icons.cancel;
-      case 'WARNING': color = Colors.orange.shade700; icon = Icons.warning_amber_rounded;
-      default:        color = Colors.blue.shade700;   icon = Icons.info_outline;
-    }
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Icon(icon, color: color, size: 20),
-        const SizedBox(width: 8),
-        Expanded(child: Text(issue['title'] ?? '', style: const TextStyle(fontSize: 13))),
-        Text(isEnglish ? '$count items' : '$count รายการ',
-            style: TextStyle(fontWeight: FontWeight.bold, color: color, fontSize: 13)),
-      ]),
-      const Divider(height: 20),
-    ]);
-  }
-
-  Widget _buildRightPanel() {
-    final isEnglish = _isEnglish;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        color: _kTheme.withOpacity(0.07),
-        child: Row(children: [
-          Text(isEnglish ? 'CM Year-End Close History' : 'ประวัติการปิดปีบัญชี CM', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-          const Spacer(),
-          IconButton(
-            icon: const Icon(Icons.refresh, size: 18),
-            onPressed: _loadingHistory ? null : _loadHistory,
-            tooltip: isEnglish ? 'Refresh' : 'รีเฟรช',
-          ),
-        ]),
-      ),
-      const Divider(height: 1),
-      Expanded(child: _loadingHistory
-          ? const Center(child: CircularProgressIndicator())
-          : _history.isEmpty
-              ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.history, size: 48, color: Colors.grey.shade300),
-                  const SizedBox(height: 8),
-                  Text(isEnglish ? 'No year-end closes yet' : 'ยังไม่มีการปิดปีบัญชี', style: TextStyle(color: Colors.grey.shade400)),
-                ]))
-              : SingleChildScrollView(
-                  child: DataTable(
-                    headingRowHeight: 36, dataRowMinHeight: 36, dataRowMaxHeight: 44,
-                    columnSpacing: 20,
-                    headingRowColor: WidgetStateProperty.all(Colors.blueGrey.shade50),
-                    headingTextStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                    columns: [
-                      DataColumn(label: Text(isEnglish ? 'Fiscal Year' : 'ปีบัญชี')),
-                      DataColumn(label: Text(isEnglish ? 'Close Date' : 'วันที่ปิด')),
-                      DataColumn(label: Text(isEnglish ? 'Status' : 'สถานะ')),
-                      DataColumn(label: Text(isEnglish ? 'Closed By' : 'ปิดโดย')),
-                      DataColumn(label: Text(isEnglish ? 'Note' : 'หมายเหตุ')),
-                      DataColumn(label: Text(isEnglish ? 'Bank Accounts' : 'บัญชีธนาคาร')),
-                      DataColumn(label: Text(isEnglish ? 'Actions' : 'จัดการ')),
-                    ],
-                    rows: _history.map((r) {
-                      final isClosed = r['status'] == 'Closed';
-                      final balances = r['bank_balances'] != null
-                          ? List<Map<String, dynamic>>.from(r['bank_balances'] as List)
-                          : <Map<String, dynamic>>[];
-                      return DataRow(cells: [
-                        DataCell(Text('${r['fiscal_year']}',
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold))),
-                        DataCell(Text(
-                          r['close_date'] != null
-                              ? _dateFmt.format(parseLocalDate(r['close_date']))
-                              : '—',
-                          style: const TextStyle(fontSize: 12),
-                        )),
-                        DataCell(Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: isClosed ? Colors.red.shade50 : Colors.green.shade50,
-                            border: Border.all(color: isClosed ? Colors.red.shade200 : Colors.green.shade200),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            isClosed ? (isEnglish ? 'Closed' : 'ปิดแล้ว') : (isEnglish ? 'Open' : 'เปิด'),
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold,
-                                color: isClosed ? Colors.red.shade700 : Colors.green.shade700),
-                          ),
-                        )),
-                        DataCell(Text(r['closed_by'] ?? '—', style: const TextStyle(fontSize: 12))),
-                        DataCell(SizedBox(width: 150, child: Text(r['notes'] ?? '',
-                            style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis))),
-                        DataCell(
-                          balances.isEmpty
-                              ? const Text('—', style: TextStyle(fontSize: 12))
-                              : TextButton.icon(
-                                  icon: const Icon(Icons.account_balance, size: 14),
-                                  label: Text(isEnglish ? '${balances.length} accounts' : '${balances.length} บัญชี', style: const TextStyle(fontSize: 11)),
-                                  onPressed: () => _showBalancesDialog(r['fiscal_year'] as int, balances),
-                                ),
-                        ),
-                        DataCell(isClosed
-                            ? TextButton.icon(
-                                icon: const Icon(Icons.lock_open, size: 14),
-                                label: Text(isEnglish ? 'Reopen' : 'เปิดอีกครั้ง', style: const TextStyle(fontSize: 11)),
-                                style: TextButton.styleFrom(foregroundColor: Colors.orange.shade700),
-                                onPressed: () => _reopenYear(r['id'] as int, r['fiscal_year'] as int),
-                              )
-                            : const SizedBox.shrink()),
-                      ]);
-                    }).toList(),
-                  ),
-                )),
-    ]);
-  }
-
-  void _showBalancesDialog(int year, List<Map<String, dynamic>> balances) {
-    final isEnglish = _isEnglish;
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text(isEnglish ? 'Balances as of Dec 31, $year' : 'ยอดเงินคงเหลือ ณ 31 ธ.ค. $year'),
-        content: SizedBox(
-          width: 480,
-          child: DataTable(
-            headingRowHeight: 34, dataRowMinHeight: 32, dataRowMaxHeight: 38,
-            columnSpacing: 16,
-            headingRowColor: WidgetStateProperty.all(Colors.blueGrey.shade50),
-            headingTextStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-            columns: [
-              DataColumn(label: Text(isEnglish ? 'Code' : 'รหัส')),
-              DataColumn(label: Text(isEnglish ? 'Account Name' : 'ชื่อบัญชี')),
-              DataColumn(label: Text(isEnglish ? 'Currency' : 'สกุลเงิน')),
-              DataColumn(label: Text(isEnglish ? 'Balance' : 'ยอดคงเหลือ'), numeric: true),
-            ],
-            rows: balances.map((b) {
-              final bal = double.tryParse(b['balance']?.toString() ?? '0') ?? 0;
-              return DataRow(cells: [
-                DataCell(Text(b['bank_account_code'] ?? '', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-                DataCell(Text(b['bank_account_name'] ?? '', style: const TextStyle(fontSize: 12))),
-                DataCell(Text(b['currency_code'] ?? CurrencyService.baseCode, style: const TextStyle(fontSize: 12))),
-                DataCell(Text(_fmt.format(bal), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold,
-                    color: bal >= 0 ? Colors.black87 : Colors.red.shade700))),
-              ]);
-            }).toList(),
-          ),
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    return ImMasterShell(
+      isEnglish: e,
+      initialListWidth: 300,
+      barActions: [
+        IconButton(
+          icon: const Icon(Icons.refresh),
+          tooltip: e ? 'Refresh' : 'รีเฟรช',
+          onPressed: _busy
+              ? null
+              : () async {
+                  await _load();
+                  if (_selId != null) await _open(_selId!);
+                },
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: Text(isEnglish ? 'Close' : 'ปิด')),
-        ],
-      ),
+      ],
+      list: _list(e),
+      detail: _detail(e),
     );
   }
 }

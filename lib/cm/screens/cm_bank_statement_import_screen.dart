@@ -1,20 +1,25 @@
-// lib/cm/screens/cm_bank_statement_import_screen.dart
+// lib/cm/screens/cm_bank_statement_import_screen.dart — นำเข้า Bank Statement (user 2026-12-02, project_cm_redesign_parts ส่วนที่ 3)
+//   ซ้าย: 1 บัญชีและไฟล์ (.csv .txt .xlsx) / 2 รูปแบบไฟล์ (จำแยกตามบัญชี — เลือกคอลัมน์จากหัวคอลัมน์) / 3 ช่วงและยอดยกมา
+//   ขวา: ขั้นตอน + ตัวเลขสรุป + คำเตือน (ยอดยกมาไม่ตรงงวดก่อน, ช่วงวันที่ซ้อน) + ตารางผลตรวจทุกแถว
+//   backend: POST /cm_bank_statement_import/check (ตรวจยอดคงเหลือต่อเนื่อง, ซ้ำกับ Statement เดิม, แถวไม่ถูกต้อง)
+//            POST /cm_bank_statement_import (สร้างร่าง ข้ามแถวซ้ำ/ไม่ถูกต้อง + บันทึกรูปแบบไฟล์ของบัญชี)
+//   หน้านี้เป็นตัวนำเข้าเดียวของระบบ — หน้า Bank Statement เปิดหน้านี้แทนหน้าต่างนำเข้าของตัวเอง (เดิมมีสองชุดที่ตั้งค่าไม่เหมือนกัน)
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'package:excel/excel.dart' hide Border, TextSpan;
 import 'package:file_picker/file_picker.dart';
-import 'package:http/http.dart' as http;
+import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import '../../config/app_config.dart';
-import '../../sa/services/sa_auth_service.dart';
-import '../../sa/utils/sa_app_l10n.dart';
+import '../../im/widgets/im_master_kit.dart';
 import '../../sa/services/sa_language_provider.dart';
 import '../../sa/utils/sa_menu_scope.dart';
+import '../../sa/utils/sa_menu_theme.dart';
+import '../../sa/widgets/sa_import_kit.dart';
+import '../../sa/widgets/sa_report_kit.dart';
 import '../models/cm_bank_account.dart';
-
-const _kTheme = Color(0xFF1565C0);
-final _fmt     = NumberFormat('#,##0.00', 'en_US');
-final _dateFmt = DateFormat('dd/MM/yyyy');
+import '../services/cm_bank_account_service.dart';
+import '../services/cm_bank_statement_service.dart';
+import '../widgets/cm_report_kit.dart';
 
 class CmBankStatementImportScreen extends StatefulWidget {
   const CmBankStatementImportScreen({super.key});
@@ -22,630 +27,745 @@ class CmBankStatementImportScreen extends StatefulWidget {
   State<CmBankStatementImportScreen> createState() => _State();
 }
 
+/// คอลัมน์ที่ต้องจับ (key ใน settings.cols)
+const _colKeys = ['date', 'description', 'reference', 'withdrawal', 'deposit', 'amount', 'balance'];
+const _dateFormats = ['dd/MM/yyyy', 'd/M/yyyy', 'dd-MM-yyyy', 'dd.MM.yyyy', 'yyyy-MM-dd', 'MM/dd/yyyy', 'dd/MM/yy'];
+
 class _State extends State<CmBankStatementImportScreen> with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
-
+  final _svc = CmBankStatementService();
   bool _isEnglish = false;
-  bool _leftExpanded = true;
-  double _leftWidth  = 300.0;
-  bool _isDragging   = false;
+  bool _loading = true, _checking = false, _importing = false;
 
-  // Accounts
-  List<CmBankAccount> _bankAccounts = [];
-  CmBankAccount?      _selAccount;
+  List<CmBankAccount> _accounts = [];
+  int? _accId;
+  String? _profileInfo; // วันที่/ผู้บันทึกรูปแบบไฟล์ล่าสุด
 
-  // CSV settings
-  int    _skipRows       = 1;
-  String _delimiter      = ',';
-  int    _colDate        = 0;
-  int    _colDescription = 1;
-  int    _colDebit       = 2;
-  int    _colCredit      = 3;
-  int    _colBalance     = 4;
-  int    _colReference   = -1;
-  String _datePattern    = 'yyyy-MM-dd';
+  // ไฟล์
+  ImportFile? _file;
+  List<List<String>> _grid = [];
+  // รูปแบบไฟล์ (บันทึกเป็น settings ของบัญชีตอนนำเข้า)
+  int _skipHeader = 1, _skipFooter = 0;
+  String _delimiter = ',';
+  String _dateFormat = 'dd/MM/yyyy';
+  bool _buddhist = false;
+  String _amountMode = 'SPLIT'; // SPLIT = ถอน/ฝากแยกคอลัมน์, SINGLE = คอลัมน์เดียว (+/-)
+  bool _plusIsDeposit = true;
+  final Map<String, int> _cols = {for (final k in _colKeys) k: -1};
 
-  // Raw CSV
-  List<List<String>> _rawRows = [];
-  String? _fileName;
+  // ช่วงและยอดยกมา
+  DateTime? _from, _to;
+  final _openingCtrl = TextEditingController();
+  bool _autoFilled = false; // ช่วง/ยอดยกมาเติมจากผลตรวจ — เปลี่ยนรูปแบบไฟล์แล้วล้างให้คำนวณใหม่
 
-  // Parsed preview
-  List<Map<String, dynamic>> _previewRows = [];
-  String? _parseError;
-
-  bool _importing = false;
-  String? _lastResult;
+  // ผลตรวจ
+  List<Map<String, dynamic>> _lines = [];
+  Map<String, dynamic>? _summary;
+  List<Map<String, dynamic>> _results = [];
+  String _resultFilter = ''; // '' = ทั้งหมด / PROBLEM
+  Map<String, dynamic>? _imported;
 
   @override
   void initState() {
     super.initState();
-    _loadAccounts();
+    _init();
   }
 
-  Future<void> _loadAccounts() async {
+  @override
+  void dispose() {
+    _openingCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _init() async {
     try {
-      final headers = await AuthService().getAuthHeader();
-      final resp = await http.get(Uri.parse('${AppConfig.apiCm}/cm_bank_account/active'), headers: headers);
-      if (!mounted) return;
-      if (resp.statusCode == 200) {
-        final all = (json.decode(resp.body) as List)
-            .map((j) => CmBankAccount.fromJson(j as Map<String, dynamic>))
-            .toList();
-        setState(() {
-          _bankAccounts = all.where((a) => a.cmType == 'BANK').toList();
-          if (_bankAccounts.isNotEmpty) _selAccount = _bankAccounts.first;
-        });
-      }
-    } catch (e) { _showError(e.toString()); }
+      final acc = await CmBankAccountService().fetchRows();
+      _accounts = acc.where((a) => a.cmType == 'BANK' && a.isActive).toList()..sort((a, b) => a.accountCode.compareTo(b.accountCode));
+      if (_accounts.isNotEmpty) await _pickAccount(_accounts.first.id);
+    } catch (ex) {
+      _err('$ex');
+    }
+    if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _pickFile() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['csv', 'txt'],
-      withData: true,
-    );
-    if (result == null || result.files.isEmpty) return;
-    final file = result.files.first;
-    if (file.bytes == null) return;
-    final content = utf8.decode(file.bytes!, allowMalformed: true);
+  void _err(String m) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m.replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
+  }
+
+  CmBankAccount? get _acc => _accounts.where((a) => a.id == _accId).firstOrNull;
+
+  Future<void> _pickAccount(int? id) async {
     setState(() {
-      _fileName = file.name;
-      _rawRows = _parseCsvRows(content, _delimiter);
-      _lastResult = null;
+      _accId = id;
+      _profileInfo = null;
+      _resetCheck();
     });
-    _buildPreview();
+    if (id == null) return;
+    try {
+      final p = await _svc.fetchImportProfile(id);
+      if (!mounted || _accId != id) return;
+      if (p != null && p['settings'] is Map) {
+        _applySettings(Map<String, dynamic>.from(p['settings'] as Map));
+        final at = DateTime.tryParse('${p['updated_at'] ?? ''}')?.toLocal();
+        _profileInfo = at == null ? '' : arDmy.format(at);
+      }
+      setState(_rebuildLines);
+    } catch (ex) {
+      _err('$ex');
+    }
   }
 
-  List<List<String>> _parseCsvRows(String content, String delimiter) {
-    final lines = content.replaceAll('\r\n', '\n').replaceAll('\r', '\n').split('\n');
-    return lines
-        .map((line) => line.isEmpty ? <String>[] : _splitCsvLine(line, delimiter))
-        .where((cells) => cells.isNotEmpty)
-        .toList();
+  Map<String, dynamic> _settings() => {
+        'skip_header': _skipHeader,
+        'skip_footer': _skipFooter,
+        'delimiter': _delimiter,
+        'date_format': _dateFormat,
+        'buddhist': _buddhist,
+        'amount_mode': _amountMode,
+        'plus_is_deposit': _plusIsDeposit,
+        'cols': Map<String, int>.from(_cols),
+        // หัวคอลัมน์ที่เลือก — ไฟล์ครั้งถัดไปที่ลำดับคอลัมน์เปลี่ยนจะหาจากชื่อหัวคอลัมน์ก่อน
+        'col_headers': {for (final k in _colKeys) if ((_cols[k] ?? -1) >= 0) k: _headerName(_cols[k]!)},
+      };
+
+  void _applySettings(Map<String, dynamic> s) {
+    _skipHeader = (s['skip_header'] as num?)?.toInt() ?? 1;
+    _skipFooter = (s['skip_footer'] as num?)?.toInt() ?? 0;
+    _delimiter = '${s['delimiter'] ?? ','}';
+    _dateFormat = _dateFormats.contains(s['date_format']) ? '${s['date_format']}' : 'dd/MM/yyyy';
+    _buddhist = s['buddhist'] == true;
+    _amountMode = s['amount_mode'] == 'SINGLE' ? 'SINGLE' : 'SPLIT';
+    _plusIsDeposit = s['plus_is_deposit'] != false;
+    final cols = s['cols'] is Map ? Map<String, dynamic>.from(s['cols'] as Map) : const <String, dynamic>{};
+    final heads = s['col_headers'] is Map ? Map<String, dynamic>.from(s['col_headers'] as Map) : const <String, dynamic>{};
+    for (final k in _colKeys) {
+      var idx = (cols[k] as num?)?.toInt() ?? -1;
+      final h = '${heads[k] ?? ''}'.trim();
+      if (h.isNotEmpty && _grid.isNotEmpty) {
+        final found = _headerRow.indexWhere((x) => x.trim() == h);
+        if (found >= 0) idx = found;
+      }
+      _cols[k] = idx;
+    }
   }
 
-  List<String> _splitCsvLine(String line, String delimiter) {
-    if (delimiter == ',') {
-      // Handle quoted CSV
-      final result = <String>[];
-      var inQuotes = false;
-      var current  = StringBuffer();
-      for (var i = 0; i < line.length; i++) {
-        final c = line[i];
-        if (c == '"') {
-          if (inQuotes && i + 1 < line.length && line[i + 1] == '"') {
-            current.write('"'); i++;
-          } else {
-            inQuotes = !inQuotes;
-          }
-        } else if (c == ',' && !inQuotes) {
-          result.add(current.toString().trim());
-          current = StringBuffer();
+  void _resetCheck() {
+    _summary = null;
+    _results = [];
+    _imported = null;
+  }
+
+  // ── อ่านไฟล์ ────────────────────────────────────────────────────────────────
+
+  Future<void> _pick() async {
+    final pr = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['csv', 'txt', 'xlsx'], withData: true);
+    final pf = pr?.files.firstOrNull;
+    if (pf == null || pf.bytes == null) return;
+    final f = ImportFile(pf.name, pf.bytes!, (pf.extension ?? '').toLowerCase());
+    try {
+      final grid = f.ext == 'xlsx' ? _readXlsx(f) : _readCsv(f);
+      setState(() {
+        _file = f;
+        _grid = grid;
+        _from = _to = null;
+        _openingCtrl.clear();
+        _resetCheck();
+        // จับคอลัมน์ใหม่จากชื่อหัวคอลัมน์ที่จำไว้ (ถ้าลำดับคอลัมน์ในไฟล์เปลี่ยน)
+        _applySettings(_settings());
+        _rebuildLines();
+      });
+    } catch (ex) {
+      _err(_isEnglish ? 'Cannot read the file: $ex' : 'อ่านไฟล์ไม่ได้: $ex');
+    }
+  }
+
+  List<List<String>> _readXlsx(ImportFile f) {
+    final ex = Excel.decodeBytes(f.bytes);
+    final sheet = ex.tables.values.firstOrNull;
+    if (sheet == null) return [];
+    String cell(Data? d) {
+      final v = d?.value;
+      if (v == null) return '';
+      if (v is DateCellValue) return '${v.year.toString().padLeft(4, '0')}-${v.month.toString().padLeft(2, '0')}-${v.day.toString().padLeft(2, '0')}';
+      if (v is DateTimeCellValue) return '${v.year.toString().padLeft(4, '0')}-${v.month.toString().padLeft(2, '0')}-${v.day.toString().padLeft(2, '0')}';
+      return v.toString().trim();
+    }
+
+    return [for (final r in sheet.rows) [for (final c in r) cell(c)]];
+  }
+
+  List<List<String>> _readCsv(ImportFile f) {
+    final text = utf8.decode(f.bytes, allowMalformed: true).replaceFirst('﻿', '');
+    final out = <List<String>>[];
+    for (final line in text.replaceAll('\r\n', '\n').replaceAll('\r', '\n').split('\n')) {
+      if (line.trim().isEmpty) continue;
+      out.add(_splitLine(line, _delimiter == 'TAB' ? '\t' : _delimiter));
+    }
+    return out;
+  }
+
+  List<String> _splitLine(String line, String d) {
+    final res = <String>[];
+    var q = false;
+    var cur = StringBuffer();
+    for (var i = 0; i < line.length; i++) {
+      final c = line[i];
+      if (c == '"') {
+        if (q && i + 1 < line.length && line[i + 1] == '"') {
+          cur.write('"');
+          i++;
         } else {
-          current.write(c);
+          q = !q;
         }
+      } else if (c == d && !q) {
+        res.add(cur.toString().trim());
+        cur = StringBuffer();
+      } else {
+        cur.write(c);
       }
-      result.add(current.toString().trim());
-      return result;
     }
-    return line.split(delimiter).map((s) => s.trim()).toList();
+    res.add(cur.toString().trim());
+    return res;
   }
 
-  void _buildPreview() {
-    setState(() { _parseError = null; _previewRows = []; });
-    if (_rawRows.isEmpty) return;
+  int get _colCount => _grid.fold<int>(0, (m, r) => r.length > m ? r.length : m);
+  List<String> get _headerRow => _skipHeader > 0 && _grid.length >= _skipHeader ? _grid[_skipHeader - 1] : const [];
+  String _letter(int i) => i < 26 ? String.fromCharCode(65 + i) : '${String.fromCharCode(64 + i ~/ 26)}${String.fromCharCode(65 + i % 26)}';
+  String _headerName(int i) => i < _headerRow.length ? _headerRow[i].trim() : '';
 
-    final dataRows = _rawRows.skip(_skipRows).toList();
-    if (dataRows.isEmpty) {
-      setState(() => _parseError = _isEnglish ? 'No data after skipping $_skipRows rows' : 'ไม่มีข้อมูลหลัง skip ${ _skipRows} แถว');
-      return;
+  String? _parseDate(String raw) {
+    final s = raw.trim();
+    if (s.isEmpty) return null;
+    DateTime? d;
+    final iso = RegExp(r'^\d{4}-\d{2}-\d{2}').firstMatch(s);
+    if (iso != null) d = DateTime.tryParse(iso.group(0)!);
+    if (d == null) {
+      try {
+        d = DateFormat(_dateFormat).parseStrict(s.split(' ').first);
+      } catch (_) {
+        try {
+          d = DateFormat(_dateFormat).parseLoose(s);
+        } catch (_) {}
+      }
     }
+    if (d == null) return null;
+    var y = d.year;
+    if (_dateFormat.endsWith('yy') && !_dateFormat.endsWith('yyyy') && y < 100) y += 2000;
+    if (_buddhist || y > 2400) y -= 543; // ปี พ.ศ.
+    if (_buddhist && y < 1900) y += 543; // ติ๊ก พ.ศ. แต่ไฟล์เป็น ค.ศ. อยู่แล้ว
+    return '${y.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  }
 
-    final parsed = <Map<String, dynamic>>[];
-    final errors = <String>[];
+  double? _amt(String raw) {
+    var s = raw.trim();
+    if (s.isEmpty || s == '-') return null;
+    final neg = s.startsWith('(') && s.endsWith(')') || s.endsWith('-');
+    s = s.replaceAll(RegExp(r'[^0-9.\-]'), '');
+    final v = double.tryParse(s);
+    if (v == null) return null;
+    return neg ? -v.abs() : v;
+  }
 
-    for (var i = 0; i < dataRows.length; i++) {
-      final cells = dataRows[i];
-      if (cells.isEmpty || cells.every((c) => c.trim().isEmpty)) continue;
+  String _at(List<String> r, String k) {
+    final i = _cols[k] ?? -1;
+    return i >= 0 && i < r.length ? r[i] : '';
+  }
 
-      String? dateStr;
-      if (_colDate >= 0 && _colDate < cells.length) {
-        dateStr = _parseDate(cells[_colDate].trim(), _datePattern);
+  // แถวข้อมูล → บรรทัดที่ส่งไปตรวจ (แถวว่างทั้งแถวข้าม, แถวอื่นส่งทั้งหมดให้ backend ตัดสิน)
+  void _rebuildLines() {
+    _lines = [];
+    if (_grid.isEmpty) return;
+    final end = (_grid.length - _skipFooter).clamp(0, _grid.length);
+    for (var i = _skipHeader.clamp(0, _grid.length); i < end; i++) {
+      final r = _grid[i];
+      if (r.every((c) => c.trim().isEmpty)) continue;
+      double wd = 0, dep = 0;
+      if (_amountMode == 'SINGLE') {
+        final a = _amt(_at(r, 'amount')) ?? 0;
+        final plus = a >= 0;
+        if (plus == _plusIsDeposit) {
+          dep = a.abs();
+        } else {
+          wd = a.abs();
+        }
+      } else {
+        wd = (_amt(_at(r, 'withdrawal')) ?? 0).abs();
+        dep = (_amt(_at(r, 'deposit')) ?? 0).abs();
       }
-      if (dateStr == null) {
-        errors.add(_isEnglish
-            ? 'Row ${i + _skipRows + 1}: cannot parse date "${_colDate < cells.length ? cells[_colDate] : ""}"'
-            : 'แถว ${i + _skipRows + 1}: ไม่สามารถอ่านวันที่ "${_colDate < cells.length ? cells[_colDate] : ""}"');
-        continue;
-      }
-
-      double debit   = 0;
-      double credit  = 0;
-      double? balance;
-
-      if (_colDebit >= 0 && _colDebit < cells.length) {
-        debit = _parseAmount(cells[_colDebit]);
-      }
-      if (_colCredit >= 0 && _colCredit < cells.length) {
-        credit = _parseAmount(cells[_colCredit]);
-      }
-      if (_colBalance >= 0 && _colBalance < cells.length) {
-        balance = _parseAmountNullable(cells[_colBalance]);
-      }
-
-      parsed.add({
-        'line_date':    dateStr,
-        'description':  _colDescription >= 0 && _colDescription < cells.length ? cells[_colDescription] : '',
-        'debit':        debit,
-        'credit':       credit,
-        'balance':      balance,
-        'reference_no': _colReference >= 0 && _colReference < cells.length ? cells[_colReference] : null,
+      _lines.add({
+        'row': i + 1,
+        'line_date': _parseDate(_at(r, 'date')),
+        'description': _at(r, 'description'),
+        'reference': _at(r, 'reference').isEmpty ? null : _at(r, 'reference'),
+        'withdrawal_amount': wd,
+        'deposit_amount': dep,
+        'balance': (_cols['balance'] ?? -1) >= 0 ? _amt(_at(r, 'balance')) : null,
       });
     }
-
-    setState(() {
-      _previewRows = parsed;
-      if (errors.isNotEmpty) _parseError = errors.take(5).join('\n');
-    });
   }
 
-  String? _parseDate(String raw, String pattern) {
-    if (raw.isEmpty) return null;
+  void _changed(VoidCallback f) => setState(() {
+        f();
+        if (_autoFilled) {
+          _from = _to = null;
+          _openingCtrl.clear();
+          _autoFilled = false;
+        }
+        _resetCheck();
+        _rebuildLines();
+      });
+
+  Map<String, dynamic> _body() => {
+        'bank_account_id': _accId,
+        if (_from != null) 'date_from': arYmd.format(_from!),
+        if (_to != null) 'date_to': arYmd.format(_to!),
+        if (_openingCtrl.text.trim().isNotEmpty) 'opening_balance': double.tryParse(_openingCtrl.text.replaceAll(',', '')),
+        'lines': [for (final l in _lines) Map<String, dynamic>.from(l)..remove('row')],
+      };
+
+  Future<void> _check() async {
+    final e = _isEnglish;
+    if (_accId == null) return _err(e ? 'Please select a bank account' : 'กรุณาเลือกบัญชีธนาคาร');
+    if (_file == null) return _err(e ? 'Please choose a file' : 'กรุณาเลือกไฟล์');
+    if ((_cols['date'] ?? -1) < 0) return _err(e ? 'Please choose the date column' : 'กรุณาเลือกคอลัมน์วันที่');
+    if (_amountMode == 'SINGLE' ? (_cols['amount'] ?? -1) < 0 : ((_cols['withdrawal'] ?? -1) < 0 && (_cols['deposit'] ?? -1) < 0)) {
+      return _err(e ? 'Please choose the amount column(s)' : 'กรุณาเลือกคอลัมน์ยอดเงิน');
+    }
+    if (_lines.isEmpty) return _err(e ? 'No data rows in the file' : 'ไม่มีแถวข้อมูลในไฟล์');
+    setState(() => _checking = true);
     try {
-      final df = DateFormat(pattern);
-      final dt = df.parseLoose(raw);
-      return DateFormat('yyyy-MM-dd').format(dt);
-    } catch (_) {}
-    // Try ISO
-    try {
-      final dt = DateTime.parse(raw);
-      return DateFormat('yyyy-MM-dd').format(dt);
-    } catch (_) {}
-    return null;
+      final r = await _svc.checkImport(_body());
+      if (!mounted) return;
+      setState(() {
+        _summary = Map<String, dynamic>.from(r['summary'] as Map);
+        _results = [for (final x in (r['lines'] as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
+        _imported = null;
+        _autoFilled = _autoFilled || (_from == null && _to == null && _openingCtrl.text.trim().isEmpty);
+        _from ??= parseDateOrNull(_summary!['date_from']);
+        _to ??= parseDateOrNull(_summary!['date_to']);
+        if (_openingCtrl.text.trim().isEmpty) _openingCtrl.text = arMoney.format(arNum(_summary!['opening_balance']));
+      });
+    } catch (ex) {
+      _err('$ex');
+    }
+    if (mounted) setState(() => _checking = false);
   }
 
-  double _parseAmount(String raw) {
-    if (raw.isEmpty) return 0;
-    final cleaned = raw.replaceAll(RegExp(r'[^0-9.\-]'), '');
-    return double.tryParse(cleaned) ?? 0;
-  }
-
-  double? _parseAmountNullable(String raw) {
-    if (raw.isEmpty) return null;
-    final cleaned = raw.replaceAll(RegExp(r'[^0-9.\-]'), '');
-    return double.tryParse(cleaned);
-  }
+  DateTime? parseDateOrNull(dynamic v) => v == null ? null : DateTime.tryParse('$v');
 
   Future<void> _import() async {
-    final isEnglish = Provider.of<LanguageProvider>(context, listen: false).isEnglish;
-    final l = AppL10n(isEnglish);
+    final e = _isEnglish;
     if (!(MenuScope.of(context)?.canCreate ?? true)) return;
-    if (_selAccount == null) { _showError(isEnglish ? 'Please select a bank account' : 'กรุณาเลือกบัญชีธนาคาร'); return; }
-    if (_previewRows.isEmpty) { _showError(isEnglish ? 'No data to import' : 'ไม่มีข้อมูลที่จะนำเข้า'); return; }
-
-    final accName = isEnglish && (_selAccount!.accountNameEn ?? '').isNotEmpty ? _selAccount!.accountNameEn! : _selAccount!.accountNameTh;
-    final confirm = await showDialog<bool>(
+    final s = _summary;
+    if (s == null) return;
+    final take = _results.where((r) => r['status'] != 'DUPLICATE' && r['status'] != 'INVALID').length;
+    final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: Text(isEnglish ? 'Confirm Statement Import' : 'ยืนยันนำเข้า Statement'),
-        content: Text(isEnglish
-            ? 'Import ${_previewRows.length} items into $accName?\nA new Bank Statement (Draft) will be created'
-            : 'นำเข้า ${_previewRows.length} รายการ เข้า $accName ใช่หรือไม่?\n'
-              'ระบบจะสร้าง Bank Statement ใหม่ (Draft)'),
+      builder: (c) => AlertDialog(
+        title: Text(e ? 'Import statement' : 'นำเข้า Statement'),
+        content: Text(e
+            ? 'Create a draft statement for ${_acc?.accountCode} with $take line(s)?${(s['duplicate_count'] ?? 0) > 0 ? '\n${s['duplicate_count']} duplicate line(s) will be skipped.' : ''}'
+            : 'สร้าง Statement ร่างของ ${_acc?.accountCode} จำนวน $take รายการ?${(s['duplicate_count'] ?? 0) > 0 ? '\nข้ามรายการซ้ำ ${s['duplicate_count']} รายการ' : ''}'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.cancel)),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: _kTheme, foregroundColor: Colors.white),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l.import_),
-          ),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(e ? 'Cancel' : 'ยกเลิก')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(e ? 'Import' : 'นำเข้า')),
         ],
       ),
     );
-    if (confirm != true || !mounted) return;
-
+    if (ok != true || !mounted) return;
     setState(() => _importing = true);
     try {
-      final headers = {...await AuthService().getAuthHeader(), 'Content-Type': 'application/json'};
-      // Compute date range from preview rows
-      final dates = _previewRows.map((r) => r['line_date'] as String).toList()..sort();
-      final resp = await http.post(
-          Uri.parse('${AppConfig.apiCm}/cm_bank_statement_import'),
-          headers: headers,
-          body: json.encode({
-            'bank_account_id':     _selAccount!.id,
-            'statement_date_from': dates.first,
-            'statement_date_to':   dates.last,
-            'description':         '${isEnglish ? 'Imported from' : 'Import จาก'} $_fileName',
-            'lines':               _previewRows,
-          }));
+      final r = await _svc.importStatement({..._body(), 'file_name': _file?.name, 'profile': _settings()});
       if (!mounted) return;
-      if (resp.statusCode == 200) {
-        final result = json.decode(resp.body) as Map<String, dynamic>;
-        final imported = result['lines_imported'] ?? 0;
-        final errList  = (result['errors'] as List?)?.cast<String>() ?? [];
-        setState(() {
-          _lastResult = isEnglish
-              ? 'Imported $imported items successfully${errList.isNotEmpty ? " (${errList.length} items had errors)" : ""}'
-              : 'นำเข้าสำเร็จ $imported รายการ'
-                '${errList.isNotEmpty ? " (${errList.length} รายการมีข้อผิดพลาด)" : ""}';
-        });
-        if (errList.isNotEmpty) {
-          _showError(errList.take(3).join('\n'));
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text(isEnglish ? 'Imported $imported items successfully' : 'นำเข้าสำเร็จ $imported รายการ'),
-              backgroundColor: Colors.green.shade700));
-        }
-      } else {
-        throw Exception(json.decode(resp.body)['error'] ?? resp.body);
-      }
-    } catch (e) {
-      if (!mounted) return;
-      _showError(e.toString());
-    } finally {
-      if (mounted) setState(() => _importing = false);
+      setState(() => _imported = r);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(e ? 'Imported ${r['lines_imported']} line(s) as a draft statement' : 'นำเข้า ${r['lines_imported']} รายการเป็น Statement ร่างแล้ว'),
+          backgroundColor: Colors.green.shade700));
+    } catch (ex) {
+      _err('$ex');
     }
+    if (mounted) setState(() => _importing = false);
   }
 
-  void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg), backgroundColor: Colors.red.shade700));
+  // ── UI ──────────────────────────────────────────────────────────────────────
+
+  InputDecoration get _dec => const InputDecoration(border: OutlineInputBorder(), isDense: true, filled: true, fillColor: Colors.white);
+
+  Widget _intField(String label, int value, ValueChanged<int> onChanged) => Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ReportLabel(label),
+          TextFormField(
+            key: ValueKey('$label$value${_accId ?? 0}'),
+            initialValue: '$value',
+            keyboardType: TextInputType.number,
+            decoration: _dec,
+            style: const TextStyle(fontSize: 13),
+            onChanged: (v) => _changed(() => onChanged(int.tryParse(v) ?? 0)),
+          ),
+        ]),
+      );
+
+  Widget _colPicker(String key, String label) {
+    final n = _colCount;
+    final v = (_cols[key] ?? -1) < n ? (_cols[key] ?? -1) : -1;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      ReportLabel(label),
+      DropdownButtonFormField<int>(
+        value: v,
+        isExpanded: true,
+        isDense: true,
+        decoration: _dec,
+        items: [
+          DropdownMenuItem(value: -1, child: Text(_isEnglish ? '(none)' : '(ไม่มี)', style: const TextStyle(fontSize: 13, color: ImKit.ink3))),
+          for (var i = 0; i < n; i++)
+            DropdownMenuItem(
+                value: i,
+                child: Text(_headerName(i).isEmpty ? _letter(i) : '${_letter(i)}: ${_headerName(i)}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))),
+        ],
+        onChanged: (x) => _changed(() => _cols[key] = x ?? -1),
+      ),
+    ]);
   }
+
+  List<Widget> _filters(bool e) => [
+        ReportFilterCard(no: 1, title: e ? 'Account and file' : 'บัญชีและไฟล์', color: ImKit.gDoc, children: [
+          ReportLabel(e ? 'Bank account' : 'บัญชีธนาคาร'),
+          DropdownButtonFormField<int>(
+            value: _accId,
+            isExpanded: true,
+            isDense: true,
+            decoration: _dec,
+            items: [for (final a in _accounts) DropdownMenuItem(value: a.id, child: Text('${a.accountCode} ${a.name(e)}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)))],
+            onChanged: (v) => _pickAccount(v),
+          ),
+          ReportLabel(e ? 'File' : 'ไฟล์'),
+          Row(children: [
+            Expanded(
+                child: Text(_file?.name ?? (e ? 'No file chosen' : 'ยังไม่ได้เลือกไฟล์'),
+                    overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: _file == null ? ImKit.ink3 : null))),
+            OutlinedButton.icon(onPressed: _pick, icon: const Icon(Icons.upload_file, size: 16), label: Text(e ? 'Choose' : 'เลือกไฟล์')),
+          ]),
+          Text(e ? 'Supports .csv .txt and Excel (.xlsx)' : 'รองรับ .csv .txt และ Excel (.xlsx)', style: const TextStyle(fontSize: 11.5, color: ImKit.ink3)),
+        ]),
+        ReportFilterCard(no: 2, title: e ? 'File layout' : 'รูปแบบไฟล์', color: ImKit.gFin, children: [
+          if (_profileInfo != null)
+            Text(e ? 'Saved layout of this account${_profileInfo!.isEmpty ? '' : ' (last used $_profileInfo)'}' : 'ใช้รูปแบบที่บันทึกไว้ของบัญชีนี้${_profileInfo!.isEmpty ? '' : ' (ใช้ล่าสุด $_profileInfo)'}',
+                style: const TextStyle(fontSize: 11.5, color: ImKit.ok)),
+          Row(children: [
+            _intField(e ? 'Header rows' : 'ข้ามแถวหัว', _skipHeader, (v) => _skipHeader = v < 0 ? 0 : v),
+            const SizedBox(width: 8),
+            _intField(e ? 'Footer rows' : 'ข้ามแถวท้าย', _skipFooter, (v) => _skipFooter = v < 0 ? 0 : v),
+          ]),
+          if (_file != null && _file!.ext != 'xlsx') ...[
+            ReportLabel(e ? 'Delimiter' : 'ตัวคั่น'),
+            ReportSeg<String>(
+                options: const [(',', ','), (';', ';'), ('TAB', 'Tab'), ('|', '|')],
+                value: _delimiter,
+                onChanged: (v) {
+                  _delimiter = v;
+                  if (_file != null) {
+                    _grid = _readCsv(_file!);
+                  }
+                  _changed(() {});
+                }),
+          ],
+          ReportLabel(e ? 'Date format' : 'รูปแบบวันที่'),
+          Row(children: [
+            Expanded(
+              child: DropdownButtonFormField<String>(
+                value: _dateFormat,
+                isDense: true,
+                decoration: _dec,
+                items: [for (final f in _dateFormats) DropdownMenuItem(value: f, child: Text(f, style: const TextStyle(fontSize: 13)))],
+                onChanged: (v) => _changed(() => _dateFormat = v ?? _dateFormat),
+              ),
+            ),
+            const SizedBox(width: 6),
+            ReportChip(e ? 'B.E.' : 'พ.ศ.', _buddhist, () => _changed(() => _buddhist = !_buddhist)),
+          ]),
+          ReportLabel(e ? 'Amount' : 'ยอดเงิน'),
+          ReportSeg<String>(
+              options: [('SPLIT', e ? 'Separate columns' : 'ถอน/ฝาก แยกคอลัมน์'), ('SINGLE', e ? 'One column (+/-)' : 'คอลัมน์เดียว (+/-)')],
+              value: _amountMode,
+              onChanged: (v) => _changed(() => _amountMode = v)),
+          if (_grid.isEmpty)
+            Text(e ? 'Choose a file to pick columns by their header' : 'เลือกไฟล์ก่อน แล้วเลือกคอลัมน์จากหัวคอลัมน์',
+                style: const TextStyle(fontSize: 11.5, color: ImKit.ink3))
+          else ...[
+            _colPicker('date', e ? 'Date *' : 'วันที่ *'),
+            _colPicker('description', e ? 'Description' : 'คำอธิบาย'),
+            _colPicker('reference', e ? 'Reference' : 'เลขอ้างอิง'),
+            if (_amountMode == 'SPLIT') ...[
+              _colPicker('withdrawal', e ? 'Withdrawal' : 'ถอน'),
+              _colPicker('deposit', e ? 'Deposit' : 'ฝาก'),
+            ] else ...[
+              _colPicker('amount', e ? 'Amount (+/-)' : 'ยอด (+/-)'),
+              ReportSeg<bool>(
+                  options: [(true, e ? '+ = deposit' : '+ = ฝาก'), (false, e ? '+ = withdrawal' : '+ = ถอน')],
+                  value: _plusIsDeposit,
+                  onChanged: (v) => _changed(() => _plusIsDeposit = v)),
+            ],
+            _colPicker('balance', e ? 'Balance' : 'ยอดคงเหลือ'),
+          ],
+        ]),
+        ReportFilterCard(no: 3, title: e ? 'Statement period' : 'ช่วงของ Statement', color: ImKit.gParty, children: [
+          Row(children: [
+            Expanded(child: ArDateField(e ? 'From (file)' : 'ตั้งแต่ (ตามไฟล์)', _from, (d) => setState(() { _from = d; _resetCheck(); }), clearable: true)),
+            const SizedBox(width: 6),
+            Expanded(child: ArDateField(e ? 'To (file)' : 'ถึง (ตามไฟล์)', _to, (d) => setState(() { _to = d; _resetCheck(); }), clearable: true)),
+          ]),
+          ReportLabel(e ? 'Opening balance (blank = from the first row)' : 'ยอดยกมา (ว่าง = คำนวณจากแถวแรก)'),
+          TextField(
+            controller: _openingCtrl,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+            textAlign: TextAlign.right,
+            decoration: _dec,
+            style: const TextStyle(fontSize: 13),
+            onChanged: (_) => setState(_resetCheck),
+          ),
+        ]),
+      ];
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final menu = MenuScope.of(context);
+    final title = e && menu != null && menu.menuNameEn.isNotEmpty ? menu.menuNameEn : (menu?.menuName ?? (e ? 'Import Bank Statement' : 'นำเข้า Bank Statement'));
+    final s = _summary;
+    final take = _results.where((r) => r['status'] != 'DUPLICATE' && r['status'] != 'INVALID').length;
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: _kTheme,
-        foregroundColor: Colors.white,
-        title: const MenuTitle(),
-        toolbarHeight: 40,
-        actions: [
-          if (_previewRows.isNotEmpty)
-            TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
-              onPressed: _importing ? null : _import,
-              icon: _importing
-                  ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Icon(Icons.upload, size: 16),
-              label: Text(isEnglish ? 'Import (${_previewRows.length})' : 'นำเข้า (${_previewRows.length})', style: const TextStyle(fontSize: 13)),
+      appBar: AppBar(title: const MenuTitle(), backgroundColor: ScreenTheme.of(context).bar, foregroundColor: Colors.white),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ReportShell(
+              title: title,
+              condition: s == null ? '' : '${_acc?.accountCode ?? ''}  |  ${arDate(s['date_from'])} - ${arDate(s['date_to'])}',
+              generating: _checking,
+              onGenerate: _check,
+              filters: _filters(e),
+              actions: [
+                if (s != null && _imported == null)
+                  ReportBarButton(_importing ? (e ? 'Importing...' : 'กำลังนำเข้า...') : (e ? 'Import as draft ($take)' : 'นำเข้าเป็นร่าง ($take)'),
+                      Icons.download_done, _importing || take == 0 || !(menu?.canCreate ?? true) ? null : _import),
+              ],
+              body: _accounts.isEmpty
+                  ? Center(child: Text(e ? 'No active bank account' : 'ยังไม่มีบัญชีธนาคารที่ใช้งาน', style: const TextStyle(color: ImKit.ink2)))
+                  : _content(e),
             ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: LayoutBuilder(builder: (_, constraints) {
-        final maxLeft = (constraints.maxWidth - 36 - 5 - 320).clamp(100.0, double.infinity);
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              width: 36, color: _kTheme,
-              child: IconButton(
-                padding: EdgeInsets.zero, iconSize: 20, color: Colors.white,
-                icon: Icon(_leftExpanded ? Icons.chevron_left : Icons.chevron_right),
-                onPressed: () => setState(() => _leftExpanded = !_leftExpanded),
-              ),
-            ),
-            AnimatedContainer(
-              duration: _isDragging ? Duration.zero : const Duration(milliseconds: 200),
-              width: _leftExpanded ? _leftWidth : 0,
-              child: ClipRect(child: OverflowBox(
-                alignment: Alignment.centerLeft, maxWidth: _leftWidth, minWidth: _leftWidth,
-                child: _buildLeftPanel(),
-              )),
-            ),
-            if (_leftExpanded)
-              MouseRegion(
-                cursor: SystemMouseCursors.resizeColumn,
-                child: GestureDetector(
-                  onHorizontalDragStart: (_) => setState(() => _isDragging = true),
-                  onHorizontalDragUpdate: (d) => setState(() {
-                    _leftWidth = (_leftWidth + d.delta.dx).clamp(220.0, maxLeft);
-                  }),
-                  onHorizontalDragEnd: (_) => setState(() => _isDragging = false),
-                  child: Container(width: 5, color: Colors.grey[400]),
-                ),
-              ),
-            Expanded(child: _buildRightPanel()),
-          ],
-        );
-      }),
     );
   }
 
-  Widget _buildLeftPanel() {
-    final isEnglish = _isEnglish;
-    return Container(
-      color: Colors.blueGrey.shade100,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(10),
+  Widget _content(bool e) {
+    final s = _summary;
+    final step = _imported != null ? 3 : (s != null ? 2 : (_file != null ? 1 : 0));
+    final problems = s == null ? 0 : (arNum(s['duplicate_count']) + arNum(s['balance_break_count']) + arNum(s['invalid_count'])).toInt();
+    return ListView(padding: const EdgeInsets.all(12), children: [
+      ImportSteps(isEnglish: e, current: step, subs: [
+        _file?.name ?? (e ? 'csv / xlsx' : 'csv / xlsx'),
+        e ? '${_lines.length} row(s)' : '${_lines.length} แถว',
+        s == null ? '' : (e ? '$problems issue(s)' : 'พบ $problems ปัญหา'),
+        _imported == null ? (e ? 'as draft' : 'เป็นร่าง') : (e ? 'done' : 'เสร็จแล้ว'),
+      ]),
+      const SizedBox(height: 10),
+      if (s == null)
+        _hint(e)
+      else ...[
+        if (_imported != null) _importedCard(e),
+        _kpis(e, s),
+        const SizedBox(height: 8),
+        ..._warnings(e, s),
+        _table(e),
+      ],
+    ]);
+  }
+
+  Widget _hint(bool e) => Container(
+        padding: const EdgeInsets.all(24),
+        alignment: Alignment.center,
+        child: Text(
+            _file == null
+                ? (e ? 'Choose the account and file, then press Generate to check' : 'เลือกบัญชีและไฟล์ แล้วกด "ประมวลผล" เพื่อตรวจข้อมูลก่อนนำเข้า')
+                : (e ? '${_lines.length} data row(s) read — set the columns and press Generate to check' : 'อ่านได้ ${_lines.length} แถว — ตั้งค่าคอลัมน์แล้วกด "ประมวลผล" เพื่อตรวจ'),
+            style: const TextStyle(color: ImKit.ink2)),
+      );
+
+  Widget _importedCard(bool e) => Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: ImKit.okSoft, border: Border.all(color: const Color(0xFFB7DCC4)), borderRadius: BorderRadius.circular(8)),
+        child: Row(children: [
+          const Icon(Icons.check_circle, color: ImKit.ok),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+                e
+                    ? 'Draft statement created: ${_imported!['lines_imported']} line(s) imported, ${_imported!['duplicates_skipped']} duplicate(s) and ${_imported!['invalid_skipped']} invalid row(s) skipped. Check and confirm it on the Bank Statement screen.'
+                    : 'สร้าง Statement ร่างแล้ว: นำเข้า ${_imported!['lines_imported']} รายการ ข้ามรายการซ้ำ ${_imported!['duplicates_skipped']} และแถวไม่ถูกต้อง ${_imported!['invalid_skipped']} — ตรวจและยืนยันที่หน้า Bank Statement',
+                style: const TextStyle(fontSize: 13)),
+          ),
+          TextButton(
+              onPressed: () => ImKit.openMenu(context, 'CmBankStatementScreen', 'Bank Statement', 'Bank Statement', e),
+              child: Text(e ? 'Open Bank Statement' : 'เปิดหน้า Bank Statement')),
+        ]),
+      );
+
+  Widget _kpis(bool e, Map<String, dynamic> s) {
+    final diff = arNum(s['difference']);
+    return ReportKpiRow([
+      ImKpi(e ? 'Lines' : 'รายการ', '${arNum(s['deposit_count']).toInt() + arNum(s['withdrawal_count']).toInt()}',
+          e ? 'deposit ${s['deposit_count']} / withdrawal ${s['withdrawal_count']}' : 'ฝาก ${s['deposit_count']} · ถอน ${s['withdrawal_count']}'),
+      ImKpi(e ? 'Deposit / Withdrawal' : 'ฝาก / ถอน', arMoney.format(arNum(s['total_deposit'])), '${e ? 'withdrawal' : 'ถอน'} ${arMoney.format(arNum(s['total_withdrawal']))}'),
+      ImKpi(e ? 'Closing per file' : 'ยอดปิดตามไฟล์', arMoney.format(arNum(s['closing_balance'])),
+          diff.abs() < 0.005 ? (e ? 'opening + deposit - withdrawal matches' : 'ยกมา + ฝาก − ถอน ตรงกัน') : '${e ? 'difference' : 'ผลต่าง'} ${arMoney.format(diff)}',
+          warn: diff.abs() >= 0.005),
+      ImKpi(e ? 'Issues' : 'ปัญหาที่พบ',
+          '${(arNum(s['balance_break_count']) + arNum(s['duplicate_count']) + arNum(s['invalid_count'])).toInt()}',
+          e
+              ? 'balance ${s['balance_break_count']} · duplicate ${s['duplicate_count']} · invalid ${s['invalid_count']}'
+              : 'คงเหลือไม่ต่อเนื่อง ${s['balance_break_count']} · ซ้ำ ${s['duplicate_count']} · ไม่ถูกต้อง ${s['invalid_count']}',
+          warn: arNum(s['balance_break_count']) + arNum(s['duplicate_count']) + arNum(s['invalid_count']) > 0,
+          onTap: () => setState(() => _resultFilter = _resultFilter == 'PROBLEM' ? '' : 'PROBLEM')),
+    ]);
+  }
+
+  Widget _note(IconData icon, Color fg, Color bg, String text) => Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
+        child: Row(children: [Icon(icon, size: 16, color: fg), const SizedBox(width: 8), Expanded(child: Text(text, style: TextStyle(fontSize: 12.5, color: fg)))]),
+      );
+
+  List<Widget> _warnings(bool e, Map<String, dynamic> s) {
+    final out = <Widget>[];
+    final prev = s['prev_closing_balance'];
+    if (prev != null) {
+      final match = s['opening_matches_prev'] == true;
+      out.add(_note(match ? Icons.check_circle_outline : Icons.warning_amber, match ? ImKit.ok : ImKit.amber, match ? ImKit.okSoft : ImKit.goldSoft,
+          e
+              ? 'Opening ${arMoney.format(arNum(s['opening_balance']))} ${match ? 'matches' : 'does not match'} the closing balance of the previous statement (${arDate(s['prev_statement_date_to'])}: ${arMoney.format(arNum(prev))})'
+              : 'ยอดยกมา ${arMoney.format(arNum(s['opening_balance']))} ${match ? 'ตรงกับ' : 'ไม่ตรงกับ'}ยอดปิดของ Statement ก่อนหน้า (${arDate(s['prev_statement_date_to'])}: ${arMoney.format(arNum(prev))})'));
+    }
+    final ov = (s['overlaps'] as List? ?? const []);
+    if (ov.isNotEmpty) {
+      final txt = ov.map((o) => '${arDate((o as Map)['statement_date_from'])} - ${arDate(o['statement_date_to'])}').join(', ');
+      out.add(_note(Icons.warning_amber, ImKit.amber, ImKit.goldSoft,
+          e
+              ? 'This period overlaps other statements of this account ($txt) — only lines that are not duplicates will be imported'
+              : 'ช่วงวันที่นี้ซ้อนกับ Statement อื่นของบัญชีนี้ ($txt) — จะนำเข้าเฉพาะรายการที่ไม่ซ้ำ'));
+    } else {
+      out.add(_note(Icons.check_circle_outline, ImKit.ok, ImKit.okSoft,
+          e ? 'This period does not overlap other statements of this account' : 'ช่วงวันที่นี้ไม่ซ้อนกับ Statement อื่นของบัญชีนี้'));
+    }
+    return out;
+  }
+
+  (String, Color, Color) _resultChip(Map<String, dynamic> r, bool e) => switch (r['status']) {
+        'OK' => (e ? 'OK' : 'ผ่าน', ImKit.ok, ImKit.okSoft),
+        'DUPLICATE' => (e ? 'Duplicate - ${r['dup_statement_label'] ?? ''}' : 'ซ้ำ - ${r['dup_statement_label'] ?? ''}', ImKit.amber, ImKit.goldSoft),
+        'BALANCE' => (
+            e ? 'Balance should be ${arMoney.format(arNum(r['expected_balance']))}' : 'คงเหลือควรเป็น ${arMoney.format(arNum(r['expected_balance']))}',
+            ImKit.amber,
+            ImKit.goldSoft
+          ),
+        _ => (
+            switch (r['message']) {
+              'NO_DATE' => e ? 'No/invalid date - skipped' : 'ไม่มีวันที่/อ่านไม่ได้ - ไม่นำเข้า',
+              'NO_AMOUNT' => e ? 'No amount - skipped' : 'ไม่มียอด - ไม่นำเข้า',
+              'BOTH_AMOUNTS' => e ? 'Both deposit and withdrawal - skipped' : 'มีทั้งฝากและถอน - ไม่นำเข้า',
+              _ => e ? 'Invalid - skipped' : 'ไม่ถูกต้อง - ไม่นำเข้า',
+            },
+            ImKit.red,
+            ImKit.redSoft
+          ),
+      };
+
+  Widget _card({required String title, Widget? trailing, required Widget child}) => Container(
+        decoration: BoxDecoration(color: Colors.white, border: Border.all(color: ImKit.line), borderRadius: BorderRadius.circular(8)),
+        clipBehavior: Clip.antiAlias,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(height: 36, color: Colors.blueGrey.shade200,
-              alignment: Alignment.centerLeft,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Text(isEnglish ? 'Import Settings' : 'ตั้งค่าการนำเข้า', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13))),
-          const SizedBox(height: 10),
-          _sectionCard(
-            title: isEnglish ? 'Account & File' : 'บัญชีและไฟล์',
-            children: [
-              DropdownButtonFormField<CmBankAccount?>(
-                value: _selAccount,
-                isExpanded: true,
-                decoration: InputDecoration(
-                    labelText: isEnglish ? 'Bank Account *' : 'บัญชีธนาคาร *',
-                    border: const OutlineInputBorder()),
-                items: _bankAccounts.map((a) => DropdownMenuItem<CmBankAccount?>(
-                  value: a,
-                  child: Text(a.displayName, overflow: TextOverflow.ellipsis),
-                )).toList(),
-                onChanged: (v) => setState(() => _selAccount = v),
-              ),
-              const SizedBox(height: 12),
-              _lbl(isEnglish ? 'CSV File' : 'ไฟล์ CSV'),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.blue.shade700,
-                      side: BorderSide(color: Colors.blue.shade700),
-                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12)),
-                  onPressed: _pickFile,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.attach_file, size: 18),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(_fileName ?? (isEnglish ? 'Select .csv / .txt file' : 'เลือกไฟล์ .csv / .txt'),
-                            overflow: TextOverflow.ellipsis, maxLines: 1),
-                      ),
-                    ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+            child: Row(children: [
+              Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5))),
+              if (trailing != null) trailing,
+            ]),
+          ),
+          child,
+        ]),
+      );
+
+  Widget _table(bool e) {
+    final rows = <(Map<String, dynamic>, Map<String, dynamic>)>[];
+    for (var i = 0; i < _lines.length && i < _results.length; i++) {
+      if (_resultFilter == 'PROBLEM' && _results[i]['status'] == 'OK') continue;
+      rows.add((_lines[i], _results[i]));
+    }
+    const cols = [('row', 50.0), ('date', 92.0), ('desc', 240.0), ('ref', 130.0), ('wd', 110.0), ('dep', 110.0), ('bal', 120.0), ('res', 260.0)];
+    final w = cols.fold<double>(0, (t, c) => t + c.$2) + 16;
+    Widget cell(String t, double width, {bool right = false, bool head = false, Color? color}) => SizedBox(
+          width: width,
+          child: Text(t,
+              textAlign: right ? TextAlign.right : TextAlign.left,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12.5, fontWeight: head ? FontWeight.w600 : null, color: head ? ImKit.ink2 : color)),
+        );
+    String money(dynamic v) => v == null || arNum(v) == 0 ? '' : arMoney.format(arNum(v));
+    return _card(
+      title: e ? 'Check result' : 'ผลตรวจ',
+      trailing: Wrap(spacing: 4, children: [
+        ReportChip(e ? 'All' : 'ทั้งหมด', _resultFilter == '', () => setState(() => _resultFilter = '')),
+        ReportChip(e ? 'Issues only' : 'เฉพาะที่มีปัญหา', _resultFilter == 'PROBLEM', () => setState(() => _resultFilter = 'PROBLEM')),
+      ]),
+      child: ImHScroll(
+        width: w,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(
+            color: const Color(0xFFF6F8FA),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            child: Row(children: [
+              cell(e ? 'Row' : 'แถว', 50, head: true),
+              cell(e ? 'Date' : 'วันที่', 92, head: true),
+              cell(e ? 'Description' : 'คำอธิบาย', 240, head: true),
+              cell(e ? 'Reference' : 'เลขอ้างอิง', 130, head: true),
+              cell(e ? 'Withdrawal' : 'ถอน', 110, head: true, right: true),
+              cell(e ? 'Deposit' : 'ฝาก', 110, head: true, right: true),
+              cell(e ? 'Balance' : 'คงเหลือ', 120, head: true, right: true),
+              const SizedBox(width: 12),
+              cell(e ? 'Result' : 'ผลตรวจ', 248, head: true),
+            ]),
+          ),
+          if (rows.isEmpty)
+            Padding(padding: const EdgeInsets.all(16), child: Text(e ? 'No rows' : 'ไม่มีรายการ', style: const TextStyle(color: ImKit.ink3))),
+          for (final (l, r) in rows)
+            Container(
+              decoration: const BoxDecoration(border: Border(top: BorderSide(color: ImKit.line))),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              child: Row(children: [
+                cell('${l['row']}', 50, color: ImKit.ink3),
+                cell(l['line_date'] == null ? '-' : arDate(l['line_date']), 92),
+                cell('${l['description'] ?? ''}', 240),
+                cell('${l['reference'] ?? ''}', 130),
+                cell(money(l['withdrawal_amount']), 110, right: true),
+                cell(money(l['deposit_amount']), 110, right: true),
+                cell(l['balance'] == null ? '' : arMoney.format(arNum(l['balance'])), 120, right: true),
+                const SizedBox(width: 12),
+                SizedBox(
+                  width: 248,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Builder(builder: (_) {
+                      final (t, fg, bg) = _resultChip(r, e);
+                      return ImKit.chip(t, bg, fg);
+                    }),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          _sectionCard(
-            title: isEnglish ? 'CSV Format' : 'รูปแบบไฟล์ CSV',
-            children: [
-              DropdownButtonFormField<String>(
-                value: _delimiter,
-                isExpanded: true,
-                decoration: InputDecoration(
-                    labelText: isEnglish ? 'Delimiter' : 'ตัวคั่น (Delimiter)',
-                    border: const OutlineInputBorder()),
-                items: [
-                  DropdownMenuItem(value: ',', child: Text(isEnglish ? 'Comma (,)' : 'จุลภาค (,)')),
-                  const DropdownMenuItem(value: '\t', child: Text('Tab')),
-                  const DropdownMenuItem(value: '|', child: Text('Pipe (|)')),
-                  const DropdownMenuItem(value: ';', child: Text('Semicolon (;)')),
-                ],
-                onChanged: (v) => setState(() => _delimiter = v ?? ','),
-              ),
-              const SizedBox(height: 12),
-              _numField(isEnglish ? 'Skip First Rows' : 'ข้ามแถวแรก', _skipRows, (v) { setState(() => _skipRows = v); _buildPreview(); }),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                value: _datePattern,
-                isExpanded: true,
-                decoration: InputDecoration(
-                    labelText: isEnglish ? 'Date Format' : 'รูปแบบวันที่',
-                    border: const OutlineInputBorder()),
-                items: const [
-                  DropdownMenuItem(value: 'yyyy-MM-dd', child: Text('2024-01-31')),
-                  DropdownMenuItem(value: 'dd/MM/yyyy', child: Text('31/01/2024')),
-                  DropdownMenuItem(value: 'dd/MM/yy',   child: Text('31/01/24')),
-                  DropdownMenuItem(value: 'MM/dd/yyyy', child: Text('01/31/2024')),
-                  DropdownMenuItem(value: 'ddMMyyyy',   child: Text('31012024')),
-                ],
-                onChanged: (v) { setState(() => _datePattern = v ?? 'yyyy-MM-dd'); _buildPreview(); },
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          _sectionCard(
-            title: isEnglish ? 'Column Position (0 = first column)' : 'ตำแหน่ง Column (0 = คอลัมน์แรก)',
-            children: [
-              _colMappingRow(isEnglish ? 'Date' : 'วันที่', _colDate, (v) { setState(() => _colDate = v); _buildPreview(); }),
-              _colMappingRow(isEnglish ? 'Description' : 'คำอธิบาย', _colDescription, (v) { setState(() => _colDescription = v); _buildPreview(); }),
-              _colMappingRow(isEnglish ? 'Debit (Withdrawal)' : 'เดบิต (รายจ่าย)', _colDebit, (v) { setState(() => _colDebit = v); _buildPreview(); }),
-              _colMappingRow(isEnglish ? 'Credit (Deposit)' : 'เครดิต (รายรับ)', _colCredit, (v) { setState(() => _colCredit = v); _buildPreview(); }),
-              _colMappingRow(isEnglish ? 'Balance' : 'ยอดคงเหลือ', _colBalance, (v) { setState(() => _colBalance = v); _buildPreview(); }),
-              _colMappingRow(isEnglish ? 'Reference (-1=none)' : 'Reference (-1=ไม่มี)', _colReference, (v) { setState(() => _colReference = v); _buildPreview(); }),
-              if (_rawRows.isNotEmpty) ...[
-                const Divider(height: 14),
-                Text(isEnglish ? 'Total rows: ${_rawRows.length}' : 'จำนวนแถวทั้งหมด: ${_rawRows.length}',
-                    style: const TextStyle(fontSize: 12, color: Colors.black54)),
-                Text(isEnglish
-                    ? 'Data: ${_rawRows.isNotEmpty && _rawRows.first.isNotEmpty ? _rawRows.first.length : 0} columns'
-                    : 'ข้อมูล: ${_rawRows.isNotEmpty && _rawRows.first.isNotEmpty ? _rawRows.first.length : 0} คอลัมน์',
-                    style: const TextStyle(fontSize: 12, color: Colors.black54)),
-              ],
-            ],
-          ),
-        ]),
-      ),
-    );
-  }
-
-  Widget _sectionCard({required String title, required List<Widget> children}) {
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6), side: BorderSide(color: Colors.grey.shade300)),
-      color: Colors.white,
-      child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _kTheme)),
-          const SizedBox(height: 8),
-          ...children,
-        ]),
-      ),
-    );
-  }
-
-  Widget _buildRightPanel() {
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (_lastResult != null)
-        Container(
-          padding: const EdgeInsets.all(12),
-          color: Colors.green.shade50,
-          child: Row(children: [
-            const Icon(Icons.check_circle, color: Colors.green, size: 18),
-            const SizedBox(width: 8),
-            Text(_lastResult!, style: const TextStyle(fontSize: 13, color: Colors.green)),
-          ]),
-        ),
-      if (_parseError != null)
-        Container(
-          padding: const EdgeInsets.all(10),
-          color: Colors.orange.shade50,
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Icon(Icons.warning_amber, color: Colors.orange, size: 18),
-            const SizedBox(width: 8),
-            Expanded(child: Text(_parseError!, style: const TextStyle(fontSize: 12, color: Colors.deepOrange))),
-          ]),
-        ),
-      Expanded(child: _buildPreviewTable()),
-    ]);
-  }
-
-  Widget _buildPreviewTable() {
-    final isEnglish = _isEnglish;
-    if (_rawRows.isEmpty) {
-      return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.upload_file, size: 48, color: Colors.grey.shade300),
-        const SizedBox(height: 8),
-        Text(isEnglish ? 'Select a CSV file and configure column mapping' : 'เลือกไฟล์ CSV แล้วตั้งค่า mapping คอลัมน์',
-            style: TextStyle(color: Colors.grey.shade400)),
-      ]));
-    }
-
-    if (_previewRows.isEmpty) {
-      return Center(child: Text(
-          isEnglish ? 'Could not parse the data. Please check the mapping' : 'ไม่สามารถแปลงข้อมูลได้ กรุณาตรวจสอบ mapping',
-          style: TextStyle(color: Colors.grey.shade400)));
-    }
-
-    final totalDebit  = _previewRows.fold<double>(0, (s, r) => s + (double.tryParse(r['debit']?.toString() ?? '0') ?? 0));
-    final totalCredit = _previewRows.fold<double>(0, (s, r) => s + (double.tryParse(r['credit']?.toString() ?? '0') ?? 0));
-
-    return Column(children: [
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        color: Colors.blueGrey.shade50,
-        child: Row(children: [
-          Expanded(
-            flex: 2,
-            child: Text(isEnglish ? 'Preview ${_previewRows.length} items' : 'ตัวอย่าง ${_previewRows.length} รายการ',
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-          ),
-          Expanded(
-            flex: 1,
-            child: Text('${isEnglish ? 'Total Debit' : 'รายจ่ายรวม'}: ${_fmt.format(totalDebit)}',
-                textAlign: TextAlign.right,
-                style: TextStyle(fontSize: 12, color: Colors.red.shade700)),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            flex: 1,
-            child: Text('${isEnglish ? 'Total Credit' : 'รายรับรวม'}: ${_fmt.format(totalCredit)}',
-                textAlign: TextAlign.right,
-                style: TextStyle(fontSize: 12, color: Colors.green.shade700)),
-          ),
-        ]),
-      ),
-      Expanded(
-        child: SingleChildScrollView(
-          scrollDirection: Axis.vertical,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: DataTable(
-              headingRowHeight: 32, dataRowMinHeight: 28, dataRowMaxHeight: 34,
-              columnSpacing: 12,
-              headingRowColor: WidgetStateProperty.all(Colors.blueGrey.shade50),
-              headingTextStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-              columns: [
-                const DataColumn(label: Text('#')),
-                DataColumn(label: Text(isEnglish ? 'Date' : 'วันที่')),
-                DataColumn(label: Text(isEnglish ? 'Description' : 'คำอธิบาย')),
-                DataColumn(label: Text(isEnglish ? 'Debit' : 'รายจ่าย'), numeric: true),
-                DataColumn(label: Text(isEnglish ? 'Credit' : 'รายรับ'), numeric: true),
-                DataColumn(label: Text(isEnglish ? 'Balance' : 'ยอดคงเหลือ'), numeric: true),
-                const DataColumn(label: Text('Reference')),
-              ],
-              rows: _previewRows.asMap().entries.map((entry) {
-                final i = entry.key;
-                final r = entry.value;
-                DateTime? dt;
-                try { dt = DateTime.parse(r['line_date'].toString()); } catch (_) {}
-                final debit  = double.tryParse(r['debit']?.toString() ?? '0') ?? 0;
-                final credit = double.tryParse(r['credit']?.toString() ?? '0') ?? 0;
-                final bal    = r['balance'] != null ? double.tryParse(r['balance'].toString()) : null;
-                return DataRow(cells: [
-                  DataCell(Text('${i + 1}', style: TextStyle(fontSize: 11, color: Colors.grey.shade500))),
-                  DataCell(Text(dt != null ? _dateFmt.format(dt) : r['line_date']?.toString() ?? '',
-                      style: const TextStyle(fontSize: 12))),
-                  DataCell(SizedBox(width: 180,
-                      child: Text(r['description']?.toString() ?? '',
-                          style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis))),
-                  DataCell(Text(debit > 0 ? _fmt.format(debit) : '',
-                      style: TextStyle(fontSize: 12, color: Colors.red.shade700))),
-                  DataCell(Text(credit > 0 ? _fmt.format(credit) : '',
-                      style: TextStyle(fontSize: 12, color: Colors.green.shade700))),
-                  DataCell(Text(bal != null ? _fmt.format(bal) : '',
-                      style: const TextStyle(fontSize: 12))),
-                  DataCell(Text(r['reference_no']?.toString() ?? '',
-                      style: TextStyle(fontSize: 11, color: Colors.grey.shade600))),
-                ]);
-              }).toList(),
+              ]),
             ),
-          ),
-        ),
+        ]),
       ),
-    ]);
-  }
-
-  Widget _lbl(String text) => Padding(
-    padding: const EdgeInsets.only(bottom: 4),
-    child: Text(text, style: const TextStyle(fontSize: 12, color: Colors.black54)),
-  );
-
-  Widget _numField(String label, int value, void Function(int) onChanged) {
-    final ctrl = TextEditingController(text: '$value');
-    return TextField(
-      controller: ctrl,
-      keyboardType: TextInputType.number,
-      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
-      onChanged: (v) { final n = int.tryParse(v); if (n != null) onChanged(n); },
-    );
-  }
-
-  Widget _colMappingRow(String label, int value, void Function(int) onChanged) {
-    final ctrl = TextEditingController(text: '$value');
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(children: [
-        Expanded(child: Text(label, style: const TextStyle(fontSize: 13, color: Colors.black87))),
-        SizedBox(
-          width: 64,
-          child: TextField(
-            controller: ctrl,
-            keyboardType: TextInputType.number,
-            textAlign: TextAlign.center,
-            decoration: const InputDecoration(border: OutlineInputBorder()),
-            onChanged: (v) { final n = int.tryParse(v); if (n != null) onChanged(n); },
-          ),
-        ),
-      ]),
     );
   }
 }
