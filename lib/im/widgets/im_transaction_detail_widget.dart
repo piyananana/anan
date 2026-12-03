@@ -430,7 +430,9 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
   bool get _isReturnToSupplierMode => _selectedSysDocType == '15'; // คืนสินค้าผู้ขาย — บังคับอ้างอิงเอกสารต้นฉบับ
   bool get _isApReturnCnMode => _selectedSysDocType == '15' || _selectedSysDocType == '20'; // → AP CN (ลด AP)
   bool get _isApDnMode => _selectedSysDocType == '25'; // → AP DN (เพิ่ม AP)
-  bool get _isApVendorMode => _isReceiveMode || _isApReturnCnMode || _isApDnMode; // ต้องเลือกผู้ขาย
+  // คืนสินค้าฝากขาย ('16') — สร้างจากหน้าตั้งหนี้สินค้าฝากขายเท่านั้น หน้านี้ดู/ถอย/ยกเลิกได้
+  bool get _isConsignmentReturnMode => _selectedSysDocType == '16';
+  bool get _isApVendorMode => _isReceiveMode || _isApReturnCnMode || _isApDnMode || _isConsignmentReturnMode; // ต้องเลือกผู้ขาย
   bool get _isReturnFromCustomerMode => _selectedSysDocType == '35'; // รับคืนจากลูกค้า — บังคับอ้างอิงเอกสารต้นฉบับ
   bool get _isArReturnCnMode => _selectedSysDocType == '35' || _selectedSysDocType == '40'; // → AR CN (ลด AR)
   bool get _isArDnMode => _selectedSysDocType == '45'; // → AR DN (เพิ่ม AR)
@@ -892,7 +894,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
     final items = await Future.wait(tx.details.map((d) => _itemService.fetchRow(d.itemId)));
     final lines = <_CountLine>[];
     final isIncrease = _isReceiveMode || _isApDnMode || _isArReturnCnMode;
-    final isDecrease = _isIssueMode || _isTransferMode || _isDeliverMode || _isApReturnCnMode || _isArDnMode;
+    final isDecrease = _isIssueMode || _isTransferMode || _isDeliverMode || _isApReturnCnMode || _isArDnMode || _isConsignmentReturnMode;
     for (var i = 0; i < tx.details.length; i++) {
       final d = tx.details[i];
       lines.add(_CountLine(
@@ -907,7 +909,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
         uomNameTh: d.uomNameTh,
         uomNameEn: d.uomNameEn,
         systemQty: d.systemQty,
-        isIssueMode: _isIssueMode,
+        isIssueMode: _isIssueMode || _isConsignmentReturnMode, // '16' จ่ายออกแบบเดียวกับเบิก
         isTransferMode: _isTransferMode,
         isReceiveMode: _isReceiveMode,
         isDeliverMode: _isDeliverMode,
@@ -1327,7 +1329,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
       final vatType = _isVatMode ? _safeVatCode(item.defaultVatType) : null;
       final line = _CountLine(
         item: item, uomId: item.baseUomId, uomCode: item.baseUomCode,
-        isIssueMode: _isIssueMode, isTransferMode: _isTransferMode, isReceiveMode: _isReceiveMode, isDeliverMode: _isDeliverMode,
+        isIssueMode: _isIssueMode || _isConsignmentReturnMode, isTransferMode: _isTransferMode, isReceiveMode: _isReceiveMode, isDeliverMode: _isDeliverMode,
         isApReturnCnMode: _isApReturnCnMode, isApDnMode: _isApDnMode, isArReturnCnMode: _isArReturnCnMode, isArDnMode: _isArDnMode,
         vatType: vatType, vatRate: vatType != null ? _rateForVatCode(vatType) : 0,
       );
@@ -3022,6 +3024,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
             isDense: true,
             decoration: _hDec(isEnglish ? 'Document Type *' : 'ประเภทเอกสาร *'),
             items: _docTypes
+                .where((d) => d.sysDocType != '16') // คืนสินค้าฝากขาย สร้างที่หน้าตั้งหนี้สินค้าฝากขาย
                 .map((d) => DropdownMenuItem(
                     value: d.id,
                     child: Text('${d.docCode} ${isEnglish && d.docNameEng.isNotEmpty ? d.docNameEng : d.docNameThai}', overflow: TextOverflow.ellipsis)))
@@ -3846,7 +3849,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
   // ── หน่วยนับหลายหน่วย ──────────────────────────────────────────────────────────────────────────────────────
   // งานของประเภทเอกสาร — หน่วยที่สินค้าอนุญาตให้ใช้ (null = เบิก/โอน ใช้ได้ทุกหน่วยที่เปิดใช้งาน)
   String? get _uomPurpose {
-    const purchase = ['10', '11', '12', '13', '14', '15', '20', '25'];
+    const purchase = ['10', '11', '12', '13', '14', '15', '16', '20', '25'];
     const sales = ['30', '31', '32', '33', '35', '40', '45'];
     final t = _selectedSysDocType;
     if (purchase.contains(t)) return 'PURCHASE';

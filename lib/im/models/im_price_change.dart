@@ -58,6 +58,12 @@ class ImPriceChangeDetail {
   final double? oldUnitPriceFc;
   final double newUnitPriceFc;
   final bool isSelected;
+  // IM ส่วน 4 (2026-12-03): ต้นทุนต่อหน่วยของบรรทัด (สกุลเงินของตารางราคา), VAT ที่รวมในราคา (ตารางราคารวม VAT),
+  // ราคาเดิมเปลี่ยนไปแล้ว (มีใบอื่นอนุมัติก่อน) + ราคาเดิมปัจจุบัน — มาจาก backend (enrichLines) ไม่บันทึก
+  final double? unitCostFc;
+  final double vatRateInPrice;
+  final bool stale;
+  final double? currentOldPriceFc;
 
   const ImPriceChangeDetail({
     this.id,
@@ -79,7 +85,25 @@ class ImPriceChangeDetail {
     this.oldUnitPriceFc,
     this.newUnitPriceFc = 0,
     this.isSelected = true,
+    this.unitCostFc,
+    this.vatRateInPrice = 0,
+    this.stale = false,
+    this.currentOldPriceFc,
   });
+
+  /// กำไรขั้นต้น % ของราคาใหม่ (ถอด VAT ถ้าราคารวม VAT) — null = ไม่รู้ต้นทุน
+  double? get marginPct {
+    final c = unitCostFc;
+    final net = vatRateInPrice > 0 ? newUnitPriceFc / (1 + vatRateInPrice / 100) : newUnitPriceFc;
+    if (c == null || net <= 0) return null;
+    return (net - c) / net * 100;
+  }
+
+  bool get belowCost {
+    final c = unitCostFc;
+    final net = vatRateInPrice > 0 ? newUnitPriceFc / (1 + vatRateInPrice / 100) : newUnitPriceFc;
+    return c != null && newUnitPriceFc > 0 && net < c;
+  }
 
   bool get isNewItem => sourceDetailId == null;
 
@@ -109,6 +133,10 @@ class ImPriceChangeDetail {
         oldUnitPriceFc: json['old_unit_price_fc'] != null ? double.tryParse(json['old_unit_price_fc'].toString()) : null,
         newUnitPriceFc: double.tryParse(json['new_unit_price_fc']?.toString() ?? '') ?? 0,
         isSelected: json['is_selected'] ?? true,
+        unitCostFc: json['unit_cost_fc'] != null ? double.tryParse(json['unit_cost_fc'].toString()) : null,
+        vatRateInPrice: double.tryParse(json['vat_rate_in_price']?.toString() ?? '') ?? 0,
+        stale: json['stale'] == true,
+        currentOldPriceFc: json['current_old_price_fc'] != null ? double.tryParse(json['current_old_price_fc'].toString()) : null,
       );
 
   // แถวจาก GET /im_price_change/preview_lines — ยังไม่มี new_unit_price_fc ให้ตั้งต้นเท่าราคาเดิมไว้ก่อน
@@ -131,6 +159,10 @@ class ImPriceChangeDetail {
         oldUnitPriceFc: json['old_unit_price_fc'] != null ? double.tryParse(json['old_unit_price_fc'].toString()) : null,
         newUnitPriceFc: double.tryParse(json['old_unit_price_fc']?.toString() ?? '') ?? 0,
         isSelected: json['source_detail_id'] != null,
+        unitCostFc: json['unit_cost_fc'] != null ? double.tryParse(json['unit_cost_fc'].toString()) : null,
+        vatRateInPrice: double.tryParse(json['vat_rate_in_price']?.toString() ?? '') ?? 0,
+        stale: json['stale'] == true,
+        currentOldPriceFc: json['current_old_price_fc'] != null ? double.tryParse(json['current_old_price_fc'].toString()) : null,
       );
 
   Map<String, dynamic> toJson() => {
@@ -150,6 +182,7 @@ class ImPriceChangeDetail {
         uomId: uomId, uomCode: uomCode, uomNameTh: uomNameTh, uomNameEn: uomNameEn, minQty: minQty,
         sourceDetailId: sourceDetailId, oldUnitPriceFc: oldUnitPriceFc,
         newUnitPriceFc: newUnitPriceFc ?? this.newUnitPriceFc, isSelected: isSelected ?? this.isSelected,
+        unitCostFc: unitCostFc, vatRateInPrice: vatRateInPrice, stale: stale, currentOldPriceFc: currentOldPriceFc,
       );
 }
 

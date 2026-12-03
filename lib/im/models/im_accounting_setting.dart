@@ -21,6 +21,9 @@ class ImAccountingSetting {
   final String? closingDocCode;
   final String? closingDocNameThai;
   final String? closingDocNameEng;
+  // เกณฑ์เตือนผลต่างการตรวจนับสูง (IM ส่วนที่ 2 ข้อ 16) — มูลค่า หรือ % ของยอดระบบ
+  final double countVarianceValue;
+  final double countVariancePct;
 
   const ImAccountingSetting({
     this.id,
@@ -31,6 +34,7 @@ class ImAccountingSetting {
     this.cogsAccountId, this.cogsAccountCode, this.cogsAccountName, this.cogsAccountNameEng,
     this.purchasesAccountId, this.purchasesAccountCode, this.purchasesAccountName, this.purchasesAccountNameEng,
     this.closingGlDocId, this.closingDocCode, this.closingDocNameThai, this.closingDocNameEng,
+    this.countVarianceValue = 1000, this.countVariancePct = 20,
   });
 
   bool get isPeriodic => inventoryAccountingMode == 'PERIODIC';
@@ -56,6 +60,8 @@ class ImAccountingSetting {
         closingDocCode: json['closing_doc_code'],
         closingDocNameThai: json['closing_doc_name_thai'],
         closingDocNameEng: json['closing_doc_name_eng'],
+        countVarianceValue: double.tryParse('${json['count_variance_value'] ?? ''}') ?? 1000,
+        countVariancePct: double.tryParse('${json['count_variance_pct'] ?? ''}') ?? 20,
       );
 
   Map<String, dynamic> toJson() => {
@@ -65,5 +71,7 @@ class ImAccountingSetting {
         'cogs_account_id': cogsAccountId,
         'purchases_account_id': purchasesAccountId,
         'closing_gl_doc_id': closingGlDocId,
+        'count_variance_value': countVarianceValue,
+        'count_variance_pct': countVariancePct,
       };
 }

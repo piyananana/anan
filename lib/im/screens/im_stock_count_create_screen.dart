@@ -1,629 +1,819 @@
-// lib/im/screens/im_stock_count_create_screen.dart — ขั้นตอนที่ 2: สร้างข้อมูลตรวจนับ
+// lib/im/screens/im_stock_count_create_screen.dart — สร้างใบตรวจนับ แบบ B (user 2026-12-03, IM ส่วนที่ 2 ข้อ 6-9)
+//   ซ้าย: การ์ดใบตรวจนับ + ความคืบหน้าการนับ กรองหลายสถานะ
+//   ขวา: ตัวเลขสรุป (รายการ นับแล้ว ตำแหน่งนับครบ ผลต่าง เอกสารหลังวันตรวจนับ) + ขั้นตอน + ข้อมูลใบ + ขอบเขตการนับ
+//        + ผังตำแหน่งพร้อม % นับ + รายการ + เอกสารหลังวันตรวจนับ (เตือนเท่านั้น) + ใบที่ทับซ้อน (บันทึกใบไม่ได้) + ประวัติถอย/ยกเลิก
+//   ร่าง: แก้ไข / โหลดผังใหม่ / ลบ / บันทึกใบตรวจนับ — กำลังนับ: ถอยเป็นร่าง / ยกเลิก (ขั้นถัดไปอยู่ที่หน้าสรุปผลและอนุมัติ)
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../sa/models/sa_document_reverse_log.dart';
 import '../../sa/services/sa_language_provider.dart';
 import '../../sa/utils/sa_menu_scope.dart';
-import '../../sa/models/sa_document_reverse_log.dart';
+import '../../sa/widgets/sa_doc_appbar_actions.dart';
 import '../../sa/widgets/sa_document_reverse_widgets.dart';
-import '../models/im_stock_count.dart';
+import '../models/im_location.dart';
 import '../models/im_transaction.dart' show ImDocBlock;
 import '../models/im_warehouse.dart';
-import '../services/im_stock_count_service.dart';
-import '../widgets/im_warehouse_list_widget.dart';
-import '../widgets/im_stock_count_review_tree_widget.dart';
+import '../services/im_location_service.dart';
+import '../widgets/im_master_kit.dart';
+import '../widgets/im_report_kit.dart' show ImFilter;
+import '../widgets/im_stock_count_kit.dart';
 
 class ImStockCountCreateScreen extends StatefulWidget {
   const ImStockCountCreateScreen({super.key});
 
   @override
-  State<ImStockCountCreateScreen> createState() => _ImStockCountCreateScreenState();
+  State<ImStockCountCreateScreen> createState() => _State();
 }
 
-class _ImStockCountCreateScreenState extends State<ImStockCountCreateScreen> {
-  final ImStockCountService _service = ImStockCountService();
-  final _dateFmt = DateFormat('dd/MM/yyyy');
+enum _Mode { none, view, add, edit }
 
-  List<ImStockCountHeader> _rows = [];
-  bool _isLoading = false;
-  bool _sortNewestFirst = true;
-  bool _showDeleted = false; // แสดงเฉพาะใบที่ลบแล้ว (ปกติซ่อน)
-
-  int? _selectedId;
-  bool _viewOnly = false;
-  int _resetKey = 0;
+class _State extends State<ImStockCountCreateScreen> with AutomaticKeepAliveClientMixin, ImMasterKit {
+  @override
+  bool get wantKeepAlive => true;
   bool _isEnglish = false;
-
   @override
-  void initState() {
-    super.initState();
-    _fetchRows();
-  }
-
-  Future<void> _fetchRows() async {
-    setState(() => _isLoading = true);
-    try {
-      final rows = await _service.fetchRows(status: _showDeleted ? 'Deleted' : null);
-      rows.sort((a, b) => _sortNewestFirst ? b.countDate.compareTo(a.countDate) : a.countDate.compareTo(b.countDate));
-      if (mounted) setState(() => _rows = rows);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_isEnglish ? 'Error: $e' : 'เกิดข้อผิดพลาด: $e')));
-      }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  void _toggleSort() {
-    setState(() {
-      _sortNewestFirst = !_sortNewestFirst;
-      _rows.sort((a, b) => _sortNewestFirst ? b.countDate.compareTo(a.countDate) : a.countDate.compareTo(b.countDate));
-    });
-  }
-
-  void _openNew() => setState(() {
-        _selectedId = null;
-        _viewOnly = false;
-        _resetKey++;
-      });
-
-  void _openView(int id) => setState(() {
-        _selectedId = id;
-        _viewOnly = true;
-      });
-
-  void _openEdit(int id) => setState(() {
-        _selectedId = id;
-        _viewOnly = false;
-      });
-
-  void _onSaved() {
-    _fetchRows();
-    setState(() {}); // ให้ panel ขวารีโหลดสถานะล่าสุดของ id เดิม (ไม่ reset กลับหน้าว่าง)
-  }
-
-  void _onDeleted() {
-    _fetchRows();
-    setState(() => _selectedId = null);
-  }
-
-  Color _statusColor(String status) {
-    switch (status) {
-      case 'Draft':    return Colors.orange;
-      case 'Posted':   return Colors.blue;
-      case 'Submitted': return Colors.amber;
-      case 'Approved': return Colors.purple;
-      case 'Closed':   return Colors.green;
-      case 'Void':     return Colors.red;
-      default:         return Colors.grey;
-    }
-  }
-
+  bool get kitEnglish => _isEnglish;
   @override
-  Widget build(BuildContext context) {
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
+  bool get kitReadOnly => _mode == _Mode.view || _mode == _Mode.none;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const MenuTitle(),
-        backgroundColor: Colors.teal[800],
-        foregroundColor: Colors.white,
-        actions: [
-          IconButton(icon: const Icon(Icons.refresh), tooltip: isEnglish ? 'Refresh' : 'รีเฟรช', onPressed: _fetchRows),
-        ],
-      ),
-      body: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: 340,
-            child: ColoredBox(
-              color: Colors.blueGrey.shade100,
-              child: Column(children: [
-                Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Row(children: [
-                    IconButton(
-                      icon: Icon(_sortNewestFirst ? Icons.arrow_downward : Icons.arrow_upward),
-                      tooltip: _sortNewestFirst
-                          ? (isEnglish ? 'Newest first' : 'ล่าสุด-เก่าสุด')
-                          : (isEnglish ? 'Oldest first' : 'เก่าสุด-ล่าสุด'),
-                      onPressed: _toggleSort,
-                    ),
-                    IconButton(
-                      icon: Icon(_showDeleted ? Icons.delete : Icons.delete_outline, color: _showDeleted ? Colors.red[700] : null),
-                      tooltip: _showDeleted
-                          ? (isEnglish ? 'Showing deleted sheets — click to show all' : 'กำลังแสดงใบที่ลบแล้ว — คลิกเพื่อแสดงทั้งหมด')
-                          : (isEnglish ? 'Show deleted sheets' : 'แสดงใบที่ลบแล้ว'),
-                      onPressed: () {
-                        setState(() { _showDeleted = !_showDeleted; _selectedId = null; });
-                        _fetchRows();
-                      },
-                    ),
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: _openNew,
-                        icon: const Icon(Icons.add, size: 16),
-                        label: Text(isEnglish ? 'Add Count Sheet' : 'เพิ่มข้อมูลตรวจนับ'),
-                        style: ElevatedButton.styleFrom(backgroundColor: Colors.blue[700], foregroundColor: Colors.white),
-                      ),
-                    ),
-                  ]),
-                ),
-                Expanded(
-                  child: _isLoading
-                      ? const Center(child: CircularProgressIndicator())
-                      : _rows.isEmpty
-                          ? Center(child: Text(isEnglish ? 'No count sheets found' : 'ไม่พบใบตรวจนับ', style: const TextStyle(color: Colors.grey)))
-                          : ListView.builder(
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
-                              itemCount: _rows.length,
-                              itemBuilder: (context, i) {
-                                final r = _rows[i];
-                                final canEdit = r.status != 'Void' && r.status != 'Deleted';
-                                return Card(
-                                  margin: const EdgeInsets.symmetric(vertical: 4),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(10),
-                                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                      Row(children: [
-                                        Expanded(child: Text(r.countNo, style: const TextStyle(fontWeight: FontWeight.bold))),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                          decoration: BoxDecoration(color: _statusColor(r.status).withOpacity(0.15), borderRadius: BorderRadius.circular(12)),
-                                          child: Text(imStockCountStatusLabel(r.status, isEnglish), style: TextStyle(color: _statusColor(r.status), fontSize: 11, fontWeight: FontWeight.w600)),
-                                        ),
-                                      ]),
-                                      const SizedBox(height: 4),
-                                      Text('${_dateFmt.format(r.countDate)}   ${r.warehouseCode ?? ''} ${isEnglish && (r.warehouseNameEn ?? '').isNotEmpty ? r.warehouseNameEn : (r.warehouseNameTh ?? '')}', style: const TextStyle(fontSize: 12)),
-                                      if ((r.description ?? '').isNotEmpty)
-                                        Padding(
-                                          padding: const EdgeInsets.only(top: 2),
-                                          child: Text(r.description!, style: TextStyle(fontSize: 12, color: Colors.grey.shade700), overflow: TextOverflow.ellipsis),
-                                        ),
-                                      Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                                        IconButton(
-                                          icon: const Icon(Icons.visibility, size: 18),
-                                          tooltip: isEnglish ? 'View' : 'ดู',
-                                          visualDensity: VisualDensity.compact,
-                                          onPressed: () => _openView(r.id),
-                                        ),
-                                        IconButton(
-                                          icon: const Icon(Icons.edit, size: 18),
-                                          tooltip: isEnglish ? 'Edit' : 'แก้ไข',
-                                          visualDensity: VisualDensity.compact,
-                                          onPressed: canEdit ? () => _openEdit(r.id) : null,
-                                        ),
-                                      ]),
-                                    ]),
-                                  ),
-                                );
-                              },
-                            ),
-                ),
-              ]),
-            ),
-          ),
-          Expanded(
-            child: _CreateDetailPanel(
-              key: ValueKey('$_selectedId-$_resetKey'),
-              countId: _selectedId,
-              viewOnly: _viewOnly,
-              onSaved: _onSaved,
-              onDeleted: _onDeleted,
-              onBack: () => setState(() => _selectedId = null),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+  // รายการ
+  final _search = TextEditingController();
+  final Set<String> _statuses = {'Draft', 'Posted', 'Submitted', 'Approved'};
+  List<Map<String, dynamic>> _all = [];
+  bool _loading = false;
 
-class _CreateDetailPanel extends StatefulWidget {
-  final int? countId;
-  final bool viewOnly;
-  final VoidCallback onSaved;
-  final VoidCallback onDeleted;
-  final VoidCallback onBack;
+  // รายละเอียด
+  _Mode _mode = _Mode.none;
+  int? _selId;
+  Map<String, dynamic>? _d;
+  bool _busy = false;
+  bool _linesExpanded = false;
 
-  const _CreateDetailPanel({super.key, this.countId, required this.viewOnly, required this.onSaved, required this.onDeleted, required this.onBack});
-
-  @override
-  State<_CreateDetailPanel> createState() => _CreateDetailPanelState();
-}
-
-class _CreateDetailPanelState extends State<_CreateDetailPanel> {
-  final ImStockCountService _service = ImStockCountService();
-  final _dateFmt = DateFormat('dd/MM/yyyy');
+  // ฟอร์ม (ร่าง)
+  int? _fWh;
+  DateTime? _fDate = DateTime.now();
   final _descCtrl = TextEditingController();
-
-  bool _isLoading = false;
-  bool _isSaving = false;
-  bool _isEnglish = false;
-
-  int? _id;
-  String _countNo = '';
-  int? _warehouseId;
-  // เก็บรหัส + ชื่อทั้ง 2 ภาษา — ป้ายชื่อคำนวณตามภาษาตอนแสดง (สลับภาษาแล้วเปลี่ยนตาม)
-  String? _warehouseCode, _warehouseNameTh, _warehouseNameEn;
-  String? get _warehouseLabel {
-    if (_warehouseId == null) return null;
-    final name = _isEnglish && (_warehouseNameEn ?? '').isNotEmpty ? _warehouseNameEn : _warehouseNameTh;
-    return '${_warehouseCode ?? ''} ${name ?? ''}'.trim();
-  }
-  DateTime _countDate = DateTime.now();
-  String _status = 'Draft';
-  List<ImStockCountDetail> _lines = [];
-  ImDocBlock? _reverseBlock;
-  String? _reverseTo;
-  ImDocBlock? _voidBlock;
-  ImDocBlock? _deleteBlock;
-  List<DocReverseLog> _history = [];
-
-  bool get _isDraft => _status == 'Draft';
-  bool get _canEditFields => !widget.viewOnly && (_id == null || _isDraft);
+  bool _fPartial = false;
+  int? _fLoc;
+  final Set<int> _fCats = {};
+  final _codeFromCtrl = TextEditingController();
+  final _codeToCtrl = TextEditingController();
+  bool _fZero = false;
+  bool _fNeg = true;
+  List<ImLocation> _fLocations = [];
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _init();
+  }
+
+  Future<void> _init() async {
+    await ImFilter.loadLookups();
+    if (mounted) setState(() {});
+    await _load();
   }
 
   @override
   void dispose() {
-    _descCtrl.dispose();
+    for (final c in [_search, _descCtrl, _codeFromCtrl, _codeToCtrl]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
+  void _snack(String m, {bool error = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m), backgroundColor: error ? Colors.red : null));
+  }
+
   Future<void> _load() async {
-    if (widget.countId == null) return;
-    setState(() => _isLoading = true);
+    setState(() => _loading = true);
     try {
-      await _hydrate(await _service.fetchRow(widget.countId!));
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_isEnglish ? 'Error: $e' : 'เกิดข้อผิดพลาด: $e')));
+      final rows = await scFetchCounts(statuses: _statuses.contains('Deleted') ? const ['Deleted'] : const []);
+      if (mounted) setState(() => _all = rows);
+    } catch (err) {
+      _snack('$err', error: true);
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) setState(() => _loading = false);
     }
   }
 
-  void _warn(String msg) {
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  List<Map<String, dynamic>> get _shown {
+    final q = _search.text.trim().toLowerCase();
+    return _all.where((r) {
+      if (!_statuses.contains('${r['status']}')) return false;
+      if (q.isEmpty) return true;
+      return '${r['count_no']} ${r['warehouse_code']} ${r['warehouse_name_th']} ${r['warehouse_name_en']} ${r['description'] ?? ''}'
+          .toLowerCase()
+          .contains(q);
+    }).toList();
   }
 
-  Future<void> _hydrate(ImStockCount data) async {
-    final h = data.header;
-    _id = h.id;
-    _countNo = h.countNo;
-    _warehouseId = h.warehouseId;
-    _warehouseCode = h.warehouseCode; _warehouseNameTh = h.warehouseNameTh; _warehouseNameEn = h.warehouseNameEn;
-    _countDate = h.countDate;
-    _descCtrl.text = h.description ?? '';
-    _status = h.status;
-    _lines = data.details;
-    _reverseBlock = data.reverseBlock;
-    _reverseTo = data.reverseTo;
-    _voidBlock = data.voidBlock;
-    _deleteBlock = data.deleteBlock;
-    _history = data.reverseHistory;
+  Future<void> _open(int id) async {
+    setState(() {
+      _selId = id;
+      _mode = _Mode.view;
+      _d = null;
+      _linesExpanded = false;
+    });
+    kScrollTop();
+    await _reload();
   }
 
-  // "Draft" — บันทึกข้อมูลเอกสาร (สร้างใหม่ถ้ายังไม่มี id) โดยไม่เปลี่ยนสถานะ
-  Future<ImStockCount?> _saveDraft() async {
-    final isEnglish = _isEnglish;
-    if (_warehouseId == null) {
-      _warn(isEnglish ? 'Please select a warehouse' : 'กรุณาเลือกคลังสินค้า');
-      return null;
-    }
-    final desc = _descCtrl.text.trim().isEmpty ? null : _descCtrl.text.trim();
-    if (_id == null) {
-      return _service.createCount(warehouseId: _warehouseId!, countDate: _countDate, description: desc);
-    }
-    return _service.updateHeader(id: _id!, warehouseId: _warehouseId!, countDate: _countDate, description: desc);
-  }
-
-  Future<void> _onDraftPressed() async {
-    setState(() => _isSaving = true);
+  Future<void> _reload() async {
+    final id = _selId;
+    if (id == null) return;
     try {
-      final result = await _saveDraft();
-      if (result != null) {
-        await _hydrate(result);
-        widget.onSaved();
-        if (mounted) {
-          setState(() {});
-          _warn(_isEnglish ? 'Saved' : 'บันทึกสำเร็จ');
-        }
-      }
-    } catch (e) {
-      _warn(_isEnglish ? 'Save failed: $e' : 'บันทึกล้มเหลว: $e');
-    } finally {
-      if (mounted) setState(() => _isSaving = false);
+      final d = scMap(await scApi('GET', 'im_stock_count/$id'));
+      if (mounted && _selId == id) setState(() => _d = d);
+    } catch (err) {
+      _snack('$err', error: true);
     }
   }
 
-  // "บันทึกใบตรวจนับ" — บันทึกเอกสาร (ถ้ายังไม่มี) แล้ว Post ทันที (ล็อครายการ + freeze system_qty)
-  Future<void> _onPostPressed() async {
-    setState(() => _isSaving = true);
+  // ── ฟอร์มร่าง ──
+  Future<void> _loadLocations(int? whId) async {
+    if (whId == null) {
+      setState(() => _fLocations = []);
+      return;
+    }
     try {
-      var result = await _saveDraft();
-      if (result == null) return;
-      await _hydrate(result);
-      result = await _service.postCount(_id!);
-      await _hydrate(result);
-      widget.onSaved();
-      if (mounted) {
-        setState(() {});
-        _warn(_isEnglish ? 'Count sheet saved and posted' : 'บันทึกใบตรวจนับสำเร็จ');
-      }
-    } catch (e) {
-      _warn(_isEnglish ? 'Save failed: $e' : 'บันทึกล้มเหลว: $e');
-    } finally {
-      if (mounted) setState(() => _isSaving = false);
-    }
+      final l = await ImLocationService().fetchActiveRows(warehouseId: whId);
+      l.sort((a, b) => (a.sortOrder ?? 1 << 30).compareTo(b.sortOrder ?? 1 << 30) != 0
+          ? (a.sortOrder ?? 1 << 30).compareTo(b.sortOrder ?? 1 << 30)
+          : a.locationCode.compareTo(b.locationCode));
+      if (mounted) setState(() => _fLocations = l);
+    } catch (_) {}
   }
 
-  Future<void> _onResyncPressed() async {
-    if (_id == null) return;
-    setState(() => _isSaving = true);
+  void _startAdd() {
+    setState(() {
+      _mode = _Mode.add;
+      _selId = null;
+      _d = null;
+      _fWh = ImFilter.warehouseList.where((w) => w.isDefault).map((w) => w.id).firstOrNull;
+      _fDate = DateTime.now();
+      _descCtrl.text = '';
+      _fPartial = false;
+      _fLoc = null;
+      _fCats.clear();
+      _codeFromCtrl.text = '';
+      _codeToCtrl.text = '';
+      _fZero = false;
+      _fNeg = true;
+    });
+    _loadLocations(_fWh);
+    kScrollTop();
+  }
+
+  void _startEdit() {
+    final d = _d;
+    if (d == null) return;
+    setState(() {
+      _mode = _Mode.edit;
+      _fWh = d['warehouse_id'] as int?;
+      _fDate = scDate(d['count_date']);
+      _descCtrl.text = '${d['description'] ?? ''}';
+      _fLoc = d['scope_location_id'] as int?;
+      _fCats
+        ..clear()
+        ..addAll('${d['scope_category_ids'] ?? ''}'.split(',').map((x) => int.tryParse(x)).whereType<int>());
+      _codeFromCtrl.text = '${d['scope_item_code_from'] ?? ''}';
+      _codeToCtrl.text = '${d['scope_item_code_to'] ?? ''}';
+      _fZero = d['scope_include_zero'] == true;
+      _fNeg = d['scope_include_negative'] != false;
+      _fPartial = _fLoc != null || _fCats.isNotEmpty || _codeFromCtrl.text.isNotEmpty || _codeToCtrl.text.isNotEmpty;
+    });
+    _loadLocations(_fWh);
+  }
+
+  Future<void> _save() async {
+    final e = _isEnglish;
+    if (_fWh == null || _fDate == null) {
+      _snack(e ? 'Please choose a warehouse and count date' : 'กรุณาเลือกคลังสินค้าและวันที่ตรวจนับ', error: true);
+      return;
+    }
+    final body = {
+      'warehouse_id': _fWh,
+      'count_date': scYmd(_fDate!),
+      'description': _descCtrl.text.trim(),
+      'scope_location_id': _fPartial ? _fLoc : null,
+      'scope_category_ids': _fPartial ? _fCats.toList() : <int>[],
+      'scope_item_code_from': _fPartial ? _codeFromCtrl.text.trim() : '',
+      'scope_item_code_to': _fPartial ? _codeToCtrl.text.trim() : '',
+      'scope_include_zero': _fZero,
+      'scope_include_negative': _fNeg,
+    };
+    setState(() => _busy = true);
     try {
-      final result = await _service.resyncLines(_id!);
-      await _hydrate(result);
-      if (mounted) {
-        setState(() {});
-        _warn(_isEnglish ? 'Location plan reloaded' : 'โหลดผังใหม่สำเร็จ');
-      }
-    } catch (e) {
-      _warn(_isEnglish ? 'Reload failed: $e' : 'โหลดผังใหม่ล้มเหลว: $e');
+      final d = scMap(_mode == _Mode.add
+          ? await scApi('POST', 'im_stock_count', body: body)
+          : await scApi('PUT', 'im_stock_count/$_selId', body: body));
+      setState(() {
+        _d = d;
+        _selId = d['id'] as int;
+        _mode = _Mode.view;
+      });
+      _snack(e ? 'Saved — ${(d['details'] as List).length} lines' : 'บันทึกแล้ว — ${(d['details'] as List).length} รายการ');
+      _load();
+    } catch (err) {
+      _snack('$err', error: true);
     } finally {
-      if (mounted) setState(() => _isSaving = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  String get _reverseLabel => _reverseTo == 'Draft'
-      ? (_isEnglish ? 'Reverse to Draft' : 'ถอยเป็นร่าง')
-      : _status == 'Closed'
-          ? (_isEnglish ? 'Reverse Adjustment' : 'ถอยการปรับยอด')
-          : (_isEnglish ? 'Reverse Approval' : 'ถอยการอนุมัติ');
-
-  Future<void> _onReversePressed() async {
-    if (_id == null) return;
-    final isEnglish = _isEnglish;
-    final String msg;
-    if (_reverseTo == 'Draft') {
-      msg = isEnglish
-          ? 'The count sheet goes back to Draft so the location plan can be edited or reloaded. Recorded counts are kept.'
-          : 'ใบตรวจนับจะกลับเป็นร่าง แก้ไขหรือโหลดผังใหม่ได้ ยอดที่บันทึกไว้ยังอยู่';
-    } else if (_status == 'Closed') {
-      msg = isEnglish
-          ? 'The stock adjustment (AJS) is removed and its stock and journal entry are reversed. The sheet goes back to Posted so counts can be corrected and approved again; the same adjustment number is reused.'
-          : 'ใบปรับยอด (AJS) จะถูกลบ พร้อมย้อนสต็อกและรายการบัญชี ใบตรวจนับกลับเป็น "บันทึกใบตรวจนับแล้ว" เพื่อแก้ยอดและอนุมัติใหม่ได้ เมื่อบันทึกปรับยอดใหม่จะใช้เลขที่ใบปรับยอดเดิม';
+  Future<void> _cancelEdit() async {
+    if (_mode == _Mode.add) {
+      setState(() => _mode = _Mode.none);
     } else {
-      msg = isEnglish
-          ? 'The approval is undone and the sheet goes back to Posted.'
-          : 'ยกเลิกการอนุมัติ ใบตรวจนับกลับเป็น "บันทึกใบตรวจนับแล้ว"';
+      setState(() => _mode = _Mode.view);
     }
-    final reason = await showDocReasonDialog(context,
-        isEnglish: isEnglish, title: _reverseLabel, message: msg, confirmLabel: _reverseLabel, confirmColor: Colors.orange[800]!);
-    if (reason == null) return;
-    await _runAction(() => _service.reverseCount(_id!, reason), isEnglish ? 'Reversed' : 'ถอยสำเร็จ');
   }
 
-  Future<void> _onVoidPressed() async {
-    if (_id == null) return;
-    final isEnglish = _isEnglish;
-    final reason = await showDocReasonDialog(context,
-        isEnglish: isEnglish,
-        title: isEnglish ? 'Void Count Sheet' : 'ยกเลิกใบตรวจนับ',
-        message: _status == 'Closed'
-            ? (isEnglish
-                ? 'The stock adjustment (AJS) is voided with a reversing stock movement and journal entry dated today. Use this when the sheet cannot be reversed (e.g. its period is closed).'
-                : 'ใบปรับยอด (AJS) จะถูกยกเลิก โดยย้อนสต็อกและลงรายการบัญชีกลับในวันนี้ ใช้เมื่อถอยไม่ได้ (เช่น งวดเดิมปิดแล้ว)')
-            : (isEnglish ? 'The count sheet will be voided. This cannot be undone.' : 'ใบตรวจนับจะถูกยกเลิก ย้อนกลับไม่ได้'),
-        confirmLabel: isEnglish ? 'Void' : 'ยืนยันยกเลิก');
-    if (reason == null) return;
-    await _runAction(() => _service.voidCount(_id!, reason), isEnglish ? 'Voided' : 'ยกเลิกสำเร็จ');
-  }
-
-  Future<void> _onDeletePressed() async {
-    if (_id == null) return;
-    final isEnglish = _isEnglish;
-    final reason = await showDocReasonDialog(context,
-        isEnglish: isEnglish,
-        title: isEnglish ? 'Delete Count Sheet' : 'ลบใบตรวจนับ',
-        message: isEnglish
-            ? 'The draft is kept for audit with status Deleted and cannot be used again.'
-            : 'ร่างนี้จะถูกเก็บไว้ด้วยสถานะ "ลบแล้ว" เพื่อตรวจสอบ นำกลับมาใช้ต่อไม่ได้',
-        confirmLabel: isEnglish ? 'Delete' : 'ยืนยันลบ');
-    if (reason == null) return;
-    setState(() => _isSaving = true);
+  // ── การกระทำ ──
+  Future<void> _act(Future<dynamic> Function() call, String okTh, String okEn, {bool reloadList = true}) async {
+    setState(() => _busy = true);
     try {
-      await _service.deleteCount(_id!, reason);
-      _warn(isEnglish ? 'Deleted' : 'ลบสำเร็จ');
-      widget.onDeleted();
-    } catch (e) {
-      _warn(isEnglish ? 'Delete failed: $e' : 'ลบล้มเหลว: $e');
+      final r = await call();
+      if (r is Map && r['id'] != null) setState(() => _d = scMap(r));
+      _snack(_isEnglish ? okEn : okTh);
+      if (reloadList) _load();
+    } catch (err) {
+      _snack('$err', error: true);
+      if (err is ScError && err.data?['code'] == 'OVERLAP') _reload();
     } finally {
-      if (mounted) setState(() => _isSaving = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _runAction(Future<ImStockCount> Function() action, String doneMsg) async {
-    setState(() => _isSaving = true);
+  Future<void> _post() async {
+    final e = _isEnglish;
+    final n = (_d?['details'] as List?)?.length ?? 0;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(e ? 'Post count sheet' : 'บันทึกใบตรวจนับ'),
+        content: Text(e
+            ? 'Lock the $n lines and start counting? The system quantity is the balance at the end of the count date and is recalculated until the sheet is submitted.'
+            : 'ล็อกรายการ $n รายการและเริ่มนับ? ยอดระบบที่ใช้เทียบคือยอด ณ สิ้นวันที่ตรวจนับ และคำนวณใหม่จนกว่าจะส่งขออนุมัติ'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(e ? 'Cancel' : 'ยกเลิก')),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text(e ? 'Post' : 'บันทึกใบตรวจนับ')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _act(() => scApi('PUT', 'im_stock_count/$_selId/post'), 'บันทึกใบตรวจนับแล้ว เริ่มนับได้', 'Posted — counting can start');
+  }
+
+  Future<void> _resync() async {
+    final e = _isEnglish;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(e ? 'Reload lines' : 'โหลดผังใหม่'),
+        content: Text(e
+            ? 'Replace all lines with the current balances in scope as of the count date?'
+            : 'สร้างรายการใหม่ทั้งหมดตามขอบเขตการนับ จากยอด ณ วันที่ตรวจนับ?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(e ? 'Cancel' : 'ยกเลิก')),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text(e ? 'Reload' : 'โหลดผังใหม่')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _act(() => scApi('PUT', 'im_stock_count/$_selId/resync'), 'โหลดผังใหม่แล้ว', 'Lines reloaded');
+  }
+
+  Future<void> _reverse() async {
+    final e = _isEnglish;
+    final reason = await showDocReasonDialog(context,
+        isEnglish: e,
+        title: e ? 'Reverse to draft' : 'ถอยเป็นร่าง',
+        message: e
+            ? 'The sheet returns to draft. Counted quantities are kept; lines can be reloaded.'
+            : 'ใบตรวจนับจะกลับเป็นร่าง ยอดนับที่บันทึกไว้ยังอยู่ และโหลดผังใหม่ได้',
+        confirmLabel: e ? 'Reverse' : 'ยืนยันถอย',
+        confirmColor: Colors.orange[800]!);
+    if (reason == null) return;
+    await _act(() => scApi('PUT', 'im_stock_count/$_selId/reverse', body: {'reason': reason}), 'ถอยเป็นร่างแล้ว', 'Reversed to draft');
+  }
+
+  Future<void> _void() async {
+    final e = _isEnglish;
+    final reason = await showDocReasonDialog(context,
+        isEnglish: e,
+        title: e ? 'Void count sheet' : 'ยกเลิกใบตรวจนับ',
+        message: e ? 'The count sheet is voided and cannot be used again.' : 'ใบตรวจนับจะถูกยกเลิกและใช้ต่อไม่ได้',
+        confirmLabel: e ? 'Void' : 'ยืนยันยกเลิก');
+    if (reason == null) return;
+    await _act(() => scApi('PUT', 'im_stock_count/$_selId/void', body: {'reason': reason}), 'ยกเลิกใบตรวจนับแล้ว', 'Voided');
+  }
+
+  Future<void> _delete() async {
+    final e = _isEnglish;
+    final reason = await showDocReasonDialog(context,
+        isEnglish: e,
+        title: e ? 'Delete draft' : 'ลบร่าง',
+        message: e ? 'The draft is kept with status Deleted.' : 'ร่างจะถูกเก็บไว้ด้วยสถานะลบแล้ว',
+        confirmLabel: e ? 'Delete' : 'ยืนยันลบ');
+    if (reason == null) return;
+    setState(() => _busy = true);
     try {
-      await _hydrate(await action());
-      widget.onSaved();
-      if (mounted) {
-        setState(() {});
-        _warn(doneMsg);
-      }
-    } catch (e) {
-      _warn(_isEnglish ? 'Failed: $e' : 'ไม่สำเร็จ: $e');
+      await scApi('DELETE', 'im_stock_count/$_selId', body: {'reason': reason});
+      setState(() {
+        _mode = _Mode.none;
+        _selId = null;
+        _d = null;
+      });
+      _snack(e ? 'Deleted' : 'ลบแล้ว');
+      _load();
+    } catch (err) {
+      _snack('$err', error: true);
     } finally {
-      if (mounted) setState(() => _isSaving = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  // ปุ่มที่ทำไม่ได้: ปิดไว้ และชี้เมาส์เห็นเหตุผล
-  Widget _lockable(ImDocBlock? block, Widget Function(VoidCallback? onPressed) builder, VoidCallback action) {
-    final enabled = !_isSaving && !widget.viewOnly && _id != null && block == null;
-    final button = builder(enabled ? action : null);
-    return block == null ? button : Tooltip(message: block.text(_isEnglish), child: button);
-  }
+  // ── ส่วนแสดงผล ──
+  String _catCodes(Iterable<int> ids) =>
+      ImFilter.categoryList.where((c) => ids.contains(c.id)).map((c) => c.categoryCode).join(', ');
 
-  Future<void> _pickDate() async {
-    final picked = await showDatePicker(context: context, initialDate: _countDate, firstDate: DateTime(2000), lastDate: DateTime(2100));
-    if (picked != null) setState(() => _countDate = picked);
-  }
-
-  Color _statusColor(String status) {
-    switch (status) {
-      case 'Draft':    return Colors.orange;
-      case 'Posted':   return Colors.blue;
-      case 'Submitted': return Colors.amber;
-      case 'Approved': return Colors.purple;
-      case 'Closed':   return Colors.green;
-      case 'Void':     return Colors.red;
-      default:         return Colors.grey;
+  Future<void> _pickCategories() async {
+    final e = _isEnglish;
+    final sel = {..._fCats};
+    final q = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setD) {
+        final s = q.text.trim().toLowerCase();
+        final list = ImFilter.categoryList
+            .where((c) => s.isEmpty || '${c.categoryCode} ${c.categoryNameTh} ${c.categoryNameEn ?? ''}'.toLowerCase().contains(s))
+            .toList();
+        return AlertDialog(
+          title: Text(e ? 'Item categories (sub-categories included)' : 'กลุ่มสินค้า (รวมกลุ่มย่อย)'),
+          content: SizedBox(
+            width: 420,
+            height: 420,
+            child: Column(children: [
+              TextField(controller: q, decoration: InputDecoration(hintText: e ? 'Search' : 'ค้นหา', prefixIcon: const Icon(Icons.search), isDense: true),
+                  onChanged: (_) => setD(() {})),
+              Expanded(
+                child: ListView(children: [
+                  for (final c in list)
+                    CheckboxListTile(
+                      dense: true,
+                      value: sel.contains(c.id),
+                      onChanged: (v) => setD(() => v == true ? sel.add(c.id) : sel.remove(c.id)),
+                      title: Text('${'  ' * c.level}${c.categoryCode}  ${e && (c.categoryNameEn ?? '').isNotEmpty ? c.categoryNameEn : c.categoryNameTh}',
+                          style: const TextStyle(fontSize: 13)),
+                    ),
+                ]),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => setD(sel.clear), child: Text(e ? 'Clear' : 'ล้าง')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(e ? 'Cancel' : 'ยกเลิก')),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text(e ? 'OK' : 'ตกลง')),
+          ],
+        );
+      }),
+    );
+    q.dispose();
+    if (ok == true) {
+      setState(() {
+        _fCats
+          ..clear()
+          ..addAll(sel);
+      });
     }
+  }
+
+  Widget _segBtn(String label, bool on, VoidCallback? onTap) => Expanded(
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: on ? kInk : Colors.white, border: Border.all(color: on ? kInk : ImKit.line)),
+            child: Text(label, style: TextStyle(fontSize: 12.5, color: on ? Colors.white : ImKit.ink2, fontWeight: on ? FontWeight.w600 : null)),
+          ),
+        ),
+      );
+
+  Widget _form(bool e) {
+    final whs = ImFilter.warehouseList;
+    final ro = kitReadOnly;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      kCard(
+        title: e ? 'Count sheet' : 'ข้อมูลใบตรวจนับ',
+        trailing: kLegend(withAuto: false),
+        child: kGroups([
+          kGroup(1, e ? 'Where and when' : 'คลังและวันที่', ImKit.gDoc, [
+            kRow([
+              kDd<int>(
+                e ? 'Warehouse *' : 'คลังสินค้า *',
+                _fWh,
+                [for (final w in whs) DropdownMenuItem(value: w.id, child: Text('${w.warehouseCode}  ${_whName(w, e)}', overflow: TextOverflow.ellipsis))],
+                ro
+                    ? null
+                    : (v) {
+                        setState(() {
+                          _fWh = v;
+                          _fLoc = null;
+                        });
+                        _loadLocations(v);
+                      },
+                auto: false,
+              ),
+              kDate(e ? 'Count date *' : 'วันที่ตรวจนับ *', _fDate, ro ? null : (d) => setState(() => _fDate = d)),
+            ]),
+            kTxt(e ? 'Description' : 'คำอธิบาย', _descCtrl),
+            kNote(e
+                ? 'The system quantity is the balance at the end of the count date, so documents dated on or before the count date are included even when posted later.'
+                : 'ยอดระบบคือยอด ณ สิ้นวันที่ตรวจนับ เอกสารที่ลงวันที่ก่อนหรือในวันนับแต่บันทึกทีหลังจะถูกนับรวมให้'),
+          ]),
+          kGroup(2, e ? 'Count scope' : 'ขอบเขตการนับ', ImKit.gParty, [
+            Row(children: [
+              _segBtn(e ? 'Whole warehouse' : 'นับทั้งคลัง', !_fPartial, ro ? null : () => setState(() => _fPartial = false)),
+              _segBtn(e ? 'Partial (cycle count)' : 'นับบางส่วน', _fPartial, ro ? null : () => setState(() => _fPartial = true)),
+            ]),
+            if (_fPartial) ...[
+              kDd<int?>(
+                e ? 'Location (sub-locations included)' : 'ตำแหน่ง (รวมตำแหน่งย่อย)',
+                _fLoc,
+                [
+                  DropdownMenuItem<int?>(value: null, child: Text(e ? 'All locations' : 'ทุกตำแหน่ง')),
+                  for (final l in _fLocations)
+                    DropdownMenuItem<int?>(
+                        value: l.id,
+                        child: Text('${'   ' * l.level}${l.locationCode}  ${e && (l.locationNameEn ?? '').isNotEmpty ? l.locationNameEn : (l.locationName ?? '')}',
+                            overflow: TextOverflow.ellipsis)),
+                ],
+                ro ? null : (v) => setState(() => _fLoc = v),
+                auto: false,
+              ),
+              kFk(
+                label: e ? 'Item categories (sub-categories included)' : 'กลุ่มสินค้า (รวมกลุ่มย่อย)',
+                text: _fCats.isEmpty ? (e ? 'All' : 'ทั้งหมด') : _catCodes(_fCats),
+                hasValue: _fCats.isNotEmpty,
+                onSearch: ro ? null : _pickCategories,
+                onClear: ro ? null : () => setState(_fCats.clear),
+              ),
+              kRow([kTxt(e ? 'Item code from' : 'รหัสสินค้าจาก', _codeFromCtrl), kTxt(e ? 'to' : 'ถึง', _codeToCtrl)]),
+            ],
+            kChecks([
+              kCk(e ? 'Include zero balances that had stock here' : 'รวมสินค้าที่ยอดเป็น 0 แต่เคยเก็บในตำแหน่งนี้', _fZero, ro ? null : (v) => setState(() => _fZero = v)),
+              kCk(e ? 'Include negative balances' : 'รวมยอดติดลบ', _fNeg, ro ? null : (v) => setState(() => _fNeg = v)),
+            ]),
+            if (_mode == _Mode.edit)
+              kNote(e ? 'Changing the warehouse, date or scope rebuilds the lines.' : 'เปลี่ยนคลัง วันที่ หรือขอบเขต จะสร้างรายการใหม่ทั้งหมด', color: ImKit.amber),
+          ]),
+        ]),
+      ),
+    ]);
+  }
+
+  String _whName(ImWarehouse w, bool e) => e && (w.warehouseNameEn ?? '').isNotEmpty ? w.warehouseNameEn! : w.warehouseNameTh;
+
+  List<Map<String, dynamic>> get _lines => scList(_d?['details']);
+
+  Widget _kpis(bool e) {
+    final d = _d!;
+    final lines = _lines;
+    final total = lines.length;
+    final counted = lines.where((l) => l['counted_qty'] != null).length;
+    final items = lines.map((l) => l['item_id']).toSet().length;
+    final byLoc = <dynamic, List<Map<String, dynamic>>>{};
+    for (final l in lines) {
+      byLoc.putIfAbsent(l['location_id'], () => []).add(l);
+    }
+    final locDone = byLoc.values.where((g) => g.every((l) => l['counted_qty'] != null)).length;
+    var varN = 0;
+    double varV = 0;
+    for (final l in lines) {
+      if (l['counted_qty'] == null) continue;
+      final v = scNum(l['counted_qty']) - scNum(l['system_qty']);
+      if (v.abs() < 0.0000005) continue;
+      varN++;
+      varV += v * scNum(l['unit_cost']);
+    }
+    final later = (d['later_docs'] as Map?)?['total'] as int? ?? 0;
+    final draft = d['status'] == 'Draft';
+    return kKpis([
+      ImKpi(e ? 'Count lines' : 'รายการตรวจนับ', '$total', e ? 'items $items · locations ${byLoc.length}' : 'สินค้า $items · ตำแหน่ง ${byLoc.length}',
+          onTap: () => kJumpTo(3)),
+      ImKpi(e ? 'Counted' : 'นับแล้ว', total == 0 ? '-' : '${(counted * 100 / total).floor()}%', '$counted / $total ${e ? 'lines' : 'รายการ'}',
+          onTap: () => kJumpTo(2)),
+      ImKpi(e ? 'Locations complete' : 'ตำแหน่งนับครบ', '$locDone / ${byLoc.length}', e ? 'see the location tree' : 'กดเพื่อดูผังตำแหน่ง', onTap: () => kJumpTo(2)),
+      ImKpi(e ? 'Variances (counted)' : 'มีผลต่าง (ที่นับแล้ว)', draft ? '-' : '$varN', draft ? (e ? 'after posting' : 'หลังบันทึกใบ') : '${e ? 'net' : 'สุทธิ'} ${scSigned(varV)}',
+          warn: varN > 0),
+      ImKpi(e ? 'Documents after count date' : 'เอกสารหลังวันตรวจนับ', '$later', e ? 'warning only' : 'เตือนเท่านั้น · กดเพื่อดู', warn: later > 0, onTap: () => kJumpTo(4)),
+    ]);
+  }
+
+  Widget _info(bool e) {
+    final d = _d!;
+    final cats = '${d['scope_category_ids'] ?? ''}'.split(',').map((x) => int.tryParse(x)).whereType<int>().toList();
+    Widget kv(String k, String v) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(k, style: const TextStyle(fontSize: 11, color: ImKit.ink2)),
+          Text(v.isEmpty ? '—' : v, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+        ]);
+    Widget grid(List<Widget> cells) => LayoutBuilder(builder: (c, cons) {
+          final cols = cons.maxWidth > 560 ? 3 : 2;
+          final w = (cons.maxWidth - 14 * (cols - 1)) / cols;
+          return Wrap(spacing: 14, runSpacing: 10, children: [for (final x in cells) SizedBox(width: w, child: x)]);
+        });
+    return kGroups([
+      kCard(
+        title: e ? 'Count sheet' : 'ข้อมูลใบตรวจนับ',
+        child: grid([
+          kv(e ? 'Warehouse' : 'คลังสินค้า', scWhName(d, e)),
+          kv(e ? 'Count date' : 'วันที่ตรวจนับ', scDmy(d['count_date'])),
+          kv(e ? 'Printed' : 'พิมพ์แล้ว', '${d['print_count'] ?? 0} ${e ? 'times' : 'ครั้ง'}'),
+          kv(e ? 'Description' : 'คำอธิบาย', '${d['description'] ?? ''}'),
+          if (d['im_transaction_doc_no'] != null) kv(e ? 'Adjustment' : 'ใบปรับยอด', '${d['im_transaction_doc_no']}'),
+          if (d['status'] == 'Void') kv(e ? 'Void reason' : 'เหตุผลยกเลิก', '${d['void_reason'] ?? ''}'),
+        ]),
+      ),
+      kCard(
+        title: e ? 'Count scope' : 'ขอบเขตการนับ',
+        count: e ? 'editable in draft only' : 'แก้ได้เฉพาะร่าง',
+        child: grid([
+          kv(e ? 'Scope' : 'ขอบเขต', d['scope_location_id'] == null && cats.isEmpty && '${d['scope_item_code_from'] ?? ''}${d['scope_item_code_to'] ?? ''}'.isEmpty
+              ? (e ? 'Whole warehouse' : 'นับทั้งคลัง')
+              : (e ? 'Partial' : 'นับบางส่วน')),
+          kv(e ? 'Location' : 'ตำแหน่ง', d['scope_location_id'] == null ? (e ? 'All' : 'ทั้งหมด') : '${d['scope_location_code']} ${scName(d, 'scope_location_name', 'scope_location_name_en', e)}'),
+          kv(e ? 'Categories' : 'กลุ่มสินค้า', cats.isEmpty ? (e ? 'All' : 'ทั้งหมด') : _catCodes(cats)),
+          kv(e ? 'Item codes' : 'ช่วงรหัสสินค้า', '${d['scope_item_code_from'] ?? ''}${d['scope_item_code_to'] ?? ''}'.isEmpty
+              ? (e ? 'All' : 'ทั้งหมด')
+              : '${d['scope_item_code_from'] ?? ''} - ${d['scope_item_code_to'] ?? ''}'),
+          kv(e ? 'Zero balances' : 'ยอด 0', d['scope_include_zero'] == true ? (e ? 'Included' : 'รวม') : (e ? 'Excluded' : 'ไม่รวม')),
+          kv(e ? 'Negative balances' : 'ยอดติดลบ', d['scope_include_negative'] != false ? (e ? 'Included' : 'รวม') : (e ? 'Excluded' : 'ไม่รวม')),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _tree(bool e) {
+    final nodes = scLocTree(scList(_d!['locations']), _lines, e);
+    return kCard(
+      title: e ? 'Location tree' : 'ผังตรวจนับ',
+      count: e ? 'location > counted lines (sub-locations included)' : 'ตำแหน่ง > จำนวนที่นับแล้ว (รวมตำแหน่งย่อย)',
+      child: nodes.isEmpty
+          ? kNote(e ? 'No lines' : 'ไม่มีรายการ')
+          : Column(children: [
+              for (final n in nodes)
+                Padding(
+                  padding: EdgeInsets.only(left: 18.0 * n.depth, top: 3, bottom: 3),
+                  child: Row(children: [
+                    Expanded(
+                      child: Text('${n.code}  ${n.name}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12.5, fontWeight: n.depth == 0 ? FontWeight.w600 : null)),
+                    ),
+                    Text('${n.counted} / ${n.total}', style: const TextStyle(fontSize: 11.5, color: ImKit.ink3, fontFeatures: [FontFeature.tabularFigures()])),
+                    const SizedBox(width: 8),
+                    ScBar(n.frac, width: 90),
+                  ]),
+                ),
+            ]),
+    );
+  }
+
+  Widget _linesCard(bool e) {
+    final lines = _lines;
+    const limit = 300;
+    final shown = _linesExpanded ? lines : lines.take(limit).toList();
+    final draft = _d!['status'] == 'Draft';
+    return kCard(
+      title: e ? 'Lines' : 'รายการ',
+      count: '${lines.length} ${e ? 'lines' : 'รายการ'}${draft ? (e ? ' · system qty is calculated when posted' : ' · ยอดระบบคำนวณเมื่อบันทึกใบ') : ''}',
+      padding: EdgeInsets.zero,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        kTable(
+          [
+            const KCol("#", 1),
+            KCol(e ? 'Item' : 'สินค้า', 7),
+            KCol(e ? 'Location' : 'ตำแหน่ง', 2),
+            KCol(e ? 'Lot / Serial' : 'ล็อต / Serial', 3),
+            KCol(e ? 'Unit' : 'หน่วย', 2),
+            KCol(e ? 'System' : 'ยอดระบบ', 2, num: true),
+            KCol(e ? 'Counted' : 'ยอดนับ', 2, num: true),
+            KCol(e ? 'Variance' : 'ผลต่าง', 2, num: true),
+          ],
+          [
+            for (final l in shown)
+              () {
+                final c = l['counted_qty'];
+                final v = c == null ? null : scNum(c) - scNum(l['system_qty']);
+                return [
+                  kCell('${l['line_no']}', mono: true),
+                  Row(children: [
+                    Flexible(child: kCell('${l['item_code']}  ${scItemName(l, e)}')),
+                    if (l['is_added'] == true) ...[const SizedBox(width: 4), ImKit.chip(e ? 'found' : 'พบเพิ่ม', ImKit.goldSoft, ImKit.amber)],
+                  ]),
+                  kCell('${l['location_code'] ?? ''}'),
+                  kCell(scLotSerial(l)),
+                  kCell(scUomName(l, e)),
+                  kCell(draft ? '' : scQty(l['system_qty']), mono: true),
+                  kCell(scQty(c), mono: true),
+                  kCell(v == null ? '' : scQty(v), mono: true, color: v == null ? null : scVarColor(v)),
+                ];
+              }(),
+          ],
+          minWidth: 900,
+          empty: e ? 'No lines in this scope' : 'ไม่มีรายการในขอบเขตนี้',
+        ),
+        if (lines.length > limit && !_linesExpanded)
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: kGhost(e ? 'Show all ${lines.length} lines' : 'แสดงทั้งหมด ${lines.length} รายการ', Icons.unfold_more,
+                  () => setState(() => _linesExpanded = true)),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  Widget _laterDocs(bool e) {
+    final ld = (_d!['later_docs'] as Map?) ?? const {};
+    final rows = scList(ld['rows']);
+    final total = (ld['total'] as num?)?.toInt() ?? 0;
+    return kCard(
+      title: e ? 'Documents after the count date' : 'เอกสารหลังวันตรวจนับ',
+      count: e
+          ? '$total · posted IM documents of this warehouse dated after the count date — they do not affect the variance (only the difference is adjusted)'
+          : '$total ใบ · เอกสาร IM ของคลังนี้ที่ลงวันที่หลังวันตรวจนับ ไม่กระทบผลต่าง (ระบบปรับเฉพาะผลต่าง)',
+      padding: EdgeInsets.zero,
+      child: kTable(
+        [KCol(e ? 'Date' : 'วันที่', 2), KCol(e ? 'Document no.' : 'เลขที่', 3), KCol(e ? 'Type' : 'ประเภท', 5), KCol(e ? 'Status' : 'สถานะ', 2)],
+        [
+          for (final r in rows)
+            [
+              kCell(scDmy(r['doc_date'])),
+              kCell('${r['doc_no'] ?? ''}', mono: true),
+              kCell('${r['doc_code']}  ${scName(r, 'doc_name_thai', 'doc_name_eng', e)}${r['is_transfer_in'] == true ? (e ? ' (transfer in)' : ' (โอนเข้า)') : ''}'),
+              kCell('${r['status']}'),
+            ],
+        ],
+        minWidth: 560,
+        empty: e ? 'None' : 'ไม่มี',
+      ),
+    );
+  }
+
+  Widget _overlaps(bool e) {
+    final rows = scList(_d!['overlaps']);
+    return kCard(
+      title: e ? 'Overlapping count sheets' : 'ใบตรวจนับอื่นที่ทับซ้อน',
+      count: e ? 'open sheets of this warehouse with the same item and location' : 'ใบที่ยังไม่ปิดของคลังเดียวกันที่มีสินค้า+ตำแหน่งเดียวกัน',
+      padding: EdgeInsets.zero,
+      child: rows.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(children: [
+                const Icon(Icons.check_circle, size: 16, color: ImKit.ok),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(e ? 'No overlapping sheet. A sheet with overlaps cannot be posted until the other is closed or voided.'
+                      : 'ไม่มีใบที่ทับซ้อน — ถ้ามี จะบันทึกใบไม่ได้จนกว่าจะปิดหรือยกเลิกใบเดิม', style: const TextStyle(fontSize: 12.5)),
+                ),
+              ]),
+            )
+          : kTable(
+              [KCol(e ? 'Count no.' : 'เลขที่', 3), KCol(e ? 'Date' : 'วันที่', 2), KCol(e ? 'Status' : 'สถานะ', 3), KCol(e ? 'Same lines' : 'รายการที่ซ้ำ', 2, num: true)],
+              [
+                for (final r in rows)
+                  [kCell('${r['count_no']}', mono: true, color: ImKit.red), kCell(scDmy(r['count_date'])), scStatusChip('${r['status']}', e), kCell('${r['lines']}', mono: true)],
+              ],
+              minWidth: 480,
+            ),
+    );
+  }
+
+  Widget _detail(bool e) {
+    if (_mode == _Mode.none) return kPlaceholder(Icons.fact_check_outlined, e ? 'Select a count sheet or add a new one' : 'เลือกใบตรวจนับ หรือกด "เพิ่มใบตรวจนับ"');
+    final canEdit = MenuScope.of(context)?.canEdit ?? true;
+    final canDelete = MenuScope.of(context)?.canDelete ?? true;
+    if (_mode == _Mode.add || _mode == _Mode.edit) {
+      return kPage(
+        header: kHeaderBar(
+          code: _mode == _Mode.edit ? '${_d?['count_no'] ?? ''}' : null,
+          title: _mode == _Mode.add ? (e ? 'New count sheet' : 'เพิ่มใบตรวจนับ') : (e ? 'Edit draft' : 'แก้ไขร่าง'),
+          badges: [kEditingBadge()],
+          acts: kStdActs(saving: _busy, onClose: () {}, onCancel: _cancelEdit, onSave: _save),
+          busy: _busy,
+        ),
+        sections: [(0, e ? 'Count sheet' : 'ข้อมูลใบ', _form(e))],
+      );
+    }
+    final d = _d;
+    if (d == null) return const Center(child: CircularProgressIndicator());
+    final s = '${d['status']}';
+    final ink = kInk;
+    final rb = ImDocBlock.fromJson(d['reverse_block']);
+    final vb = ImDocBlock.fromJson(d['void_block']);
+    final hist = DocReverseLog.listFromJson(d['reverse_history']);
+    final overlaps = scList(d['overlaps']);
+    final acts = <DocBarAction>[
+      if (s == 'Draft' && canDelete) DocBarAction(e ? 'Delete' : 'ลบ', _busy ? null : _delete, fg: ImKit.red),
+      if (s == 'Draft' && canEdit) DocBarAction(e ? 'Reload lines' : 'โหลดผังใหม่', _busy ? null : _resync, fg: ink),
+      if (s == 'Draft' && canEdit) DocBarAction(e ? 'Edit' : 'แก้ไข', _busy ? null : _startEdit, fg: ink),
+      if (s == 'Draft' && canEdit)
+        DocBarAction(e ? 'Post count sheet' : 'บันทึกใบตรวจนับ', _busy || overlaps.isNotEmpty ? null : _post,
+            fg: const Color(0xFF0B3A2A), bg: ImKit.gold, primary: true,
+            tooltip: overlaps.isNotEmpty ? (e ? 'Overlapping open count sheet' : 'มีใบตรวจนับที่ทับซ้อน') : null),
+      if (s == 'Posted' && canEdit)
+        DocBarAction(e ? 'Reverse to draft' : 'ถอยเป็นร่าง', _busy || rb != null ? null : _reverse, fg: Colors.orange[800]!, tooltip: rb?.text(e)),
+      if (s == 'Posted' && canDelete) DocBarAction(e ? 'Void' : 'ยกเลิก', _busy || vb != null ? null : _void, fg: ImKit.red, tooltip: vb?.text(e)),
+      if (s == 'Posted' || s == 'Submitted' || s == 'Approved')
+        DocBarAction(e ? 'Results & approval' : 'สรุปผลและอนุมัติ',
+            () => ImKit.openMenu(context, 'ImStockCountSummaryScreen', 'สรุปผลและอนุมัติการตรวจนับ', 'Count results & approval', e), fg: ink),
+    ];
+    return kPage(
+      header: kHeaderBar(code: '${d['count_no']}', title: scWhName(d, e), badges: [scStatusChip(s, e)], acts: acts, busy: _busy),
+      top: _kpis(e),
+      sections: [
+        (0, e ? 'Steps' : 'ขั้นตอน', kCard(title: e ? 'Steps' : 'ขั้นตอน', count: e ? 'date and user of each step' : 'วันที่และผู้ทำของแต่ละขั้น', child: ScSteps(scStepsOf(d, e)))),
+        (1, e ? 'Count sheet' : 'ข้อมูลใบ', _info(e)),
+        (2, e ? 'Location tree' : 'ผังตรวจนับ', _tree(e)),
+        (3, e ? 'Lines' : 'รายการ', _linesCard(e)),
+        if (['Draft', 'Posted', 'Submitted', 'Approved'].contains(s)) (4, e ? 'After count date' : 'เอกสารหลังวันตรวจนับ', _laterDocs(e)),
+        if (['Draft', 'Posted', 'Submitted', 'Approved'].contains(s)) (5, e ? 'Overlaps' : 'ใบทับซ้อน', _overlaps(e)),
+        if (hist.isNotEmpty)
+          (6, e ? 'Reverse history' : 'ประวัติถอย/ยกเลิก',
+              DocReverseHistoryPanel(history: hist, isDeleted: s == 'Deleted', isEnglish: e, margin: EdgeInsets.zero)),
+      ],
+    );
+  }
+
+  Widget _list(bool e) {
+    final shown = _shown;
+    int cnt(String s) => _all.where((r) => r['status'] == s).length;
+    Widget chip(String s) => ImMasterFilterChip(
+          label: '${scStatusName(s, e)} ${s == 'Deleted' ? '' : cnt(s)}'.trim(),
+          on: _statuses.contains(s),
+          onTap: () {
+            setState(() {
+              if (s == 'Deleted') {
+                final on = _statuses.contains('Deleted');
+                _statuses
+                  ..clear()
+                  ..addAll(on ? const ['Draft', 'Posted', 'Submitted', 'Approved'] : const ['Deleted']);
+              } else {
+                _statuses.remove('Deleted');
+                _statuses.contains(s) ? _statuses.remove(s) : _statuses.add(s);
+              }
+            });
+            if (s == 'Deleted' || _all.any((r) => r['status'] == 'Deleted')) _load();
+          },
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ImMasterListHeader(
+        searchCtrl: _search,
+        hint: e ? 'Search number / warehouse / description' : 'ค้นหาเลขที่ / คลัง / คำอธิบาย',
+        onSearch: (_) => setState(() {}),
+        filters: [for (final s in ['Draft', 'Posted', 'Submitted', 'Approved', 'Closed', 'Void', 'Deleted']) chip(s)],
+        countText: _loading ? (e ? 'Loading...' : 'กำลังโหลด...') : (e ? '${shown.length} sheets' : '${shown.length} ใบ'),
+      ),
+      Expanded(
+        child: ListView(children: [
+          for (final r in shown)
+            ScCountCard(row: r, selected: r['id'] == _selId && _mode != _Mode.add, isEnglish: e, onTap: () async {
+              if ((_mode == _Mode.add || _mode == _Mode.edit) && !await confirmDiscardChanges(context, e)) return;
+              _open(r['id'] as int);
+            }),
+        ]),
+      ),
+    ]);
   }
 
   @override
   Widget build(BuildContext context) {
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
-
-    if (_isLoading) return const Center(child: CircularProgressIndicator());
-
-    return Column(
-      children: [
-        Container(
-          width: double.infinity,
-          color: Colors.teal.shade50,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(children: [
-            Expanded(
-              child: Text(
-                _id == null
-                    ? (isEnglish ? 'Add Count Sheet' : 'เพิ่มข้อมูลตรวจนับ')
-                    : '${isEnglish ? 'Edit' : 'แก้ไข'} — $_countNo',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-            ),
-            if (_id != null)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: _statusColor(_status).withOpacity(0.15), borderRadius: BorderRadius.circular(12)),
-                child: Text(imStockCountStatusLabel(_status, isEnglish), style: TextStyle(color: _statusColor(_status), fontWeight: FontWeight.w600)),
-              ),
-          ]),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Wrap(spacing: 8, runSpacing: 8, children: [
-            OutlinedButton.icon(
-              onPressed: (_isSaving || _id == null || !_isDraft) ? null : _onResyncPressed,
-              icon: const Icon(Icons.refresh, size: 16),
-              label: Text(isEnglish ? 'Reload Plan' : 'โหลดผังใหม่'),
-            ),
-            OutlinedButton(
-              onPressed: (_isSaving || widget.viewOnly || !_canEditFields) ? null : _onDraftPressed,
-              child: Text(isEnglish ? 'Draft' : 'Draft'),
-            ),
-            if (_id != null && _reverseTo != null)
-              _lockable(_reverseBlock, (onPressed) => OutlinedButton.icon(
-                    onPressed: onPressed,
-                    icon: const Icon(Icons.undo, size: 16),
-                    label: Text(_reverseLabel),
-                    style: OutlinedButton.styleFrom(foregroundColor: Colors.orange[800]),
-                  ), _onReversePressed),
-            if (_id != null && !_isDraft && _status != 'Void' && _status != 'Deleted')
-              _lockable(_voidBlock, (onPressed) => TextButton(
-                    onPressed: onPressed,
-                    style: TextButton.styleFrom(foregroundColor: Colors.red),
-                    child: Text(isEnglish ? 'Void' : 'ยกเลิก'),
-                  ), _onVoidPressed),
-            if (_id != null && _isDraft)
-              _lockable(_deleteBlock, (onPressed) => TextButton.icon(
-                    onPressed: onPressed,
-                    icon: const Icon(Icons.delete_outline, size: 16),
-                    label: Text(isEnglish ? 'Delete' : 'ลบ'),
-                    style: TextButton.styleFrom(foregroundColor: Colors.red),
-                  ), _onDeletePressed),
-            ElevatedButton(
-              onPressed: (_isSaving || widget.viewOnly || !_canEditFields) ? null : _onPostPressed,
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.green[700], foregroundColor: Colors.white),
-              child: Text(isEnglish ? 'Save Count Sheet' : 'บันทึกใบตรวจนับ'),
-            ),
-            OutlinedButton(onPressed: widget.onBack, child: Text(isEnglish ? 'Back' : 'กลับ')),
-            if (_isSaving) const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-          ]),
-        ),
-        const Divider(height: 1),
-        if (_history.isNotEmpty)
-          DocReverseHistoryPanel(
-            history: _history,
-            isDeleted: _status == 'Deleted',
-            isEnglish: isEnglish,
-            margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          ),
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(
-              flex: 1,
-              child: InputDecorator(
-                decoration: InputDecoration(labelText: isEnglish ? 'Warehouse *' : 'คลังสินค้า *', border: const OutlineInputBorder(), isDense: true),
-                child: Row(children: [
-                  Expanded(
-                    child: Text(_warehouseLabel ?? (isEnglish ? '— Not specified —' : '— ไม่ระบุ —'),
-                        style: const TextStyle(fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
-                  ),
-                  if (_canEditFields)
-                    IconButton(
-                      icon: const Icon(Icons.search, color: Colors.teal, size: 18),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      onPressed: () => ImWarehouseListWidget.search(context, onSelected: (ImWarehouse w) {
-                        setState(() { _warehouseId = w.id; _warehouseCode = w.warehouseCode; _warehouseNameTh = w.warehouseNameTh; _warehouseNameEn = w.warehouseNameEn; });
-                      }),
-                    ),
-                ]),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 1,
-              child: InkWell(
-                onTap: _canEditFields ? _pickDate : null,
-                child: InputDecorator(
-                  decoration: InputDecoration(labelText: isEnglish ? 'Count Date *' : 'วันที่ตรวจนับ *', border: const OutlineInputBorder(), isDense: true),
-                  child: Text(_dateFmt.format(_countDate)),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 4,
-              child: TextField(
-                controller: _descCtrl,
-                readOnly: !_canEditFields,
-                decoration: InputDecoration(labelText: isEnglish ? 'Description' : 'คำอธิบาย', border: const OutlineInputBorder(), isDense: true),
-              ),
-            ),
-          ]),
-        ),
-        Expanded(
-          child: _warehouseId == null
-              ? Center(child: Text(isEnglish ? 'Select a warehouse to preview the location plan' : 'เลือกคลังสินค้าเพื่อดูผังตำแหน่งจัดเก็บ', style: const TextStyle(color: Colors.grey)))
-              : SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: ImStockCountReviewTreeWidget(warehouseId: _warehouseId!, details: _lines),
-                ),
-        ),
+    super.build(context);
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final canAdd = MenuScope.of(context)?.canCreate ?? true;
+    return ImMasterShell(
+      isEnglish: e,
+      initialListWidth: 320,
+      barActions: [
+        IconButton(icon: const Icon(Icons.refresh), tooltip: e ? 'Refresh' : 'รีเฟรช', onPressed: () {
+          _load();
+          if (_mode == _Mode.view) _reload();
+        }),
+        if (canAdd) ImKit.barButton(context, e ? 'Add count sheet' : 'เพิ่มใบตรวจนับ', Icons.add, () async {
+          if ((_mode == _Mode.add || _mode == _Mode.edit) && !await confirmDiscardChanges(context, e)) return;
+          _startAdd();
+        }, primary: true),
       ],
+      list: _list(e),
+      detail: _detail(e),
     );
   }
 }

@@ -6,6 +6,14 @@ import '../../sa/models/sa_module_document.dart';
 import '../models/im_price_change.dart';
 
 class ImPriceChangeService {
+  static String _msg(String body, String fallback) {
+    try {
+      final m = json.decode(body)['message'];
+      if (m != null) return '$m';
+    } catch (_) {}
+    return fallback;
+  }
+
   final String baseUrl = AppConfig.apiIm;
   final AuthService authService = AuthService();
 
@@ -65,6 +73,7 @@ class ImPriceChangeService {
     List<int>? categoryIds,
     String? itemCodeFrom,
     String? itemCodeTo,
+    DateTime? asOf, // ราคาเดิม ณ วันที่มีผลของใบ (IM ส่วน 4)
   }) async {
     final headers = await authService.getAuthHeader();
     final uri = Uri.parse('$baseUrl/im_price_change/preview_lines').replace(
@@ -73,6 +82,7 @@ class ImPriceChangeService {
         if (categoryIds != null && categoryIds.isNotEmpty) 'category_ids': categoryIds.join(','),
         if (itemCodeFrom != null && itemCodeFrom.isNotEmpty) 'item_code_from': itemCodeFrom,
         if (itemCodeTo != null && itemCodeTo.isNotEmpty) 'item_code_to': itemCodeTo,
+        if (asOf != null) 'as_of': '${asOf.year}-${asOf.month.toString().padLeft(2, '0')}-${asOf.day.toString().padLeft(2, '0')}',
       },
     );
     final response = await http.get(uri, headers: headers);
@@ -82,7 +92,7 @@ class ImPriceChangeService {
       authService.logout();
       throw Exception('Unauthorized. Please login again.');
     } else {
-      throw Exception('ดึงข้อมูลสินค้าล้มเหลว: ${response.statusCode}');
+      throw Exception(_msg(response.body, 'ดึงข้อมูลสินค้าล้มเหลว: ${response.statusCode}'));
     }
   }
 

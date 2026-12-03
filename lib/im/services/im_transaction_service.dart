@@ -6,8 +6,6 @@ import '../../sa/services/sa_auth_service.dart';
 import '../../sa/models/sa_module_document.dart';
 import '../models/im_transaction.dart';
 import '../models/im_gl_account_setup.dart';
-import '../models/im_gr_billing_report.dart';
-import '../models/im_dln_billing_report.dart';
 import '../../utils/date_utils.dart';
 import '../../cd/models/cd_doc_salesperson.dart';
 
@@ -474,70 +472,4 @@ class ImTransactionService {
     return {for (var i = 1; i <= 5; i++) i: j['dim${i}_id'] as int?};
   }
 
-  // Review report for sys_doc_type='12' (GR รอตั้งหนี้) — Received docs with no GL backing yet
-  // (accrual gap) and Posted docs whose billed cost differs from the cost that valued the stock
-  // (price variance). See imGrBillingReportController.js.
-  Future<List<ImGrBillingReportVendor>> fetchGrBillingReport({
-    String? asOfDate,
-    int? warehouseId,
-    int? vendorId,
-    String? dateFrom,
-    String? dateTo,
-    String? status,
-  }) async {
-    final headers = await authService.getAuthHeader();
-    final queryParams = <String, String>{
-      if (asOfDate != null && asOfDate.isNotEmpty) 'as_of_date': asOfDate,
-      if (warehouseId != null) 'warehouse_id': warehouseId.toString(),
-      if (vendorId != null) 'vendor_id': vendorId.toString(),
-      if (dateFrom != null && dateFrom.isNotEmpty) 'date_from': dateFrom,
-      if (dateTo != null && dateTo.isNotEmpty) 'date_to': dateTo,
-      if (status != null && status.isNotEmpty) 'status': status,
-    };
-    final uri = Uri.parse('$baseUrl/im_transaction/gr_billing_report').replace(queryParameters: queryParams);
-    final response = await http.get(uri, headers: headers);
-    if (response.statusCode == 200) {
-      return (json.decode(response.body) as List)
-          .map((e) => ImGrBillingReportVendor.fromJson(e as Map<String, dynamic>))
-          .toList();
-    } else if (response.statusCode == 401) {
-      authService.logout();
-      throw Exception('Unauthorized.');
-    } else {
-      throw Exception('โหลดรายงาน GR รอตั้งหนี้ล้มเหลว: ${response.statusCode}');
-    }
-  }
-
-  // Review report for sys_doc_type='32' (DLN รอตั้งหนี้) — Delivered docs (COGS posted, revenue not yet) and Posted
-  // docs (revenue booked). See imDlnBillingReportController.js.
-  Future<List<ImDlnBillingReportCustomer>> fetchDlnBillingReport({
-    String? asOfDate,
-    int? warehouseId,
-    int? customerId,
-    String? dateFrom,
-    String? dateTo,
-    String? status,
-  }) async {
-    final headers = await authService.getAuthHeader();
-    final queryParams = <String, String>{
-      if (asOfDate != null && asOfDate.isNotEmpty) 'as_of_date': asOfDate,
-      if (warehouseId != null) 'warehouse_id': warehouseId.toString(),
-      if (customerId != null) 'customer_id': customerId.toString(),
-      if (dateFrom != null && dateFrom.isNotEmpty) 'date_from': dateFrom,
-      if (dateTo != null && dateTo.isNotEmpty) 'date_to': dateTo,
-      if (status != null && status.isNotEmpty) 'status': status,
-    };
-    final uri = Uri.parse('$baseUrl/im_transaction/dln_billing_report').replace(queryParameters: queryParams);
-    final response = await http.get(uri, headers: headers);
-    if (response.statusCode == 200) {
-      return (json.decode(response.body) as List)
-          .map((e) => ImDlnBillingReportCustomer.fromJson(e as Map<String, dynamic>))
-          .toList();
-    } else if (response.statusCode == 401) {
-      authService.logout();
-      throw Exception('Unauthorized.');
-    } else {
-      throw Exception('โหลดรายงาน DLN รอตั้งหนี้ล้มเหลว: ${response.statusCode}');
-    }
-  }
 }

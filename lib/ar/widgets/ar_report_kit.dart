@@ -399,7 +399,7 @@ class ArDateRangeCard extends StatelessWidget {
 }
 
 // ─── ผลลัพธ์ทั่วไป: ตาราง / PDF / Excel จากแถวชุดเดียวกัน ─────────────────────────
-enum ArFmt { text, money, int, pct, rate }
+enum ArFmt { text, money, int, pct, rate, qty } // qty = จำนวน ทศนิยมตามจริงไม่เกิน 6 ตำแหน่ง (รายงาน IM)
 
 class ArCol {
   final String label;
@@ -436,6 +436,8 @@ String arFmt(Object? v, ArCol c) {
         return '${v.toStringAsFixed(1)}%';
       case ArFmt.rate:
         return v.toStringAsFixed(4);
+      case ArFmt.qty:
+        return v < 0 ? '-${NumberFormat('#,##0.######').format(-v)}' : NumberFormat('#,##0.######').format(v);
       case ArFmt.text:
         return '$v';
     }

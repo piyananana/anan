@@ -69,6 +69,7 @@ const Map<String, String> imSysDocType = {
   '12': 'รับสินค้ารอใบแจ้งหนี้ - Good Receipt Pending AP Billing', // receive(buy) (+stock only) ตั้งหนี้+GL ทีหลังเมื่อได้ invoice
   '14': 'ซื้อเงินสด - Cash Purchase', // receive(buy) (+stock -cash) ตั้งหนี้ AP + จ่ายชำระ AP อัตโนมัติในครั้งเดียว (ต้องอนุมัติก่อน Post)
   '13': 'รับฝากขาย - Consignment Receipt', // receive (+stock, +consignment payable, ไม่ใช่ AP จริง) FIFO/SPECIFIC เท่านั้น — ตั้งหนี้ AP จริงทีหลังผ่าน Consignment Settlement ตามยอดขายจริง
+  '16': 'คืนสินค้าฝากขาย - Consignment Return', // return (-stock -consignment payable) อ้างใบรับฝากขาย ('13') ตัดเฉพาะชั้นของใบนั้น ไม่มีเอกสาร AP — สร้างที่หน้าตั้งหนี้สินค้าฝากขาย
   '15': 'คืนสินค้า - Return to Supplier', // return (-stock -ap)
   '20': 'ลดหนี้เจ้าหนี้ - Credit Note from Supplier', // cn (-stock -ap)
   '25': 'เพิ่มหนี้เจ้าหนี้ - Debit Note from Supplier', // dn (+stock +ap)

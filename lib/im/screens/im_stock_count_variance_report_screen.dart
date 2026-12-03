@@ -1,384 +1,392 @@
-// lib/im/screens/im_stock_count_variance_report_screen.dart — ขั้นตอนที่ 5: รายงานผลต่างยอดตรวจนับ
-import 'dart:typed_data';
-import 'package:excel/excel.dart' hide Border;
+// lib/im/screens/im_stock_count_variance_report_screen.dart — รายงานผลต่างการตรวจนับ บนชุดรายงานกลาง
+//   (user 2026-12-03, IM ส่วนที่ 2 ข้อ 14) — ใช้ชุดรายงานส่วนที่ 1 (ImFilter + ArReportResult)
+//   ซ้าย: ช่วงวันที่ตรวจนับ + หลายใบ + สถานะ / สินค้า / คลังและสาขา / ผลต่าง (ทั้งหมด มีผลต่าง ขาด เกิน, ผลต่างขั้นต่ำ มูลค่า/%,
+//         จัดกลุ่มตาม ใบตรวจนับ ตำแหน่ง กลุ่มสินค้า, ยอดนับแยกหน่วย) / เงื่อนไขที่บันทึกไว้
+//   ขวา: ตัวเลขสรุป (รายการที่นับ ความแม่นยำ เกิน ขาด สุทธิ) + ตาราง / PDF / Excel — กดชื่อสินค้าเปิดบัญชีคุมสินค้า
+//   backend: GET /im_stock_count/variance_report
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
-import 'package:intl/intl.dart';
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
-import '../../widgets/zoomable_pdf_preview.dart';
 import 'package:provider/provider.dart';
-import '../models/im_stock_count.dart';
-import '../models/im_location.dart';
-import '../services/im_stock_count_service.dart';
-import '../widgets/im_stock_count_picker_field.dart';
-import '../widgets/im_location_tree_widget.dart';
+import '../../sa/models/sa_company.dart';
+import '../../sa/services/sa_auth_service.dart';
+import '../../sa/services/sa_company_service.dart';
 import '../../sa/services/sa_language_provider.dart';
 import '../../sa/utils/sa_menu_scope.dart';
-import '../../sa/services/sa_company_service.dart';
-import '../../sa/services/sa_auth_service.dart';
-import '../../utils/file_download.dart';
-import '../../utils/dot_matrix_pdf.dart';
+import '../../sa/utils/sa_menu_theme.dart';
+import '../../sa/widgets/sa_report_kit.dart';
+import '../widgets/im_master_kit.dart';
+import '../widgets/im_report_kit.dart';
+import '../widgets/im_stock_count_kit.dart';
 
 class ImStockCountVarianceReportScreen extends StatefulWidget {
   const ImStockCountVarianceReportScreen({super.key});
-
   @override
-  State<ImStockCountVarianceReportScreen> createState() => _ImStockCountVarianceReportScreenState();
+  State<ImStockCountVarianceReportScreen> createState() => _State();
 }
 
-class _ImStockCountVarianceReportScreenState extends State<ImStockCountVarianceReportScreen> {
-  final ImStockCountService _service = ImStockCountService();
-  final _dateFmt = DateFormat('dd/MM/yyyy');
-  final _fmtQty = NumberFormat('#,##0.####');
-  final _fmtMoney = NumberFormat('#,##0.00');
-
-  bool _isFilterExpanded = true;
-  double _filterWidth = 340;
-  bool _isDraggingDivider = false;
+class _State extends State<ImStockCountVarianceReportScreen> {
+  final _f = ImFilter();
+  final _minValue = TextEditingController();
+  final _minPct = TextEditingController();
+  Company? _company;
+  String _userName = '';
+  bool _loading = true, _generating = false, _generated = false;
+  String? _error;
   bool _isEnglish = false;
-  bool _isProcessing = false;
-  bool _isExporting = false;
-  // ชื่อรายงาน — ใช้ชื่อเมนู (จาก AppBar/MenuTitle) แทนข้อความ hardcode เพื่อให้ตรงกับที่ผู้ใช้เห็นบนแท็บเสมอ
-  String _reportTitle = '';
 
-  ImStockCountHeader? _selectedCount;
-  ImLocation? _selectedLocation;
-  bool _varianceOnly = true;
+  DateTime _from = DateTime(DateTime.now().year, DateTime.now().month, 1);
+  DateTime _to = DateTime.now();
+  final Set<String> _statuses = {'Posted', 'Submitted', 'Approved', 'Closed'};
+  final Set<int> _countIds = {};
+  List<Map<String, dynamic>> _counts = [];
+  String _variance = 'diff'; // all / diff / short / over
+  String _group = 'count'; // count / location / category
+  bool _breakdown = true;
 
-  List<ImStockCountVarianceRow> _rows = [];
-  bool _hasResult = false;
-  int _pdfKey = 0;
+  List<Map<String, dynamic>> _rows = [];
+  String _runCond = '';
+  int _version = 0;
 
-  Future<void> _process() async {
-    final isEnglish = _isEnglish;
-    if (_selectedCount == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isEnglish ? 'Please select a count sheet' : 'กรุณาเลือกใบตรวจนับ')));
-      return;
-    }
-    setState(() => _isProcessing = true);
+  @override
+  void initState() {
+    super.initState();
+    _f.types.clear();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _f.dispose();
+    _minValue.dispose();
+    _minPct.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
     try {
-      final rows = await _service.fetchVarianceReport(
-        countId: _selectedCount!.id,
-        locationId: _selectedLocation?.id,
-        varianceOnly: _varianceOnly,
-      );
-      if (mounted) setState(() { _rows = rows; _hasResult = true; _pdfKey++; });
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isEnglish ? 'Error: $e' : 'เกิดข้อผิดพลาด: $e')));
+      _userName = (await AuthService().getAuthHeader())['UserName'] ?? '';
+      _company = await CompanyService().fetchCompany();
+      await ImFilter.loadLookups();
+      _counts = (await scFetchCounts(statuses: const ['Posted', 'Submitted', 'Approved', 'Closed']));
+    } catch (ex) {
+      _error = ex.toString();
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Map<String, String> _params() => {
+        if (_countIds.isNotEmpty) 'count_ids': _countIds.join(',') else ...{'date_from': arYmd.format(_from), 'date_to': arYmd.format(_to)},
+        if (_statuses.isNotEmpty) 'statuses': _statuses.join(','),
+        'variance': _variance,
+        if ((double.tryParse(_minValue.text.trim()) ?? 0) > 0) 'min_value': _minValue.text.trim(),
+        if ((double.tryParse(_minPct.text.trim()) ?? 0) > 0) 'min_pct': _minPct.text.trim(),
+        ..._f.params(uom: false),
+      };
+
+  String _varName(String v, bool e) => switch (v) {
+        'all' => e ? 'All lines' : 'ทั้งหมด',
+        'short' => e ? 'Short' : 'ขาด',
+        'over' => e ? 'Over' : 'เกิน',
+        _ => e ? 'With variance' : 'มีผลต่าง',
+      };
+
+  Future<void> _generate() async {
+    setState(() => _generating = true);
+    try {
+      final j = await imReportGet('im_stock_count/variance_report', _params());
+      if (!mounted) return;
+      final e = _isEnglish;
+      setState(() {
+        _rows = scList(j);
+        _generated = true;
+        _runCond = [
+          if (_countIds.isNotEmpty)
+            _counts.where((c) => _countIds.contains(c['id'])).map((c) => '${c['count_no']}').join(', ')
+          else
+            '${arDmy.format(_from)} - ${arDmy.format(_to)}',
+          _varName(_variance, e),
+          if (_minValue.text.trim().isNotEmpty) '${e ? 'value' : 'มูลค่า'} >= ${_minValue.text.trim()}',
+          if (_minPct.text.trim().isNotEmpty) '% >= ${_minPct.text.trim()}',
+          _f.label(e),
+        ].where((s) => s.isNotEmpty).join('  |  ');
+        _version++;
+      });
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$ex'), backgroundColor: Colors.red));
     } finally {
-      if (mounted) setState(() => _isProcessing = false);
+      if (mounted) setState(() => _generating = false);
     }
   }
 
-  double get _totalVarianceValue => _rows.fold<double>(0, (s, r) => s + r.varianceValue);
+  Map<String, dynamic> _presetNow() => {
+        ..._f.toPreset(),
+        'st': _statuses.toList(),
+        'var': _variance,
+        'grp': _group,
+        'bd': _breakdown,
+        'mv': _minValue.text,
+        'mp': _minPct.text,
+      };
 
-  Future<Uint8List> _generatePdf(PdfPageFormat format) async {
-    final isEnglish = _isEnglish;
-    final reportTitle = _reportTitle;
-    final doc = pw.Document();
+  void _applyPreset(Map<String, dynamic> p) {
+    setState(() {
+      _f.applyPreset(p);
+      _statuses
+        ..clear()
+        ..addAll(((p['st'] as List?) ?? const ['Posted', 'Submitted', 'Approved', 'Closed']).map((x) => '$x'));
+      _variance = '${p['var'] ?? 'diff'}';
+      _group = '${p['grp'] ?? 'count'}';
+      _breakdown = p['bd'] != false;
+      _minValue.text = '${p['mv'] ?? ''}';
+      _minPct.text = '${p['mp'] ?? ''}';
+    });
+    _generate();
+  }
 
-    final fontData = await rootBundle.load('assets/fonts/THSarabun.ttf');
-    final fontBoldData = await rootBundle.load('assets/fonts/THSarabun Bold.ttf');
-    final font = pw.Font.ttf(fontData);
-    final fontBold = pw.Font.ttf(fontBoldData);
-
-    final company = await CompanyService().fetchCompany();
-    final companyName = company != null ? company.displayName(isEnglish) : (isEnglish ? '(No company name)' : '(ไม่ระบุชื่อบริษัท)');
-    final userName = AuthService().currentUser?.userName ?? (isEnglish ? '(Unknown user)' : '(ไม่ระบุชื่อ)');
-    final printDateStr = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
-
-    pw.Widget buildHeader(pw.Context ctx) => pw.Column(children: [
-          pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-            pw.Expanded(flex: 3, child: pw.Text(companyName, style: const pw.TextStyle(fontSize: 12))),
-            pw.Expanded(
-                flex: 7,
-                child: pw.Text(reportTitle,
-                    textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold))),
-            pw.Expanded(
-                flex: 3,
-                child: pw.Text(isEnglish ? 'Page ${ctx.pageNumber}/${ctx.pagesCount}' : 'หน้า ${ctx.pageNumber}/${ctx.pagesCount}',
-                    textAlign: pw.TextAlign.right, style: const pw.TextStyle(fontSize: 10))),
-          ]),
-          pw.SizedBox(height: 4),
-          pw.Text('${isEnglish ? 'Count No.' : 'เลขที่ใบตรวจนับ'}: ${_selectedCount?.countNo ?? ''}   ${_dateFmt.format(_selectedCount?.countDate ?? DateTime.now())}',
-              style: const pw.TextStyle(fontSize: 11)),
-          pw.SizedBox(height: 2),
-          pw.Row(children: [
-            pw.Expanded(child: pw.Text(isEnglish ? 'Printed by $userName' : 'พิมพ์โดย $userName', style: const pw.TextStyle(fontSize: 9))),
-            pw.Expanded(child: pw.Text(isEnglish ? 'Printed: $printDateStr' : 'พิมพ์เมื่อ $printDateStr', style: const pw.TextStyle(fontSize: 9))),
-          ]),
-          pw.SizedBox(height: 6),
-        ]);
-
-    final headers = [
-      isEnglish ? 'Warehouse' : 'คลังสินค้า',
-      isEnglish ? 'Bin' : 'ตำแหน่ง',
-      isEnglish ? 'Item Code / Name' : 'รหัส/ชื่อสินค้า',
-      isEnglish ? 'System Qty' : 'ยอดในระบบ',
-      isEnglish ? 'Counted Qty' : 'ยอดตรวจนับ',
-      isEnglish ? 'Variance' : 'ผลต่าง',
-      isEnglish ? 'Variance Value' : 'มูลค่าผลต่าง',
-    ];
-    final widths = <int, pw.TableColumnWidth>{
-      0: const pw.FlexColumnWidth(1.6),
-      1: const pw.FlexColumnWidth(1.4),
-      2: const pw.FlexColumnWidth(3),
-      3: const pw.FlexColumnWidth(1.2),
-      4: const pw.FlexColumnWidth(1.2),
-      5: const pw.FlexColumnWidth(1.2),
-      6: const pw.FlexColumnWidth(1.4),
-    };
-
-    pw.Alignment num0 = pw.Alignment.centerRight;
-
-    doc.addPage(pw.MultiPage(
-      pageFormat: dotMatrixPage(format.landscape),
-      theme: pw.ThemeData.withFont(base: font, bold: fontBold),
-      margin: const pw.EdgeInsets.all(24),
-      header: buildHeader,
-      build: (ctx) => [
-        pw.Table(
-          border: pw.TableBorder.all(width: 0.5),
-          columnWidths: widths,
-          children: [
-            pw.TableRow(
-              decoration: const pw.BoxDecoration(color: PdfColors.grey300),
-              children: headers.map((h) => pw.Padding(padding: const pw.EdgeInsets.all(4), child: pw.Text(h, style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)))).toList(),
-            ),
-            ..._rows.map((r) => pw.TableRow(children: [
-                  pw.Padding(padding: const pw.EdgeInsets.all(4), child: pw.Text(r.warehouseCode ?? '', style: const pw.TextStyle(fontSize: 9))),
-                  pw.Padding(padding: const pw.EdgeInsets.all(4), child: pw.Text(r.locationCode ?? '', style: const pw.TextStyle(fontSize: 9))),
-                  pw.Padding(padding: const pw.EdgeInsets.all(4), child: pw.Text('${r.itemCode ?? ''} ${r.itemName ?? ''} (${r.uomName(isEnglish)})', style: const pw.TextStyle(fontSize: 9))),
-                  pw.Container(padding: const pw.EdgeInsets.all(4), alignment: num0, child: pw.Text(_fmtQty.format(r.systemQty), style: const pw.TextStyle(fontSize: 9))),
-                  pw.Container(
-                    padding: const pw.EdgeInsets.all(4),
-                    alignment: num0,
-                    child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-                      pw.Text(_fmtQty.format(r.countedQty), style: const pw.TextStyle(fontSize: 9)),
-                      if (r.uomCounts.isNotEmpty)
-                        pw.Text(r.countBreakdown(isEnglish, (v) => _fmtQty.format(v)), style: const pw.TextStyle(fontSize: 7), textAlign: pw.TextAlign.right),
-                    ]),
-                  ),
-                  pw.Container(padding: const pw.EdgeInsets.all(4), alignment: num0, child: pw.Text(_fmtQty.format(r.varianceQty), style: const pw.TextStyle(fontSize: 9))),
-                  pw.Container(padding: const pw.EdgeInsets.all(4), alignment: num0, child: pw.Text(_fmtMoney.format(r.varianceValue), style: const pw.TextStyle(fontSize: 9))),
-                ])),
-            pw.TableRow(
-              decoration: const pw.BoxDecoration(color: PdfColors.grey200),
-              children: [
-                pw.Padding(padding: const pw.EdgeInsets.all(4), child: pw.Text(isEnglish ? 'Grand Total' : 'รวมทั้งสิ้น', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold))),
-                pw.Padding(padding: const pw.EdgeInsets.all(4), child: pw.Text('')),
-                pw.Padding(padding: const pw.EdgeInsets.all(4), child: pw.Text('')),
-                pw.Padding(padding: const pw.EdgeInsets.all(4), child: pw.Text('')),
-                pw.Padding(padding: const pw.EdgeInsets.all(4), child: pw.Text('')),
-                pw.Padding(padding: const pw.EdgeInsets.all(4), child: pw.Text('')),
-                pw.Container(
-                  padding: const pw.EdgeInsets.all(4),
-                  alignment: num0,
-                  child: pw.Text(_fmtMoney.format(_totalVarianceValue), style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
+  Future<void> _pickCounts() async {
+    final e = _isEnglish;
+    final sel = {..._countIds};
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: Text(e ? 'Count sheets' : 'ใบตรวจนับ'),
+          content: SizedBox(
+            width: 460,
+            height: 420,
+            child: ListView(children: [
+              for (final c in _counts)
+                CheckboxListTile(
+                  dense: true,
+                  value: sel.contains(c['id']),
+                  onChanged: (v) => setD(() => v == true ? sel.add(c['id'] as int) : sel.remove(c['id'])),
+                  title: Text('${c['count_no']} · ${scDmy(c['count_date'])} · ${c['warehouse_code']}', style: const TextStyle(fontSize: 13)),
+                  subtitle: Text('${scStatusName('${c['status']}', e)} · ${scScopeText(c, e)}', style: const TextStyle(fontSize: 11.5)),
                 ),
-              ],
-            ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => setD(sel.clear), child: Text(e ? 'Clear' : 'ล้าง')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(e ? 'Cancel' : 'ยกเลิก')),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text(e ? 'OK' : 'ตกลง')),
           ],
         ),
-      ],
-    ));
-
-    return doc.save();
-  }
-
-  void _xlCell(Sheet s, int r, int c, dynamic v, {ExcelColor? bg, HorizontalAlign? align, bool bold = false}) {
-    final cell = s.cell(CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r));
-    cell.value = v is CellValue ? v : (v is double ? DoubleCellValue(v) : TextCellValue(v?.toString() ?? ''));
-    cell.cellStyle = CellStyle(backgroundColorHex: bg ?? ExcelColor.none, horizontalAlign: align ?? HorizontalAlign.Left, bold: bold);
-  }
-
-  Future<void> _exportExcel() async {
-    setState(() => _isExporting = true);
-    final isEnglish = _isEnglish;
-    final reportTitle = _reportTitle;
-    try {
-      final ex = Excel.createExcel();
-      ex.rename('Sheet1', 'Variance');
-      final s = ex['Variance'];
-      final hdrBg = ExcelColor.fromHexString('#92D050');
-      _xlCell(s, 0, 0, reportTitle, bold: true);
-      _xlCell(s, 1, 0, '${_selectedCount?.countNo ?? ''}   ${DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now())}');
-
-      int r = 3;
-      final headers = [
-        isEnglish ? 'Warehouse' : 'คลังสินค้า', isEnglish ? 'Bin' : 'ตำแหน่ง', isEnglish ? 'Item Code' : 'รหัสสินค้า', isEnglish ? 'Item Name' : 'ชื่อสินค้า',
-        isEnglish ? 'System Qty' : 'ยอดในระบบ', isEnglish ? 'Counted Qty' : 'ยอดตรวจนับ', isEnglish ? 'Variance' : 'ผลต่าง', isEnglish ? 'Variance Value' : 'มูลค่าผลต่าง',
-        isEnglish ? 'Unit' : 'หน่วย', isEnglish ? 'Count by Unit' : 'ยอดนับแยกหน่วย',
-      ];
-      for (var i = 0; i < headers.length; i++) { _xlCell(s, r, i, headers[i], bg: hdrBg, bold: true); }
-      r++;
-      for (final row in _rows) {
-        _xlCell(s, r, 0, row.warehouseCode ?? '');
-        _xlCell(s, r, 1, row.locationCode ?? '');
-        _xlCell(s, r, 2, row.itemCode ?? '');
-        _xlCell(s, r, 3, row.itemName ?? '');
-        _xlCell(s, r, 4, DoubleCellValue(row.systemQty), align: HorizontalAlign.Right);
-        _xlCell(s, r, 5, DoubleCellValue(row.countedQty), align: HorizontalAlign.Right);
-        _xlCell(s, r, 6, DoubleCellValue(row.varianceQty), align: HorizontalAlign.Right);
-        _xlCell(s, r, 7, DoubleCellValue(row.varianceValue), align: HorizontalAlign.Right);
-        _xlCell(s, r, 8, row.uomName(isEnglish));
-        _xlCell(s, r, 9, row.countBreakdown(isEnglish, (v) => _fmtQty.format(v)));
-        r++;
-      }
-      _xlCell(s, r, 0, isEnglish ? 'Grand Total' : 'รวมทั้งสิ้น', bold: true);
-      _xlCell(s, r, 7, DoubleCellValue(_totalVarianceValue), align: HorizontalAlign.Right, bold: true);
-
-      final bytes = ex.encode();
-      if (bytes == null) return;
-      final ts = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
-      await downloadFile(bytes, 'stock_count_variance_$ts.xlsx');
-    } finally {
-      if (mounted) setState(() => _isExporting = false);
+      ),
+    );
+    if (ok == true) {
+      setState(() {
+        _countIds
+          ..clear()
+          ..addAll(sel);
+      });
     }
   }
 
-  Widget _fkField({required String label, required String? displayText, required bool hasValue, VoidCallback? onSearch}) {
-    return InputDecorator(
-      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true, filled: true, fillColor: Colors.white),
-      child: Row(children: [
-        Expanded(
-          child: Text(hasValue ? (displayText ?? '') : (_isEnglish ? '— Not specified —' : '— ไม่ระบุ —'),
-              style: hasValue ? const TextStyle(fontWeight: FontWeight.bold) : TextStyle(color: Colors.grey.shade600), overflow: TextOverflow.ellipsis),
-        ),
-        if (onSearch != null) IconButton(icon: const Icon(Icons.search, color: Colors.teal, size: 18), padding: EdgeInsets.zero, constraints: const BoxConstraints(), onPressed: onSearch),
-      ]),
-    );
-  }
+  List<Widget> _filters(bool e) => [
+        ReportFilterCard(no: 1, title: e ? 'Count sheets' : 'ใบตรวจนับ', color: ImKit.gDoc, children: [
+          if (_countIds.isEmpty) ...[
+            ReportLabel(e ? 'Count date from - to' : 'วันที่ตรวจนับ จาก - ถึง'),
+            Row(children: [
+              Expanded(child: ArDateField('', _from, (d) => setState(() => _from = d ?? _from))),
+              const SizedBox(width: 6),
+              Expanded(child: ArDateField('', _to, (d) => setState(() => _to = d ?? _to))),
+            ]),
+          ],
+          ReportLabel(e ? 'Specific sheets' : 'เลือกใบ (หลายใบ)'),
+          InkWell(
+            onTap: _pickCounts,
+            child: InputDecorator(
+              decoration: const InputDecoration(isDense: true, border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 9)),
+              child: Text(
+                  _countIds.isEmpty
+                      ? (e ? 'All sheets in the date range' : 'ทุกใบในช่วงวันที่')
+                      : _counts.where((c) => _countIds.contains(c['id'])).map((c) => '${c['count_no']}').join(', '),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12.5)),
+            ),
+          ),
+          ReportLabel(e ? 'Status' : 'สถานะ'),
+          Wrap(spacing: 4, runSpacing: 4, children: [
+            for (final s in ['Posted', 'Submitted', 'Approved', 'Closed'])
+              ReportChip(scStatusName(s, e), _statuses.contains(s), () => setState(() => _statuses.contains(s) ? _statuses.remove(s) : _statuses.add(s))),
+          ]),
+        ]),
+        ImItemFilterCard(filter: _f, no: 2, isEnglish: e, onChanged: () => setState(() {})),
+        ImWarehouseFilterCard(filter: _f, no: 3, isEnglish: e, showUom: false, onChanged: () => setState(() {})),
+        ReportFilterCard(no: 4, title: e ? 'Variance' : 'ผลต่าง', color: ImKit.gMore, children: [
+          ReportSeg<String>(
+            value: _variance,
+            options: [for (final v in ['all', 'diff', 'short', 'over']) (v, _varName(v, e))],
+            onChanged: (v) => setState(() => _variance = v),
+          ),
+          ReportLabel(e ? 'Variance at least (value / % of system)' : 'ผลต่างตั้งแต่ (มูลค่า / % ของยอดระบบ)'),
+          Row(children: [
+            Expanded(child: _numBox(_minValue, e ? 'value' : 'มูลค่า')),
+            const SizedBox(width: 6),
+            Expanded(child: _numBox(_minPct, '%')),
+          ]),
+          ReportLabel(e ? 'Group by' : 'จัดกลุ่มตาม'),
+          ReportSeg<String>(
+            value: _group,
+            options: [('count', e ? 'Count sheet' : 'ใบตรวจนับ'), ('location', e ? 'Location' : 'ตำแหน่ง'), ('category', e ? 'Category' : 'กลุ่มสินค้า')],
+            onChanged: (v) => setState(() {
+              _group = v;
+              _version++;
+            }),
+          ),
+          ReportCheck(e ? 'Show counts per unit' : 'แสดงยอดนับแยกหน่วย', _breakdown, (v) => setState(() {
+                _breakdown = v;
+                _version++;
+              })),
+        ]),
+        ReportFilterCard(no: 5, title: e ? 'Saved conditions' : 'เงื่อนไขที่บันทึกไว้', color: ImKit.gMore, children: [
+          ReportPresetBar(reportKey: 'im_stock_count_variance', current: _presetNow, onApply: _applyPreset),
+        ]),
+      ];
+
+  Widget _numBox(TextEditingController c, String hint) => TextField(
+        controller: c,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        style: const TextStyle(fontSize: 12.5),
+        decoration: InputDecoration(
+            hintText: hint, isDense: true, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9)),
+      );
 
   @override
   Widget build(BuildContext context) {
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
-    final perm = MenuScope.of(context);
-    final canPrint = perm?.canPrint ?? true;
-    final canExport = perm?.canExport ?? true;
-    _reportTitle = isEnglish && perm != null && perm.menuNameEn.isNotEmpty
-        ? perm.menuNameEn
-        : (perm?.menuName ?? (isEnglish ? 'Stock Count Variance Report' : 'รายงานเปรียบเทียบยอดตรวจนับ'));
-
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final menu = MenuScope.of(context);
+    final title = e && menu != null && menu.menuNameEn.isNotEmpty ? menu.menuNameEn : (menu?.menuName ?? (e ? 'Count Variance Report' : 'รายงานผลต่างการตรวจนับ'));
     return Scaffold(
-      appBar: AppBar(
-        title: const MenuTitle(),
-        backgroundColor: Colors.teal[800],
-        foregroundColor: Colors.white,
-        actions: [
-          if (_isExporting)
-            const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))))
-          else
-            IconButton(icon: const Icon(Icons.table_chart_outlined), tooltip: 'Export Excel', onPressed: (_rows.isEmpty || !canExport) ? null : _exportExcel),
-        ],
-      ),
-      body: LayoutBuilder(builder: (context, constraints) {
-        final maxFilterWidth = (constraints.maxWidth - 36 - 5 - 300).clamp(100.0, double.infinity);
-        return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(
-            width: 36,
-            color: Colors.teal[800],
-            child: IconButton(
-              icon: Icon(_isFilterExpanded ? Icons.filter_list_off : Icons.filter_list, color: Colors.white, size: 20),
-              padding: EdgeInsets.zero,
-              onPressed: () => setState(() => _isFilterExpanded = !_isFilterExpanded),
-              tooltip: _isFilterExpanded ? (isEnglish ? 'Collapse filter' : 'ย่อเงื่อนไข') : (isEnglish ? 'Expand filter' : 'ขยายเงื่อนไข'),
-            ),
-          ),
-          AnimatedContainer(
-            duration: _isDraggingDivider ? Duration.zero : const Duration(milliseconds: 200),
-            width: _isFilterExpanded ? _filterWidth : 0.0,
-            child: ClipRect(
-              child: OverflowBox(
-                maxWidth: _filterWidth,
-                minWidth: _filterWidth,
-                alignment: Alignment.topLeft,
-                child: ColoredBox(
-                  color: Colors.blueGrey.shade100,
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      _fkField(
-                        label: isEnglish ? 'Count Sheet *' : 'ใบตรวจนับ *',
-                        hasValue: _selectedCount != null,
-                        displayText: _selectedCount != null ? '${_selectedCount!.countNo} — ${_dateFmt.format(_selectedCount!.countDate)}' : null,
-                        onSearch: () => ImStockCountPickerField.search(context, onSelected: (h) => setState(() {
-                          _selectedCount = h;
-                          _selectedLocation = null;
-                          _hasResult = false;
-                        })),
-                      ),
-                      const SizedBox(height: 12),
-                      _fkField(
-                        label: isEnglish ? 'Warehouse' : 'คลังสินค้า',
-                        hasValue: _selectedCount != null,
-                        displayText: _selectedCount != null ? '${_selectedCount!.warehouseCode ?? ''} ${_selectedCount!.warehouseNameTh ?? ''}' : null,
-                      ),
-                      const SizedBox(height: 12),
-                      _fkField(
-                        label: isEnglish ? 'Location' : 'ตำแหน่งจัดเก็บ',
-                        hasValue: _selectedLocation != null,
-                        displayText: _selectedLocation != null ? '${_selectedLocation!.locationCode} ${_selectedLocation!.displayName(_isEnglish)}' : null,
-                        onSearch: _selectedCount == null
-                            ? null
-                            : () => ImLocationTreeWidget.search(context, warehouseId: _selectedCount!.warehouseId, onSelected: (loc) => setState(() => _selectedLocation = loc)),
-                      ),
-                      const SizedBox(height: 8),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                        title: Text(isEnglish ? 'Variance only' : 'เฉพาะรายการที่มีผลต่าง', style: const TextStyle(fontSize: 13)),
-                        value: _varianceOnly,
-                        onChanged: (v) => setState(() => _varianceOnly = v),
-                      ),
-                      const SizedBox(height: 16),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          onPressed: _isProcessing ? null : _process,
-                          icon: _isProcessing
-                              ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                              : const Icon(Icons.picture_as_pdf, size: 18),
-                          label: Text(isEnglish ? 'Process Report' : 'ประมวลผลรายงาน'),
-                          style: ElevatedButton.styleFrom(backgroundColor: Colors.blue[700], foregroundColor: Colors.white),
-                        ),
-                      ),
-                    ]),
-                  ),
+      appBar: AppBar(title: const MenuTitle(), backgroundColor: ScreenTheme.of(context).bar, foregroundColor: Colors.white),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(child: Text(_error!, style: const TextStyle(color: ImKit.red)))
+              : ReportShell(
+                  title: title,
+                  condition: _generated ? _runCond : '',
+                  generating: _generating,
+                  onGenerate: _generate,
+                  filters: _filters(e),
+                  body: !_generated
+                      ? Center(child: Text(e ? 'Choose conditions and press Generate' : 'เลือกเงื่อนไขแล้วกด "ประมวลผล"', style: const TextStyle(color: ImKit.ink2)))
+                      : _result(e, title, menu?.canPrint ?? true, menu?.canExport ?? true),
                 ),
-              ),
-            ),
-          ),
-          if (_isFilterExpanded)
-            MouseRegion(
-              cursor: SystemMouseCursors.resizeColumn,
-              child: GestureDetector(
-                onHorizontalDragStart: (_) => setState(() => _isDraggingDivider = true),
-                onHorizontalDragUpdate: (details) => setState(() => _filterWidth = (_filterWidth + details.delta.dx).clamp(240.0, maxFilterWidth)),
-                onHorizontalDragEnd: (_) => setState(() => _isDraggingDivider = false),
-                child: Container(width: 5, color: Colors.grey[400]),
-              ),
-            ),
-          Expanded(
-            child: Container(
-              color: Colors.grey[200],
-              child: !_hasResult
-                  ? Center(child: Text(isEnglish ? 'Select filters and click Process Report' : 'กรุณาเลือกเงื่อนไขและกดประมวลผลรายงาน'))
-                  : ZoomablePdfPreview(
-                      documentVersion: _pdfKey,
-                      build: (format) => _generatePdf(format),
-                      initialPageFormat: PdfPageFormat.a4.landscape,
-                      canChangeOrientation: false,
-                      canDebug: false,
-                      allowPrinting: canPrint,
-                      allowSharing: canPrint,
-                    ),
-            ),
-          ),
-        ]);
-      }),
+    );
+  }
+
+  Widget _result(bool e, String title, bool canPrint, bool canExport) {
+    String key(Map<String, dynamic> r) => switch (_group) {
+          'location' => '${r['warehouse_code']} / ${r['location_code'] ?? '-'}  ${scName(r, 'location_name', 'location_name_en', e)}',
+          'category' => r['category_code'] == null ? (e ? '(no category)' : '(ไม่ระบุกลุ่ม)') : '${r['category_code']}  ${scName(r, 'category_name_th', 'category_name_en', e)}',
+          _ => '${r['count_no']} · ${scDmy(r['count_date'])} · ${scWhName(r, e)}',
+        };
+    final groups = <String, List<Map<String, dynamic>>>{};
+    for (final r in _rows) {
+      groups.putIfAbsent(key(r), () => []).add(r);
+    }
+    final rows = <ArRow>[];
+    var counted = 0, matched = 0, overN = 0, shortN = 0;
+    double over = 0, short = 0, countedValue = 0;
+    for (final g in groups.entries) {
+      double gv = 0;
+      final detail = <ArRow>[];
+      for (final r in g.value) {
+        final c = scNumN(r['counted_qty']);
+        final sys = scNum(r['system_qty']);
+        final v = scNumN(r['variance_qty']);
+        final val = scNum(r['variance_value']);
+        final cost = scNum(r['unit_cost']);
+        if (c != null) {
+          counted++;
+          countedValue += c * cost;
+          if ((v ?? 0).abs() < 0.0000005) {
+            matched++;
+          } else if (v! > 0) {
+            overN++;
+            over += val;
+          } else {
+            shortN++;
+            short += val;
+          }
+        }
+        gv += val;
+        final name = scItemName(r, e);
+        final bd = _breakdown ? scList(r['uom_counts']).map((u) => '${scQty(u['qty'])} ${scUomName(u, e)}').join(' + ') : '';
+        final tags = [
+          if (r['is_added'] == true) e ? '[found]' : '[พบเพิ่ม]',
+          if (r['first_counted_qty'] != null) '${e ? '[1st count' : '[นับครั้งแรก'} ${scQty(r['first_counted_qty'])}]',
+        ].join(' ');
+        detail.add(ArRow(ArRowKind.detail, [
+          '${r['item_code']}  $name${tags.isEmpty ? '' : '  $tags'}',
+          _group == 'location' ? '${r['count_no']}' : '${r['location_code'] ?? ''}',
+          scLotSerial(r),
+          scUomName(r, e),
+          sys,
+          c == null ? (e ? 'not counted' : 'ยังไม่นับ') : (bd.isEmpty ? c : '${scQty(c)} ($bd)'),
+          v,
+          v == null || sys == 0 ? null : v / sys * 100,
+          r['unit_cost'] == null ? null : cost,
+          c == null ? null : val,
+        ], indent: 1, customerCode: '${r['item_id']}', customerName: '${r['item_code']}  $name', color: v != null && v < 0 ? ImKit.red : null));
+      }
+      rows.add(ArRow(ArRowKind.group, ['${g.key}  (${g.value.length})', '', '', '', null, null, null, null, null, gv]));
+      rows.addAll(detail);
+    }
+    rows.add(ArRow(ArRowKind.total, [e ? 'Grand total' : 'รวมทั้งสิ้น', '', '', '', null, null, null, null, null, over + short]));
+    final sheets = _rows.map((r) => r['count_id']).toSet().length;
+    final net = over + short;
+    final kpis = [
+      ImKpi(e ? 'Lines counted' : 'รายการที่นับ', '$counted', e ? '$sheets count sheets' : '$sheets ใบตรวจนับ'),
+      ImKpi(e ? 'Accuracy' : 'ความแม่นยำ', counted == 0 ? '-' : '${(matched * 100 / counted).toStringAsFixed(1)}%',
+          e ? 'matching system $matched lines' : 'ตรงระบบ $matched รายการ'),
+      ImKpi(e ? 'Over' : 'เกิน', scSigned(over), e ? '$overN lines' : '$overN รายการ'),
+      ImKpi(e ? 'Short' : 'ขาด', scMoney(short), e ? '$shortN lines' : '$shortN รายการ', warn: shortN > 0),
+      ImKpi(e ? 'Net variance' : 'ผลต่างสุทธิ', scSigned(net),
+          countedValue == 0 ? '' : '${(net.abs() / countedValue * 100).toStringAsFixed(2)}% ${e ? 'of counted value' : 'ของมูลค่าที่นับ'}',
+          warn: net < 0),
+    ];
+    return ArReportResult(
+      key: const ValueKey('imcntvar'),
+      kpis: kpis,
+      cols: [
+        ArCol(e ? 'Item' : 'รหัส / ชื่อสินค้า', 10),
+        ArCol(_group == 'location' ? (e ? 'Count no.' : 'ใบตรวจนับ') : (e ? 'Location' : 'ตำแหน่ง'), 3),
+        ArCol(e ? 'Lot / Serial' : 'ล็อต / Serial', 3.4),
+        ArCol(e ? 'Unit' : 'หน่วย', 2.4),
+        ArCol(e ? 'System' : 'ยอดระบบ', 2.8, fmt: ArFmt.qty, blankZero: false),
+        ArCol(e ? 'Counted' : 'ยอดนับ', 3.4, fmt: ArFmt.qty, blankZero: false),
+        ArCol(e ? 'Variance' : 'ผลต่าง', 2.8, fmt: ArFmt.qty),
+        const ArCol('%', 2.2, fmt: ArFmt.pct),
+        ArCol(e ? 'Unit cost' : 'ต้นทุน/หน่วย', 3, fmt: ArFmt.money),
+        ArCol(e ? 'Variance value' : 'มูลค่าผลต่าง', 3.6, fmt: ArFmt.money),
+      ],
+      rows: rows,
+      title: title,
+      fileTh: 'รายงานผลต่างการตรวจนับ',
+      fileEn: 'ImStockCountVariance',
+      condition: _runCond,
+      summary: e
+          ? 'accuracy ${counted == 0 ? '-' : '${(matched * 100 / counted).toStringAsFixed(1)}%'} · over ${scMoney(over)} · short ${scMoney(short)} · net ${scMoney(net)}'
+          : 'ความแม่นยำ ${counted == 0 ? '-' : '${(matched * 100 / counted).toStringAsFixed(1)}%'} · เกิน ${scMoney(over)} · ขาด ${scMoney(short)} · สุทธิ ${scMoney(net)}',
+      company: _company,
+      userName: _userName,
+      isEnglish: e,
+      version: _version,
+      landscape: true,
+      canPrint: canPrint,
+      canExport: canExport,
+      emptyText: e ? 'No count lines match the conditions' : 'ไม่มีรายการตรวจนับตามเงื่อนไข',
+      onCustomer: (id, name) {
+        final i = int.tryParse(id);
+        if (i != null) {
+          showImStockCard(context,
+              itemId: i, code: name.split('  ').first, name: name.split('  ').skip(1).join(' '),
+              from: DateTime(_to.year, 1, 1), to: _to, warehouses: _f.warehouses, isEnglish: e);
+        }
+      },
     );
   }
 }

@@ -37,8 +37,8 @@ class ImGlSdt {
   static bool showVariance(String s) => ['10', '80', '95', ...apLinked].contains(s); // 10: ราคาซื้อ-ต้นทุนมาตรฐาน, 80: ผลต่างนับ, 95: มาตรฐาน/จริง
   static bool showWip(String s) => ['90', '95'].contains(s);
   static bool showGrir(String s) => s == '10';
-  static bool showConsign(String s) => s == '13';
-  static bool showVatIn(String s) => apLinked.contains(s);
+  static bool showConsign(String s) => s == '13' || s == '16'; // '16' คืนสินค้าฝากขาย: Dr เจ้าหนี้ฝากขาย
+  static bool showVatIn(String s) => apLinked.contains(s) || s == '13'; // '13': ภาษีซื้อของใบตั้งหนี้ฝากขาย
   static bool showVatOut(String s) => arLinked.contains(s);
 
   /// กลุ่มงานของการ์ดซ้าย
@@ -1097,6 +1097,17 @@ class _ImGlSetupFormState extends State<_ImGlSetupForm> with ImMasterKit {
         return [
           _JournalSection(lines: [_JournalLine('Dr', inv), _JournalLine('  Cr', cogs)]),
         ];
+      case '16': // คืนสินค้าฝากขาย — ลดเจ้าหนี้ฝากขายตามต้นทุนของใบรับฝากขายที่อ้างอิง ไม่สร้างเอกสาร AP
+        return [
+          _JournalSection(
+            title: isEnglish ? 'Perpetual lines' : 'บรรทัด Perpetual',
+            lines: [_JournalLine('Dr', consignPayable), _JournalLine('  Cr', inv)],
+          ),
+          _JournalSection(
+            title: isEnglish ? 'Periodic lines' : 'บรรทัด Periodic',
+            lines: [_JournalLine('Dr', consignPayable), _JournalLine('  Cr', purchases)],
+          ),
+        ];
       default:
         return [];
     }
@@ -1105,7 +1116,7 @@ class _ImGlSetupFormState extends State<_ImGlSetupForm> with ImMasterKit {
   Widget _buildJournalPreview(bool isEnglish) {
     final sections = _journalSections(isEnglish);
     if (sections.isEmpty) return const SizedBox.shrink();
-    final isLive = ['80', '60', '70', '10', '11', '12', '13', '14', '30', '31', '32', '33', '15', '20', '25', '35', '40', '45'].contains(_sdt);
+    final isLive = ['80', '60', '70', '10', '11', '12', '13', '14', '16', '30', '31', '32', '33', '15', '20', '25', '35', '40', '45'].contains(_sdt);
 
     return kCard(
       title: isEnglish ? 'Journal entry preview' : 'ตัวอย่างการลงบัญชี',

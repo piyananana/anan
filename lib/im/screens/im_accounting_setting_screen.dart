@@ -124,7 +124,36 @@ class _ImAccountingSettingScreenState extends State<ImAccountingSettingScreen> w
     _closingDocTh = s?.closingDocNameThai;
     _closingDocEn = s?.closingDocNameEng;
     _closingDoc = _glDocs.where((d) => d.id == _closingDocId).firstOrNull;
+    _cntValueCtrl.text = _fmtThr(s?.countVarianceValue ?? 1000);
+    _cntPctCtrl.text = _fmtThr(s?.countVariancePct ?? 20);
   }
+
+  // เกณฑ์เตือนผลต่างการตรวจนับสูง (IM ส่วนที่ 2 ข้อ 16) — ใช้ที่หน้าสรุปผลและอนุมัติการตรวจนับ
+  final _cntValueCtrl = TextEditingController();
+  final _cntPctCtrl = TextEditingController();
+  @override
+  void dispose() {
+    _cntValueCtrl.dispose();
+    _cntPctCtrl.dispose();
+    super.dispose();
+  }
+
+  String _fmtThr(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+
+  Widget _buildCountCard(bool e) => kCard(
+        title: e ? 'Stock count variance warning' : 'เกณฑ์เตือนผลต่างการตรวจนับ',
+        count: e ? 'used on the count results & approval screen' : 'ใช้ที่หน้าสรุปผลและอนุมัติการตรวจนับ',
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          kRow([
+            kTxt(e ? 'Variance value at least (base currency)' : 'มูลค่าผลต่างตั้งแต่ (บาท)', _cntValueCtrl, numeric: true),
+            kTxt(e ? 'or % of system quantity at least' : 'หรือ % ของยอดระบบตั้งแต่', _cntPctCtrl, numeric: true),
+          ]),
+          const SizedBox(height: 6),
+          kNote(e
+              ? 'A counted line is flagged as a high variance when either limit is reached, so it can be sent for a recount before submitting.'
+              : 'บรรทัดที่ผลต่างถึงเกณฑ์ข้อใดข้อหนึ่งจะถูกเน้นเป็นผลต่างสูง เพื่อพิจารณาส่งนับซ้ำก่อนส่งขออนุมัติ'),
+        ]),
+      );
 
   String? get _closingLabel {
     if (_closingDocId == null) return null;
@@ -154,6 +183,8 @@ class _ImAccountingSettingScreenState extends State<ImAccountingSettingScreen> w
         cogsAccountId: _cogs?.id,
         purchasesAccountId: _pur?.id,
         closingGlDocId: _closingDocId,
+        countVarianceValue: double.tryParse(_cntValueCtrl.text.trim()) ?? 1000,
+        countVariancePct: double.tryParse(_cntPctCtrl.text.trim()) ?? 20,
       ));
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e ? 'Saved successfully' : 'บันทึกสำเร็จ')));
       await _load();
@@ -533,6 +564,7 @@ class _ImAccountingSettingScreenState extends State<ImAccountingSettingScreen> w
           (0, e ? 'Mode and default accounts' : 'โหมดและบัญชีเริ่มต้น', _buildMainCard(e)),
           (1, e ? 'Lookup order' : 'ลำดับที่ใช้', _buildFlowCard(e)),
           (2, e ? 'Levels with own mode' : 'รายการที่ตั้งโหมดแยก', _buildOverridesCard(e)),
+          (3, e ? 'Count variance' : 'ผลต่างการตรวจนับ', _buildCountCard(e)),
         ],
       );
     }
