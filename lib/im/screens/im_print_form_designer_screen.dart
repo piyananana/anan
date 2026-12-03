@@ -15,9 +15,11 @@ import '../../widgets/zoomable_pdf_preview.dart';
 import '../models/im_print_form.dart';
 import '../../sa/services/sa_language_provider.dart';
 import '../services/im_print_form_service.dart';
-import '../../sa/utils/sa_menu_scope.dart';
 import '../utils/im_print_form_pdf.dart';
 import '../utils/im_print_form_templates.dart';
+import '../widgets/im_master_kit.dart';
+import '../../sa/utils/sa_menu_theme.dart';
+import '../../sa/widgets/sa_doc_appbar_actions.dart';
 
 // ขนาดกระดาษสำเร็จรูป (มม. แนวตั้ง)
 const Map<String, List<double>> _paperPresets = {
@@ -43,15 +45,19 @@ class ImPrintFormDesignerScreen extends StatefulWidget {
   State<ImPrintFormDesignerScreen> createState() => _ImPrintFormDesignerScreenState();
 }
 
-class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> {
+class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> with ImMasterKit {
   final _svc = ImPrintFormService();
-  static final Color _appBarColor = Colors.blueGrey[700]!;
-  static final Color _headerColor = Colors.blueGrey[300]!;
 
   bool _isEnglish = false;
-  bool _isLeftExpanded = true;
-  double _leftWidth = 300;
-  bool _isDraggingDivider = false;
+  @override
+  bool get kitEnglish => _isEnglish;
+  @override
+  bool get kitReadOnly => false;
+  Color get _headerColor => ScreenTheme.of(context).strip;
+  final _searchCtrl = TextEditingController();
+  String _search = '';
+  String _group = 'all'; // all / customer / vendor / warehouse (ขาย / ซื้อ-รับ / ภายใน ตาม party ของแหล่งข้อมูล)
+  Map<String, List<PrintDocType>> _docTypesBySource = {}; // ประเภทเอกสารที่ผู้ใช้มีสิทธิ์ต่อแหล่งข้อมูล (ฟอร์มเริ่มต้นต่อประเภท)
 
   bool _loading = true;
   bool _saving = false;
@@ -81,6 +87,7 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> {
 
   @override
   void dispose() {
+    _searchCtrl.dispose();
     _canvasFocus.dispose();
     super.dispose();
   }
@@ -90,10 +97,15 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> {
     try {
       final sources = await _svc.fetchSources();
       final forms = await _svc.fetchForms();
+      final types = <String, List<PrintDocType>>{};
+      for (final s in sources) {
+        types[s.key] = await _svc.fetchDocTypes(s.key).catchError((_) => <PrintDocType>[]);
+      }
       if (!mounted) return;
       setState(() {
         _sources = sources;
         _forms = forms;
+        _docTypesBySource = types;
       });
     } catch (e) {
       _snack('$e', error: true);
@@ -169,9 +181,24 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> {
   }
 
   Future<void> _newForm() async {
-    if (!await _confirmDiscard()) return;
+    if (!await _confirmDiscard() || !mounted) return;
     if (_sources.isEmpty) return;
-    final src = _sources.firstWhere((s) => s.key == _filterSource, orElse: () => _sources.first);
+    var src = _sources.where((s) => s.key == _filterSource).firstOrNull;
+    if (src == null) {
+      final pick = await showDialog<PrintDataSource>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: Text(t('สร้างแบบฟอร์มจากแม่แบบของแหล่งข้อมูล', 'New form from a data source template')),
+          children: [
+            for (final x in _sources)
+              SimpleDialogOption(onPressed: () => Navigator.pop(ctx, x), child: Text(x.name(_isEnglish))),
+          ],
+        ),
+      );
+      if (pick == null || !mounted) return;
+      src = pick;
+    }
+    _filterSource = null; // ใช้ครั้งเดียว (ปุ่ม + ของกลุ่มแหล่งข้อมูล)
     final f = PrintForm(
       dataSource: src.key,
       nameTh: src.nameTh,
@@ -180,11 +207,7 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> {
         PrintFormCopy(nameTh: 'ต้นฉบับ', nameEn: 'Original'),
         PrintFormCopy(nameTh: 'สำเนา', nameEn: 'Copy'),
       ],
-      elements: src.key == 'SALES_INVOICE'
-          ? starterSalesInvoiceLayout(_newId)
-          : src.key == 'PAYMENT_VOUCHER'
-              ? starterPaymentVoucherLayout(_newId)
-              : [],
+      elements: starterLayoutFor(src.key, _newId),
     );
     setState(() {
       _form = f;
@@ -497,7 +520,7 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> {
     // เลือกเอกสารจริง (ว่าง = ข้อมูลตัวอย่าง)
     String? docKey;
     try {
-      final docs = await _svc.fetchDocs(src.key);
+      final docs = (await _svc.fetchDocs(src.key, includeDraft: src.allowDraft)).docs;
       if (!mounted) return;
       final pick = await showDialog<String>(
         context: context,
@@ -517,7 +540,7 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> {
                 ListTile(
                   dense: true,
                   title: Text('${d.docNo}  ${formatPrintDate(d.docDate, 'dmy_be')}'),
-                  subtitle: Text(d.customerName),
+                  subtitle: Text(d.partyName(_isEnglish)),
                   trailing: Text(formatPrintNumber(d.totalAmount, 'money', '')),
                   onTap: () => Navigator.pop(ctx, d.key),
                 ),
@@ -588,138 +611,130 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> {
   @override
   Widget build(BuildContext context) {
     _isEnglish = context.watch<LanguageProvider>().isEnglish;
-    return Scaffold(
-      appBar: AppBar(
-        title: const MenuTitle(),
-        backgroundColor: _appBarColor,
-        foregroundColor: Colors.white,
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : LayoutBuilder(builder: (context, constraints) {
-              final maxLeftWidth = (constraints.maxWidth - 36 - 5 - 600).clamp(200.0, double.infinity);
-              return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Container(
-                  width: 36,
-                  color: _appBarColor,
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: IconButton(
-                      icon: Icon(_isLeftExpanded ? Icons.filter_list_off : Icons.filter_list, color: Colors.white, size: 20),
-                      padding: EdgeInsets.zero,
-                      onPressed: () => setState(() => _isLeftExpanded = !_isLeftExpanded),
-                    ),
-                  ),
-                ),
-                AnimatedContainer(
-                  duration: _isDraggingDivider ? Duration.zero : const Duration(milliseconds: 200),
-                  width: _isLeftExpanded ? _leftWidth : 0.0,
-                  child: ClipRect(
-                    child: OverflowBox(
-                      maxWidth: _leftWidth,
-                      minWidth: _leftWidth,
-                      alignment: Alignment.topLeft,
-                      child: ColoredBox(color: Colors.blueGrey.shade100, child: _buildFormList()),
-                    ),
-                  ),
-                ),
-                if (_isLeftExpanded)
-                  MouseRegion(
-                    cursor: SystemMouseCursors.resizeColumn,
-                    child: GestureDetector(
-                      onHorizontalDragStart: (_) => setState(() => _isDraggingDivider = true),
-                      onHorizontalDragUpdate: (d) => setState(() => _leftWidth = (_leftWidth + d.delta.dx).clamp(200.0, maxLeftWidth)),
-                      onHorizontalDragEnd: (_) => setState(() => _isDraggingDivider = false),
-                      child: Container(width: 5, color: Colors.grey[400]),
-                    ),
-                  ),
-                Expanded(child: _form == null ? _buildEmpty() : _buildEditor()),
-              ]);
-            }),
+    return ImMasterShell(
+      isEnglish: _isEnglish,
+      initialListWidth: 320,
+      barActions: [
+        IconButton(tooltip: t('โหลดใหม่', 'Reload'), icon: const Icon(Icons.refresh), onPressed: _loading ? null : _load),
+        TextButton.icon(
+          onPressed: _newForm,
+          style: TextButton.styleFrom(foregroundColor: Colors.white),
+          icon: const Icon(Icons.add),
+          label: Text(t('สร้างฟอร์ม', 'New form')),
+        ),
+      ],
+      list: _loading ? const Center(child: CircularProgressIndicator()) : _buildFormList(),
+      detail: _form == null ? _buildEmpty() : _buildEditor(),
     );
   }
 
-  Widget _buildEmpty() => Center(
-        child: Text(t('เลือกแบบฟอร์มทางซ้าย หรือกด + เพื่อสร้างแบบฟอร์มใหม่', 'Select a form on the left, or press + to create one'),
-            style: TextStyle(color: Colors.grey[600])),
-      );
+  Widget _buildEmpty() => kPlaceholder(Icons.design_services_outlined,
+      t('เลือกแบบฟอร์มทางซ้าย หรือกด "สร้างฟอร์ม" เพื่อสร้างจากแม่แบบ', 'Select a form on the left, or press "New form" to start from a template'));
+
+  // รายการฟอร์มจัดกลุ่มตามแหล่งข้อมูล: รหัส + ป้ายเลเซอร์/ดอทเมทริกซ์ + ประเภทเอกสารที่ใช้เป็นค่าเริ่มต้น + จำนวนครั้งที่พิมพ์/พิมพ์ล่าสุด
+  String _defaultsLabel(PrintForm f) {
+    final types = _docTypesBySource[f.dataSource] ?? const <PrintDocType>[];
+    final codes = [for (final id in f.defaultDocIds) types.where((x) => x.id == id).map((x) => x.module == 'IM' ? x.docCode : '${x.module}:${x.docCode}').firstOrNull ?? '#$id'];
+    if (codes.isNotEmpty) return codes.join(', ');
+    return f.isDefault ? t('ทุกประเภทที่ไม่ได้กำหนด', 'all unassigned types') : '';
+  }
+
+  String _shortDate(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${(d.year + (_isEnglish ? 0 : 543)) % 100}';
 
   Widget _buildFormList() {
-    final forms = _forms.where((f) => _filterSource == null || f.dataSource == _filterSource).toList();
+    final q = _search.trim().toLowerCase();
+    final srcs = _sources.where((s) => _group == 'all' || s.party == _group).toList();
+    final groups = <(PrintDataSource, List<PrintForm>)>[];
+    var total = 0;
+    for (final s in srcs) {
+      final fs = _forms
+          .where((f) => f.dataSource == s.key && (q.isEmpty || f.code.toLowerCase().contains(q) || f.nameTh.toLowerCase().contains(q) || f.nameEn.toLowerCase().contains(q)))
+          .toList();
+      total += fs.length;
+      if (fs.isNotEmpty || q.isEmpty) groups.add((s, fs));
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-        child: Row(children: [
-          Expanded(
-            child: DropdownButtonFormField<String?>(
-              value: _filterSource,
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: t('แหล่งข้อมูล', 'Data source'),
-                isDense: true,
-                filled: true,
-                fillColor: Colors.white,
-                border: const OutlineInputBorder(),
-              ),
-              items: [
-                DropdownMenuItem(value: null, child: Text(t('ทั้งหมด', 'All'))),
-                for (final s in _sources) DropdownMenuItem(value: s.key, child: Text(s.name(_isEnglish), overflow: TextOverflow.ellipsis)),
-              ],
-              onChanged: (v) => setState(() => _filterSource = v),
-            ),
-          ),
-          IconButton(
-            tooltip: t('สร้างแบบฟอร์มใหม่', 'New form'),
-            icon: const Icon(Icons.add_circle, color: Colors.green),
-            onPressed: _newForm,
-          ),
-        ]),
+      ImMasterListHeader(
+        searchCtrl: _searchCtrl,
+        hint: t('ค้นหาฟอร์ม', 'Search forms'),
+        onSearch: (v) => setState(() => _search = v),
+        filters: [
+          ImMasterFilterChip(label: t('ทุกแหล่งข้อมูล', 'All sources'), on: _group == 'all', onTap: () => setState(() => _group = 'all')),
+          ImMasterFilterChip(label: t('ขาย', 'Sales'), on: _group == 'customer', onTap: () => setState(() => _group = 'customer')),
+          ImMasterFilterChip(label: t('ซื้อ/รับ', 'Purchasing'), on: _group == 'vendor', onTap: () => setState(() => _group = 'vendor')),
+          ImMasterFilterChip(label: t('ภายใน', 'Internal'), on: _group == 'warehouse', onTap: () => setState(() => _group = 'warehouse')),
+        ],
+        countText: t('$total แบบฟอร์ม', '$total forms'),
       ),
       Expanded(
-        child: forms.isEmpty
-            ? Center(child: Text(t('ยังไม่มีแบบฟอร์ม', 'No forms yet'), style: TextStyle(color: Colors.grey[700])))
-            : ListView.builder(
-                itemCount: forms.length,
-                itemBuilder: (ctx, i) {
-                  final f = forms[i];
-                  final selected = _form?.id == f.id && f.id != null;
-                  final src = _sources.where((s) => s.key == f.dataSource).map((s) => s.name(_isEnglish)).firstOrNull ?? f.dataSource;
-                  return Card(
-                    margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                    color: selected ? Colors.blueGrey[50] : Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(6),
-                      side: BorderSide(color: selected ? Colors.blueGrey : Colors.transparent, width: 1.5),
-                    ),
-                    child: ListTile(
-                      dense: true,
-                      leading: Icon(f.isPreprinted ? Icons.receipt_long_outlined : Icons.print_outlined,
-                          color: f.isActive ? Colors.blueGrey[700] : Colors.grey),
-                      title: Row(children: [
-                        Expanded(
-                          child: Text('${f.code}  ${f.name(_isEnglish)}',
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w600, decoration: f.isActive ? null : TextDecoration.lineThrough)),
-                        ),
-                        if (f.isDefault) Icon(Icons.star, size: 16, color: Colors.amber[700]),
-                      ]),
-                      subtitle: Text(
-                        '$src · ${f.isPreprinted ? t('Pre-printed', 'Pre-printed') : t('เลเซอร์', 'Laser')} · ${f.copyCount} ${t('สำเนา', 'copies')}',
-                        style: const TextStyle(fontSize: 11),
-                      ),
-                      onTap: () => _openForm(f),
-                      trailing: PopupMenuButton<String>(
-                        onSelected: (v) => v == 'dup' ? _duplicate(f) : _delete(f),
-                        itemBuilder: (_) => [
-                          PopupMenuItem(value: 'dup', child: Text(t('คัดลอก', 'Duplicate'))),
-                          PopupMenuItem(value: 'del', child: Text(t('ลบ', 'Delete'), style: const TextStyle(color: Colors.red))),
-                        ],
-                      ),
-                    ),
-                  );
-                },
+        child: ListView(children: [
+          for (final (src, fs) in groups) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 6, 4),
+              child: Row(children: [
+                Expanded(
+                  child: Text(src.name(_isEnglish), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: ImKit.ink2)),
+                ),
+                IconButton(
+                  tooltip: t('สร้างฟอร์มจากแม่แบบ', 'New form from template'),
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.add, size: 18, color: ImKit.ink2),
+                  onPressed: () {
+                    _filterSource = src.key;
+                    _newForm();
+                  },
+                ),
+              ]),
+            ),
+            if (fs.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 10, 8),
+                child: Text(t('ยังไม่มีแบบฟอร์ม', 'No forms yet'), style: const TextStyle(fontSize: 12, color: ImKit.ink3)),
               ),
+            for (final f in fs) _formCard(f),
+          ],
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _formCard(PrintForm f) {
+    final defaults = _defaultsLabel(f);
+    final meta = [
+      if (defaults.isNotEmpty) '${t('เริ่มต้น', 'Default')}: $defaults',
+      '${_paperLabels[f.paperSize]?[_isEnglish ? 1 : 0] ?? '${f.paperWidth.toStringAsFixed(0)}x${f.paperHeight.toStringAsFixed(0)}'} · ${f.copyCount} ${t('สำเนา', 'copies')}',
+      f.printCount == 0
+          ? t('ยังไม่เคยพิมพ์', 'never printed')
+          : '${t('พิมพ์', 'printed')} ${f.printCount} ${t('ครั้ง', 'x')}${f.lastPrintedAt == null ? '' : ' · ${t('ล่าสุด', 'last')} ${_shortDate(f.lastPrintedAt!)}'}',
+    ].join(' · ');
+    return Stack(children: [
+      ImMasterListCard(
+        code: f.code,
+        active: f.isActive,
+        selected: _form?.id == f.id && f.id != null,
+        chips: [
+          if (defaults.isNotEmpty) ImKit.chip(t('เริ่มต้น', 'Default'), ImKit.goldSoft, ImKit.amber),
+          ImKit.chip(f.isPreprinted ? t('ดอทเมทริกซ์', 'Dot matrix') : t('เลเซอร์', 'Laser'), ImKit.blueSoft, ImKit.blue),
+          if (!f.isActive) ImKit.chip(t('ไม่ใช้งาน', 'Inactive'), ImKit.ro, ImKit.ink3),
+          const SizedBox(width: 22),
+        ],
+        name: f.name(_isEnglish),
+        meta: TextSpan(text: meta),
+        onTap: () => _openForm(f),
+      ),
+      Positioned(
+        right: 12,
+        top: 0,
+        child: PopupMenuButton<String>(
+          tooltip: t('เพิ่มเติม', 'More'),
+          icon: const Icon(Icons.more_vert, size: 18, color: ImKit.ink3),
+          padding: EdgeInsets.zero,
+          onSelected: (v) => v == 'dup' ? _duplicate(f) : _delete(f),
+          itemBuilder: (_) => [
+            PopupMenuItem(value: 'dup', child: Text(t('ทำสำเนาฟอร์ม', 'Duplicate'))),
+            PopupMenuItem(value: 'del', child: Text(t('ลบ', 'Delete'), style: const TextStyle(color: Colors.red))),
+          ],
+        ),
       ),
     ]);
   }
@@ -727,37 +742,21 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> {
   Widget _buildEditor() {
     final f = _form!;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(
-        color: _headerColor,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        child: Row(children: [
-          Expanded(
-            child: Text(
-              f.id == null ? t('แบบฟอร์มใหม่', 'New form') : '${f.code}  ${f.name(_isEnglish)}${_dirty ? ' *' : ''}',
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          TextButton.icon(
-            onPressed: _preview,
-            icon: const Icon(Icons.picture_as_pdf_outlined, color: Colors.white),
-            label: Text(t('ดูตัวอย่าง', 'Preview'), style: const TextStyle(color: Colors.white)),
-          ),
-          const SizedBox(width: 4),
-          ElevatedButton.icon(
-            onPressed: _saving ? null : _save,
-            icon: _saving
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.save),
-            label: Text(t('บันทึก', 'Save')),
-          ),
-          const SizedBox(width: 4),
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white)),
-            onPressed: _cancel,
-            child: Text(t('ยกเลิก', 'Cancel')),
-          ),
-        ]),
+      kHeaderBar(
+        code: f.id == null ? null : f.code,
+        title: f.id == null ? t('แบบฟอร์มใหม่', 'New form') : f.name(_isEnglish),
+        badges: [
+          ImKit.chip(f.isPreprinted ? t('ดอทเมทริกซ์', 'Dot matrix') : t('เลเซอร์', 'Laser'), Colors.white, kInk),
+          if (_dirty) kEditingBadge(),
+        ],
+        busy: _saving,
+        acts: [
+          if (f.id != null) DocBarAction.secondary(t('ทำสำเนาฟอร์ม', 'Duplicate'), _saving ? null : () => _duplicate(f), kInk),
+          DocBarAction.secondary(t('ดูตัวอย่าง', 'Preview'), _preview, kInk),
+          DocBarAction.secondary(t('ยกเลิก', 'Cancel'), _saving ? null : _cancel, kInk),
+          DocBarAction(_saving ? t('กำลังบันทึก...', 'Saving...') : t('บันทึก', 'Save'), _saving ? null : _save,
+              fg: const Color(0xFF0B3A2A), bg: ImKit.gold, primary: true),
+        ],
       ),
       Expanded(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1595,7 +1594,10 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> {
         isExpanded: true,
         decoration: _dec(t('แหล่งข้อมูล', 'Data source')),
         items: [for (final s in _sources) DropdownMenuItem(value: s.key, child: Text(s.name(_isEnglish)))],
-        onChanged: (v) => _changed(() => f.dataSource = v ?? f.dataSource),
+        onChanged: (v) => _changed(() {
+          if (v != null && v != f.dataSource) f.defaultDocIds.clear();
+          f.dataSource = v ?? f.dataSource;
+        }),
       ),
       _section(t('รูปแบบการพิมพ์', 'Print mode')),
       RadioListTile<String>(
@@ -1676,10 +1678,24 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> {
         _num('oy', 'Y', f.offsetY, (v) => f.offsetY = v),
       ]),
       _gap(),
+      _section(t('ฟอร์มเริ่มต้น', 'Default form')),
+      Text(t('ประเภทเอกสารที่ใช้ฟอร์มนี้เป็นค่าเริ่มต้น (หน้าพิมพ์ด่วนจากเอกสารเลือกฟอร์มนี้ให้) — 1 ประเภทมีได้ 1 ฟอร์ม เลือกที่นี่จะย้ายมาจากฟอร์มเดิม',
+              'Document types that use this form by default (quick print picks it) — one form per type; selecting here moves it from the other form'),
+          style: TextStyle(fontSize: 12, color: Colors.grey[700])),
+      _gap(6),
+      Wrap(spacing: 6, runSpacing: 4, children: [
+        for (final d in _docTypesBySource[f.dataSource] ?? const <PrintDocType>[])
+          FilterChip(
+            label: Text('${d.module == 'IM' ? d.docCode : '${d.module}:${d.docCode}'} ${d.name(_isEnglish)}${_otherDefault(f, d.id)}',
+                style: const TextStyle(fontSize: 12)),
+            selected: f.defaultDocIds.contains(d.id),
+            onSelected: (v) => _changed(() => v ? f.defaultDocIds.add(d.id) : f.defaultDocIds.remove(d.id)),
+          ),
+      ]),
       SwitchListTile(
         dense: true,
         contentPadding: EdgeInsets.zero,
-        title: Text(t('ฟอร์มเริ่มต้นของแหล่งข้อมูลนี้', 'Default form for this data source')),
+        title: Text(t('ฟอร์มเริ่มต้นของแหล่งข้อมูล (ใช้กับประเภทเอกสารที่ไม่ได้กำหนดฟอร์ม)', 'Data source default (for document types without their own form)')),
         value: f.isDefault,
         onChanged: (v) => _changed(() => f.isDefault = v),
       ),
@@ -1693,6 +1709,12 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> {
       _gap(6),
       _txt('remark', t('หมายเหตุ', 'Remark'), f.remark, (v) => f.remark = v, maxLines: 2),
     ]);
+  }
+
+  // ประเภทเอกสารที่ฟอร์มอื่นใช้เป็นค่าเริ่มต้นอยู่ — แสดง "(ฟอร์ม XXX)" ให้รู้ว่าจะย้าย
+  String _otherDefault(PrintForm f, int docId) {
+    final other = _forms.where((x) => x.id != f.id && x.defaultDocIds.contains(docId)).firstOrNull;
+    return other == null ? '' : ' (${other.code})';
   }
 
   void _swapOrientation() {

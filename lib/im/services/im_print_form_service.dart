@@ -29,15 +29,17 @@ class ImPrintFormService {
     return (jsonDecode(r.body) as List).map((e) => PrintDocType.fromJson(e)).toList();
   }
 
-  Future<List<PrintDocRow>> fetchDocs(
+  Future<PrintDocList> fetchDocs(
     String source, {
     List<int> docIds = const [],
     String? docNoFrom,
     String? docNoTo,
     String? dateFrom,
     String? dateTo,
+    bool includeDraft = false,
   }) async {
     final q = <String, String>{
+      if (includeDraft) 'include_draft': '1',
       if (docIds.isNotEmpty) 'doc_ids': docIds.join(','),
       if ((docNoFrom ?? '').isNotEmpty) 'doc_no_from': docNoFrom!,
       if ((docNoTo ?? '').isNotEmpty) 'doc_no_to': docNoTo!,
@@ -47,17 +49,43 @@ class ImPrintFormService {
     final uri = Uri.parse('$_base/print_form_source/$source/docs').replace(queryParameters: q);
     final r = await http.get(uri, headers: await _auth.getAuthHeader());
     if (r.statusCode != 200) throw Exception(_msg(r));
-    return (jsonDecode(r.body) as List).map((e) => PrintDocRow.fromJson(e)).toList();
+    final j = jsonDecode(r.body) as Map<String, dynamic>;
+    return PrintDocList(
+      docs: ((j['docs'] as List?) ?? []).map((e) => PrintDocRow.fromJson(e)).toList(),
+      truncated: j['truncated'] == true,
+      limit: (j['limit'] as num?)?.toInt() ?? 2000,
+    );
+  }
+
+  // กล่องพิมพ์ด่วนจากหน้าเอกสาร: แหล่งข้อมูล + สิทธิ์เมนูพิมพ์ + ฟอร์มเริ่มต้นของประเภทเอกสาร
+  Future<PrintDocInfo> fetchForDoc(String module, int recordId) async {
+    final uri = Uri.parse('$_base/print_form_source/for_doc').replace(queryParameters: {'module': module, 'record_id': '$recordId'});
+    final r = await http.get(uri, headers: await _auth.getAuthHeader());
+    if (r.statusCode != 200) throw Exception(_msg(r));
+    return PrintDocInfo.fromJson(jsonDecode(r.body));
+  }
+
+  Future<List<PrintLogEntry>> fetchPrintLog(String module, int recordId) async {
+    final uri = Uri.parse('$_base/print_form_log').replace(queryParameters: {'module': module, 'record_id': '$recordId'});
+    final r = await http.get(uri, headers: await _auth.getAuthHeader());
+    if (r.statusCode != 200) throw Exception(_msg(r));
+    return (jsonDecode(r.body) as List).map((e) => PrintLogEntry.fromJson(e)).toList();
   }
 
   // log = true บันทึกประวัติการพิมพ์ (ปุ่มพิมพ์) / false = ดูตัวอย่าง
   Future<PrintData> fetchPrintData(String source, List<String> keys,
-      {int? formId, bool log = false, String? copies}) async {
+      {int? formId, bool log = false, String? copies, String? reason}) async {
     final r = await http.post(
       Uri.parse('$_base/print_form_source/$source/data'),
       headers: await _auth.getAuthHeader(),
-      body: jsonEncode({'keys': keys, 'form_id': formId, 'log': log, 'copies': copies}),
+      body: jsonEncode({'keys': keys, 'form_id': formId, 'log': log, 'copies': copies, 'reason': reason}),
     );
+    if (r.statusCode == 400) {
+      try {
+        final j = jsonDecode(r.body);
+        if (j['code'] == 'REPRINT_REASON') throw PrintReprintReasonRequired(((j['doc_nos'] as List?) ?? []).map((e) => '$e').toList());
+      } on FormatException catch (_) {}
+    }
     if (r.statusCode != 200) throw Exception(_msg(r));
     return PrintData.fromJson(jsonDecode(r.body));
   }

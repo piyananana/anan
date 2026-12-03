@@ -40,6 +40,8 @@ class PrintField {
 const Map<String, List<String>> printFieldGroupLabels = {
   'company': ['บริษัท/สาขา', 'Company/Branch'],
   'customer': ['ลูกค้า', 'Customer'],
+  'vendor': ['ผู้ขาย', 'Vendor'],
+  'cndn': ['ลดหนี้/เพิ่มหนี้ (มูลค่าเดิม/ที่ถูกต้อง/ผลต่าง)', 'Credit/debit note (original/correct/difference)'],
   'document': ['เอกสาร', 'Document'],
   'total': ['ยอดรวม', 'Totals'],
   'deposit': ['หักเงินมัดจำ', 'Deposit deduction'],
@@ -53,8 +55,25 @@ class PrintDataSource {
   final String nameTh;
   final String nameEn;
   final List<PrintField> fields;
+  final String party; // customer / vendor / warehouse — หัวคอลัมน์คู่ค้าในหน้าพิมพ์
+  final String? menu; // เมนูพิมพ์ของแหล่งข้อมูล (สิทธิ์ปุ่มพิมพ์ด่วน)
+  final bool allowDraft; // เอกสารภายในพิมพ์ร่างได้ (ลายน้ำ "ร่าง" ไม่นับครั้ง)
 
-  const PrintDataSource({required this.key, required this.nameTh, required this.nameEn, required this.fields});
+  const PrintDataSource({
+    required this.key,
+    required this.nameTh,
+    required this.nameEn,
+    required this.fields,
+    this.party = 'customer',
+    this.menu,
+    this.allowDraft = false,
+  });
+
+  String partyLabel(bool isEnglish) => switch (party) {
+        'vendor' => isEnglish ? 'Vendor' : 'ผู้ขาย',
+        'warehouse' => isEnglish ? 'Warehouse' : 'คลังสินค้า',
+        _ => isEnglish ? 'Customer' : 'ลูกค้า',
+      };
 
   String name(bool isEnglish) => isEnglish ? nameEn : nameTh;
   List<PrintField> get headerFields => fields.where((f) => !f.isLine).toList();
@@ -83,6 +102,9 @@ class PrintDataSource {
         nameTh: j['name_th'] ?? '',
         nameEn: j['name_en'] ?? j['name_th'] ?? '',
         fields: ((j['fields'] as List?) ?? []).map((e) => PrintField.fromJson(e)).toList(),
+        party: j['party'] ?? 'customer',
+        menu: j['menu'],
+        allowDraft: j['allow_draft'] == true,
       );
 }
 
@@ -325,6 +347,9 @@ class PrintForm {
   bool isActive;
   String remark;
   int copyCount; // จากรายการ (ไม่ได้โหลด copies)
+  int printCount; // จำนวนครั้งที่พิมพ์ด้วยฟอร์มนี้ (รายการฟอร์ม)
+  DateTime? lastPrintedAt;
+  List<int> defaultDocIds; // ประเภทเอกสาร (sa_module_document.id) ที่ใช้ฟอร์มนี้เป็นค่าเริ่มต้น
   List<PrintElement> elements;
   List<PrintFormCopy> copies;
 
@@ -344,9 +369,13 @@ class PrintForm {
     this.isActive = true,
     this.remark = '',
     this.copyCount = 0,
+    this.printCount = 0,
+    this.lastPrintedAt,
+    List<int>? defaultDocIds,
     List<PrintElement>? elements,
     List<PrintFormCopy>? copies,
-  })  : elements = elements ?? [],
+  })  : defaultDocIds = defaultDocIds ?? [],
+        elements = elements ?? [],
         copies = copies ?? [];
 
   bool get isPreprinted => printMode == 'PREPRINTED';
@@ -370,6 +399,9 @@ class PrintForm {
       isActive: j['is_active'] != false,
       remark: j['remark'] ?? '',
       copyCount: (j['copy_count'] as num?)?.toInt() ?? ((j['copies'] as List?)?.length ?? 0),
+      printCount: (j['print_count'] as num?)?.toInt() ?? 0,
+      lastPrintedAt: j['last_printed_at'] == null ? null : DateTime.tryParse(j['last_printed_at'].toString())?.toLocal(),
+      defaultDocIds: ((j['default_doc_ids'] as List?) ?? []).map((e) => (e as num).toInt()).toList(),
       elements: layout is Map
           ? ((layout['elements'] as List?) ?? []).map((e) => PrintElement.fromJson(Map<String, dynamic>.from(e))).toList()
           : [],
@@ -381,6 +413,7 @@ class PrintForm {
         'form_code': code, 'form_name_th': nameTh, 'form_name_en': nameEn, 'data_source': dataSource,
         'print_mode': printMode, 'paper_size': paperSize, 'paper_width_mm': paperWidth, 'paper_height_mm': paperHeight,
         'offset_x_mm': offsetX, 'offset_y_mm': offsetY, 'is_default': isDefault, 'is_active': isActive, 'remark': remark,
+        'default_doc_ids': defaultDocIds,
         'layout_json': {'elements': elements.map((e) => e.toJson()).toList()},
         'copies': copies.map((c) => c.toJson()).toList(),
       };
@@ -422,59 +455,156 @@ class PrintDocRow {
   final String key;
   final String module;
   final String docCode;
+  final String sysDocType;
   final String docNo;
   final String docDate;
+  final String status;
+  final bool isDraft; // เอกสารร่าง/รออนุมัติ (พิมพ์ร่าง ไม่นับครั้ง)
   final String customerCode;
   final String customerName;
+  final String customerNameEn;
   final double totalAmount;
   // สกุลเงินของเอกสาร — สกุลเงินหลักไม่ต้องแสดงรหัสต่อท้ายยอด
   final String currencyCode;
   final bool isBaseCurrency;
   final int printCount;
+  final DateTime? lastPrintedAt;
+
+  String partyName(bool isEnglish) => isEnglish && customerNameEn.isNotEmpty ? customerNameEn : customerName;
 
   const PrintDocRow({
     required this.key,
     required this.module,
     required this.docCode,
+    this.sysDocType = '',
     required this.docNo,
     required this.docDate,
+    this.status = '',
+    this.isDraft = false,
     required this.customerCode,
     required this.customerName,
+    this.customerNameEn = '',
     required this.totalAmount,
     this.currencyCode = '',
     this.isBaseCurrency = true,
     required this.printCount,
+    this.lastPrintedAt,
   });
 
   factory PrintDocRow.fromJson(Map<String, dynamic> j) => PrintDocRow(
         key: j['key'] ?? '',
         module: j['module'] ?? '',
         docCode: j['doc_code'] ?? '',
+        sysDocType: j['sys_doc_type'] ?? '',
         docNo: j['doc_no'] ?? '',
         docDate: j['doc_date'] ?? '',
+        status: j['status'] ?? '',
+        isDraft: j['is_draft'] == true,
         customerCode: j['customer_code'] ?? '',
         customerName: j['customer_name'] ?? '',
+        customerNameEn: j['customer_name_en'] ?? '',
         totalAmount: _d(j['total_amount']),
         currencyCode: j['currency_code'] ?? '',
         isBaseCurrency: j['is_base_currency'] != false,
         printCount: (j['print_count'] as num?)?.toInt() ?? 0,
+        lastPrintedAt: j['last_printed_at'] == null ? null : DateTime.tryParse(j['last_printed_at'].toString())?.toLocal(),
       );
+}
+
+// ผลค้นหาเอกสาร — truncated = เกิน limit ใบ (แสดงเฉพาะ limit ใบแรก)
+class PrintDocList {
+  final List<PrintDocRow> docs;
+  final bool truncated;
+  final int limit;
+  const PrintDocList({required this.docs, this.truncated = false, this.limit = 2000});
+}
+
+// ประวัติการพิมพ์ของเอกสาร
+class PrintLogEntry {
+  final int printNo;
+  final String docNo;
+  final String formName;
+  final String copies;
+  final String printedBy;
+  final DateTime? printedAt;
+  final String reason;
+
+  const PrintLogEntry({required this.printNo, required this.docNo, required this.formName, required this.copies,
+      required this.printedBy, this.printedAt, required this.reason});
+
+  factory PrintLogEntry.fromJson(Map<String, dynamic> j) => PrintLogEntry(
+        printNo: (j['print_no'] as num?)?.toInt() ?? 0,
+        docNo: j['doc_no'] ?? '',
+        formName: j['form_name'] ?? '',
+        copies: j['copies'] ?? '',
+        printedBy: j['printed_by'] ?? '',
+        printedAt: j['printed_at'] == null ? null : DateTime.tryParse(j['printed_at'].toString())?.toLocal(),
+        reason: j['reason'] ?? '',
+      );
+}
+
+// ข้อมูลกล่องพิมพ์ด่วนจากหน้าเอกสาร (GET /print_form_source/for_doc)
+class PrintDocInfo {
+  final String? source;
+  final String sourceNameTh, sourceNameEn;
+  final bool allowed;
+  final String reason; // NO_SOURCE / NO_MENU / NO_DOC_TYPE
+  final String key;
+  final String docNo;
+  final String status;
+  final bool printable;
+  final bool isDraft;
+  final int printCount;
+  final List<PrintForm> forms;
+  final int? defaultFormId;
+
+  const PrintDocInfo({this.source, this.sourceNameTh = '', this.sourceNameEn = '', required this.allowed, this.reason = '',
+      this.key = '', this.docNo = '', this.status = '', this.printable = false, this.isDraft = false, this.printCount = 0,
+      this.forms = const [], this.defaultFormId});
+
+  String sourceName(bool isEnglish) => isEnglish ? sourceNameEn : sourceNameTh;
+
+  factory PrintDocInfo.fromJson(Map<String, dynamic> j) => PrintDocInfo(
+        source: j['source'],
+        sourceNameTh: j['source_name_th'] ?? '',
+        sourceNameEn: j['source_name_en'] ?? j['source_name_th'] ?? '',
+        allowed: j['allowed'] == true,
+        reason: j['reason'] ?? '',
+        key: j['key'] ?? '',
+        docNo: j['doc_no'] ?? '',
+        status: j['status'] ?? '',
+        printable: j['printable'] == true,
+        isDraft: j['is_draft'] == true,
+        printCount: (j['print_count'] as num?)?.toInt() ?? 0,
+        forms: ((j['forms'] as List?) ?? []).map((e) => PrintForm.fromJson(e)).toList(),
+        defaultFormId: (j['default_form_id'] as num?)?.toInt(),
+      );
+}
+
+// พิมพ์ซ้ำโดยไม่มีเหตุผล (backend 400 code REPRINT_REASON)
+class PrintReprintReasonRequired implements Exception {
+  final List<String> docNos;
+  const PrintReprintReasonRequired(this.docNos);
+  @override
+  String toString() => 'REPRINT_REASON';
 }
 
 class PrintDocType {
   final int id;
   final String module;
+  final String sysDocType;
   final String docCode;
   final String nameTh;
   final String nameEn;
 
-  const PrintDocType({required this.id, required this.module, required this.docCode, required this.nameTh, required this.nameEn});
+  const PrintDocType({required this.id, required this.module, this.sysDocType = '', required this.docCode, required this.nameTh, required this.nameEn});
 
   String name(bool isEnglish) => isEnglish && nameEn.isNotEmpty ? nameEn : nameTh;
 
   factory PrintDocType.fromJson(Map<String, dynamic> j) => PrintDocType(
         id: j['id'],
         module: j['module'] ?? '',
+        sysDocType: j['sys_doc_type'] ?? '',
         docCode: j['doc_code'] ?? '',
         nameTh: j['doc_name_thai'] ?? '',
         nameEn: j['doc_name_eng'] ?? '',

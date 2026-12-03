@@ -60,6 +60,7 @@ import '../../cd/models/cd_wht_type.dart';
 import '../../cd/services/cd_wht_type_service.dart';
 import 'im_cash_sale_panel.dart';
 import '../../sa/widgets/sa_doc_appbar_actions.dart';
+import 'im_print_form_runner.dart';
 
 double _parseNum(String s) => double.tryParse(s.trim()) ?? 0;
 
@@ -5587,8 +5588,17 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
         guard(_reverseBlock, _reverseToDraft), DocBarColors.reverse, tooltip: _reverseBlock?.text(en)));
       a.add(DocBarAction.primary(en ? 'Void' : 'ยกเลิก', guard(_voidBlock, _void), DocBarColors.voidBg, tooltip: _voidBlock?.text(en)));
     }
+    // พิมพ์ด่วน (IM ส่วนที่ 5): เอกสารที่โพสต์แล้ว/รอตั้งหนี้ + ร่างของเอกสารภายใน (ลายน้ำ "ร่าง")
+    // แหล่งข้อมูล/ฟอร์มเริ่มต้น/สิทธิ์เมนูพิมพ์ ตรวจที่ backend (GET /print_form_source/for_doc)
+    final printable = _status == 'Posted' || _status == 'Received' || _status == 'Delivered' ||
+        ((_status == 'Draft' || _status == 'Pending') && _id != null && _kInternalPrintTypes.contains(_selectedSysDocType));
+    if (_id != null && printable) {
+      a.insert(0, DocBarAction.secondary(en ? 'Print' : 'พิมพ์', busy ? null : () => showImQuickPrintDialog(context, recordId: _id!), DocBarColors.save));
+    }
     return a;
   }
+
+  static const _kInternalPrintTypes = {'60', '70', '80', '90', '95'};
 
   @override
   Widget buildAppBarActions(BuildContext context, bool en) =>

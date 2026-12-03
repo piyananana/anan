@@ -289,6 +289,8 @@ class PrintFormPdf {
             if (w != null) children.add(w);
             if (guide) children.add(_guideBox(form, e));
           }
+          // เอกสารร่าง (header.is_draft) — ลายน้ำ "ร่าง" ทุกหน้า ไม่นับเป็นการพิมพ์
+          if (doc.header['is_draft'] == true) children.add(_draftWatermark(pageFormat));
           pdf.addPage(pw.Page(
             pageFormat: pageFormat,
             margin: pw.EdgeInsets.zero,
@@ -308,6 +310,19 @@ class PrintFormPdf {
   }
 
   static const double _mm = PdfPageFormat.mm;
+
+  // ลายน้ำเอกสารร่าง: ข้อความใหญ่ เอียง สีเทาจาง กลางหน้า (THSarabun มีอักษรไทยครบ)
+  static pw.Widget _draftWatermark(PdfPageFormat f) => pw.Positioned.fill(
+        child: pw.Center(
+          child: pw.Transform.rotateBox(
+            angle: 0.5,
+            child: pw.Column(mainAxisSize: pw.MainAxisSize.min, children: [
+              pw.Text('ร่าง', style: pw.TextStyle(fontSize: f.width / 4, color: const PdfColor.fromInt(0x33C62828), fontWeight: pw.FontWeight.bold)),
+              pw.Text('DRAFT - NOT A FINAL DOCUMENT', style: pw.TextStyle(fontSize: f.width / 22, color: const PdfColor.fromInt(0x44C62828))),
+            ]),
+          ),
+        ),
+      );
 
   static pw.Widget _background(PrintForm form, PrintFormCopy copy, pw.MemoryImage img) {
     final w = form.paperWidth * copy.bgScale * _mm;
