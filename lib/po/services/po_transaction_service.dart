@@ -122,9 +122,11 @@ class PoTransactionService {
   Future<PoTransactionHeader> rejectTransaction(int id, {String? remarks}) =>
       _approvalPut(id, 'reject', {'remarks': remarks}, 'ปฏิเสธล้มเหลว');
 
-  Future<PoTransactionHeader> closeTransaction(int id) async {
+  /// ปิดใบสั่งซื้อ — ใบที่ยังค้างรับต้องมีเหตุผล (backend REASON_REQUIRED), มีใบรับร่างอ้างอิงปิดไม่ได้ (DRAFT_GR)
+  Future<PoTransactionHeader> closeTransaction(int id, {String? reason}) async {
     final headers = await authService.getAuthHeader();
-    final response = await http.put(Uri.parse('$baseUrl/po_transaction/$id/close'), headers: headers);
+    final response = await http.put(Uri.parse('$baseUrl/po_transaction/$id/close'),
+        headers: {...headers, 'Content-Type': 'application/json'}, body: jsonEncode({'reason': reason ?? ''}));
     if (response.statusCode == 200) {
       return PoTransactionHeader.fromJson(json.decode(response.body));
     }

@@ -939,11 +939,23 @@ class _PoTransactionDetailWidgetState extends State<PoTransactionDetailWidget> i
           () => _service.submitTransaction(_id!, menuId: perm!.id)), DocBarColors.submit));
     }
     if (['Approved', 'PartiallyReceived', 'FullyReceived'].contains(_status) && canApprove && !widget.viewOnly) {
-      a.add(DocBarAction.primary(en ? 'Close' : 'ปิดใบสั่งซื้อ', busy ? null : () => _confirmAction(
-          'ยืนยันปิดใบสั่งซื้อ', 'Close Purchase Order',
-          'ปิดใบสั่งซื้อนี้? ใช้เมื่อไม่มีการรับสินค้าเพิ่มแล้ว (แม้ยังรับไม่ครบ 100%)${orderDepositCloseNote(_deposits, false)}',
-          'Close this PO? Use this when no more receiving is expected (even if not 100% received).${orderDepositCloseNote(_deposits, true)}',
-          () => _service.closeTransaction(_id!)), DocBarColors.post));
+      // ยังค้างรับ = ต้องใส่เหตุผล (บันทึกในประวัติเอกสาร) · รับครบแล้วยืนยันอย่างเดียว
+      // มีใบรับสินค้าร่างอ้างอิงอยู่ backend ไม่ให้ปิด (DRAFT_GR) — ข้อความแจ้งเลขที่ใบรับ
+      final outstanding = _lines.any((l) => l.qtyOrdered - l.qtyReceived > 0.0000001);
+      a.add(DocBarAction.primary(en ? 'Close' : 'ปิดใบสั่งซื้อ', busy ? null : outstanding
+          ? () => _reasonAction(
+              title: en ? 'Close Purchase Order' : 'ปิดใบสั่งซื้อ',
+              message: en
+                  ? 'This PO still has quantities not received. Closing cancels the rest; please give a reason (kept in the document history).${orderDepositCloseNote(_deposits, true)}'
+                  : 'ใบสั่งซื้อนี้ยังรับสินค้าไม่ครบ การปิดคือยกเลิกยอดที่เหลือ กรุณาระบุเหตุผล (บันทึกในประวัติเอกสาร)${orderDepositCloseNote(_deposits, false)}',
+              confirmLabel: en ? 'Close' : 'ปิดใบสั่งซื้อ',
+              color: DocBarColors.post,
+              action: (r) => _service.closeTransaction(_id!, reason: r))
+          : () => _confirmAction(
+              'ยืนยันปิดใบสั่งซื้อ', 'Close Purchase Order',
+              'ปิดใบสั่งซื้อนี้? รับสินค้าครบแล้ว${orderDepositCloseNote(_deposits, false)}',
+              'Close this PO? All quantities have been received.${orderDepositCloseNote(_deposits, true)}',
+              () => _service.closeTransaction(_id!)), DocBarColors.post));
     }
     if (['Approved', 'PartiallyReceived', 'FullyReceived'].contains(_status) && _id != null && canApprove && !widget.viewOnly) {
       a.add(DocBarAction.primary(en ? 'Void' : 'ยกเลิก', guard(_actions.voidBlock, _voidDoc), DocBarColors.voidBg, tooltip: _actions.voidBlock?.text(en)));

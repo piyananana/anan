@@ -1,686 +1,329 @@
-// lib/po/screens/po_pr_po_status_report_screen.dart — ติดตามสถานะใบขอซื้อ(PR)/ใบสั่งซื้อ(PO) คู่กัน
-// เงื่อนไข PR และ PO กรองอิสระจากกัน — PR ที่ตรงเงื่อนไขจะพา PO ที่แปลงมาจากมันมาแสดงด้วยเสมอไม่ว่า PO จะสถานะ
-// อะไร ส่วนเงื่อนไข PO ใช้เลือกเฉพาะ PO ที่ไม่มีใบขอซื้ออ้างอิง (สั่งซื้อตรงไม่ผ่าน PR) เท่านั้น — ดู
-// poPrPoStatusReportController.js สำหรับรายละเอียด query เต็ม รายงานนี้อ่านอย่างเดียว
-import 'package:flutter/services.dart';
+// lib/po/screens/po_pr_po_status_report_screen.dart — สถานะใบขอซื้อ → ใบสั่งซื้อ → รับสินค้า ระดับบรรทัด บนชุดรายงานกลาง
+// (user 2026-12-04, project_po_redesign ข้อ 8)
+//   ซ้าย: ณ วันที่ + ช่วงวันที่ใบขอซื้อ · สถานะใบขอซื้อ · ความคืบหน้า · สินค้า · คลัง (+ ใบสั่งซื้อที่ไม่มีใบขอซื้อ) · เงื่อนไขที่บันทึกไว้
+//   ขวา: ตัวเลขสรุป (ใบขอซื้อในช่วง อนุมัติแล้วยังไม่ออก PO + อายุเก่าสุด สั่งแล้วรอรับ รอบเวลาเฉลี่ย PR->PO เลยวันที่ต้องการ)
+//        + ตาราง/PDF/Excel จัดกลุ่มตามใบขอซื้อ: ขอ / สั่งแล้ว / ใบสั่งซื้อ / รับแล้ว / ความคืบหน้า / ต้องการภายใน
+//        ตัวกรองผู้ขอบนแถบเครื่องมือ (จากผลลัพธ์) · กดแถวเพื่อเปิดใบขอซื้อ/ใบสั่งซื้อ
+//   backend: GET /pr_po_status_report
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
 import 'package:provider/provider.dart';
-import 'package:excel/excel.dart';
-
-import '../../sa/utils/sa_menu_scope.dart';
-import '../../sa/services/sa_language_provider.dart';
+import '../../im/widgets/im_master_kit.dart';
+import '../../im/widgets/im_report_kit.dart';
 import '../../sa/models/sa_company.dart';
-import '../../sa/services/sa_company_service.dart';
 import '../../sa/services/sa_auth_service.dart';
-import '../../widgets/zoomable_pdf_preview.dart';
-import '../widgets/po_search_multi_picker.dart';
-import '../models/po_pr_po_status_report.dart';
-import '../services/po_pr_po_status_report_service.dart';
-import '../../utils/file_download.dart';
-import '../../utils/dot_matrix_pdf.dart';
-
-class _StatusOption {
-  final int id;
-  final String value;
-  final String labelTh;
-  final String labelEn;
-  const _StatusOption(this.id, this.value, this.labelTh, this.labelEn);
-}
-
-const _prStatusOptions = [
-  _StatusOption(0, 'Draft', 'ร่าง', 'Draft'),
-  _StatusOption(1, 'Submitted', 'รออนุมัติ', 'Submitted'),
-  _StatusOption(2, 'Approved', 'อนุมัติแล้ว', 'Approved'),
-  _StatusOption(3, 'Rejected', 'ถูกปฏิเสธ', 'Rejected'),
-  _StatusOption(4, 'Void', 'ยกเลิก', 'Void'),
-];
-
-const _poStatusOptions = [
-  _StatusOption(0, 'Draft', 'ร่าง', 'Draft'),
-  _StatusOption(1, 'Submitted', 'รออนุมัติ', 'Submitted'),
-  _StatusOption(2, 'Approved', 'อนุมัติแล้ว', 'Approved'),
-  _StatusOption(3, 'Rejected', 'ถูกปฏิเสธ', 'Rejected'),
-  _StatusOption(4, 'Void', 'ยกเลิก', 'Void'),
-];
-
-String _statusLabel(List<_StatusOption> options, String? value, bool isEnglish) {
-  if (value == null) return '-';
-  final opt = options.where((o) => o.value == value);
-  if (opt.isEmpty) return value;
-  return isEnglish ? opt.first.labelEn : opt.first.labelTh;
-}
-
-// ป้ายกำกับสถานะ "หลังอนุมัติ" — ตัดออกจาก dialog เลือกสถานะหลักแล้ว (เหลือแค่ ร่าง/อนุมัติแล้ว/ยกเลิก) จึงต้องมี
-// ป้ายกำกับแยกไว้ใช้เฉพาะคอลัมน์ "สถานะหลังอนุมัติ" ในรายงานเท่านั้น ไม่เกี่ยวกับ dialog กรอง
-const _afterApprovalStatusLabels = {
-  'PartiallyReceived': ('รับสินค้าบางส่วน', 'Partially Received'),
-  'FullyReceived': ('รับสินค้าครบแล้ว', 'Fully Received'),
-  'PartiallyConverted': ('แปลงเป็นใบสั่งซื้อบางส่วน', 'Partially Converted'),
-  'FullyConverted': ('แปลงเป็นใบสั่งซื้อครบแล้ว', 'Fully Converted'),
-  'Closed': ('ปิดแล้ว', 'Closed'),
-};
-
-String _afterApprovalLabel(String? status, bool isEnglish) {
-  if (status == null) return '-';
-  final pair = _afterApprovalStatusLabels[status];
-  if (pair == null) return status;
-  return isEnglish ? pair.$2 : pair.$1;
-}
+import '../../sa/services/sa_company_service.dart';
+import '../../sa/services/sa_language_provider.dart';
+import '../../sa/utils/sa_menu_scope.dart';
+import '../../sa/utils/sa_menu_theme.dart';
+import '../../sa/widgets/sa_report_kit.dart';
+import '../widgets/po_report_kit.dart';
 
 class PrPoStatusReportScreen extends StatefulWidget {
   const PrPoStatusReportScreen({super.key});
-
   @override
-  State<PrPoStatusReportScreen> createState() => _PrPoStatusReportScreenState();
+  State<PrPoStatusReportScreen> createState() => _State();
 }
 
-class _PrPoStatusReportScreenState extends State<PrPoStatusReportScreen> {
-  final _service = PrPoStatusReportService();
-  final _companyService = CompanyService();
-  final _authService = AuthService();
-  final _fmtQty = NumberFormat('#,##0.####');
-  final _fmtValue = NumberFormat('#,##0.00');
-  final _dateFmt = DateFormat('dd/MM/yyyy');
+const _prStatuses = ['Draft', 'Submitted', 'Approved', 'PartiallyConverted', 'FullyConverted', 'Rejected', 'Closed', 'Void'];
+const _progresses = ['not_ordered', 'partial_order', 'waiting', 'partial_receipt', 'received', 'closed'];
 
-  bool _isEnglish = false;
-  bool _isLoading = false;
-  bool _isExporting = false;
-
-  bool _isFilterExpanded = true;
-  double _filterPanelWidth = 320.0;
-  bool _isDraggingDivider = false;
-  int _pdfKey = 0;
-
-  bool _showPr = true;
-  bool _showPo = true;
-  DateTime? _prDateFrom;
-  DateTime? _prDateTo;
-  DateTime? _poDateFrom;
-  DateTime? _poDateTo;
-  List<int> _selectedPrStatusIds = [];
-  List<int> _selectedPoStatusIds = [];
-  bool _showPrItems = false;
-  bool _showPoItems = false;
-
-  List<PrPoStatusReportRow> _reportData = [];
-  bool _hasGenerated = false;
-
+class _State extends State<PrPoStatusReportScreen> {
+  final _im = ImFilter()..types.clear();
+  final Set<int> _wh = {};
+  final Set<String> _st = {};
+  final Set<String> _pg = {};
   Company? _company;
-  Map<String, String>? _headers;
-  String _reportTitle = '';
+  String _userName = '';
+  bool _loading = true, _generating = false, _generated = false;
+  String? _error;
+  bool _isEnglish = false;
+
+  DateTime _asOf = DateTime.now();
+  DateTime _from = DateTime(DateTime.now().year, DateTime.now().month - 1, 1);
+  DateTime _to = DateTime.now();
+  bool _withPo = true;
+
+  List<Map<String, dynamic>> _rows = [];
+  String? _requester; // กรองผู้ขอจากผลลัพธ์
+  String _runCond = '';
+  int _version = 0;
 
   @override
   void initState() {
     super.initState();
-    _init();
+    _load();
   }
 
-  Future<void> _init() async {
-    _headers = await _authService.getAuthHeader();
-    final company = await _companyService.fetchCompany();
-    if (!mounted) return;
-    setState(() => _company = company);
+  @override
+  void dispose() {
+    _im.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      _userName = (await AuthService().getAuthHeader())['UserName'] ?? '';
+      _company = await CompanyService().fetchCompany();
+      await ImFilter.loadLookups();
+    } catch (ex) {
+      _error = ex.toString().replaceFirst('Exception: ', '');
+    }
+    if (mounted) setState(() => _loading = false);
   }
 
   Future<void> _generate() async {
-    final isEnglish = _isEnglish;
-    setState(() => _isLoading = true);
+    setState(() => _generating = true);
     try {
-      final rows = await _service.fetchReport(
-        showPr: _showPr, showPo: _showPo,
-        prDateFrom: _prDateFrom, prDateTo: _prDateTo,
-        poDateFrom: _poDateFrom, poDateTo: _poDateTo,
-        prStatuses: _selectedPrStatusIds.isEmpty ? null : _selectedPrStatusIds.map((i) => _prStatusOptions[i].value).toList(),
-        poStatuses: _selectedPoStatusIds.isEmpty ? null : _selectedPoStatusIds.map((i) => _poStatusOptions[i].value).toList(),
-      );
-      setState(() {
-        _reportData = rows;
-        _hasGenerated = true;
-        _pdfKey++;
+      final j = await poGet('pr_po_status_report', {
+        'as_of': arYmd.format(_asOf),
+        'pr_date_from': arYmd.format(_from),
+        'pr_date_to': arYmd.format(_to),
+        if (_st.isNotEmpty) 'pr_statuses': _st.join(','),
+        if (_pg.isNotEmpty) 'progress': _pg.join(','),
+        ..._im.params(branch: false, uom: false, warehouse: false),
+        if (_wh.isNotEmpty) 'warehouse_ids': _wh.join(','),
+        if (_withPo) 'include_po': '1',
       });
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isEnglish ? 'Error: $e' : 'เกิดข้อผิดพลาด: $e')));
+      if (!mounted) return;
+      final e = _isEnglish;
+      setState(() {
+        _rows = [for (final x in (j as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
+        _generated = true;
+        _requester = null;
+        _runCond = [
+          '${e ? 'PR date' : 'วันที่ใบขอซื้อ'} ${arDmy.format(_from)} - ${arDmy.format(_to)}',
+          '${e ? 'as of' : 'ณ'} ${arDmy.format(_asOf)}',
+          if (_st.isNotEmpty) '${e ? 'Status' : 'สถานะ'}: ${_st.map((s) => poStatusName(s, e)).join(', ')}',
+          if (_pg.isNotEmpty) '${e ? 'Progress' : 'ความคืบหน้า'}: ${_pg.map((s) => poProgressName(s, e)).join(', ')}',
+          _im.label(e, warehouse: false),
+          PoWarehouseCard.label2(_wh, e),
+          if (_withPo) e ? 'incl. POs without PR' : 'รวมใบสั่งซื้อที่ไม่มีใบขอซื้อ',
+        ].where((s) => s.isNotEmpty).join('  |  ');
+        _version++;
+      });
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) setState(() => _generating = false);
     }
   }
 
-  void _onSettingChanged() {
-    if (_reportData.isNotEmpty) setState(() => _pdfKey++);
+  Map<String, dynamic> _presetNow() => {'im': _im.toPreset(), 'wh': _wh.toList(), 'st': _st.toList(), 'pg': _pg.toList(), 'po': _withPo};
+  void _applyPreset(Map<String, dynamic> p) {
+    setState(() {
+      if (p['im'] is Map) _im.applyPreset(Map<String, dynamic>.from(p['im'] as Map));
+      _wh
+        ..clear()
+        ..addAll(((p['wh'] as List?) ?? const []).map((x) => (x as num).toInt()));
+      _st
+        ..clear()
+        ..addAll(((p['st'] as List?) ?? const []).map((x) => '$x'));
+      _pg
+        ..clear()
+        ..addAll(((p['pg'] as List?) ?? const []).map((x) => '$x'));
+      _withPo = p['po'] != false;
+    });
+    _generate();
   }
 
-  // ─── Excel ────────────────────────────────────────────────────────────────────
+  Widget _chips(bool e, Set<String> sel, List<String> keys, String Function(String, bool) name) => Wrap(spacing: 4, runSpacing: 4, children: [
+        ReportChip(e ? 'All' : 'ทั้งหมด', sel.isEmpty, () => setState(sel.clear)),
+        for (final k in keys)
+          ReportChip(name(k, e), sel.contains(k), () => setState(() {
+                sel.contains(k) ? sel.remove(k) : sel.add(k);
+                if (sel.length == keys.length) sel.clear();
+              })),
+      ]);
 
-  Future<void> _exportExcel() async {
-    final isEnglish = _isEnglish;
-    setState(() => _isExporting = true);
-    try {
-      final ex = Excel.createExcel();
-      final sheetName = isEnglish ? 'PR-PO Status' : 'ติดตามสถานะ';
-      ex.rename('Sheet1', sheetName);
-      final s = ex[sheetName];
-      final hdrBg = ExcelColor.fromHexString('#92D050');
-      final detBg = ExcelColor.fromHexString('#F2F2F2');
-
-      final ts = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
-      _xlCell(s, 0, 0, _company?.displayName(isEnglish) ?? '', bold: true);
-      _xlCell(s, 1, 0, _reportTitle, bold: true);
-      _xlCell(s, 2, 0, '${isEnglish ? "Printed" : "พิมพ์"}: $ts');
-
-      int r = 3;
-      final headers = [
-        isEnglish ? 'PR No.' : 'ใบขอซื้อ', isEnglish ? 'PR Date' : 'วันที่ขอ',
-        isEnglish ? 'Requester' : 'ผู้ขอ', isEnglish ? 'Approver' : 'ผู้อนุมัติ', isEnglish ? 'Request Status' : 'สถานะขอซื้อ',
-        isEnglish ? 'PO No.' : 'ใบสั่งซื้อ', isEnglish ? 'PO Date' : 'วันที่สั่ง',
-        isEnglish ? 'Requester' : 'ผู้ขอ', isEnglish ? 'Approver' : 'ผู้อนุมัติ', isEnglish ? 'Order Status' : 'สถานะสั่งซื้อ',
-        isEnglish ? 'Approved/Rejected Date' : 'วันที่อนุมัติ/ปฏิเสธ',
-        isEnglish ? 'Request to Order (days)' : 'ขอซื้อถึงสั่งซื้อ(วัน)',
-        isEnglish ? 'Status After Approval' : 'สถานะหลังอนุมัติ',
-        isEnglish ? 'Status Date' : 'วันที่สถานะ',
-        isEnglish ? 'Request to Latest Status (days)' : 'ขอซื้อถึงสถานะล่าสุด(วัน)',
+  List<Widget> _filters(bool e) => [
+        ArDateRangeCard(
+            no: 1,
+            isEnglish: e,
+            label: e ? 'PR date' : 'วันที่ใบขอซื้อ',
+            from: _from,
+            to: _to,
+            onChanged: (a, b) => setState(() {
+                  _from = a;
+                  _to = b;
+                })),
+        ReportFilterCard(no: 2, title: e ? 'Status and progress' : 'สถานะและความคืบหน้า', color: ImKit.gDoc, children: [
+          ReportLabel(e ? 'As of (orders and receipts up to)' : 'ณ วันที่ (นับใบสั่ง/ใบรับถึงวันนี้)'),
+          ArDateField('', _asOf, (d) => setState(() => _asOf = d ?? _asOf)),
+          ReportLabel(e ? 'PR status' : 'สถานะใบขอซื้อ'),
+          _chips(e, _st, _prStatuses, poStatusName),
+          ReportLabel(e ? 'Line progress' : 'ความคืบหน้าของบรรทัด'),
+          _chips(e, _pg, _progresses, poProgressName),
+        ]),
+        ImItemFilterCard(filter: _im, no: 3, isEnglish: e, onChanged: () => setState(() {}), showType: false, showCosting: false),
+        PoWarehouseCard(no: 4, isEnglish: e, selected: _wh, onChanged: () => setState(() {}), extra: [
+          ReportCheck(e ? 'Include POs without a PR' : 'รวมใบสั่งซื้อที่ไม่มีใบขอซื้อ', _withPo, (v) => setState(() => _withPo = v)),
+        ]),
+        ReportFilterCard(no: 5, title: e ? 'Saved conditions' : 'เงื่อนไขที่บันทึกไว้', color: ImKit.gMore, children: [
+          ReportPresetBar(reportKey: 'po_pr_po_status', current: _presetNow, onApply: _applyPreset),
+        ]),
       ];
-      for (int c = 0; c < headers.length; c++) {
-        _xlCell(s, r, c, headers[c], bg: hdrBg, bold: true);
-      }
-      r++;
-
-      for (final row in _reportData) {
-        final duration = row.durationDays;
-        final decided = row.approvalOrRejectionDate;
-        final afterStatus = row.afterApprovalStatus;
-        final afterDate = row.afterApprovalStatusDate;
-        final durationLatest = row.durationToLatestStatusDays;
-        _xlCell(s, r, 0, row.prDocNo ?? '-');
-        _xlCell(s, r, 1, row.prDocDate != null ? _dateFmt.format(row.prDocDate!) : '-');
-        _xlCell(s, r, 2, row.prRequestedByName ?? '-');
-        _xlCell(s, r, 3, row.prApproverName ?? '-');
-        _xlCell(s, r, 4, _statusLabel(_prStatusOptions, row.displayPrStatus, isEnglish));
-        _xlCell(s, r, 5, row.poDocNo ?? '-');
-        _xlCell(s, r, 6, row.poDocDate != null ? _dateFmt.format(row.poDocDate!) : '-');
-        _xlCell(s, r, 7, row.poCreatedBy ?? '-');
-        _xlCell(s, r, 8, row.poApproverName ?? '-');
-        _xlCell(s, r, 9, _statusLabel(_poStatusOptions, row.displayPoStatus, isEnglish));
-        _xlCell(s, r, 10, decided != null ? _dateFmt.format(decided) : '-');
-        _xlCell(s, r, 11, duration == null ? '-' : DoubleCellValue(duration.toDouble()), align: HorizontalAlign.Right, bold: true);
-        _xlCell(s, r, 12, _afterApprovalLabel(afterStatus, isEnglish));
-        _xlCell(s, r, 13, afterDate != null ? _dateFmt.format(afterDate) : '-');
-        _xlCell(s, r, 14, durationLatest == null ? '-' : DoubleCellValue(durationLatest.toDouble()), align: HorizontalAlign.Right, bold: true);
-        r++;
-        if (_showPrItems) {
-          for (final it in row.prItems) {
-            _xlCell(s, r, 0, '   ${it.itemCode ?? ''} ${it.itemName ?? ''}', bg: detBg);
-            _xlCell(s, r, 1, DoubleCellValue(it.qty), bg: detBg, align: HorizontalAlign.Right);
-            _xlCell(s, r, 2, DoubleCellValue(it.price), bg: detBg, align: HorizontalAlign.Right);
-            for (int c = 3; c < headers.length; c++) { _xlCell(s, r, c, '', bg: detBg); }
-            r++;
-          }
-        }
-        if (_showPoItems) {
-          for (final it in row.poItems) {
-            for (int c = 0; c < 5; c++) { _xlCell(s, r, c, '', bg: detBg); }
-            _xlCell(s, r, 5, '   ${it.itemCode ?? ''} ${it.itemName ?? ''}', bg: detBg);
-            _xlCell(s, r, 6, DoubleCellValue(it.qty), bg: detBg, align: HorizontalAlign.Right);
-            _xlCell(s, r, 7, DoubleCellValue(it.price), bg: detBg, align: HorizontalAlign.Right);
-            for (int c = 8; c < headers.length; c++) { _xlCell(s, r, c, '', bg: detBg); }
-            r++;
-          }
-        }
-      }
-
-      final bytes = ex.encode();
-      if (bytes == null) return;
-      final fileTs = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
-      await downloadFile(bytes, isEnglish ? 'PR_PO_Status_Report_$fileTs.xlsx' : 'รายงานติดตามสถานะใบขอซื้อใบสั่งซื้อ_$fileTs.xlsx');
-    } finally {
-      if (mounted) setState(() => _isExporting = false);
-    }
-  }
-
-  void _xlCell(Sheet s, int r, int c, dynamic v, {ExcelColor? bg, HorizontalAlign? align, bool bold = false}) {
-    final cell = s.cell(CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r));
-    cell.value = v is CellValue ? v : (v is double ? DoubleCellValue(v) : TextCellValue(v?.toString() ?? ''));
-    cell.cellStyle = CellStyle(backgroundColorHex: bg ?? ExcelColor.none, horizontalAlign: align ?? HorizontalAlign.Left, bold: bold);
-  }
-
-  // ─── PDF ──────────────────────────────────────────────────────────────────────
-
-  Future<Uint8List> _generatePdf(PdfPageFormat format) async {
-    final isEnglish = _isEnglish;
-    final doc = pw.Document();
-    final fontData = await rootBundle.load('assets/fonts/THSarabun.ttf');
-    final fontBoldData = await rootBundle.load('assets/fonts/THSarabun Bold.ttf');
-    final font = pw.Font.ttf(fontData);
-    final fontBold = pw.Font.ttf(fontBoldData);
-
-    final companyName = _company?.displayName(isEnglish) ?? (isEnglish ? '(No company name)' : '(ไม่ระบุชื่อบริษัท)');
-    final userName = _headers?['UserName'] ?? '';
-    final printDateStr = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
-    final reportTitle = _reportTitle.isNotEmpty ? _reportTitle : (isEnglish ? 'PR / PO Status Report' : 'รายงานติดตามสถานะใบขอซื้อ/ใบสั่งซื้อ');
-
-    pw.TextStyle tN(double fs) => pw.TextStyle(font: font, fontSize: fs);
-    pw.TextStyle tB(double fs) => pw.TextStyle(font: fontBold, fontSize: fs);
-    // หมายเหตุ: เดิมใช้ fontItalic (THSarabun Italic) สำหรับบรรทัดรายละเอียดสินค้า แต่ฟอนต์ตัวเอียงไม่ครอบคลุม
-    // สระ/วรรณยุกต์ไทยบางตัว ทำให้ชื่อสินค้าบางรายการแสดงเป็นสัญลักษณ์ผิด (เช่น "X") — เปลี่ยนมาใช้ฟอนต์ปกติ
-    // สีเทาแทนเพื่อให้ยังดูแตกต่างจากแถวหลักแต่ไม่เสี่ยงกับฟอนต์ไม่ครบ
-    pw.TextStyle tGrey(double fs) => pw.TextStyle(font: font, fontSize: fs, color: PdfColors.grey700);
-    const mg = 20.0;
-    final pageW = format.width - mg * 2;
-    const cHeader = PdfColor(0.87, 0.94, 0.92);
-    const cSubHeader = PdfColor(0.93, 0.93, 0.93);
-    const cDetail = PdfColor(0.96, 0.96, 0.96);
-    const cBorder = PdfColors.grey400;
-
-    final cw = {
-      'prNo': pageW * 0.085, 'prDate': pageW * 0.05, 'prReq': pageW * 0.07, 'prAppr': pageW * 0.07, 'prStatus': pageW * 0.06,
-      'poNo': pageW * 0.085, 'poDate': pageW * 0.05, 'poReq': pageW * 0.07, 'poAppr': pageW * 0.07, 'poStatus': pageW * 0.06,
-      'decided': pageW * 0.065, 'duration': pageW * 0.055,
-      'afterStatus': pageW * 0.075, 'afterDate': pageW * 0.06, 'durationLatest': pageW * 0.06,
-    };
-    const divider = 4.0;
-    final prHalfW = cw['prNo']! + cw['prDate']! + cw['prReq']! + cw['prAppr']! + cw['prStatus']!;
-    final poHalfW = cw['poNo']! + cw['poDate']! + cw['poReq']! + cw['poAppr']! + cw['poStatus']!;
-
-    pw.Widget cell(double w, String t, {bool bold = false, bool grey = false, pw.TextAlign a = pw.TextAlign.left}) => pw.SizedBox(
-          width: w,
-          child: pw.Padding(
-            padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 3),
-            child: pw.Text(t, style: bold ? tB(8) : (grey ? tGrey(8) : tN(8)), textAlign: a),
-          ),
-        );
-
-    final tableHeader = pw.Container(
-      decoration: const pw.BoxDecoration(color: cHeader, border: pw.Border(bottom: pw.BorderSide(color: cBorder, width: 0.5))),
-      child: pw.Row(children: [
-        cell(cw['prNo']!, isEnglish ? 'PR No.' : 'ใบขอซื้อ', bold: true),
-        cell(cw['prDate']!, isEnglish ? 'PR Date' : 'วันที่ขอ', bold: true),
-        cell(cw['prReq']!, isEnglish ? 'Requester' : 'ผู้ขอ', bold: true),
-        cell(cw['prAppr']!, isEnglish ? 'Approver' : 'ผู้อนุมัติ', bold: true),
-        cell(cw['prStatus']!, isEnglish ? 'Request Status' : 'สถานะขอซื้อ', bold: true),
-        pw.SizedBox(width: divider),
-        cell(cw['poNo']!, isEnglish ? 'PO No.' : 'ใบสั่งซื้อ', bold: true),
-        cell(cw['poDate']!, isEnglish ? 'PO Date' : 'วันที่สั่ง', bold: true),
-        cell(cw['poReq']!, isEnglish ? 'Requester' : 'ผู้ขอ', bold: true),
-        cell(cw['poAppr']!, isEnglish ? 'Approver' : 'ผู้อนุมัติ', bold: true),
-        cell(cw['poStatus']!, isEnglish ? 'Order Status' : 'สถานะสั่งซื้อ', bold: true),
-        cell(cw['decided']!, isEnglish ? 'Approved/\nRejected Date' : 'วันที่อนุมัติ/\nปฏิเสธ', bold: true, a: pw.TextAlign.right),
-        cell(cw['duration']!, isEnglish ? 'Request to\nOrder (days)' : 'ขอซื้อถึง\nสั่งซื้อ(วัน)', bold: true, a: pw.TextAlign.right),
-        cell(cw['afterStatus']!, isEnglish ? 'Status After\nApproval' : 'สถานะ\nหลังอนุมัติ', bold: true),
-        cell(cw['afterDate']!, isEnglish ? 'Status\nDate' : 'วันที่\nสถานะ', bold: true, a: pw.TextAlign.right),
-        cell(cw['durationLatest']!, isEnglish ? 'Request to Latest\nStatus (days)' : 'ขอซื้อถึงสถานะ\nล่าสุด(วัน)', bold: true, a: pw.TextAlign.right),
-      ]),
-    );
-
-    // หัวคอลัมน์ของส่วนรายละเอียดสินค้า — แสดงเฉพาะตอนมีสวิตช์ฝั่งใดฝั่งหนึ่งเปิดอยู่ เพื่อบอกความหมายของ
-    // คอลัมน์ที่ยุบรวมมาจากคอลัมน์หลัก (รหัส/ชื่อสินค้า, จำนวน, ราคา)
-    final detailHeader = pw.Container(
-      decoration: const pw.BoxDecoration(color: cSubHeader, border: pw.Border(bottom: pw.BorderSide(color: cBorder, width: 0.5))),
-      child: pw.Row(children: [
-        cell(cw['prNo']! + cw['prDate']!, isEnglish ? 'Item Code / Name' : 'รหัส/ชื่อสินค้า', bold: true),
-        cell(cw['prReq']!, isEnglish ? 'Qty' : 'จำนวน', bold: true, a: pw.TextAlign.right),
-        cell(cw['prAppr']! + cw['prStatus']!, isEnglish ? 'Price' : 'ราคา', bold: true, a: pw.TextAlign.right),
-        pw.SizedBox(width: divider),
-        cell(cw['poNo']! + cw['poDate']!, isEnglish ? 'Item Code / Name' : 'รหัส/ชื่อสินค้า', bold: true),
-        cell(cw['poReq']!, isEnglish ? 'Qty' : 'จำนวน', bold: true, a: pw.TextAlign.right),
-        cell(cw['poAppr']! + cw['poStatus']!, isEnglish ? 'Price' : 'ราคา', bold: true, a: pw.TextAlign.right),
-        cell(cw['decided']!, '', bold: true),
-        cell(cw['duration']!, '', bold: true),
-        cell(cw['afterStatus']!, '', bold: true),
-        cell(cw['afterDate']!, '', bold: true),
-        cell(cw['durationLatest']!, '', bold: true),
-      ]),
-    );
-
-    pw.Widget prItemRow(PrPoStatusReportItem it) => pw.Container(
-          color: cDetail,
-          child: pw.Row(children: [
-            cell(cw['prNo']! + cw['prDate']!, '   ${it.itemCode ?? ''} ${it.itemName ?? ''}', grey: true),
-            cell(cw['prReq']!, _fmtQty.format(it.qty), grey: true, a: pw.TextAlign.right),
-            cell(cw['prAppr']! + cw['prStatus']!, _fmtValue.format(it.price), grey: true, a: pw.TextAlign.right),
-            pw.SizedBox(width: divider),
-            pw.SizedBox(width: poHalfW),
-            pw.SizedBox(width: cw['decided']!),
-            pw.SizedBox(width: cw['duration']!),
-            pw.SizedBox(width: cw['afterStatus']!),
-            pw.SizedBox(width: cw['afterDate']!),
-            pw.SizedBox(width: cw['durationLatest']!),
-          ]),
-        );
-
-    pw.Widget poItemRow(PrPoStatusReportItem it) => pw.Container(
-          color: cDetail,
-          child: pw.Row(children: [
-            pw.SizedBox(width: prHalfW),
-            pw.SizedBox(width: divider),
-            cell(cw['poNo']! + cw['poDate']!, '   ${it.itemCode ?? ''} ${it.itemName ?? ''}', grey: true),
-            cell(cw['poReq']!, _fmtQty.format(it.qty), grey: true, a: pw.TextAlign.right),
-            cell(cw['poAppr']! + cw['poStatus']!, _fmtValue.format(it.price), grey: true, a: pw.TextAlign.right),
-            cell(cw['decided']!, ''),
-            cell(cw['duration']!, ''),
-            cell(cw['afterStatus']!, ''),
-            cell(cw['afterDate']!, ''),
-            cell(cw['durationLatest']!, ''),
-          ]),
-        );
-
-    doc.addPage(pw.MultiPage(
-      pageFormat: dotMatrixPage(format),
-      margin: const pw.EdgeInsets.all(mg),
-      header: (ctx) => pw.Column(children: [
-        pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-          pw.Expanded(flex: 3, child: pw.Text(companyName, style: tN(11))),
-          pw.Expanded(flex: 6, child: pw.Text(reportTitle, textAlign: pw.TextAlign.center, style: tB(15))),
-          pw.Expanded(flex: 3, child: pw.Text(isEnglish ? 'Page ${ctx.pageNumber}/${ctx.pagesCount}' : 'หน้า ${ctx.pageNumber}/${ctx.pagesCount}', textAlign: pw.TextAlign.right, style: tN(10))),
-        ]),
-        pw.SizedBox(height: 3),
-        pw.Row(children: [
-          pw.Expanded(flex: 9, child: pw.SizedBox()),
-          pw.Expanded(flex: 3, child: pw.Text(isEnglish ? 'Printed by $userName' : 'พิมพ์โดย $userName', textAlign: pw.TextAlign.right, style: tN(10))),
-        ]),
-        pw.Row(children: [
-          pw.Expanded(flex: 9, child: pw.SizedBox()),
-          pw.Expanded(flex: 3, child: pw.Text(isEnglish ? 'Printed $printDateStr' : 'พิมพ์เมื่อ $printDateStr', textAlign: pw.TextAlign.right, style: tN(10))),
-        ]),
-        pw.SizedBox(height: 4),
-        tableHeader,
-        if (_showPrItems || _showPoItems) detailHeader,
-      ]),
-      build: (ctx) => _reportData.asMap().entries.expand((entry) {
-        final i = entry.key;
-        final row = entry.value;
-        final duration = row.durationDays;
-        final durationText = duration == null ? '-' : (isEnglish ? '$duration d' : '$duration วัน');
-        final decided = row.approvalOrRejectionDate;
-        final decidedText = decided != null ? _dateFmt.format(decided) : '-';
-        final afterStatus = row.afterApprovalStatus;
-        final afterDate = row.afterApprovalStatusDate;
-        final durationLatest = row.durationToLatestStatusDays;
-        final afterStatusText = _afterApprovalLabel(afterStatus, isEnglish);
-        final afterDateText = afterDate != null ? _dateFmt.format(afterDate) : '-';
-        final durationLatestText = durationLatest == null ? '-' : (isEnglish ? '$durationLatest d' : '$durationLatest วัน');
-        final widgets = <pw.Widget>[
-          pw.Container(
-            decoration: pw.BoxDecoration(color: i.isEven ? PdfColors.white : const PdfColor(0.98, 0.98, 0.98)),
-            child: pw.Row(children: [
-              cell(cw['prNo']!, row.prDocNo ?? '-'),
-              cell(cw['prDate']!, row.prDocDate != null ? _dateFmt.format(row.prDocDate!) : '-'),
-              cell(cw['prReq']!, row.prRequestedByName ?? '-'),
-              cell(cw['prAppr']!, row.prApproverName ?? '-'),
-              cell(cw['prStatus']!, _statusLabel(_prStatusOptions, row.displayPrStatus, isEnglish)),
-              pw.SizedBox(width: divider),
-              cell(cw['poNo']!, row.poDocNo ?? '-'),
-              cell(cw['poDate']!, row.poDocDate != null ? _dateFmt.format(row.poDocDate!) : '-'),
-              cell(cw['poReq']!, row.poCreatedBy ?? '-'),
-              cell(cw['poAppr']!, row.poApproverName ?? '-'),
-              cell(cw['poStatus']!, _statusLabel(_poStatusOptions, row.displayPoStatus, isEnglish)),
-              cell(cw['decided']!, decidedText, a: pw.TextAlign.right),
-              cell(cw['duration']!, durationText, bold: true, a: pw.TextAlign.right),
-              cell(cw['afterStatus']!, afterStatusText),
-              cell(cw['afterDate']!, afterDateText, a: pw.TextAlign.right),
-              cell(cw['durationLatest']!, durationLatestText, bold: true, a: pw.TextAlign.right),
-            ]),
-          ),
-        ];
-        if (_showPrItems) widgets.addAll(row.prItems.map(prItemRow));
-        if (_showPoItems) widgets.addAll(row.poItems.map(poItemRow));
-        return widgets;
-      }).toList(),
-    ));
-    return doc.save();
-  }
-
-  // ─── build ────────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
-    final perm = MenuScope.of(context);
-    final canExport = perm?.canExport ?? true;
-    final canPrint = perm?.canPrint ?? true;
-    _reportTitle = isEnglish && perm != null && perm.menuNameEn.isNotEmpty
-        ? perm.menuNameEn
-        : (perm?.menuName ?? (isEnglish ? 'PR / PO Status Report' : 'รายงานติดตามสถานะใบขอซื้อ/ใบสั่งซื้อ'));
-
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final menu = MenuScope.of(context);
+    final title = e && menu != null && menu.menuNameEn.isNotEmpty ? menu.menuNameEn : (menu?.menuName ?? (e ? 'PR / PO Status Report' : 'รายงานสถานะใบขอซื้อ / ใบสั่งซื้อ'));
     return Scaffold(
-      appBar: AppBar(
-        title: const MenuTitle(),
-        backgroundColor: Colors.teal[800],
-        foregroundColor: Colors.white,
-        actions: [
-          if (_isExporting)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Center(child: SizedBox(width: 20, height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))),
-            )
-          else
-            IconButton(
-              icon: const Icon(Icons.table_chart_outlined),
-              tooltip: isEnglish ? 'Export Excel' : 'ส่งออก Excel',
-              onPressed: (_reportData.isEmpty || !canExport) ? null : _exportExcel,
-            ),
-        ],
-      ),
-      body: LayoutBuilder(builder: (context, constraints) {
-        final maxFilterWidth = (constraints.maxWidth - 36 - 5 - 300).clamp(100.0, double.infinity);
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              width: 36,
-              color: Colors.teal[800],
-              child: IconButton(
-                icon: Icon(_isFilterExpanded ? Icons.filter_list_off : Icons.filter_list, color: Colors.white, size: 20),
-                padding: EdgeInsets.zero,
-                tooltip: _isFilterExpanded ? (isEnglish ? 'Collapse filter' : 'ย่อเงื่อนไข') : (isEnglish ? 'Expand filter' : 'ขยายเงื่อนไข'),
-                onPressed: () => setState(() => _isFilterExpanded = !_isFilterExpanded),
-              ),
-            ),
-            AnimatedContainer(
-              duration: _isDraggingDivider ? Duration.zero : const Duration(milliseconds: 200),
-              width: _isFilterExpanded ? _filterPanelWidth : 0.0,
-              child: ClipRect(
-                child: OverflowBox(
-                  maxWidth: _filterPanelWidth,
-                  minWidth: _filterPanelWidth,
-                  alignment: Alignment.topLeft,
-                  child: Card(
-                    margin: const EdgeInsets.all(8),
-                    child: Column(children: [
-                      Expanded(
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(isEnglish ? 'Report Conditions' : 'เงื่อนไขรายงาน',
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                              const SizedBox(height: 16),
-
-                              Text(isEnglish ? 'Purchase Requisition (PR)' : 'ใบขอซื้อ',
-                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.teal[800])),
-                              Row(children: [
-                                Expanded(child: Text(isEnglish ? 'Show PR' : 'แสดงใบขอซื้อ', style: const TextStyle(fontSize: 13))),
-                                Switch(
-                                  value: _showPr,
-                                  activeColor: Colors.teal[800],
-                                  onChanged: (v) => setState(() => _showPr = v),
-                                ),
-                              ]),
-                              Opacity(
-                                opacity: _showPr ? 1.0 : 0.4,
-                                child: IgnorePointer(
-                                  ignoring: !_showPr,
-                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                    const SizedBox(height: 4),
-                                    Row(children: [
-                                      Expanded(child: _dateField(isEnglish ? 'From' : 'ตั้งแต่', _prDateFrom, (d) => setState(() => _prDateFrom = d))),
-                                      const SizedBox(width: 8),
-                                      Expanded(child: _dateField(isEnglish ? 'To' : 'ถึง', _prDateTo, (d) => setState(() => _prDateTo = d))),
-                                    ]),
-                                    const SizedBox(height: 12),
-                                    SearchMultiPicker<_StatusOption>(
-                                      items: _prStatusOptions,
-                                      selectedIds: _selectedPrStatusIds,
-                                      idOf: (o) => o.id,
-                                      labelOf: (o, en) => en ? o.labelEn : o.labelTh,
-                                      searchTextOf: (o) => '${o.labelTh} ${o.labelEn} ${o.value}',
-                                      onChanged: (v) => setState(() => _selectedPrStatusIds = v),
-                                      labelTh: 'สถานะใบขอซื้อ', labelEn: 'PR Status',
-                                      allLabelTh: '— ทั้งหมด —', allLabelEn: '— All —',
-                                    ),
-                                    Row(children: [
-                                      Expanded(child: Text(isEnglish ? 'Show PR item details' : 'แสดงรายละเอียดสินค้าใบขอซื้อ', style: const TextStyle(fontSize: 13))),
-                                      Switch(
-                                        value: _showPrItems,
-                                        activeColor: Colors.teal[800],
-                                        onChanged: (v) { setState(() => _showPrItems = v); _onSettingChanged(); },
-                                      ),
-                                    ]),
-                                  ]),
-                                ),
-                              ),
-
-                              const SizedBox(height: 12),
-                              const Divider(height: 1),
-                              const SizedBox(height: 12),
-
-                              Text(isEnglish ? 'Purchase Order (PO)' : 'ใบสั่งซื้อ',
-                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.teal[800])),
-                              Row(children: [
-                                Expanded(child: Text(isEnglish ? 'Show PO' : 'แสดงใบสั่งซื้อ', style: const TextStyle(fontSize: 13))),
-                                Switch(
-                                  value: _showPo,
-                                  activeColor: Colors.teal[800],
-                                  onChanged: (v) => setState(() => _showPo = v),
-                                ),
-                              ]),
-                              Opacity(
-                                opacity: _showPo ? 1.0 : 0.4,
-                                child: IgnorePointer(
-                                  ignoring: !_showPo,
-                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                    const SizedBox(height: 4),
-                                    Row(children: [
-                                      Expanded(child: _dateField(isEnglish ? 'From' : 'ตั้งแต่', _poDateFrom, (d) => setState(() => _poDateFrom = d))),
-                                      const SizedBox(width: 8),
-                                      Expanded(child: _dateField(isEnglish ? 'To' : 'ถึง', _poDateTo, (d) => setState(() => _poDateTo = d))),
-                                    ]),
-                                    const SizedBox(height: 12),
-                                    SearchMultiPicker<_StatusOption>(
-                                      items: _poStatusOptions,
-                                      selectedIds: _selectedPoStatusIds,
-                                      idOf: (o) => o.id,
-                                      labelOf: (o, en) => en ? o.labelEn : o.labelTh,
-                                      searchTextOf: (o) => '${o.labelTh} ${o.labelEn} ${o.value}',
-                                      onChanged: (v) => setState(() => _selectedPoStatusIds = v),
-                                      labelTh: 'สถานะใบสั่งซื้อ', labelEn: 'PO Status',
-                                      allLabelTh: '— ทั้งหมด —', allLabelEn: '— All —',
-                                    ),
-                                    Row(children: [
-                                      Expanded(child: Text(isEnglish ? 'Show PO item details' : 'แสดงรายละเอียดสินค้าใบสั่งซื้อ', style: const TextStyle(fontSize: 13))),
-                                      Switch(
-                                        value: _showPoItems,
-                                        activeColor: Colors.teal[800],
-                                        onChanged: (v) { setState(() => _showPoItems = v); _onSettingChanged(); },
-                                      ),
-                                    ]),
-                                  ]),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                        child: SizedBox(
-                          width: double.infinity,
-                          height: 50,
-                          child: ElevatedButton.icon(
-                            icon: const Icon(Icons.picture_as_pdf),
-                            label: Text(isEnglish ? 'Generate Report' : 'ประมวลผลรายงาน'),
-                            style: ElevatedButton.styleFrom(backgroundColor: Colors.teal[800], foregroundColor: Colors.white),
-                            onPressed: _isLoading ? null : _generate,
-                          ),
-                        ),
-                      ),
-                    ]),
-                  ),
+      appBar: AppBar(title: const MenuTitle(), backgroundColor: ScreenTheme.of(context).bar, foregroundColor: Colors.white),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(child: Text(_error!, style: const TextStyle(color: ImKit.red)))
+              : ReportShell(
+                  title: title,
+                  condition: _generated ? _runCond : '',
+                  generating: _generating,
+                  onGenerate: _generate,
+                  filters: _filters(e),
+                  body: !_generated
+                      ? Center(child: Text(e ? 'Choose conditions and press Generate' : 'เลือกเงื่อนไขแล้วกด "ประมวลผล"', style: const TextStyle(color: ImKit.ink2)))
+                      : _result(e, title, menu?.canPrint ?? true, menu?.canExport ?? true),
                 ),
-              ),
-            ),
-            if (_isFilterExpanded)
-              MouseRegion(
-                cursor: SystemMouseCursors.resizeColumn,
-                child: GestureDetector(
-                  onHorizontalDragStart: (_) => setState(() => _isDraggingDivider = true),
-                  onHorizontalDragUpdate: (d) => setState(() {
-                    _filterPanelWidth = (_filterPanelWidth + d.delta.dx).clamp(200.0, maxFilterWidth);
-                  }),
-                  onHorizontalDragEnd: (_) => setState(() => _isDraggingDivider = false),
-                  child: Container(width: 5, color: Colors.grey[400]),
-                ),
-              ),
-            Expanded(
-              child: Container(
-                color: Colors.grey[200],
-                child: _isLoading
-                    ? const Center(child: CircularProgressIndicator())
-                    : _reportData.isEmpty
-                        ? Center(child: Text(
-                            _hasGenerated
-                                ? (isEnglish ? 'No data found for the selected conditions' : 'ไม่พบข้อมูลตามเงื่อนไขที่เลือก')
-                                : (isEnglish ? 'Please select conditions and click Generate' : 'กรุณาเลือกเงื่อนไขและกดประมวลผล')))
-                        : ZoomablePdfPreview(
-                            documentVersion: _pdfKey,
-                            build: (fmt) => _generatePdf(fmt),
-                            initialPageFormat: PdfPageFormat.a4.landscape,
-                            canChangeOrientation: false,
-                            canDebug: false,
-                            allowPrinting: canPrint,
-                            allowSharing: canPrint,
-                          ),
-              ),
-            ),
-          ],
-        );
-      }),
     );
   }
 
-  Widget _dateField(String label, DateTime? value, ValueChanged<DateTime?> onPicked) {
-    return InputDecorator(
-      decoration: InputDecoration(
-        labelText: label,
-        border: const OutlineInputBorder(),
-        isDense: true,
-        suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (value != null)
-            InkWell(
-              onTap: () => onPicked(null),
-              child: const Padding(padding: EdgeInsets.symmetric(horizontal: 2), child: Icon(Icons.clear, size: 14, color: Colors.grey)),
-            ),
-          InkWell(
-            onTap: () async {
-              final picked = await showDatePicker(context: context, initialDate: value ?? DateTime.now(), firstDate: DateTime(2000), lastDate: DateTime(2100));
-              if (picked != null) onPicked(picked);
-            },
-            child: const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Icon(Icons.calendar_today, size: 14)),
-          ),
-        ]),
-      ),
-      child: InkWell(
-        onTap: () async {
-          final picked = await showDatePicker(context: context, initialDate: value ?? DateTime.now(), firstDate: DateTime(2000), lastDate: DateTime(2100));
-          if (picked != null) onPicked(picked);
-        },
-        child: Text(value != null ? _dateFmt.format(value) : (_isEnglish ? '— Any —' : '— ไม่ระบุ —'),
-            style: TextStyle(fontSize: 13, color: value != null ? Colors.black87 : Colors.black38)),
-      ),
+  String _item(Map<String, dynamic> r, bool e) => '${r['item_code'] ?? ''}  ${e && '${r['item_name_en'] ?? ''}'.trim().isNotEmpty ? r['item_name_en'] : r['item_name'] ?? ''}';
+
+  Widget _result(bool e, String title, bool canPrint, bool canExport) {
+    final requesters = ({for (final r in _rows) '${r['requested_by_name'] ?? ''}'}..remove('')).toList()..sort();
+    final shown = _requester == null ? _rows : _rows.where((r) => '${r['requested_by_name'] ?? ''}' == _requester).toList();
+    final groups = <String, List<Map<String, dynamic>>>{};
+    for (final r in shown) {
+      final k = r['kind'] == 'PO' ? 'PO|${r['po_id']}' : 'PR|${r['pr_id']}';
+      groups.putIfAbsent(k, () => []).add(r);
+    }
+    final rows = <ArRow>[];
+    final prs = <dynamic>{};
+    var prLines = 0, notOrdered = 0, waiting = 0, overdueNeed = 0, oldest = 0;
+    final cycles = <int>[];
+    for (final g in groups.entries) {
+      final f = g.value.first;
+      final isPo = f['kind'] == 'PO';
+      if (isPo) {
+        rows.add(ArRow(ArRowKind.group, [
+          '${e ? 'PO without PR' : 'ใบสั่งซื้อไม่มีใบขอซื้อ'} ${f['po_docs']} · ${f['vendor_code'] ?? ''} · ${arDate(f['first_po_date'])} · ${poStatusName('${f['status']}', e)}',
+          null, null, '', null, '', '', '', '',
+        ]));
+      } else {
+        prs.add(f['pr_id']);
+        final appr = '${f['approver_names'] ?? ''}';
+        rows.add(ArRow(ArRowKind.group, [
+          [
+            '${f['pr_doc_no']}',
+            arDate(f['pr_doc_date']),
+            if ('${f['requested_by_name'] ?? ''}'.isNotEmpty) '${f['requested_by_name']}',
+            if (f['warehouse_code'] != null) '${f['warehouse_code']}',
+            poStatusName('${f['status']}', e),
+            if (f['approved_date'] != null) '${e ? 'approved' : 'อนุมัติ'} ${arDate(f['approved_date'])}${appr.isEmpty ? '' : ' ${e ? 'by' : 'โดย'} $appr'}',
+          ].join(' · '),
+          null, null, '', null, '', '', '', '',
+        ]));
+      }
+      for (final r in g.value) {
+        final p = '${r['progress']}';
+        final wd = (r['waiting_days'] as num?)?.toInt();
+        final cd = (r['cycle_days'] as num?)?.toInt();
+        if (!isPo) {
+          prLines++;
+          if (wd != null) {
+            notOrdered++;
+            if (wd > oldest) oldest = wd;
+          }
+          if (cd != null) cycles.add(cd);
+        }
+        if (p == 'waiting' || p == 'partial_receipt') waiting++;
+        final od = r['overdue_need'] == true;
+        if (od) overdueNeed++;
+        final pct = arNum(r['qty_ordered']) > 0 ? (arNum(r['qty_received']) / arNum(r['qty_ordered']) * 100).round() : 0;
+        final prog = switch (p) {
+          'not_ordered' || 'partial_order' => '${poProgressName(p, e)}${wd != null ? ' · $wd ${e ? 'd' : 'วัน'}' : ''}',
+          'partial_receipt' => '${poProgressName(p, e)} $pct%',
+          _ => poProgressName(p, e),
+        };
+        rows.add(ArRow(ArRowKind.detail, [
+          _item(r, e),
+          r['qty_requested'] == null ? null : arNum(r['qty_requested']),
+          arNum(r['qty_ordered']),
+          isPo ? '' : '${r['po_docs'] ?? ''}',
+          arNum(r['qty_received']),
+          '${r['uom_code'] ?? ''}',
+          prog,
+          arDate(r['needed_by_date']),
+          cd == null ? '' : '$cd ${e ? 'd' : 'วัน'}',
+        ],
+            indent: 1,
+            customerCode: isPo ? 'PO:${r['po_id']}' : 'PR:${r['pr_id']}',
+            customerName: isPo ? '${r['po_docs']}' : '${r['pr_doc_no']}',
+            color: od ? ImKit.red : (p == 'not_ordered' || p == 'partial_order' ? ImKit.amber : (p == 'received' ? ImKit.ok : null))));
+      }
+    }
+    final avgCycle = cycles.isEmpty ? null : cycles.reduce((a, b) => a + b) / cycles.length;
+    final kpis = [
+      ImKpi(e ? 'PRs in range' : 'ใบขอซื้อในช่วง', '${prs.length}', e ? '$prLines lines' : '$prLines บรรทัด'),
+      ImKpi(e ? 'Approved, not ordered' : 'อนุมัติแล้วยังไม่ออก PO', e ? '$notOrdered lines' : '$notOrdered บรรทัด', notOrdered > 0 ? (e ? 'oldest $oldest days' : 'เก่าสุด $oldest วัน') : '',
+          warn: notOrdered > 0),
+      ImKpi(e ? 'Ordered, waiting' : 'สั่งแล้วรอรับ', e ? '$waiting lines' : '$waiting บรรทัด', ''),
+      ImKpi(e ? 'Average PR -> PO' : 'รอบเวลาเฉลี่ย PR -> PO', avgCycle == null ? '-' : '${avgCycle.toStringAsFixed(1)} ${e ? 'days' : 'วัน'}', e ? 'approval to first PO' : 'วันอนุมัติ ถึงวันที่ PO แรก'),
+      ImKpi(e ? 'Past needed-by date' : 'เลยวันที่ต้องการ', e ? '$overdueNeed lines' : '$overdueNeed บรรทัด', e ? 'not fully received' : 'ยังรับไม่ครบ', warn: overdueNeed > 0),
+    ];
+    return ArReportResult(
+      key: const ValueKey('poprstatus'),
+      kpis: kpis,
+      toolbar: requesters.length < 2
+          ? null
+          : Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(e ? 'Requester ' : 'ผู้ขอ ', style: const TextStyle(fontSize: 12.5, color: ImKit.ink2)),
+              DropdownButton<String?>(
+                value: _requester,
+                isDense: true,
+                style: const TextStyle(fontSize: 12.5, color: Colors.black87),
+                items: [
+                  DropdownMenuItem<String?>(value: null, child: Text(e ? 'All' : 'ทั้งหมด')),
+                  for (final n in requesters) DropdownMenuItem<String?>(value: n, child: Text(n)),
+                ],
+                onChanged: (v) => setState(() {
+                  _requester = v;
+                  _version++;
+                }),
+              ),
+            ]),
+      cols: [
+        ArCol(e ? 'Item' : 'สินค้า', 10),
+        ArCol(e ? 'Requested' : 'ขอ', 2.4, fmt: ArFmt.qty),
+        ArCol(e ? 'Ordered' : 'สั่งแล้ว', 2.4, fmt: ArFmt.qty),
+        ArCol(e ? 'PO' : 'ใบสั่งซื้อ', 4.5),
+        ArCol(e ? 'Received' : 'รับแล้ว', 2.4, fmt: ArFmt.qty),
+        ArCol(e ? 'Unit' : 'หน่วย', 2),
+        ArCol(e ? 'Progress' : 'ความคืบหน้า', 5),
+        ArCol(e ? 'Needed by' : 'ต้องการภายใน', 3),
+        ArCol(e ? 'PR -> PO' : 'PR -> PO', 2.4),
+      ],
+      rows: rows,
+      title: title,
+      fileTh: 'สถานะใบขอซื้อ_ใบสั่งซื้อ',
+      fileEn: 'PrPoStatus',
+      condition: _requester == null ? _runCond : '$_runCond  |  ${e ? 'Requester' : 'ผู้ขอ'}: $_requester',
+      summary: e
+          ? '${prs.length} PRs · $notOrdered lines not ordered · $waiting waiting'
+          : 'ใบขอซื้อ ${prs.length} ใบ · ยังไม่ออก PO $notOrdered บรรทัด · รอรับ $waiting บรรทัด',
+      company: _company,
+      userName: _userName,
+      isEnglish: e,
+      version: _version,
+      canPrint: canPrint,
+      canExport: canExport,
+      emptyText: e ? 'No documents in this range' : 'ไม่มีเอกสารในช่วงนี้',
+      onCustomer: (code, name) {
+        final kind = code.startsWith('PR:') ? 'PR' : 'PO';
+        final id = int.tryParse(code.substring(3));
+        if (id != null) showPoDocView(context, kind: kind, id: id, docNo: name, isEnglish: e);
+      },
     );
   }
 }
