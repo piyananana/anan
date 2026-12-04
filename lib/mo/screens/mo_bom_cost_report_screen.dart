@@ -1,569 +1,258 @@
-// lib/mo/screens/mo_bom_cost_report_screen.dart — รายงานต้นทุนสูตรการผลิต / Where-Used หน้าจอสำหรับฝ่ายต้นทุน
-// (Costing): สองโหมดสลับกันได้ — (1) ต้นทุนสูตรการผลิต (Cost Rollup) ไล่ต้นทุนลงไปหลายชั้นผ่านสูตรย่อย เมื่อ
-// ส่วนประกอบเป็นสินค้าที่ผลิตเองอีกชั้น (2) Where-Used หาว่าสินค้าชิ้นหนึ่งถูกใช้เป็นส่วนประกอบของสูตรไหนบ้าง —
-// read-only ทั้งคู่ ดึงจาก fetchCostRollupReport/fetchWhereUsedReport ใน moBomController.js ใช้ pattern เดียวกับ
-// หน้าจอรายงานอื่น: left filter panel + right PDF preview + Excel export
-import 'package:flutter/services.dart';
+// lib/mo/screens/mo_bom_cost_report_screen.dart — ต้นทุนตามสูตรการผลิต บนชุดรายงานกลาง
+// (user 2026-12-04, project_mo_redesign_parts ส่วนที่ 1 ข้อ 7-8)
+//   ซ้าย: ต้นทุนวัตถุดิบจาก (มาตรฐาน / เฉลี่ยของคงเหลือ / ราคาซื้อล่าสุด) · สินค้าผลิต · เฉพาะสูตรที่ใช้งาน / เฉพาะที่ไม่มีต้นทุน
+//         · % ที่ยอมให้ต่างจากต้นทุนมาตรฐาน · เงื่อนไขที่บันทึกไว้
+//   ขวา: ตัวเลขสรุป (สูตร ส่วนประกอบไม่มีต้นทุน ต่างจากมาตรฐานเกินเกณฑ์) + ตาราง/PDF/Excel จัดกลุ่มตามสูตร
+//     ต้นทุนตามสูตรต่อหน่วยหลักเทียบต้นทุนมาตรฐานที่ตั้งไว้ของสินค้าผลิต · สินค้าย่อยคิดจากสูตรย่อย (>>)
+//   backend: GET /mo_bom/report/cost_rollup (controllers/mo/moReportController.js)
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
-import 'package:excel/excel.dart';
 import 'package:provider/provider.dart';
-
-import '../../widgets/zoomable_pdf_preview.dart';
+import '../../im/widgets/im_master_kit.dart';
+import '../../im/widgets/im_report_kit.dart';
+import '../../sa/models/sa_company.dart';
+import '../../sa/services/sa_auth_service.dart';
+import '../../sa/services/sa_company_service.dart';
 import '../../sa/services/sa_language_provider.dart';
 import '../../sa/utils/sa_menu_scope.dart';
-import '../../sa/models/sa_company.dart';
-import '../../sa/services/sa_company_service.dart';
-import '../../sa/services/sa_auth_service.dart';
-import '../../im/models/im_item.dart';
-import '../../im/widgets/im_item_list_widget.dart';
-import '../../utils/file_download.dart';
-import '../models/mo_bom.dart';
-import '../services/mo_bom_service.dart';
-import '../widgets/mo_bom_list_widget.dart';
-import '../../utils/dot_matrix_pdf.dart';
-
-enum _ReportMode { costRollup, whereUsed }
+import '../../sa/utils/sa_menu_theme.dart';
+import '../../sa/widgets/sa_report_kit.dart';
+import '../widgets/mo_report_kit.dart';
 
 class MoBomCostReportScreen extends StatefulWidget {
   const MoBomCostReportScreen({super.key});
-
   @override
-  State<MoBomCostReportScreen> createState() => _MoBomCostReportScreenState();
+  State<MoBomCostReportScreen> createState() => _State();
 }
 
-class _MoBomCostReportScreenState extends State<MoBomCostReportScreen> {
-  final _bomService = MoBomService();
-  final _companyService = CompanyService();
-  final _authService = AuthService();
-
-  bool _isEnglish = false;
-  bool _isLoading = false;
-  bool _isExporting = false;
-  bool _isFilterExpanded = true;
-  double _filterPanelWidth = 330.0;
-  bool _isDraggingDivider = false;
-  int _pdfKey = 0;
-  String _reportTitle = '';
-
+class _State extends State<MoBomCostReportScreen> {
+  final _im = ImFilter()..types.clear();
+  final _tolCtrl = TextEditingController(text: '5');
   Company? _company;
-  Map<String, String>? _headers;
-  _ReportMode _mode = _ReportMode.costRollup;
+  String _userName = '';
+  bool _loading = true, _generating = false, _generated = false;
+  String? _error;
+  bool _isEnglish = false;
 
-  List<MoBomCostRollupRow> _rollupRows = [];
-  List<MoBomWhereUsedRow> _whereUsedRows = [];
+  String _basis = 'standard'; // standard / average / last_purchase
+  bool _activeOnly = true, _missingOnly = false;
 
-  int? _bomHeaderId;
-  String? _bomLabel;
-  int? _componentItemId;
-  String? _componentLabel;
-  final _searchCtrl = TextEditingController();
+  List<Map<String, dynamic>> _rows = [];
+  double _tol = 5;
+  String _runCond = '';
+  int _version = 0;
 
   @override
   void initState() {
     super.initState();
-    _init();
-  }
-
-  Future<void> _init() async {
-    setState(() => _isLoading = true);
-    try {
-      _company = await _companyService.fetchCompany();
-      _headers = await _authService.getAuthHeader();
-      await _search();
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _pickBom() async {
-    await MoBomListWidget.search(context, onSelected: (MoBomHeader h) {
-      final isEnglish = _isEnglish;
-      setState(() {
-        _bomHeaderId = h.id;
-        final name = isEnglish && (h.parentItemNameEn ?? '').isNotEmpty ? h.parentItemNameEn : h.parentItemNameTh;
-        _bomLabel = '${h.parentItemCode ?? ''} $name (v${h.bomVersion})';
-      });
-    });
-  }
-
-  Future<void> _pickComponentItem() async {
-    await ImItemListWidget.search(context, onSelected: (ImItem i) {
-      final isEnglish = _isEnglish;
-      setState(() {
-        _componentItemId = i.id;
-        final name = isEnglish && (i.itemNameEn ?? '').isNotEmpty ? i.itemNameEn : i.itemNameTh;
-        _componentLabel = '${i.itemCode} $name';
-      });
-    });
-  }
-
-  Future<void> _search() async {
-    final isEnglish = _isEnglish;
-    setState(() => _isLoading = true);
-    try {
-      if (_mode == _ReportMode.costRollup) {
-        final rows = await _bomService.fetchCostRollupReport(
-          bomHeaderId: _bomHeaderId,
-          search: _searchCtrl.text.trim().isEmpty ? null : _searchCtrl.text.trim(),
-        );
-        if (mounted) setState(() { _rollupRows = rows; _pdfKey++; });
-      } else {
-        final rows = await _bomService.fetchWhereUsedReport(
-          componentItemId: _componentItemId,
-          search: _searchCtrl.text.trim().isEmpty ? null : _searchCtrl.text.trim(),
-        );
-        if (mounted) setState(() { _whereUsedRows = rows; _pdfKey++; });
-      }
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isEnglish ? 'Error: $e' : 'เกิดข้อผิดพลาด: $e'), backgroundColor: Colors.red));
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  String _itemName(String? th, String? en, bool isEnglish) {
-    if (isEnglish && (en ?? '').isNotEmpty) return en!;
-    return th ?? '';
-  }
-
-  String _conditionLine(bool isEnglish) {
-    final parts = <String>[];
-    if (_mode == _ReportMode.costRollup) {
-      parts.add(_bomHeaderId == null
-          ? (isEnglish ? 'All active BOMs' : 'ทุกสูตรการผลิตที่ใช้งานอยู่')
-          : '${isEnglish ? 'BOM' : 'สูตร'}: ${_bomLabel ?? ''}');
-    } else {
-      parts.add(_componentItemId == null
-          ? (isEnglish ? 'All components' : 'ทุกส่วนประกอบ')
-          : '${isEnglish ? 'Component' : 'ส่วนประกอบ'}: ${_componentLabel ?? ''}');
-    }
-    if (_searchCtrl.text.trim().isNotEmpty) {
-      parts.add('${isEnglish ? 'Search' : 'ค้นหา'}: ${_searchCtrl.text.trim()}');
-    }
-    return parts.join('  |  ');
-  }
-
-  // ─── PDF ──────────────────────────────────────────────────────────────────
-  Future<Uint8List> _generatePdf(PdfPageFormat format) async {
-    final isEnglish = _isEnglish;
-    final reportTitle = _reportTitle;
-    final doc = pw.Document();
-    final fontData = await rootBundle.load('assets/fonts/THSarabun.ttf');
-    final fontBoldData = await rootBundle.load('assets/fonts/THSarabun Bold.ttf');
-    final font = pw.Font.ttf(fontData);
-    final fontBold = pw.Font.ttf(fontBoldData);
-
-    final companyName = _company?.displayName(isEnglish) ?? (isEnglish ? '(No company name)' : '(ไม่ระบุชื่อบริษัท)');
-    final userName = _headers?['UserName'] ?? '';
-    final printDateStr = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
-    final condLine = _conditionLine(isEnglish);
-
-    const mg = 20.0;
-    final pageW = format.width - mg * 2;
-    final fmtQty = NumberFormat('#,##0.####', 'en_US');
-    final fmtMoney = NumberFormat('#,##0.00', 'en_US');
-
-    pw.TextStyle tN(double fs) => pw.TextStyle(font: font, fontSize: fs);
-    pw.TextStyle tB(double fs) => pw.TextStyle(font: fontBold, fontSize: fs);
-    pw.TextStyle tI(double fs) => pw.TextStyle(font: font, fontSize: fs, fontStyle: pw.FontStyle.italic);
-
-    const cGreen = PdfColor(0.87, 0.94, 0.92);
-    const cHeader = PdfColor(0.93, 0.93, 0.97);
-    const cBorder = PdfColors.grey400;
-
-    pw.Widget Function(pw.Context) pageHeader() => (ctx) => pw.Column(children: [
-          pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-            pw.Expanded(flex: 3, child: pw.Text(companyName, style: tN(11))),
-            pw.Expanded(flex: 6, child: pw.Text(reportTitle, textAlign: pw.TextAlign.center, style: tB(15))),
-            pw.Expanded(flex: 3, child: pw.Text(isEnglish ? 'Page ${ctx.pageNumber}/${ctx.pagesCount}' : 'หน้า ${ctx.pageNumber}/${ctx.pagesCount}',
-                textAlign: pw.TextAlign.right, style: tN(10))),
-          ]),
-          pw.SizedBox(height: 3),
-          pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-            pw.Expanded(flex: 9, child: pw.SizedBox()),
-            pw.Expanded(flex: 3, child: pw.Text(isEnglish ? 'Printed by $userName' : 'พิมพ์โดย $userName',
-                textAlign: pw.TextAlign.right, style: tN(10))),
-          ]),
-          pw.SizedBox(height: 3),
-          pw.Row(children: [
-            pw.Expanded(flex: 9, child: pw.Text('* $condLine', style: tN(9))),
-            pw.Expanded(flex: 3, child: pw.Text(isEnglish ? 'Printed $printDateStr' : 'พิมพ์เมื่อ $printDateStr',
-                textAlign: pw.TextAlign.right, style: tN(10))),
-          ]),
-          pw.SizedBox(height: 6),
-        ]);
-
-    final content = <pw.Widget>[];
-
-    if (_mode == _ReportMode.costRollup) {
-      final cw = {'code': pageW * 0.42, 'qty': pageW * 0.14, 'scrap': pageW * 0.1, 'unit': pageW * 0.17, 'total': pageW * 0.17};
-      pw.Widget cell(double w, String t, {bool bold = false, bool italic = false, pw.TextAlign a = pw.TextAlign.left}) => pw.SizedBox(
-            width: w,
-            child: pw.Padding(
-              padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-              child: pw.Text(t, style: bold ? tB(9) : (italic ? tI(9) : tN(9)), textAlign: a),
-            ),
-          );
-      for (final row in _rollupRows) {
-        if (row.error != null) {
-          content.add(pw.Container(
-            margin: const pw.EdgeInsets.only(bottom: 8),
-            padding: const pw.EdgeInsets.all(6),
-            decoration: const pw.BoxDecoration(color: PdfColor(0.98, 0.85, 0.85)),
-            child: pw.Text('BOM #${row.bomHeaderId}: ${row.error}', style: tN(9)),
-          ));
-          continue;
-        }
-        final parentName = _itemName(row.parentItemNameTh, row.parentItemNameEn, isEnglish);
-        content.add(pw.Container(
-          margin: const pw.EdgeInsets.only(top: 6),
-          padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-          decoration: const pw.BoxDecoration(color: cHeader),
-          child: pw.Row(children: [
-            pw.Expanded(child: pw.Text('${row.parentItemCode ?? ''} $parentName (v${row.bomVersion ?? ''})', style: tB(10))),
-            pw.Text(
-                isEnglish
-                    ? 'Qty/Batch: ${fmtQty.format(row.bomQty)}   Material: ${fmtMoney.format(row.materialCost)}   Conversion: ${fmtMoney.format(row.conversionCost)}   Unit Cost: ${fmtMoney.format(row.unitCost)}'
-                    : 'จำนวนต่อรอบ: ${fmtQty.format(row.bomQty)}   วัตถุดิบ: ${fmtMoney.format(row.materialCost)}   แปรรูป: ${fmtMoney.format(row.conversionCost)}   ต้นทุน/หน่วย: ${fmtMoney.format(row.unitCost)}',
-                style: tB(9)),
-          ]),
-        ));
-        content.add(pw.Container(
-          decoration: const pw.BoxDecoration(color: cGreen, border: pw.Border(bottom: pw.BorderSide(color: cBorder, width: 0.5))),
-          child: pw.Row(children: [
-            cell(cw['code']!, isEnglish ? 'Component' : 'ส่วนประกอบ', bold: true),
-            cell(cw['qty']!, isEnglish ? 'Qty/Unit' : 'จำนวน/หน่วย', bold: true, a: pw.TextAlign.right),
-            cell(cw['scrap']!, isEnglish ? 'Scrap%' : 'สูญเสีย%', bold: true, a: pw.TextAlign.right),
-            cell(cw['unit']!, isEnglish ? 'Unit Cost' : 'ต้นทุน/หน่วย', bold: true, a: pw.TextAlign.right),
-            cell(cw['total']!, isEnglish ? 'Line Total' : 'รวม', bold: true, a: pw.TextAlign.right),
-          ]),
-        ));
-        for (final b in row.breakdown) {
-          final compName = _itemName(b.componentItemNameTh, b.componentItemNameEn, isEnglish);
-          // ใช้ ">>" แทน "↳" (↳ ไม่มีในฟอนต์ THSarabun → แสดงเป็น X) ดู ar_movement_report_screen.dart
-          final label = b.isSubAssembly ? '  >> ${b.componentItemCode ?? ''} $compName' : '    ${b.componentItemCode ?? ''} $compName';
-          content.add(pw.Container(
-            decoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: cBorder, width: 0.3))),
-            child: pw.Row(children: [
-              cell(cw['code']!, label, italic: b.isSubAssembly),
-              cell(cw['qty']!, fmtQty.format(b.quantityPer), a: pw.TextAlign.right),
-              cell(cw['scrap']!, '${fmtQty.format(b.scrapPercent)}%', a: pw.TextAlign.right),
-              cell(cw['unit']!, fmtMoney.format(b.unitCost), a: pw.TextAlign.right),
-              cell(cw['total']!, fmtMoney.format(b.lineTotal), a: pw.TextAlign.right),
-            ]),
-          ));
-        }
-      }
-    } else {
-      final cw = {'comp': pageW * 0.3, 'bom': pageW * 0.38, 'ver': pageW * 0.1, 'qty': pageW * 0.11, 'scrap': pageW * 0.11};
-      pw.Widget cell(double w, String t, {bool bold = false, pw.TextAlign a = pw.TextAlign.left}) => pw.SizedBox(
-            width: w,
-            child: pw.Padding(
-              padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 3),
-              child: pw.Text(t, style: bold ? tB(9) : tN(9), textAlign: a),
-            ),
-          );
-      content.add(pw.Container(
-        decoration: const pw.BoxDecoration(color: cGreen, border: pw.Border(bottom: pw.BorderSide(color: cBorder, width: 0.5))),
-        child: pw.Row(children: [
-          cell(cw['comp']!, isEnglish ? 'Component' : 'ส่วนประกอบ', bold: true),
-          cell(cw['bom']!, isEnglish ? 'Used In (BOM)' : 'ใช้ในสูตร', bold: true),
-          cell(cw['ver']!, isEnglish ? 'Version' : 'เวอร์ชัน', bold: true),
-          cell(cw['qty']!, isEnglish ? 'Qty/Unit' : 'จำนวน/หน่วย', bold: true, a: pw.TextAlign.right),
-          cell(cw['scrap']!, isEnglish ? 'Scrap%' : 'สูญเสีย%', bold: true, a: pw.TextAlign.right),
-        ]),
-      ));
-      for (int i = 0; i < _whereUsedRows.length; i++) {
-        final r = _whereUsedRows[i];
-        final compName = _itemName(r.componentItemNameTh, r.componentItemNameEn, isEnglish);
-        final parentName = _itemName(r.parentItemNameTh, r.parentItemNameEn, isEnglish);
-        final bg = i.isOdd ? const PdfColor(0.97, 0.97, 0.97) : null;
-        content.add(pw.Container(
-          color: bg,
-          decoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: cBorder, width: 0.3))),
-          child: pw.Row(children: [
-            cell(cw['comp']!, '${r.componentItemCode ?? ''} $compName'),
-            cell(cw['bom']!, '${r.parentItemCode ?? ''} $parentName'),
-            cell(cw['ver']!, r.bomVersion ?? ''),
-            cell(cw['qty']!, fmtQty.format(r.quantityPer), a: pw.TextAlign.right),
-            cell(cw['scrap']!, '${fmtQty.format(r.scrapPercent)}%', a: pw.TextAlign.right),
-          ]),
-        ));
-      }
-    }
-
-    doc.addPage(
-      pw.MultiPage(
-        pageFormat: dotMatrixPage(PdfPageFormat.a4),
-        theme: pw.ThemeData.withFont(base: font, bold: fontBold),
-        margin: const pw.EdgeInsets.all(mg),
-        header: pageHeader(),
-        build: (ctx) => content,
-      ),
-    );
-
-    return doc.save();
-  }
-
-  // ─── Excel ────────────────────────────────────────────────────────────────
-  Future<void> _exportExcel() async {
-    final isEnglish = _isEnglish;
-    final reportTitle = _reportTitle;
-    setState(() => _isExporting = true);
-    try {
-      final ex = Excel.createExcel();
-      final sheetName = _mode == _ReportMode.costRollup ? 'BomCostRollup' : 'BomWhereUsed';
-      ex.rename('Sheet1', sheetName);
-      final s = ex[sheetName];
-      final hdrBg = ExcelColor.fromHexString('#92D050');
-      final tsLabel = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
-
-      _xl(s, 0, 0, _company?.displayName(isEnglish) ?? '', bold: true);
-      _xl(s, 1, 0, reportTitle, bold: true);
-      _xl(s, 2, 0, '${isEnglish ? "Condition" : "เงื่อนไข"}: ${_conditionLine(isEnglish)}  |  ${isEnglish ? "Printed" : "พิมพ์"}: $tsLabel');
-
-      int row = 4;
-      if (_mode == _ReportMode.costRollup) {
-        final hdrs = isEnglish
-            ? ['BOM', 'Version', 'Component', 'Qty/Unit', 'Scrap%', 'Unit Cost', 'Line Total', 'Sub-Assembly?']
-            : ['สูตร', 'เวอร์ชัน', 'ส่วนประกอบ', 'จำนวน/หน่วย', 'สูญเสีย%', 'ต้นทุน/หน่วย', 'รวม', 'เป็นสูตรย่อย?'];
-        for (int i = 0; i < hdrs.length; i++) {
-          _xl(s, row, i, hdrs[i], bg: hdrBg, bold: true, align: HorizontalAlign.Center);
-        }
-        row++;
-        for (final r in _rollupRows) {
-          if (r.error != null) {
-            _xl(s, row, 0, 'BOM #${r.bomHeaderId}: ${r.error}');
-            row++;
-            continue;
-          }
-          final parentName = _itemName(r.parentItemNameTh, r.parentItemNameEn, isEnglish);
-          for (final b in r.breakdown) {
-            final compName = _itemName(b.componentItemNameTh, b.componentItemNameEn, isEnglish);
-            _xl(s, row, 0, '${r.parentItemCode ?? ''} $parentName');
-            _xl(s, row, 1, r.bomVersion ?? '');
-            _xl(s, row, 2, '${b.componentItemCode ?? ''} $compName');
-            _xl(s, row, 3, b.quantityPer, align: HorizontalAlign.Right);
-            _xl(s, row, 4, b.scrapPercent, align: HorizontalAlign.Right);
-            _xl(s, row, 5, b.unitCost, align: HorizontalAlign.Right);
-            _xl(s, row, 6, b.lineTotal, align: HorizontalAlign.Right);
-            _xl(s, row, 7, b.isSubAssembly ? (isEnglish ? 'Yes' : 'ใช่') : (isEnglish ? 'No' : 'ไม่'));
-            row++;
-          }
-          _xl(s, row, 0, isEnglish ? 'Unit Cost:' : 'ต้นทุน/หน่วย:', bold: true);
-          _xl(s, row, 6, r.unitCost, bold: true, align: HorizontalAlign.Right);
-          row++;
-        }
-      } else {
-        final hdrs = isEnglish
-            ? ['Component', 'Used In (BOM)', 'Version', 'Qty/Unit', 'Scrap%']
-            : ['ส่วนประกอบ', 'ใช้ในสูตร', 'เวอร์ชัน', 'จำนวน/หน่วย', 'สูญเสีย%'];
-        for (int i = 0; i < hdrs.length; i++) {
-          _xl(s, row, i, hdrs[i], bg: hdrBg, bold: true, align: HorizontalAlign.Center);
-        }
-        row++;
-        for (final r in _whereUsedRows) {
-          final compName = _itemName(r.componentItemNameTh, r.componentItemNameEn, isEnglish);
-          final parentName = _itemName(r.parentItemNameTh, r.parentItemNameEn, isEnglish);
-          _xl(s, row, 0, '${r.componentItemCode ?? ''} $compName');
-          _xl(s, row, 1, '${r.parentItemCode ?? ''} $parentName');
-          _xl(s, row, 2, r.bomVersion ?? '');
-          _xl(s, row, 3, r.quantityPer, align: HorizontalAlign.Right);
-          _xl(s, row, 4, r.scrapPercent, align: HorizontalAlign.Right);
-          row++;
-        }
-      }
-
-      final bytes = ex.encode();
-      if (bytes == null) return;
-      final title = _mode == _ReportMode.costRollup
-          ? (isEnglish ? 'BOM_Cost_Rollup_Report' : 'รายงานต้นทุนสูตรการผลิต')
-          : (isEnglish ? 'BOM_Where_Used_Report' : 'รายงานการใช้สินค้าในสูตร');
-      final ts = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
-      await downloadFile(bytes, '${title}_$ts.xlsx');
-    } finally {
-      if (mounted) setState(() => _isExporting = false);
-    }
-  }
-
-  void _xl(Sheet s, int r, int c, dynamic v, {ExcelColor? bg, HorizontalAlign? align, bool bold = false}) {
-    final cell = s.cell(CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r));
-    cell.value = v is double ? DoubleCellValue(v) : TextCellValue(v?.toString() ?? '');
-    cell.cellStyle = CellStyle(
-      backgroundColorHex: bg ?? ExcelColor.none,
-      horizontalAlign: align ?? HorizontalAlign.Left,
-      bold: bold,
-    );
-  }
-
-  // ─── Filter panel ───────────────────────────────────────────────────────
-  Widget _buildFilterPanel() {
-    final isEnglish = _isEnglish;
-    return Card(
-      margin: const EdgeInsets.all(8),
-      child: Column(children: [
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(isEnglish ? 'Report Conditions' : 'เงื่อนไขรายงาน', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              const SizedBox(height: 16),
-              SegmentedButton<_ReportMode>(
-                segments: [
-                  ButtonSegment(value: _ReportMode.costRollup, label: Text(isEnglish ? 'Cost Rollup' : 'ต้นทุนสูตร', style: const TextStyle(fontSize: 12))),
-                  ButtonSegment(value: _ReportMode.whereUsed, label: Text(isEnglish ? 'Where-Used' : 'ใช้ที่ไหน', style: const TextStyle(fontSize: 12))),
-                ],
-                selected: {_mode},
-                onSelectionChanged: (s) => setState(() => _mode = s.first),
-              ),
-              const SizedBox(height: 16),
-              if (_mode == _ReportMode.costRollup) ...[
-                InputDecorator(
-                  decoration: InputDecoration(labelText: isEnglish ? 'BOM' : 'สูตรการผลิต', border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), isDense: true),
-                  child: Row(children: [
-                    Expanded(
-                      child: Text(_bomLabel ?? (isEnglish ? '— All active BOMs —' : '— ทุกสูตรที่ใช้งานอยู่ —'),
-                          overflow: TextOverflow.ellipsis, style: TextStyle(color: _bomLabel == null ? Colors.grey.shade600 : null)),
-                    ),
-                    if (_bomHeaderId != null)
-                      IconButton(icon: const Icon(Icons.clear, size: 18), padding: EdgeInsets.zero, constraints: const BoxConstraints(), onPressed: () => setState(() { _bomHeaderId = null; _bomLabel = null; })),
-                    IconButton(icon: const Icon(Icons.search, size: 18, color: Colors.teal), padding: EdgeInsets.zero, constraints: const BoxConstraints(), onPressed: _pickBom),
-                  ]),
-                ),
-              ] else ...[
-                InputDecorator(
-                  decoration: InputDecoration(labelText: isEnglish ? 'Component Item' : 'สินค้าส่วนประกอบ', border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), isDense: true),
-                  child: Row(children: [
-                    Expanded(
-                      child: Text(_componentLabel ?? (isEnglish ? '— All components —' : '— ทุกส่วนประกอบ —'),
-                          overflow: TextOverflow.ellipsis, style: TextStyle(color: _componentLabel == null ? Colors.grey.shade600 : null)),
-                    ),
-                    if (_componentItemId != null)
-                      IconButton(icon: const Icon(Icons.clear, size: 18), padding: EdgeInsets.zero, constraints: const BoxConstraints(), onPressed: () => setState(() { _componentItemId = null; _componentLabel = null; })),
-                    IconButton(icon: const Icon(Icons.search, size: 18, color: Colors.teal), padding: EdgeInsets.zero, constraints: const BoxConstraints(), onPressed: _pickComponentItem),
-                  ]),
-                ),
-              ],
-              const SizedBox(height: 12),
-              TextField(
-                controller: _searchCtrl,
-                decoration: InputDecoration(
-                  labelText: isEnglish ? 'Search (Item Code)' : 'ค้นหา (รหัสสินค้า)',
-                  prefixIcon: const Icon(Icons.search), isDense: true, border: const OutlineInputBorder(),
-                ),
-                onSubmitted: (_) => _search(),
-              ),
-            ]),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: SizedBox(
-            width: double.infinity,
-            height: 50,
-            child: ElevatedButton.icon(
-              icon: const Icon(Icons.picture_as_pdf),
-              label: Text(isEnglish ? 'Generate Report' : 'ประมวลผลรายงาน'),
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.deepOrange[700], foregroundColor: Colors.white),
-              onPressed: _isLoading ? null : _search,
-            ),
-          ),
-        ),
-      ]),
-    );
+    _load();
   }
 
   @override
-  Widget build(BuildContext context) {
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
-    final perm = MenuScope.of(context);
-    final canExport = perm?.canExport ?? true;
-    final canPrint = perm?.canPrint ?? true;
-    _reportTitle = isEnglish && perm != null && perm.menuNameEn.isNotEmpty
-        ? perm.menuNameEn
-        : (perm?.menuName ?? (isEnglish ? 'BOM Cost / Where-Used Report' : 'รายงานต้นทุนสูตรการผลิต / Where-Used'));
-    final hasData = _mode == _ReportMode.costRollup ? _rollupRows.isNotEmpty : _whereUsedRows.isNotEmpty;
+  void dispose() {
+    _im.dispose();
+    _tolCtrl.dispose();
+    super.dispose();
+  }
 
+  Future<void> _load() async {
+    try {
+      _userName = (await AuthService().getAuthHeader())['UserName'] ?? '';
+      _company = await CompanyService().fetchCompany();
+      await ImFilter.loadLookups();
+    } catch (ex) {
+      _error = ex.toString().replaceFirst('Exception: ', '');
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  String _basisName(String b, bool e) => switch (b) {
+        'average' => e ? 'Average cost of stock' : 'ต้นทุนเฉลี่ยของคงเหลือ',
+        'last_purchase' => e ? 'Last purchase price' : 'ราคาซื้อล่าสุด',
+        _ => e ? 'Standard cost' : 'ต้นทุนมาตรฐาน',
+      };
+
+  Future<void> _generate() async {
+    setState(() => _generating = true);
+    try {
+      final j = await moGet('mo_bom/report/cost_rollup', {
+        'cost_basis': _basis,
+        'tolerance_pct': _tolCtrl.text.trim().isEmpty ? '5' : _tolCtrl.text.trim(),
+        if (!_activeOnly) 'active_only': '0',
+        if (_missingOnly) 'missing_only': '1',
+        ..._im.params(branch: false, uom: false, warehouse: false),
+      }) as Map;
+      if (!mounted) return;
+      final e = _isEnglish;
+      setState(() {
+        _rows = [for (final x in (j['rows'] as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
+        _tol = arNum(j['tolerance_pct']);
+        _generated = true;
+        _runCond = [
+          '${e ? 'Material cost' : 'ต้นทุนวัตถุดิบ'}: ${_basisName(_basis, e)}',
+          _im.label(e, warehouse: false),
+          if (_activeOnly) e ? 'active BOMs' : 'เฉพาะสูตรที่ใช้งาน',
+          if (_missingOnly) e ? 'missing cost only' : 'เฉพาะที่ไม่มีต้นทุน',
+        ].where((s) => s.isNotEmpty).join('  |  ');
+        _version++;
+      });
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
+    } finally {
+      if (mounted) setState(() => _generating = false);
+    }
+  }
+
+  Map<String, dynamic> _presetNow() => {'im': _im.toPreset(), 'b': _basis, 'a': _activeOnly, 'm': _missingOnly, 't': _tolCtrl.text};
+  void _applyPreset(Map<String, dynamic> p) {
+    setState(() {
+      if (p['im'] is Map) _im.applyPreset(Map<String, dynamic>.from(p['im'] as Map));
+      _basis = ['average', 'last_purchase'].contains(p['b']) ? '${p['b']}' : 'standard';
+      _activeOnly = p['a'] != false;
+      _missingOnly = p['m'] == true;
+      _tolCtrl.text = '${p['t'] ?? '5'}';
+    });
+    _generate();
+  }
+
+  List<Widget> _filters(bool e) => [
+        ReportFilterCard(no: 1, title: e ? 'Material cost from' : 'ต้นทุนวัตถุดิบจาก', color: ImKit.gDoc, children: [
+          for (final b in const ['standard', 'average', 'last_purchase'])
+            RadioListTile<String>(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+              value: b,
+              groupValue: _basis,
+              onChanged: (v) => setState(() => _basis = v ?? _basis),
+              title: Text(_basisName(b, e), style: const TextStyle(fontSize: 12.5)),
+            ),
+          Text(
+              e
+                  ? 'Average = stock value / quantity on hand (all warehouses). Last purchase = unit cost of the latest goods receipt.'
+                  : 'เฉลี่ย = มูลค่าคงเหลือ ÷ จำนวนคงเหลือ (ทุกคลัง) · ราคาซื้อล่าสุด = ต้นทุนต่อหน่วยของใบรับสินค้าล่าสุด',
+              style: const TextStyle(fontSize: 11.5, color: ImKit.ink3)),
+        ]),
+        ImItemFilterCard(filter: _im, no: 2, isEnglish: e, onChanged: () => setState(() {}), showType: false, showCosting: false),
+        ReportFilterCard(no: 3, title: e ? 'Options' : 'ตัวเลือก', color: ImKit.gMore, children: [
+          ReportCheck(e ? 'Active BOMs only' : 'เฉพาะสูตรที่ใช้งาน', _activeOnly, (v) => setState(() => _activeOnly = v)),
+          ReportCheck(e ? 'Only BOMs with missing cost' : 'เฉพาะสูตรที่มีส่วนประกอบไม่มีต้นทุน', _missingOnly, (v) => setState(() => _missingOnly = v)),
+          ReportLabel(e ? 'Warn when different from the standard cost by more than (%)' : 'เตือนเมื่อต่างจากต้นทุนมาตรฐานเกิน (%)'),
+          TextField(
+            controller: _tolCtrl,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            style: const TextStyle(fontSize: 12.5),
+            decoration: const InputDecoration(isDense: true, border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 9)),
+          ),
+          const SizedBox(height: 8),
+          ReportPresetBar(reportKey: 'mo_bom_cost', current: _presetNow, onApply: _applyPreset),
+        ]),
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final menu = MenuScope.of(context);
+    final title = e && menu != null && menu.menuNameEn.isNotEmpty ? menu.menuNameEn : (menu?.menuName ?? (e ? 'BOM Cost Report' : 'รายงานต้นทุนตามสูตรการผลิต'));
     return Scaffold(
-      appBar: AppBar(
-        title: const MenuTitle(),
-        backgroundColor: Colors.deepOrange[700],
-        foregroundColor: Colors.white,
-        actions: [
-          if (_isExporting)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))),
-            )
-          else
-            IconButton(
-              icon: const Icon(Icons.grid_on),
-              tooltip: isEnglish ? 'Export Excel' : 'ส่งออก Excel',
-              onPressed: (!hasData || !canExport) ? null : _exportExcel,
-            ),
-        ],
-      ),
-      body: LayoutBuilder(builder: (context, constraints) {
-        final maxFilterWidth = (constraints.maxWidth - 36 - 5 - 300).clamp(100.0, double.infinity);
-        return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(
-            width: 36,
-            color: Colors.deepOrange[700],
-            child: IconButton(
-              icon: Icon(_isFilterExpanded ? Icons.filter_list_off : Icons.filter_list, color: Colors.white, size: 20),
-              padding: EdgeInsets.zero,
-              tooltip: _isFilterExpanded ? (isEnglish ? 'Collapse Filter' : 'ย่อเงื่อนไข') : (isEnglish ? 'Expand Filter' : 'ขยายเงื่อนไข'),
-              onPressed: () => setState(() => _isFilterExpanded = !_isFilterExpanded),
-            ),
-          ),
-          AnimatedContainer(
-            duration: _isDraggingDivider ? Duration.zero : const Duration(milliseconds: 200),
-            width: _isFilterExpanded ? _filterPanelWidth : 0.0,
-            child: ClipRect(
-              child: OverflowBox(
-                maxWidth: _filterPanelWidth,
-                minWidth: _filterPanelWidth,
-                alignment: Alignment.topLeft,
-                child: _buildFilterPanel(),
-              ),
-            ),
-          ),
-          if (_isFilterExpanded)
-            MouseRegion(
-              cursor: SystemMouseCursors.resizeColumn,
-              child: GestureDetector(
-                onHorizontalDragStart: (_) => setState(() => _isDraggingDivider = true),
-                onHorizontalDragUpdate: (d) => setState(() {
-                  _filterPanelWidth = (_filterPanelWidth + d.delta.dx).clamp(200.0, maxFilterWidth);
-                }),
-                onHorizontalDragEnd: (_) => setState(() => _isDraggingDivider = false),
-                child: Container(width: 5, color: Colors.grey[400]),
-              ),
-            ),
-          Expanded(
-            child: Container(
-              color: Colors.grey[200],
-              child: _isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : !hasData
-                      ? Center(child: Text(isEnglish ? 'No data' : 'ไม่พบข้อมูล', style: TextStyle(color: Colors.grey.shade600)))
-                      : ZoomablePdfPreview(
-                          documentVersion: _pdfKey,
-                          build: (fmt) => _generatePdf(fmt),
-                          initialPageFormat: PdfPageFormat.a4,
-                          canChangeOrientation: false,
-                          canDebug: false,
-                          allowPrinting: canPrint,
-                          allowSharing: canPrint,
-                        ),
-            ),
-          ),
-        ]);
-      }),
+      appBar: AppBar(title: const MenuTitle(), backgroundColor: ScreenTheme.of(context).bar, foregroundColor: Colors.white),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(child: Text(_error!, style: const TextStyle(color: ImKit.red)))
+              : ReportShell(
+                  title: title,
+                  condition: _generated ? _runCond : '',
+                  generating: _generating,
+                  onGenerate: _generate,
+                  filters: _filters(e),
+                  body: !_generated
+                      ? Center(child: Text(e ? 'Choose conditions and press Generate' : 'เลือกเงื่อนไขแล้วกด "ประมวลผล"', style: const TextStyle(color: ImKit.ink2)))
+                      : _result(e, title, menu?.canPrint ?? true, menu?.canExport ?? true),
+                ),
+    );
+  }
+
+  Widget _result(bool e, String title, bool canPrint, bool canExport) {
+    final rows = <ArRow>[];
+    var missingBoms = 0, missingLines = 0, outTol = 0, errors = 0;
+    for (final r in _rows) {
+      if (r['error'] != null) {
+        errors++;
+        rows.add(ArRow(ArRowKind.group, ['${e ? 'BOM' : 'สูตร'} #${r['bomHeaderId']}: ${r['error']}', '', null, null, ''], color: ImKit.red));
+        continue;
+      }
+      final miss = (r['missingCost'] as num?)?.toInt() ?? 0;
+      if (miss > 0) {
+        missingBoms++;
+        missingLines += miss;
+      }
+      final std = arNum(r['parentStandardCost']);
+      final diff = r['diffPct'] == null ? null : arNum(r['diffPct']);
+      final out = r['outOfTolerance'] == true;
+      if (out) outTol++;
+      final name = e && '${r['parentItemNameEn'] ?? ''}'.trim().isNotEmpty ? r['parentItemNameEn'] : r['parentItemNameTh'] ?? '';
+      rows.add(ArRow(ArRowKind.group, [
+        '${r['parentItemCode'] ?? ''}  $name · ${e ? 'version' : 'สูตร'} ${r['bomVersion'] ?? ''} · ${e ? 'per' : 'ต่อ'} ${imQty(r['bomQty'])}',
+        std > 0
+            ? '${e ? 'base unit' : 'ต่อหน่วยหลัก'} ${arMoney.format(arNum(r['baseUnitCost']))} · ${e ? 'std' : 'มาตรฐาน'} ${arMoney.format(std)}${diff == null ? '' : ' (${diff >= 0 ? '+' : ''}${diff.toStringAsFixed(1)}%)'}'
+            : (e ? 'no standard cost set' : 'ยังไม่ได้ตั้งต้นทุนมาตรฐาน'),
+        null,
+        arNum(r['totalCost']),
+        miss > 0 ? (e ? '$miss without cost' : 'ไม่มีต้นทุน $miss รายการ') : '',
+      ], color: out || miss > 0 ? ImKit.red : null));
+      for (final b in (r['breakdown'] as List? ?? const [])) {
+        final m = Map<String, dynamic>.from(b as Map);
+        final cname = e && '${m['component_item_name_en'] ?? ''}'.trim().isNotEmpty ? m['component_item_name_en'] : m['component_item_name_th'] ?? '';
+        final scrap = arNum(m['scrap_percent']);
+        rows.add(ArRow(ArRowKind.detail, [
+          '${m['is_sub_assembly'] == true ? '>> ' : ''}${m['component_item_code'] ?? ''}  $cname',
+          '${imQty(m['quantity_per'])}${scrap > 0 ? ' (+${scrap.toStringAsFixed(scrap == scrap.roundToDouble() ? 0 : 2)}%)' : ''}',
+          arNum(m['unit_cost']),
+          arNum(m['line_total']),
+          m['missing_cost'] == true ? (e ? 'no cost' : 'ไม่มีต้นทุน') : (m['is_sub_assembly'] == true ? (e ? 'from sub-BOM' : 'คิดจากสูตรย่อย') : ''),
+        ], indent: 1, color: m['missing_cost'] == true ? ImKit.red : null));
+      }
+      final conv = arNum(r['conversionCost']);
+      if (conv.abs() > 0.005) {
+        rows.add(ArRow(ArRowKind.detail, [
+          r['costingMode'] == 'ROUTING' ? (e ? 'Conversion (labor + machine + overhead)' : 'ค่าแปลงสภาพ (แรงงาน + เครื่องจักร + โสหุ้ย)') : '${e ? 'Overhead' : 'โสหุ้ย'} ${arNum(r['overheadPercent'])}%',
+          '',
+          null,
+          conv,
+          '',
+        ], indent: 1));
+      }
+    }
+    final kpis = [
+      ImKpi(e ? 'BOMs' : 'สูตรการผลิต', '${_rows.length}', _basisName(_basis, e)),
+      ImKpi(e ? 'Components without cost' : 'ส่วนประกอบไม่มีต้นทุน', '$missingLines', e ? 'in $missingBoms BOMs - counted as 0' : 'ใน $missingBoms สูตร — คิดเป็น 0', warn: missingLines > 0),
+      ImKpi(e ? 'Different from standard' : 'ต่างจากต้นทุนมาตรฐาน', '$outTol', '${e ? 'over' : 'เกิน'} ±${_tol.toStringAsFixed(_tol == _tol.roundToDouble() ? 0 : 1)}%${e ? ' or not set' : ' หรือยังไม่ตั้ง'}', warn: outTol > 0),
+      if (errors > 0) ImKpi(e ? 'Errors' : 'คำนวณไม่ได้', '$errors', e ? 'e.g. circular BOM' : 'เช่น สูตรอ้างอิงกันเป็นวง', warn: true),
+    ];
+    return ArReportResult(
+      key: const ValueKey('mobomcost'),
+      kpis: kpis,
+      cols: [
+        ArCol(e ? 'BOM / component' : 'สูตร / ส่วนประกอบ', 11),
+        ArCol(e ? 'Qty per (+scrap)' : 'ต่อหน่วย (+สูญเสีย)', 7),
+        ArCol(e ? 'Unit cost' : 'ต้นทุน/หน่วย', 3, fmt: ArFmt.money),
+        ArCol(e ? 'Total' : 'รวม', 3.2, fmt: ArFmt.money),
+        ArCol(e ? 'Note' : 'หมายเหตุ', 4),
+      ],
+      rows: rows,
+      title: title,
+      fileTh: 'ต้นทุนตามสูตรการผลิต',
+      fileEn: 'MoBomCost',
+      condition: _runCond,
+      summary: e ? '${_rows.length} BOMs · $missingLines components without cost' : 'สูตร ${_rows.length} · ส่วนประกอบไม่มีต้นทุน $missingLines',
+      company: _company,
+      userName: _userName,
+      isEnglish: e,
+      version: _version,
+      canPrint: canPrint,
+      canExport: canExport,
+      emptyText: e ? 'No BOMs' : 'ไม่มีสูตรการผลิต',
     );
   }
 }

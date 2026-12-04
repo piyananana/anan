@@ -1,556 +1,297 @@
-// lib/mo/screens/mo_work_center_efficiency_report_screen.dart — รายงานประสิทธิภาพศูนย์งาน (Work Center
-// Efficiency Report) หน้าจอสำหรับฝ่ายต้นทุน/วางแผน (Costing/Planning): ชั่วโมงแรงงาน/เครื่องจักรที่วางแผน vs
-// เกิดขึ้นจริง ต่อศูนย์งาน รวมทุก MO ที่ตรงตามเงื่อนไข (มีความหมายเฉพาะ MO ที่ costing_mode='ROUTING' เท่านั้น) —
-// read-only, ดึงจาก fetchEfficiencyReport ใน moWorkCenterController.js ใช้ pattern เดียวกับหน้าจอรายงานอื่น:
-// left filter panel + right PDF preview + Excel export
-import 'package:flutter/services.dart';
+// lib/mo/screens/mo_work_center_efficiency_report_screen.dart — ประสิทธิภาพศูนย์งาน บนชุดรายงานกลาง
+// (user 2026-12-04, project_mo_redesign_parts ส่วนที่ 1 ข้อ 1, 3, 9)
+//   ซ้าย: วันที่บันทึกเวลา · ศูนย์งาน (หลายศูนย์) · คลัง · แสดงศูนย์งานที่ไม่มีงาน · เงื่อนไขที่บันทึกไว้
+//   ขวา: ตัวเลขสรุป (ชั่วโมงแรงงาน/เครื่องจักร แผนเทียบจริง ต้นทุนที่ลงบัญชี) + ตาราง/PDF/Excel
+//     ขั้นตอนที่มีบันทึกเวลาในช่วง: ชั่วโมงตามแผนเทียบจริงสะสม + ชั่วโมง/ต้นทุนที่บันทึกในช่วง (ต้นทุนที่ลงบัญชีจริง)
+//     กดแถวเพื่อดูรายการบันทึกเวลา (GET /mo_work_center/report/efficiency/logs)
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
-import 'package:excel/excel.dart';
 import 'package:provider/provider.dart';
-
-import '../../widgets/zoomable_pdf_preview.dart';
+import '../../im/widgets/im_master_kit.dart';
+import '../../im/widgets/im_report_kit.dart';
+import '../../po/widgets/po_report_kit.dart' show PoWarehouseCard, PoDocLink;
+import '../../sa/models/sa_company.dart';
+import '../../sa/services/sa_auth_service.dart';
+import '../../sa/services/sa_company_service.dart';
 import '../../sa/services/sa_language_provider.dart';
 import '../../sa/utils/sa_menu_scope.dart';
-import '../../sa/models/sa_company.dart';
-import '../../sa/services/sa_company_service.dart';
-import '../../sa/services/sa_auth_service.dart';
-import '../../im/models/im_warehouse.dart';
-import '../../im/services/im_warehouse_service.dart';
-import '../../utils/file_download.dart';
-import '../models/mo_header.dart';
+import '../../sa/utils/sa_menu_theme.dart';
+import '../../sa/widgets/sa_report_kit.dart';
 import '../models/mo_work_center.dart';
 import '../services/mo_work_center_service.dart';
-import '../../utils/dot_matrix_pdf.dart';
+import '../widgets/mo_report_kit.dart';
 
 class MoWorkCenterEfficiencyReportScreen extends StatefulWidget {
   const MoWorkCenterEfficiencyReportScreen({super.key});
-
   @override
-  State<MoWorkCenterEfficiencyReportScreen> createState() => _MoWorkCenterEfficiencyReportScreenState();
+  State<MoWorkCenterEfficiencyReportScreen> createState() => _State();
 }
 
-class _MoWorkCenterEfficiencyReportScreenState extends State<MoWorkCenterEfficiencyReportScreen> {
-  final _wcService = MoWorkCenterService();
-  final _warehouseService = ImWarehouseService();
-  final _companyService = CompanyService();
-  final _authService = AuthService();
-
-  bool _isEnglish = false;
-  bool _isLoading = false;
-  bool _isExporting = false;
-  bool _isFilterExpanded = true;
-  double _filterPanelWidth = 330.0;
-  bool _isDraggingDivider = false;
-  int _pdfKey = 0;
-  String _reportTitle = '';
-
-  List<ImWarehouse> _warehouses = [];
+class _State extends State<MoWorkCenterEfficiencyReportScreen> {
+  final Set<int> _wh = {};
+  final Set<int> _wc = {};
+  List<MoWorkCenter> _centers = [];
   Company? _company;
-  Map<String, String>? _headers;
-  List<MoWorkCenterEfficiencyRow> _rows = [];
+  String _userName = '';
+  bool _loading = true, _generating = false, _generated = false;
+  String? _error;
+  bool _isEnglish = false;
 
-  String? _status;
-  int? _warehouseId;
-  DateTime? _dateFrom;
-  DateTime? _dateTo;
-  final _searchCtrl = TextEditingController();
+  DateTime _from = DateTime(DateTime.now().year, DateTime.now().month, 1);
+  DateTime _to = DateTime.now();
+  bool _idle = false;
 
-  static const _statuses = ['Draft', 'Released', 'InProgress', 'Completed', 'Closed', 'Cancelled'];
+  List<Map<String, dynamic>> _rows = [];
+  String _runCond = '';
+  int _version = 0;
 
   @override
   void initState() {
     super.initState();
-    _init();
+    _load();
   }
 
-  Future<void> _init() async {
-    setState(() => _isLoading = true);
+  Future<void> _load() async {
     try {
-      final res = await Future.wait([_warehouseService.fetchActiveRows(), _companyService.fetchCompany()]);
-      _warehouses = res[0] as List<ImWarehouse>;
-      _company = res[1] as Company?;
-      _headers = await _authService.getAuthHeader();
-      await _search();
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
+      _userName = (await AuthService().getAuthHeader())['UserName'] ?? '';
+      _company = await CompanyService().fetchCompany();
+      await ImFilter.loadLookups();
+      _centers = (await MoWorkCenterService().fetchRows())..sort((a, b) => a.workCenterCode.compareTo(b.workCenterCode));
+    } catch (ex) {
+      _error = ex.toString().replaceFirst('Exception: ', '');
     }
+    if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _search() async {
-    final isEnglish = _isEnglish;
-    setState(() => _isLoading = true);
+  Future<void> _generate() async {
+    setState(() => _generating = true);
     try {
-      final rows = await _wcService.fetchEfficiencyReport(
-        status: _status,
-        warehouseId: _warehouseId,
-        dateFrom: _dateFrom != null ? DateFormat('yyyy-MM-dd').format(_dateFrom!) : null,
-        dateTo: _dateTo != null ? DateFormat('yyyy-MM-dd').format(_dateTo!) : null,
-        search: _searchCtrl.text.trim().isEmpty ? null : _searchCtrl.text.trim(),
-      );
-      if (mounted) setState(() { _rows = rows; _pdfKey++; });
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isEnglish ? 'Error: $e' : 'เกิดข้อผิดพลาด: $e'), backgroundColor: Colors.red));
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _pickDate(bool isFrom) async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: (isFrom ? _dateFrom : _dateTo) ?? DateTime.now(),
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
-    );
-    if (picked != null) {
+      final j = await moGet('mo_work_center/report/efficiency', _params());
+      if (!mounted) return;
+      final e = _isEnglish;
       setState(() {
-        if (isFrom) {
-          _dateFrom = picked;
-        } else {
-          _dateTo = picked;
-        }
+        _rows = [for (final x in (j as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
+        _generated = true;
+        _runCond = [
+          '${e ? 'Time logged' : 'วันที่บันทึกเวลา'} ${arDmy.format(_from)} - ${arDmy.format(_to)}',
+          if (_wc.isNotEmpty) '${e ? 'Work center' : 'ศูนย์งาน'}: ${_centers.where((c) => _wc.contains(c.id)).map((c) => c.workCenterCode).join(', ')}',
+          PoWarehouseCard.label2(_wh, e),
+        ].where((s) => s.isNotEmpty).join('  |  ');
+        _version++;
       });
-    }
-  }
-
-  String _wcName(MoWorkCenterEfficiencyRow r, bool isEnglish) {
-    final name = isEnglish && (r.workCenterNameEn ?? '').isNotEmpty ? r.workCenterNameEn : r.workCenterNameTh;
-    return '${r.workCenterCode} $name';
-  }
-
-  String _conditionLine(bool isEnglish) {
-    final parts = <String>[];
-    parts.add(_status == null
-        ? (isEnglish ? 'Status: All' : 'สถานะ: ทั้งหมด')
-        : '${isEnglish ? 'Status' : 'สถานะ'}: ${moHeaderStatusLabel(_status!, isEnglish)}');
-    if (_warehouseId != null) {
-      final w = _warehouses.where((w) => w.id == _warehouseId).toList();
-      if (w.isNotEmpty) {
-        final name = isEnglish && (w.first.warehouseNameEn ?? '').isNotEmpty ? w.first.warehouseNameEn : w.first.warehouseNameTh;
-        parts.add('${isEnglish ? 'Warehouse' : 'คลัง'}: ${w.first.warehouseCode} $name');
-      }
-    }
-    if (_dateFrom != null || _dateTo != null) {
-      final fmt = DateFormat('dd/MM/yyyy');
-      final from = _dateFrom != null ? fmt.format(_dateFrom!) : (isEnglish ? '(no limit)' : '(ไม่กำหนด)');
-      final to = _dateTo != null ? fmt.format(_dateTo!) : (isEnglish ? '(no limit)' : '(ไม่กำหนด)');
-      parts.add('${isEnglish ? 'Date' : 'วันที่'}: $from - $to');
-    }
-    if (_searchCtrl.text.trim().isNotEmpty) {
-      parts.add('${isEnglish ? 'Search' : 'ค้นหา'}: ${_searchCtrl.text.trim()}');
-    }
-    parts.add(isEnglish ? 'Only meaningful for Routing-costed MOs' : 'มีความหมายเฉพาะ MO ที่คิดต้นทุนแบบ Routing');
-    return parts.join('  |  ');
-  }
-
-  // ─── PDF ──────────────────────────────────────────────────────────────────
-  Future<Uint8List> _generatePdf(PdfPageFormat format) async {
-    final isEnglish = _isEnglish;
-    final reportTitle = _reportTitle;
-    final doc = pw.Document();
-    final fontData = await rootBundle.load('assets/fonts/THSarabun.ttf');
-    final fontBoldData = await rootBundle.load('assets/fonts/THSarabun Bold.ttf');
-    final font = pw.Font.ttf(fontData);
-    final fontBold = pw.Font.ttf(fontBoldData);
-
-    final companyName = _company?.displayName(isEnglish) ?? (isEnglish ? '(No company name)' : '(ไม่ระบุชื่อบริษัท)');
-    final userName = _headers?['UserName'] ?? '';
-    final printDateStr = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
-    final condLine = _conditionLine(isEnglish);
-
-    const mg = 20.0;
-    final pageW = format.width - mg * 2;
-    final fmtQty = NumberFormat('#,##0.##', 'en_US');
-    final fmtPct = NumberFormat('#,##0.0', 'en_US');
-    final fmtMoney = NumberFormat('#,##0.00', 'en_US');
-
-    pw.TextStyle tN(double fs) => pw.TextStyle(font: font, fontSize: fs);
-    pw.TextStyle tB(double fs) => pw.TextStyle(font: fontBold, fontSize: fs);
-
-    const cGreen = PdfColor(0.87, 0.94, 0.92);
-    const cStripe = PdfColor(0.97, 0.97, 0.97);
-    const cTotal = PdfColor(0.75, 0.88, 0.96);
-    const cBorder = PdfColors.grey400;
-
-    final cw = {
-      'wc': pageW * 0.20,
-      'moCount': pageW * 0.08,
-      'opCount': pageW * 0.08,
-      'laborPlan': pageW * 0.10,
-      'laborAct': pageW * 0.10,
-      'laborPct': pageW * 0.08,
-      'machPlan': pageW * 0.10,
-      'machAct': pageW * 0.10,
-      'machPct': pageW * 0.08,
-      'cost': pageW * 0.08,
-    };
-
-    pw.Widget cell(double w, String t, {bool bold = false, pw.TextAlign a = pw.TextAlign.left}) => pw.SizedBox(
-          width: w,
-          child: pw.Padding(
-            padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 3),
-            child: pw.Text(t, style: bold ? tB(8.5) : tN(8.5), textAlign: a),
-          ),
-        );
-
-    final tableHeader = pw.Container(
-      decoration: const pw.BoxDecoration(color: cGreen, border: pw.Border(bottom: pw.BorderSide(color: cBorder, width: 0.5))),
-      child: pw.Row(children: [
-        cell(cw['wc']!, isEnglish ? 'Work Center' : 'ศูนย์งาน', bold: true),
-        cell(cw['moCount']!, isEnglish ? 'MOs' : 'จำนวน MO', bold: true, a: pw.TextAlign.right),
-        cell(cw['opCount']!, isEnglish ? 'Ops' : 'ขั้นตอน', bold: true, a: pw.TextAlign.right),
-        cell(cw['laborPlan']!, isEnglish ? 'Labor Plan' : 'แรงงานแผน', bold: true, a: pw.TextAlign.right),
-        cell(cw['laborAct']!, isEnglish ? 'Labor Actual' : 'แรงงานจริง', bold: true, a: pw.TextAlign.right),
-        cell(cw['laborPct']!, isEnglish ? 'Labor %' : '% แรงงาน', bold: true, a: pw.TextAlign.right),
-        cell(cw['machPlan']!, isEnglish ? 'Machine Plan' : 'เครื่องจักรแผน', bold: true, a: pw.TextAlign.right),
-        cell(cw['machAct']!, isEnglish ? 'Machine Actual' : 'เครื่องจักรจริง', bold: true, a: pw.TextAlign.right),
-        cell(cw['machPct']!, isEnglish ? 'Machine %' : '% เครื่องจักร', bold: true, a: pw.TextAlign.right),
-        cell(cw['cost']!, isEnglish ? 'Cost' : 'ต้นทุน', bold: true, a: pw.TextAlign.right),
-      ]),
-    );
-
-    pw.Widget Function(pw.Context) pageHeader() => (ctx) => pw.Column(children: [
-          pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-            pw.Expanded(flex: 3, child: pw.Text(companyName, style: tN(11))),
-            pw.Expanded(flex: 6, child: pw.Text(reportTitle, textAlign: pw.TextAlign.center, style: tB(15))),
-            pw.Expanded(flex: 3, child: pw.Text(isEnglish ? 'Page ${ctx.pageNumber}/${ctx.pagesCount}' : 'หน้า ${ctx.pageNumber}/${ctx.pagesCount}',
-                textAlign: pw.TextAlign.right, style: tN(10))),
-          ]),
-          pw.SizedBox(height: 3),
-          pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-            pw.Expanded(flex: 9, child: pw.SizedBox()),
-            pw.Expanded(flex: 3, child: pw.Text(isEnglish ? 'Printed by $userName' : 'พิมพ์โดย $userName',
-                textAlign: pw.TextAlign.right, style: tN(10))),
-          ]),
-          pw.SizedBox(height: 3),
-          pw.Row(children: [
-            pw.Expanded(flex: 9, child: pw.Text('* $condLine', style: tN(9))),
-            pw.Expanded(flex: 3, child: pw.Text(isEnglish ? 'Printed $printDateStr' : 'พิมพ์เมื่อ $printDateStr',
-                textAlign: pw.TextAlign.right, style: tN(10))),
-          ]),
-          pw.SizedBox(height: 4),
-          tableHeader,
-        ]);
-
-    final content = <pw.Widget>[];
-    double totalLaborPlan = 0, totalLaborActual = 0, totalMachinePlan = 0, totalMachineActual = 0, totalCost = 0;
-    for (int i = 0; i < _rows.length; i++) {
-      final r = _rows[i];
-      totalLaborPlan += r.plannedLaborHours;
-      totalLaborActual += r.actualLaborHours;
-      totalMachinePlan += r.plannedMachineHours;
-      totalMachineActual += r.actualMachineHours;
-      totalCost += r.actualCost;
-      final bg = i.isOdd ? cStripe : null;
-      content.add(pw.Container(
-        color: bg,
-        decoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: cBorder, width: 0.3))),
-        child: pw.Row(children: [
-          cell(cw['wc']!, _wcName(r, isEnglish)),
-          cell(cw['moCount']!, '${r.moCount}', a: pw.TextAlign.right),
-          cell(cw['opCount']!, '${r.operationCount}', a: pw.TextAlign.right),
-          cell(cw['laborPlan']!, fmtQty.format(r.plannedLaborHours), a: pw.TextAlign.right),
-          cell(cw['laborAct']!, fmtQty.format(r.actualLaborHours), a: pw.TextAlign.right),
-          cell(cw['laborPct']!, '${fmtPct.format(r.laborUtilizationPct)}%', a: pw.TextAlign.right),
-          cell(cw['machPlan']!, fmtQty.format(r.plannedMachineHours), a: pw.TextAlign.right),
-          cell(cw['machAct']!, fmtQty.format(r.actualMachineHours), a: pw.TextAlign.right),
-          cell(cw['machPct']!, '${fmtPct.format(r.machineUtilizationPct)}%', a: pw.TextAlign.right),
-          cell(cw['cost']!, fmtMoney.format(r.actualCost), a: pw.TextAlign.right),
-        ]),
-      ));
-    }
-
-    content.add(pw.Container(
-      width: pageW,
-      color: cTotal,
-      child: pw.Row(children: [
-        pw.Expanded(
-          flex: 100,
-          child: pw.Padding(
-            padding: const pw.EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-            child: pw.Text(isEnglish ? 'Total ${_rows.length} work center(s):' : 'รวมทั้งสิ้น ${_rows.length} ศูนย์งาน:', style: tB(9)),
-          ),
-        ),
-        cell(cw['laborPlan']!, fmtQty.format(totalLaborPlan), bold: true, a: pw.TextAlign.right),
-        cell(cw['laborAct']!, fmtQty.format(totalLaborActual), bold: true, a: pw.TextAlign.right),
-        cell(cw['laborPct']!, '', a: pw.TextAlign.right),
-        cell(cw['machPlan']!, fmtQty.format(totalMachinePlan), bold: true, a: pw.TextAlign.right),
-        cell(cw['machAct']!, fmtQty.format(totalMachineActual), bold: true, a: pw.TextAlign.right),
-        cell(cw['machPct']!, '', a: pw.TextAlign.right),
-        cell(cw['cost']!, fmtMoney.format(totalCost), bold: true, a: pw.TextAlign.right),
-      ]),
-    ));
-
-    doc.addPage(
-      pw.MultiPage(
-        pageFormat: dotMatrixPage(PdfPageFormat.a4.landscape),
-        theme: pw.ThemeData.withFont(base: font, bold: fontBold),
-        margin: const pw.EdgeInsets.all(mg),
-        header: pageHeader(),
-        build: (ctx) => content,
-      ),
-    );
-
-    return doc.save();
-  }
-
-  // ─── Excel ────────────────────────────────────────────────────────────────
-  Future<void> _exportExcel() async {
-    final isEnglish = _isEnglish;
-    final reportTitle = _reportTitle;
-    setState(() => _isExporting = true);
-    try {
-      final ex = Excel.createExcel();
-      const sheetName = 'WcEfficiency';
-      ex.rename('Sheet1', sheetName);
-      final s = ex[sheetName];
-      final hdrBg = ExcelColor.fromHexString('#92D050');
-      final tsLabel = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
-
-      _xl(s, 0, 0, _company?.displayName(isEnglish) ?? '', bold: true);
-      _xl(s, 1, 0, reportTitle, bold: true);
-      _xl(s, 2, 0, '${isEnglish ? "Condition" : "เงื่อนไข"}: ${_conditionLine(isEnglish)}  |  ${isEnglish ? "Printed" : "พิมพ์"}: $tsLabel');
-
-      final hdrs = isEnglish
-          ? ['Work Center', 'MOs', 'Operations', 'Labor Plan', 'Labor Actual', 'Labor %', 'Machine Plan', 'Machine Actual', 'Machine %', 'Cost']
-          : ['ศูนย์งาน', 'จำนวน MO', 'ขั้นตอน', 'แรงงานแผน', 'แรงงานจริง', '% แรงงาน', 'เครื่องจักรแผน', 'เครื่องจักรจริง', '% เครื่องจักร', 'ต้นทุน'];
-      for (int i = 0; i < hdrs.length; i++) {
-        _xl(s, 4, i, hdrs[i], bg: hdrBg, bold: true, align: HorizontalAlign.Center);
-      }
-
-      int row = 5;
-      double totalLaborPlan = 0, totalLaborActual = 0, totalMachinePlan = 0, totalMachineActual = 0, totalCost = 0;
-      for (final r in _rows) {
-        totalLaborPlan += r.plannedLaborHours;
-        totalLaborActual += r.actualLaborHours;
-        totalMachinePlan += r.plannedMachineHours;
-        totalMachineActual += r.actualMachineHours;
-        totalCost += r.actualCost;
-        _xl(s, row, 0, _wcName(r, isEnglish));
-        _xl(s, row, 1, r.moCount, align: HorizontalAlign.Right);
-        _xl(s, row, 2, r.operationCount, align: HorizontalAlign.Right);
-        _xl(s, row, 3, r.plannedLaborHours, align: HorizontalAlign.Right);
-        _xl(s, row, 4, r.actualLaborHours, align: HorizontalAlign.Right);
-        _xl(s, row, 5, r.laborUtilizationPct, align: HorizontalAlign.Right);
-        _xl(s, row, 6, r.plannedMachineHours, align: HorizontalAlign.Right);
-        _xl(s, row, 7, r.actualMachineHours, align: HorizontalAlign.Right);
-        _xl(s, row, 8, r.machineUtilizationPct, align: HorizontalAlign.Right);
-        _xl(s, row, 9, r.actualCost, align: HorizontalAlign.Right);
-        row++;
-      }
-
-      final totBg = ExcelColor.fromHexString('#BDD7EE');
-      _xl(s, row, 0, isEnglish ? 'Total ${_rows.length} work center(s):' : 'รวมทั้งสิ้น ${_rows.length} ศูนย์งาน:', bg: totBg, bold: true);
-      for (int c = 1; c < 3; c++) {
-        _xl(s, row, c, '', bg: totBg);
-      }
-      _xl(s, row, 3, totalLaborPlan, bg: totBg, bold: true, align: HorizontalAlign.Right);
-      _xl(s, row, 4, totalLaborActual, bg: totBg, bold: true, align: HorizontalAlign.Right);
-      _xl(s, row, 5, '', bg: totBg);
-      _xl(s, row, 6, totalMachinePlan, bg: totBg, bold: true, align: HorizontalAlign.Right);
-      _xl(s, row, 7, totalMachineActual, bg: totBg, bold: true, align: HorizontalAlign.Right);
-      _xl(s, row, 8, '', bg: totBg);
-      _xl(s, row, 9, totalCost, bg: totBg, bold: true, align: HorizontalAlign.Right);
-
-      final bytes = ex.encode();
-      if (bytes == null) return;
-      final title = isEnglish ? 'Work_Center_Efficiency_Report' : 'รายงานประสิทธิภาพศูนย์งาน';
-      final ts = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
-      await downloadFile(bytes, '${title}_$ts.xlsx');
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
     } finally {
-      if (mounted) setState(() => _isExporting = false);
+      if (mounted) setState(() => _generating = false);
     }
   }
 
-  void _xl(Sheet s, int r, int c, dynamic v, {ExcelColor? bg, HorizontalAlign? align, bool bold = false}) {
-    final cell = s.cell(CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r));
-    cell.value = v is double ? DoubleCellValue(v) : (v is int ? IntCellValue(v) : TextCellValue(v?.toString() ?? ''));
-    cell.cellStyle = CellStyle(
-      backgroundColorHex: bg ?? ExcelColor.none,
-      horizontalAlign: align ?? HorizontalAlign.Left,
-      bold: bold,
-    );
+  Map<String, String> _params() => {
+        'date_from': arYmd.format(_from),
+        'date_to': arYmd.format(_to),
+        if (_wc.isNotEmpty) 'work_center_ids': _wc.join(','),
+        if (_wh.isNotEmpty) 'warehouse_ids': _wh.join(','),
+        if (_idle) 'include_idle': '1',
+      };
+
+  Map<String, dynamic> _presetNow() => {'wh': _wh.toList(), 'wc': _wc.toList(), 'idle': _idle};
+  void _applyPreset(Map<String, dynamic> p) {
+    setState(() {
+      _wh
+        ..clear()
+        ..addAll(((p['wh'] as List?) ?? const []).map((x) => (x as num).toInt()));
+      _wc
+        ..clear()
+        ..addAll(((p['wc'] as List?) ?? const []).map((x) => (x as num).toInt()));
+      _idle = p['idle'] == true;
+    });
+    _generate();
   }
 
-  // ─── Filter panel ───────────────────────────────────────────────────────
-  Widget _buildFilterPanel() {
-    final isEnglish = _isEnglish;
-    final fmtDate = DateFormat('dd/MM/yyyy');
-    return Card(
-      margin: const EdgeInsets.all(8),
-      child: Column(children: [
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(isEnglish ? 'Report Conditions' : 'เงื่อนไขรายงาน', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              const SizedBox(height: 8),
-              Text(
-                isEnglish ? 'Meaningful only for Routing-costed MOs' : 'มีความหมายเฉพาะ MO ที่คิดต้นทุนแบบ Routing',
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+  String _wcName(MoWorkCenter c, bool e) => e && (c.workCenterNameEn ?? '').isNotEmpty ? c.workCenterNameEn! : c.workCenterNameTh;
+
+  List<Widget> _filters(bool e) => [
+        ArDateRangeCard(
+            no: 1,
+            isEnglish: e,
+            label: e ? 'Date of time logs (work done in the period)' : 'วันที่บันทึกเวลา (งานที่ทำในช่วงนี้)',
+            from: _from,
+            to: _to,
+            onChanged: (a, b) => setState(() {
+                  _from = a;
+                  _to = b;
+                })),
+        ReportFilterCard(no: 2, title: e ? 'Work centers' : 'ศูนย์งาน', color: ImKit.gParty, children: [
+          Wrap(spacing: 4, runSpacing: 4, children: [
+            ReportChip(e ? 'All' : 'ทั้งหมด', _wc.isEmpty, () => setState(_wc.clear)),
+            for (final c in _centers)
+              Tooltip(
+                message: _wcName(c, e),
+                child: ReportChip(c.workCenterCode, _wc.contains(c.id), () => setState(() => _wc.contains(c.id) ? _wc.remove(c.id) : _wc.add(c.id))),
               ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String?>(
-                value: _status,
-                isExpanded: true,
-                decoration: InputDecoration(labelText: isEnglish ? 'Status' : 'สถานะ', isDense: true, border: const OutlineInputBorder()),
-                items: [
-                  DropdownMenuItem(value: null, child: Text(isEnglish ? '— All —' : '— ทั้งหมด —')),
-                  ..._statuses.map((s) => DropdownMenuItem(value: s, child: Text(moHeaderStatusLabel(s, isEnglish)))),
-                ],
-                onChanged: (v) => setState(() => _status = v),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<int?>(
-                value: _warehouseId,
-                isExpanded: true,
-                decoration: InputDecoration(labelText: isEnglish ? 'Warehouse' : 'คลัง', isDense: true, border: const OutlineInputBorder()),
-                items: [
-                  DropdownMenuItem(value: null, child: Text(isEnglish ? '— All —' : '— ทั้งหมด —')),
-                  ..._warehouses.map((w) => DropdownMenuItem(
-                        value: w.id,
-                        child: Text('${w.warehouseCode} ${isEnglish && (w.warehouseNameEn ?? '').isNotEmpty ? w.warehouseNameEn : w.warehouseNameTh}'),
-                      )),
-                ],
-                onChanged: (v) => setState(() => _warehouseId = v),
-              ),
-              const SizedBox(height: 12),
-              const Divider(height: 1),
-              const SizedBox(height: 12),
-              Row(children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _pickDate(true),
-                    child: Text(_dateFrom == null ? (isEnglish ? 'Date From' : 'วันที่เริ่ม') : fmtDate.format(_dateFrom!)),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _pickDate(false),
-                    child: Text(_dateTo == null ? (isEnglish ? 'Date To' : 'วันที่สิ้นสุด') : fmtDate.format(_dateTo!)),
-                  ),
-                ),
-              ]),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _searchCtrl,
-                decoration: InputDecoration(
-                  labelText: isEnglish ? 'Search (Work Center)' : 'ค้นหา (ศูนย์งาน)',
-                  prefixIcon: const Icon(Icons.search), isDense: true, border: const OutlineInputBorder(),
-                ),
-                onSubmitted: (_) => _search(),
-              ),
-            ]),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: SizedBox(
-            width: double.infinity,
-            height: 50,
-            child: ElevatedButton.icon(
-              icon: const Icon(Icons.picture_as_pdf),
-              label: Text(isEnglish ? 'Generate Report' : 'ประมวลผลรายงาน'),
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.deepOrange[700], foregroundColor: Colors.white),
-              onPressed: _isLoading ? null : _search,
-            ),
-          ),
-        ),
-      ]),
-    );
-  }
+          ]),
+          ReportCheck(e ? 'Show work centers without logs' : 'แสดงศูนย์งานที่ไม่มีบันทึกเวลา', _idle, (v) => setState(() => _idle = v)),
+        ]),
+        PoWarehouseCard(no: 3, isEnglish: e, selected: _wh, onChanged: () => setState(() {}), label: e ? 'Warehouse of the MO' : 'คลังของใบสั่งผลิต'),
+        ReportFilterCard(no: 4, title: e ? 'Saved conditions' : 'เงื่อนไขที่บันทึกไว้', color: ImKit.gMore, children: [
+          ReportPresetBar(reportKey: 'mo_wc_efficiency', current: _presetNow, onApply: _applyPreset),
+        ]),
+      ];
 
   @override
   Widget build(BuildContext context) {
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
-    final perm = MenuScope.of(context);
-    final canExport = perm?.canExport ?? true;
-    final canPrint = perm?.canPrint ?? true;
-    _reportTitle = isEnglish && perm != null && perm.menuNameEn.isNotEmpty
-        ? perm.menuNameEn
-        : (perm?.menuName ?? (isEnglish ? 'Work Center Efficiency Report' : 'รายงานประสิทธิภาพศูนย์งาน'));
-
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final menu = MenuScope.of(context);
+    final title = e && menu != null && menu.menuNameEn.isNotEmpty ? menu.menuNameEn : (menu?.menuName ?? (e ? 'Work Center Efficiency Report' : 'รายงานประสิทธิภาพศูนย์งาน'));
     return Scaffold(
-      appBar: AppBar(
-        title: const MenuTitle(),
-        backgroundColor: Colors.deepOrange[700],
-        foregroundColor: Colors.white,
-        actions: [
-          if (_isExporting)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))),
-            )
-          else
-            IconButton(
-              icon: const Icon(Icons.grid_on),
-              tooltip: isEnglish ? 'Export Excel' : 'ส่งออก Excel',
-              onPressed: (_rows.isEmpty || !canExport) ? null : _exportExcel,
-            ),
-        ],
+      appBar: AppBar(title: const MenuTitle(), backgroundColor: ScreenTheme.of(context).bar, foregroundColor: Colors.white),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(child: Text(_error!, style: const TextStyle(color: ImKit.red)))
+              : ReportShell(
+                  title: title,
+                  condition: _generated ? _runCond : '',
+                  generating: _generating,
+                  onGenerate: _generate,
+                  filters: _filters(e),
+                  body: !_generated
+                      ? Center(child: Text(e ? 'Choose conditions and press Generate' : 'เลือกเงื่อนไขแล้วกด "ประมวลผล"', style: const TextStyle(color: ImKit.ink2)))
+                      : _result(e, title, menu?.canPrint ?? true, menu?.canExport ?? true),
+                ),
+    );
+  }
+
+  String _effText(double? lab, double? mac, bool e) {
+    final worst = [lab, mac].whereType<double>().fold<double?>(null, (m, v) => m == null || (v - 100).abs() > (m - 100).abs() ? v : m);
+    if (worst == null) return '';
+    if (worst > 105) return '${e ? 'over plan' : 'เกินแผน'} ${(worst - 100).round()}%';
+    if (worst < 95) return '${e ? 'under plan' : 'ต่ำกว่าแผน'} ${(100 - worst).round()}%';
+    return e ? 'on plan' : 'ตามแผน';
+  }
+
+  Widget _result(bool e, String title, bool canPrint, bool canExport) {
+    final rows = <ArRow>[];
+    double pl = 0, al = 0, pm = 0, am = 0, cost = 0, hl = 0, hm = 0;
+    for (final r in _rows) {
+      pl += arNum(r['planned_labor_hours']);
+      al += arNum(r['actual_labor_hours']);
+      pm += arNum(r['planned_machine_hours']);
+      am += arNum(r['actual_machine_hours']);
+      hl += arNum(r['period_labor_hours']);
+      hm += arNum(r['period_machine_hours']);
+      cost += arNum(r['period_cost']);
+      final lab = r['labor_utilization_pct'] == null ? null : arNum(r['labor_utilization_pct']);
+      final mac = r['machine_utilization_pct'] == null ? null : arNum(r['machine_utilization_pct']);
+      final eff = _effText(lab, mac, e);
+      rows.add(ArRow(ArRowKind.detail, [
+        '${r['work_center_code']}  ${imName(r, 'work_center_name_th', 'work_center_name_en', e)}',
+        arNum(r['mo_count']),
+        '${imQty(r['planned_labor_hours']).isEmpty ? '0' : imQty(r['planned_labor_hours'])} / ${imQty(r['actual_labor_hours']).isEmpty ? '0' : imQty(r['actual_labor_hours'])}',
+        '${imQty(r['planned_machine_hours']).isEmpty ? '0' : imQty(r['planned_machine_hours'])} / ${imQty(r['actual_machine_hours']).isEmpty ? '0' : imQty(r['actual_machine_hours'])}',
+        eff,
+        '${imQty(r['period_labor_hours']).isEmpty ? '0' : imQty(r['period_labor_hours'])} / ${imQty(r['period_machine_hours']).isEmpty ? '0' : imQty(r['period_machine_hours'])}',
+        arNum(r['period_cost']),
+      ], customerCode: '${r['id']}', customerName: '${r['work_center_code']}', color: eff.startsWith(e ? 'over' : 'เกิน') ? ImKit.red : null));
+    }
+    rows.add(ArRow(ArRowKind.total, [e ? 'Total' : 'รวม', null, '${imQty(pl)} / ${imQty(al)}', '${imQty(pm)} / ${imQty(am)}', '', '${imQty(hl)} / ${imQty(hm)}', cost]));
+    final kpis = [
+      ImKpi(e ? 'Labor hours (to date)' : 'ชั่วโมงแรงงาน (สะสม)', imQty(al).isEmpty ? '0' : imQty(al), '${e ? 'plan' : 'แผน'} ${imQty(pl)}${pl > 0 ? ' · ${(al / pl * 100).round()}%' : ''}', warn: pl > 0 && al / pl > 1.05),
+      ImKpi(e ? 'Machine hours (to date)' : 'ชั่วโมงเครื่องจักร (สะสม)', imQty(am).isEmpty ? '0' : imQty(am), '${e ? 'plan' : 'แผน'} ${imQty(pm)}${pm > 0 ? ' · ${(am / pm * 100).round()}%' : ''}', warn: pm > 0 && am / pm > 1.05),
+      ImKpi(e ? 'Hours logged in period' : 'ชั่วโมงที่บันทึกในช่วง', imQty(hl + hm).isEmpty ? '0' : imQty(hl + hm), e ? 'labor + machine' : 'แรงงาน + เครื่องจักร'),
+      ImKpi(e ? 'Posted cost in period' : 'ต้นทุนที่ลงบัญชีในช่วง', arMoney.format(cost), e ? 'from time logs (not reversed)' : 'จากบันทึกเวลา (ไม่นับที่กลับรายการ)'),
+    ];
+    return ArReportResult(
+      key: const ValueKey('mowceff'),
+      kpis: kpis,
+      cols: [
+        ArCol(e ? 'Work center' : 'ศูนย์งาน', 9),
+        ArCol(e ? 'MOs' : 'ใบสั่งผลิต', 2, fmt: ArFmt.int),
+        ArCol(e ? 'Labor plan / actual' : 'แรงงาน แผน/จริง', 4),
+        ArCol(e ? 'Machine plan / actual' : 'เครื่องจักร แผน/จริง', 4),
+        ArCol(e ? 'Efficiency' : 'ประสิทธิภาพ', 4),
+        ArCol(e ? 'Logged in period (L/M)' : 'บันทึกในช่วง (แรงงาน/เครื่อง)', 4),
+        ArCol(e ? 'Posted cost' : 'ต้นทุนลงบัญชี', 3.4, fmt: ArFmt.money),
+      ],
+      rows: rows,
+      title: title,
+      fileTh: 'ประสิทธิภาพศูนย์งาน',
+      fileEn: 'MoWorkCenterEfficiency',
+      condition: _runCond,
+      summary: e ? 'labor ${imQty(al)} / plan ${imQty(pl)} · posted ${arMoney.format(cost)}' : 'แรงงาน ${imQty(al)} / แผน ${imQty(pl)} · ลงบัญชี ${arMoney.format(cost)}',
+      company: _company,
+      userName: _userName,
+      isEnglish: e,
+      version: _version,
+      canPrint: canPrint,
+      canExport: canExport,
+      emptyText: e ? 'No time logged in this period' : 'ไม่มีการบันทึกเวลาในช่วงนี้',
+      onCustomer: (code, name) {
+        final id = int.tryParse(code);
+        if (id != null) _showLogs(id, name, e);
+      },
+    );
+  }
+
+  Future<void> _showLogs(int wcId, String code, bool e) async {
+    List<Map<String, dynamic>> logs = [];
+    String? err;
+    try {
+      final j = await moGet('mo_work_center/report/efficiency/logs', {..._params(), 'work_center_id': '$wcId'});
+      logs = [for (final x in (j as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
+    } catch (ex) {
+      err = ex.toString().replaceFirst('Exception: ', '');
+    }
+    if (!mounted) return;
+    final th = ScreenTheme.of(context);
+    Widget row(List<Widget> c, {bool head = false}) => Container(
+          color: head ? const Color(0xFFF6F8FA) : null,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Row(children: [
+            SizedBox(width: 90, child: c[0]),
+            SizedBox(width: 120, child: c[1]),
+            Expanded(child: c[2]),
+            for (final x in c.sublist(3)) SizedBox(width: 90, child: Align(alignment: Alignment.centerRight, child: x)),
+          ]),
+        );
+    Text t(String s, {bool b = false}) => Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: b ? FontWeight.w600 : null));
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        titlePadding: EdgeInsets.zero,
+        title: Container(
+          color: th.strip,
+          padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+          child: Row(children: [
+            Expanded(child: Text('$code · ${e ? 'time logs' : 'บันทึกเวลา'} ${arDmy.format(_from)} - ${arDmy.format(_to)}', style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold))),
+            IconButton(icon: const Icon(Icons.close, color: Colors.white), onPressed: () => Navigator.pop(ctx)),
+          ]),
+        ),
+        content: SizedBox(
+          width: 820,
+          height: 440,
+          child: err != null
+              ? Center(child: Text(err, style: const TextStyle(color: ImKit.red)))
+              : Column(children: [
+                  row([t(e ? 'Date' : 'วันที่', b: true), t(e ? 'MO' : 'ใบสั่งผลิต', b: true), t(e ? 'Operation / by' : 'ขั้นตอน / ผู้บันทึก', b: true), t(e ? 'Labor h' : 'แรงงาน ชม.', b: true), t(e ? 'Machine h' : 'เครื่อง ชม.', b: true), t(e ? 'Cost' : 'ต้นทุน', b: true)], head: true),
+                  Expanded(
+                    child: logs.isEmpty
+                        ? Center(child: Text(e ? 'No time logs' : 'ไม่มีบันทึกเวลา', style: const TextStyle(color: ImKit.ink3)))
+                        : ListView(children: [
+                            for (final l in logs)
+                              row([
+                                t(arDate(l['log_date'])),
+                                PoDocLink('${l['mo_doc_no']}', () => showMoDocView(context, id: (l['mo_id'] as num).toInt(), docNo: '${l['mo_doc_no']}', isEnglish: e)),
+                                t('${l['line_no'] ?? ''}. ${l['operation_name'] ?? ''} · ${l['created_by_name'] ?? ''}'),
+                                t(imQty(l['labor_hours'])),
+                                t(imQty(l['machine_hours'])),
+                                t(arMoney.format(arNum(l['labor_cost']) + arNum(l['overhead_cost']))),
+                              ]),
+                          ]),
+                  ),
+                ]),
+        ),
       ),
-      body: LayoutBuilder(builder: (context, constraints) {
-        final maxFilterWidth = (constraints.maxWidth - 36 - 5 - 300).clamp(100.0, double.infinity);
-        return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(
-            width: 36,
-            color: Colors.deepOrange[700],
-            child: IconButton(
-              icon: Icon(_isFilterExpanded ? Icons.filter_list_off : Icons.filter_list, color: Colors.white, size: 20),
-              padding: EdgeInsets.zero,
-              tooltip: _isFilterExpanded ? (isEnglish ? 'Collapse Filter' : 'ย่อเงื่อนไข') : (isEnglish ? 'Expand Filter' : 'ขยายเงื่อนไข'),
-              onPressed: () => setState(() => _isFilterExpanded = !_isFilterExpanded),
-            ),
-          ),
-          AnimatedContainer(
-            duration: _isDraggingDivider ? Duration.zero : const Duration(milliseconds: 200),
-            width: _isFilterExpanded ? _filterPanelWidth : 0.0,
-            child: ClipRect(
-              child: OverflowBox(
-                maxWidth: _filterPanelWidth,
-                minWidth: _filterPanelWidth,
-                alignment: Alignment.topLeft,
-                child: _buildFilterPanel(),
-              ),
-            ),
-          ),
-          if (_isFilterExpanded)
-            MouseRegion(
-              cursor: SystemMouseCursors.resizeColumn,
-              child: GestureDetector(
-                onHorizontalDragStart: (_) => setState(() => _isDraggingDivider = true),
-                onHorizontalDragUpdate: (d) => setState(() {
-                  _filterPanelWidth = (_filterPanelWidth + d.delta.dx).clamp(200.0, maxFilterWidth);
-                }),
-                onHorizontalDragEnd: (_) => setState(() => _isDraggingDivider = false),
-                child: Container(width: 5, color: Colors.grey[400]),
-              ),
-            ),
-          Expanded(
-            child: Container(
-              color: Colors.grey[200],
-              child: _isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _rows.isEmpty
-                      ? Center(child: Text(isEnglish ? 'No data' : 'ไม่พบข้อมูล', style: TextStyle(color: Colors.grey.shade600)))
-                      : ZoomablePdfPreview(
-                          documentVersion: _pdfKey,
-                          build: (fmt) => _generatePdf(fmt),
-                          initialPageFormat: PdfPageFormat.a4.landscape,
-                          canChangeOrientation: false,
-                          canDebug: false,
-                          allowPrinting: canPrint,
-                          allowSharing: canPrint,
-                        ),
-            ),
-          ),
-        ]);
-      }),
     );
   }
 }

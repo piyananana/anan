@@ -330,62 +330,6 @@ class MoBomCostBreakdownLine {
   }
 }
 
-class MoBomCostRollupRow {
-  final int bomHeaderId;
-  final String? bomVersion;
-  final double bomQty;
-  final int? parentItemId;
-  final String? parentItemCode;
-  final String? parentItemNameTh;
-  final String? parentItemNameEn;
-  final String costingMode;
-  final double overheadPercent;
-  final double materialCost;
-  final double conversionCost;
-  final double totalCost;
-  final double unitCost;
-  final List<MoBomCostBreakdownLine> breakdown;
-  final String? error;
-
-  const MoBomCostRollupRow({
-    required this.bomHeaderId,
-    this.bomVersion,
-    this.bomQty = 0,
-    this.parentItemId,
-    this.parentItemCode,
-    this.parentItemNameTh,
-    this.parentItemNameEn,
-    this.costingMode = 'OVERHEAD_PERCENT',
-    this.overheadPercent = 0,
-    this.materialCost = 0,
-    this.conversionCost = 0,
-    this.totalCost = 0,
-    this.unitCost = 0,
-    this.breakdown = const [],
-    this.error,
-  });
-
-  factory MoBomCostRollupRow.fromJson(Map<String, dynamic> json) {
-    double toDouble(dynamic v) => double.tryParse(v?.toString() ?? '0') ?? 0;
-    return MoBomCostRollupRow(
-      bomHeaderId: json['bomHeaderId'] ?? 0,
-      bomVersion: json['bomVersion'],
-      bomQty: toDouble(json['bomQty']),
-      parentItemId: json['parentItemId'],
-      parentItemCode: json['parentItemCode'],
-      parentItemNameTh: json['parentItemNameTh'],
-      parentItemNameEn: json['parentItemNameEn'],
-      costingMode: json['costingMode'] ?? 'OVERHEAD_PERCENT',
-      overheadPercent: toDouble(json['overheadPercent']),
-      materialCost: toDouble(json['materialCost']),
-      conversionCost: toDouble(json['conversionCost']),
-      totalCost: toDouble(json['totalCost']),
-      unitCost: toDouble(json['unitCost']),
-      breakdown: (json['breakdown'] as List<dynamic>? ?? []).map((e) => MoBomCostBreakdownLine.fromJson(e as Map<String, dynamic>)).toList(),
-      error: json['error'],
-    );
-  }
-}
 
 class MoBomWhereUsedRow {
   final int componentItemId;

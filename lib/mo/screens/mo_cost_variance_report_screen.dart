@@ -1,580 +1,277 @@
-// lib/mo/screens/mo_cost_variance_report_screen.dart — รายงานต้นทุนการผลิต/ผลต่าง (MO Cost/Variance Report)
-// หน้าจอสำหรับฝ่ายต้นทุน (Costing): ตัวกรองสถานะ/คลัง/ช่วงวันที่/ค้นหา แสดง breakdown ต้นทุนวัตถุดิบ/แรงงาน/
-// เครื่องจักร/overhead ต่อ MO, ต้นทุนเฉลี่ย/หน่วยที่ตีมูลค่าจริงตอนรับเข้าคลัง, และผลต่างมาตรฐาน/จริงที่โพสต์ไปแล้ว
-// (เกิดเฉพาะ MO ที่ costing_method='STANDARD') — read-only, ดึงจาก fetchCostVarianceReport ใน
-// moHeaderController.js ใช้ pattern เดียวกับหน้าจอรายงานอื่น: left filter panel + right PDF preview + Excel export
-import 'package:flutter/services.dart';
+// lib/mo/screens/mo_cost_variance_report_screen.dart — ต้นทุนการผลิต แผนเทียบจริง บนชุดรายงานกลาง
+// (user 2026-12-04, project_mo_redesign_parts ส่วนที่ 1 ข้อ 1, 5, 6)
+//   ซ้าย: วันที่ใบสั่งผลิต · หลายสถานะ · สินค้าผลิต · คลัง · มุมมอง (สรุปต่อใบ / รายละเอียดวัตถุดิบ) · เงื่อนไขที่บันทึกไว้
+//   ขวา: ตัวเลขสรุป (จริง แผน ผลต่าง ผลต่างที่โพสต์) + ตาราง/PDF/Excel จัดกลุ่มตามใบสั่งผลิต
+//     สรุป: วัตถุดิบ / แรงงาน / เครื่องจักร+โสหุ้ย แผน-จริง-ผลต่าง-% (แผนปรับตามจำนวนที่ผลิตได้, แรงงาน/โสหุ้ยจริง = ที่ลงบัญชีจากบันทึกเวลา)
+//     รายละเอียดวัตถุดิบ: จำนวนตามแผนเทียบเบิกจริง ผลต่างจำนวน (× ต้นทุนมาตรฐาน) และผลต่างราคา
+//   backend: GET /mo_header/report/cost_variance (controllers/mo/moReportController.js)
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
-import 'package:excel/excel.dart';
 import 'package:provider/provider.dart';
-
-import '../../widgets/zoomable_pdf_preview.dart';
+import '../../im/widgets/im_master_kit.dart';
+import '../../im/widgets/im_report_kit.dart';
+import '../../po/widgets/po_report_kit.dart' show PoWarehouseCard;
+import '../../sa/models/sa_company.dart';
+import '../../sa/services/sa_auth_service.dart';
+import '../../sa/services/sa_company_service.dart';
 import '../../sa/services/sa_language_provider.dart';
 import '../../sa/utils/sa_menu_scope.dart';
-import '../../sa/models/sa_company.dart';
-import '../../sa/services/sa_company_service.dart';
-import '../../sa/services/sa_auth_service.dart';
-import '../../im/models/im_warehouse.dart';
-import '../../im/services/im_warehouse_service.dart';
-import '../../utils/file_download.dart';
+import '../../sa/utils/sa_menu_theme.dart';
+import '../../sa/widgets/sa_report_kit.dart';
 import '../models/mo_header.dart';
-import '../services/mo_header_service.dart';
-import '../../utils/dot_matrix_pdf.dart';
-
-String _uomName(String? code, String? nameTh, String? nameEn, bool isEnglish) {
-  if (isEnglish && (nameEn ?? '').isNotEmpty) return nameEn!;
-  if ((nameTh ?? '').isNotEmpty) return nameTh!;
-  return code ?? '';
-}
+import '../widgets/mo_report_kit.dart';
 
 class MoCostVarianceReportScreen extends StatefulWidget {
   const MoCostVarianceReportScreen({super.key});
-
   @override
-  State<MoCostVarianceReportScreen> createState() => _MoCostVarianceReportScreenState();
+  State<MoCostVarianceReportScreen> createState() => _State();
 }
 
-class _MoCostVarianceReportScreenState extends State<MoCostVarianceReportScreen> {
-  final _moService = MoHeaderService();
-  final _warehouseService = ImWarehouseService();
-  final _companyService = CompanyService();
-  final _authService = AuthService();
+const _statuses = ['Released', 'InProgress', 'Completed', 'Closed'];
 
-  bool _isEnglish = false;
-  bool _isLoading = false;
-  bool _isExporting = false;
-  bool _isFilterExpanded = true;
-  double _filterPanelWidth = 330.0;
-  bool _isDraggingDivider = false;
-  int _pdfKey = 0;
-  String _reportTitle = '';
-
-  List<ImWarehouse> _warehouses = [];
+class _State extends State<MoCostVarianceReportScreen> {
+  final _im = ImFilter()..types.clear();
+  final Set<int> _wh = {};
+  final Set<String> _st = {'Completed', 'Closed'};
   Company? _company;
-  Map<String, String>? _headers;
-  List<MoCostVarianceReportRow> _rows = [];
+  String _userName = '';
+  bool _loading = true, _generating = false, _generated = false;
+  String? _error;
+  bool _isEnglish = false;
 
-  String? _status;
-  int? _warehouseId;
-  DateTime? _dateFrom;
-  DateTime? _dateTo;
-  final _searchCtrl = TextEditingController();
+  DateTime _from = DateTime(DateTime.now().year, DateTime.now().month, 1);
+  DateTime _to = DateTime.now();
+  String _view = 'summary'; // summary / detail
+  String _rowsView = 'summary';
 
-  static const _statuses = ['Draft', 'Released', 'InProgress', 'Completed', 'Closed', 'Cancelled'];
+  List<Map<String, dynamic>> _rows = [];
+  String _runCond = '';
+  int _version = 0;
 
   @override
   void initState() {
     super.initState();
-    _init();
-  }
-
-  Future<void> _init() async {
-    setState(() => _isLoading = true);
-    try {
-      final res = await Future.wait([_warehouseService.fetchActiveRows(), _companyService.fetchCompany()]);
-      _warehouses = res[0] as List<ImWarehouse>;
-      _company = res[1] as Company?;
-      _headers = await _authService.getAuthHeader();
-      await _search();
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _search() async {
-    final isEnglish = _isEnglish;
-    setState(() => _isLoading = true);
-    try {
-      final rows = await _moService.fetchCostVarianceReport(
-        status: _status,
-        warehouseId: _warehouseId,
-        dateFrom: _dateFrom != null ? DateFormat('yyyy-MM-dd').format(_dateFrom!) : null,
-        dateTo: _dateTo != null ? DateFormat('yyyy-MM-dd').format(_dateTo!) : null,
-        search: _searchCtrl.text.trim().isEmpty ? null : _searchCtrl.text.trim(),
-      );
-      if (mounted) setState(() { _rows = rows; _pdfKey++; });
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isEnglish ? 'Error: $e' : 'เกิดข้อผิดพลาด: $e'), backgroundColor: Colors.red));
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _pickDate(bool isFrom) async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: (isFrom ? _dateFrom : _dateTo) ?? DateTime.now(),
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
-    );
-    if (picked != null) {
-      setState(() {
-        if (isFrom) {
-          _dateFrom = picked;
-        } else {
-          _dateTo = picked;
-        }
-      });
-    }
-  }
-
-  String _itemLabel(MoCostVarianceReportRow r, bool isEnglish) {
-    final name = isEnglish && (r.bomParentItemNameEn ?? '').isNotEmpty ? r.bomParentItemNameEn : r.bomParentItemNameTh;
-    return '${r.bomParentItemCode ?? ''} ${name ?? ''}'.trim();
-  }
-
-  String _warehouseLabel(MoCostVarianceReportRow r, bool isEnglish) {
-    final name = isEnglish && (r.warehouseNameEn ?? '').isNotEmpty ? r.warehouseNameEn : r.warehouseNameTh;
-    return '${r.warehouseCode ?? ''} ${name ?? ''}'.trim();
-  }
-
-  String _methodLabel(MoCostVarianceReportRow r, bool isEnglish) {
-    final method = r.costingMethod == 'STANDARD' ? (isEnglish ? 'Std' : 'มาตรฐาน') : (isEnglish ? 'Actual' : 'จริง');
-    final mode = r.costingMode == 'ROUTING' ? (isEnglish ? 'Routing' : 'Routing') : (isEnglish ? 'OH%' : 'OH%');
-    return '$method / $mode';
-  }
-
-  String _conditionLine(bool isEnglish) {
-    final parts = <String>[];
-    parts.add(_status == null
-        ? (isEnglish ? 'Status: All' : 'สถานะ: ทั้งหมด')
-        : '${isEnglish ? 'Status' : 'สถานะ'}: ${moHeaderStatusLabel(_status!, isEnglish)}');
-    if (_warehouseId != null) {
-      final w = _warehouses.where((w) => w.id == _warehouseId).toList();
-      if (w.isNotEmpty) {
-        final name = isEnglish && (w.first.warehouseNameEn ?? '').isNotEmpty ? w.first.warehouseNameEn : w.first.warehouseNameTh;
-        parts.add('${isEnglish ? 'Warehouse' : 'คลัง'}: ${w.first.warehouseCode} $name');
-      }
-    }
-    if (_dateFrom != null || _dateTo != null) {
-      final fmt = DateFormat('dd/MM/yyyy');
-      final from = _dateFrom != null ? fmt.format(_dateFrom!) : (isEnglish ? '(no limit)' : '(ไม่กำหนด)');
-      final to = _dateTo != null ? fmt.format(_dateTo!) : (isEnglish ? '(no limit)' : '(ไม่กำหนด)');
-      parts.add('${isEnglish ? 'Date' : 'วันที่'}: $from - $to');
-    }
-    if (_searchCtrl.text.trim().isNotEmpty) {
-      parts.add('${isEnglish ? 'Search' : 'ค้นหา'}: ${_searchCtrl.text.trim()}');
-    }
-    return parts.join('  |  ');
-  }
-
-  // ─── PDF ──────────────────────────────────────────────────────────────────
-  Future<Uint8List> _generatePdf(PdfPageFormat format) async {
-    final isEnglish = _isEnglish;
-    final reportTitle = _reportTitle;
-    final doc = pw.Document();
-    final fontData = await rootBundle.load('assets/fonts/THSarabun.ttf');
-    final fontBoldData = await rootBundle.load('assets/fonts/THSarabun Bold.ttf');
-    final font = pw.Font.ttf(fontData);
-    final fontBold = pw.Font.ttf(fontBoldData);
-
-    final companyName = _company?.displayName(isEnglish) ?? (isEnglish ? '(No company name)' : '(ไม่ระบุชื่อบริษัท)');
-    final userName = _headers?['UserName'] ?? '';
-    final printDateStr = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
-    final condLine = _conditionLine(isEnglish);
-
-    const mg = 20.0;
-    final pageW = format.width - mg * 2;
-    final fmtQty = NumberFormat('#,##0.####', 'en_US');
-    final fmtMoney = NumberFormat('#,##0.00', 'en_US');
-
-    pw.TextStyle tN(double fs) => pw.TextStyle(font: font, fontSize: fs);
-    pw.TextStyle tB(double fs) => pw.TextStyle(font: fontBold, fontSize: fs);
-
-    const cGreen = PdfColor(0.87, 0.94, 0.92);
-    const cStripe = PdfColor(0.97, 0.97, 0.97);
-    const cTotal = PdfColor(0.75, 0.88, 0.96);
-    const cBorder = PdfColors.grey400;
-
-    final cw = {
-      'moNo': pageW * 0.08,
-      'date': pageW * 0.06,
-      'item': pageW * 0.15,
-      'wh': pageW * 0.09,
-      'method': pageW * 0.08,
-      'material': pageW * 0.09,
-      'labor': pageW * 0.07,
-      'machine': pageW * 0.07,
-      'overhead': pageW * 0.07,
-      'total': pageW * 0.09,
-      'output': pageW * 0.09,
-      'variance': pageW * 0.06,
-    };
-
-    pw.Widget cell(double w, String t, {bool bold = false, pw.TextAlign a = pw.TextAlign.left}) => pw.SizedBox(
-          width: w,
-          child: pw.Padding(
-            padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 3),
-            child: pw.Text(t, style: bold ? tB(8.5) : tN(8.5), textAlign: a),
-          ),
-        );
-
-    final tableHeader = pw.Container(
-      decoration: const pw.BoxDecoration(color: cGreen, border: pw.Border(bottom: pw.BorderSide(color: cBorder, width: 0.5))),
-      child: pw.Row(children: [
-        cell(cw['moNo']!, isEnglish ? 'MO No.' : 'เลขที่ MO', bold: true),
-        cell(cw['date']!, isEnglish ? 'Date' : 'วันที่', bold: true),
-        cell(cw['item']!, isEnglish ? 'Item' : 'สินค้า', bold: true),
-        cell(cw['wh']!, isEnglish ? 'Warehouse' : 'คลัง', bold: true),
-        cell(cw['method']!, isEnglish ? 'Method' : 'วิธีคิด', bold: true),
-        cell(cw['material']!, isEnglish ? 'Material' : 'วัตถุดิบ', bold: true, a: pw.TextAlign.right),
-        cell(cw['labor']!, isEnglish ? 'Labor' : 'แรงงาน', bold: true, a: pw.TextAlign.right),
-        cell(cw['machine']!, isEnglish ? 'Machine' : 'เครื่องจักร', bold: true, a: pw.TextAlign.right),
-        cell(cw['overhead']!, isEnglish ? 'Overhead' : 'โสหุ้ย', bold: true, a: pw.TextAlign.right),
-        cell(cw['total']!, isEnglish ? 'Total Cost' : 'ต้นทุนรวม', bold: true, a: pw.TextAlign.right),
-        cell(cw['output']!, isEnglish ? 'Output/Unit Cost' : 'ผลผลิต/ต้นทุนหน่วย', bold: true, a: pw.TextAlign.right),
-        cell(cw['variance']!, isEnglish ? 'Variance' : 'ผลต่าง', bold: true, a: pw.TextAlign.right),
-      ]),
-    );
-
-    pw.Widget Function(pw.Context) pageHeader() => (ctx) => pw.Column(children: [
-          pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-            pw.Expanded(flex: 3, child: pw.Text(companyName, style: tN(11))),
-            pw.Expanded(flex: 6, child: pw.Text(reportTitle, textAlign: pw.TextAlign.center, style: tB(15))),
-            pw.Expanded(flex: 3, child: pw.Text(isEnglish ? 'Page ${ctx.pageNumber}/${ctx.pagesCount}' : 'หน้า ${ctx.pageNumber}/${ctx.pagesCount}',
-                textAlign: pw.TextAlign.right, style: tN(10))),
-          ]),
-          pw.SizedBox(height: 3),
-          pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-            pw.Expanded(flex: 9, child: pw.SizedBox()),
-            pw.Expanded(flex: 3, child: pw.Text(isEnglish ? 'Printed by $userName' : 'พิมพ์โดย $userName',
-                textAlign: pw.TextAlign.right, style: tN(10))),
-          ]),
-          pw.SizedBox(height: 3),
-          pw.Row(children: [
-            pw.Expanded(flex: 9, child: pw.Text('* $condLine', style: tN(9))),
-            pw.Expanded(flex: 3, child: pw.Text(isEnglish ? 'Printed $printDateStr' : 'พิมพ์เมื่อ $printDateStr',
-                textAlign: pw.TextAlign.right, style: tN(10))),
-          ]),
-          pw.SizedBox(height: 4),
-          tableHeader,
-        ]);
-
-    final content = <pw.Widget>[];
-    double totalMaterial = 0, totalLabor = 0, totalMachine = 0, totalOverhead = 0, totalCost = 0, totalVariance = 0;
-    for (int i = 0; i < _rows.length; i++) {
-      final r = _rows[i];
-      final uom = _uomName(r.uomCode, r.uomNameTh, r.uomNameEn, isEnglish);
-      totalMaterial += r.materialCost;
-      totalLabor += r.laborCost;
-      totalMachine += r.machineCost;
-      totalOverhead += r.overheadCost;
-      totalCost += r.totalCost;
-      totalVariance += r.variancePosted;
-      final bg = i.isOdd ? cStripe : null;
-      content.add(pw.Container(
-        color: bg,
-        decoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: cBorder, width: 0.3))),
-        child: pw.Row(children: [
-          cell(cw['moNo']!, r.docNo),
-          cell(cw['date']!, DateFormat('dd/MM/yyyy').format(r.docDate)),
-          cell(cw['item']!, _itemLabel(r, isEnglish)),
-          cell(cw['wh']!, _warehouseLabel(r, isEnglish)),
-          cell(cw['method']!, _methodLabel(r, isEnglish)),
-          cell(cw['material']!, fmtMoney.format(r.materialCost), a: pw.TextAlign.right),
-          cell(cw['labor']!, fmtMoney.format(r.laborCost), a: pw.TextAlign.right),
-          cell(cw['machine']!, fmtMoney.format(r.machineCost), a: pw.TextAlign.right),
-          cell(cw['overhead']!, fmtMoney.format(r.overheadCost), a: pw.TextAlign.right),
-          cell(cw['total']!, fmtMoney.format(r.totalCost), bold: true, a: pw.TextAlign.right),
-          cell(cw['output']!, '${fmtQty.format(r.outputReceivedQty)} $uom @ ${fmtMoney.format(r.avgUnitCost)}', a: pw.TextAlign.right),
-          cell(cw['variance']!, r.variancePosted == 0 ? '-' : fmtMoney.format(r.variancePosted), a: pw.TextAlign.right),
-        ]),
-      ));
-    }
-
-    content.add(pw.Container(
-      width: pageW,
-      color: cTotal,
-      child: pw.Row(children: [
-        pw.Expanded(
-          flex: 100,
-          child: pw.Padding(
-            padding: const pw.EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-            child: pw.Text(isEnglish ? 'Total ${_rows.length} order(s):' : 'รวมทั้งสิ้น ${_rows.length} ใบสั่งผลิต:', style: tB(9)),
-          ),
-        ),
-        cell(cw['material']!, fmtMoney.format(totalMaterial), bold: true, a: pw.TextAlign.right),
-        cell(cw['labor']!, fmtMoney.format(totalLabor), bold: true, a: pw.TextAlign.right),
-        cell(cw['machine']!, fmtMoney.format(totalMachine), bold: true, a: pw.TextAlign.right),
-        cell(cw['overhead']!, fmtMoney.format(totalOverhead), bold: true, a: pw.TextAlign.right),
-        cell(cw['total']!, fmtMoney.format(totalCost), bold: true, a: pw.TextAlign.right),
-        cell(cw['output']!, '', a: pw.TextAlign.right),
-        cell(cw['variance']!, fmtMoney.format(totalVariance), bold: true, a: pw.TextAlign.right),
-      ]),
-    ));
-
-    doc.addPage(
-      pw.MultiPage(
-        pageFormat: dotMatrixPage(PdfPageFormat.a4.landscape),
-        theme: pw.ThemeData.withFont(base: font, bold: fontBold),
-        margin: const pw.EdgeInsets.all(mg),
-        header: pageHeader(),
-        build: (ctx) => content,
-      ),
-    );
-
-    return doc.save();
-  }
-
-  // ─── Excel ────────────────────────────────────────────────────────────────
-  Future<void> _exportExcel() async {
-    final isEnglish = _isEnglish;
-    final reportTitle = _reportTitle;
-    setState(() => _isExporting = true);
-    try {
-      final ex = Excel.createExcel();
-      const sheetName = 'MoCostVariance';
-      ex.rename('Sheet1', sheetName);
-      final s = ex[sheetName];
-      final hdrBg = ExcelColor.fromHexString('#92D050');
-      final tsLabel = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
-
-      _xl(s, 0, 0, _company?.displayName(isEnglish) ?? '', bold: true);
-      _xl(s, 1, 0, reportTitle, bold: true);
-      _xl(s, 2, 0, '${isEnglish ? "Condition" : "เงื่อนไข"}: ${_conditionLine(isEnglish)}  |  ${isEnglish ? "Printed" : "พิมพ์"}: $tsLabel');
-
-      final hdrs = isEnglish
-          ? ['MO No.', 'Date', 'Item', 'Warehouse', 'Method', 'Material', 'Labor', 'Machine', 'Overhead', 'Total Cost', 'Output Qty', 'Unit', 'Avg Unit Cost', 'Variance Posted']
-          : ['เลขที่ MO', 'วันที่', 'สินค้า', 'คลัง', 'วิธีคิด', 'วัตถุดิบ', 'แรงงาน', 'เครื่องจักร', 'โสหุ้ย', 'ต้นทุนรวม', 'ผลผลิต', 'หน่วย', 'ต้นทุนเฉลี่ย/หน่วย', 'ผลต่างที่โพสต์แล้ว'];
-      for (int i = 0; i < hdrs.length; i++) {
-        _xl(s, 4, i, hdrs[i], bg: hdrBg, bold: true, align: HorizontalAlign.Center);
-      }
-
-      int row = 5;
-      double totalMaterial = 0, totalLabor = 0, totalMachine = 0, totalOverhead = 0, totalCost = 0, totalVariance = 0;
-      for (final r in _rows) {
-        totalMaterial += r.materialCost;
-        totalLabor += r.laborCost;
-        totalMachine += r.machineCost;
-        totalOverhead += r.overheadCost;
-        totalCost += r.totalCost;
-        totalVariance += r.variancePosted;
-        _xl(s, row, 0, r.docNo);
-        _xl(s, row, 1, DateFormat('dd/MM/yyyy').format(r.docDate));
-        _xl(s, row, 2, _itemLabel(r, isEnglish));
-        _xl(s, row, 3, _warehouseLabel(r, isEnglish));
-        _xl(s, row, 4, _methodLabel(r, isEnglish));
-        _xl(s, row, 5, r.materialCost, align: HorizontalAlign.Right);
-        _xl(s, row, 6, r.laborCost, align: HorizontalAlign.Right);
-        _xl(s, row, 7, r.machineCost, align: HorizontalAlign.Right);
-        _xl(s, row, 8, r.overheadCost, align: HorizontalAlign.Right);
-        _xl(s, row, 9, r.totalCost, align: HorizontalAlign.Right);
-        _xl(s, row, 10, r.outputReceivedQty, align: HorizontalAlign.Right);
-        _xl(s, row, 11, _uomName(r.uomCode, r.uomNameTh, r.uomNameEn, isEnglish));
-        _xl(s, row, 12, r.avgUnitCost, align: HorizontalAlign.Right);
-        _xl(s, row, 13, r.variancePosted, align: HorizontalAlign.Right);
-        row++;
-      }
-
-      final totBg = ExcelColor.fromHexString('#BDD7EE');
-      _xl(s, row, 0, isEnglish ? 'Total ${_rows.length} order(s):' : 'รวมทั้งสิ้น ${_rows.length} ใบสั่งผลิต:', bg: totBg, bold: true);
-      for (int c = 1; c < 5; c++) {
-        _xl(s, row, c, '', bg: totBg);
-      }
-      _xl(s, row, 5, totalMaterial, bg: totBg, bold: true, align: HorizontalAlign.Right);
-      _xl(s, row, 6, totalLabor, bg: totBg, bold: true, align: HorizontalAlign.Right);
-      _xl(s, row, 7, totalMachine, bg: totBg, bold: true, align: HorizontalAlign.Right);
-      _xl(s, row, 8, totalOverhead, bg: totBg, bold: true, align: HorizontalAlign.Right);
-      _xl(s, row, 9, totalCost, bg: totBg, bold: true, align: HorizontalAlign.Right);
-      for (int c = 10; c < 13; c++) {
-        _xl(s, row, c, '', bg: totBg);
-      }
-      _xl(s, row, 13, totalVariance, bg: totBg, bold: true, align: HorizontalAlign.Right);
-
-      final bytes = ex.encode();
-      if (bytes == null) return;
-      final title = isEnglish ? 'MO_Cost_Variance_Report' : 'รายงานต้นทุนการผลิตผลต่าง';
-      final ts = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
-      await downloadFile(bytes, '${title}_$ts.xlsx');
-    } finally {
-      if (mounted) setState(() => _isExporting = false);
-    }
-  }
-
-  void _xl(Sheet s, int r, int c, dynamic v, {ExcelColor? bg, HorizontalAlign? align, bool bold = false}) {
-    final cell = s.cell(CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r));
-    cell.value = v is double ? DoubleCellValue(v) : TextCellValue(v?.toString() ?? '');
-    cell.cellStyle = CellStyle(
-      backgroundColorHex: bg ?? ExcelColor.none,
-      horizontalAlign: align ?? HorizontalAlign.Left,
-      bold: bold,
-    );
-  }
-
-  // ─── Filter panel ───────────────────────────────────────────────────────
-  Widget _buildFilterPanel() {
-    final isEnglish = _isEnglish;
-    final fmtDate = DateFormat('dd/MM/yyyy');
-    return Card(
-      margin: const EdgeInsets.all(8),
-      child: Column(children: [
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(isEnglish ? 'Report Conditions' : 'เงื่อนไขรายงาน', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String?>(
-                value: _status,
-                isExpanded: true,
-                decoration: InputDecoration(labelText: isEnglish ? 'Status' : 'สถานะ', isDense: true, border: const OutlineInputBorder()),
-                items: [
-                  DropdownMenuItem(value: null, child: Text(isEnglish ? '— All —' : '— ทั้งหมด —')),
-                  ..._statuses.map((s) => DropdownMenuItem(value: s, child: Text(moHeaderStatusLabel(s, isEnglish)))),
-                ],
-                onChanged: (v) => setState(() => _status = v),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<int?>(
-                value: _warehouseId,
-                isExpanded: true,
-                decoration: InputDecoration(labelText: isEnglish ? 'Warehouse' : 'คลัง', isDense: true, border: const OutlineInputBorder()),
-                items: [
-                  DropdownMenuItem(value: null, child: Text(isEnglish ? '— All —' : '— ทั้งหมด —')),
-                  ..._warehouses.map((w) => DropdownMenuItem(
-                        value: w.id,
-                        child: Text('${w.warehouseCode} ${isEnglish && (w.warehouseNameEn ?? '').isNotEmpty ? w.warehouseNameEn : w.warehouseNameTh}'),
-                      )),
-                ],
-                onChanged: (v) => setState(() => _warehouseId = v),
-              ),
-              const SizedBox(height: 12),
-              const Divider(height: 1),
-              const SizedBox(height: 12),
-              Row(children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _pickDate(true),
-                    child: Text(_dateFrom == null ? (isEnglish ? 'Date From' : 'วันที่เริ่ม') : fmtDate.format(_dateFrom!)),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _pickDate(false),
-                    child: Text(_dateTo == null ? (isEnglish ? 'Date To' : 'วันที่สิ้นสุด') : fmtDate.format(_dateTo!)),
-                  ),
-                ),
-              ]),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _searchCtrl,
-                decoration: InputDecoration(
-                  labelText: isEnglish ? 'Search (MO No. / Item)' : 'ค้นหา (เลขที่ / สินค้า)',
-                  prefixIcon: const Icon(Icons.search), isDense: true, border: const OutlineInputBorder(),
-                ),
-                onSubmitted: (_) => _search(),
-              ),
-            ]),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: SizedBox(
-            width: double.infinity,
-            height: 50,
-            child: ElevatedButton.icon(
-              icon: const Icon(Icons.picture_as_pdf),
-              label: Text(isEnglish ? 'Generate Report' : 'ประมวลผลรายงาน'),
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.deepOrange[700], foregroundColor: Colors.white),
-              onPressed: _isLoading ? null : _search,
-            ),
-          ),
-        ),
-      ]),
-    );
+    _load();
   }
 
   @override
-  Widget build(BuildContext context) {
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
-    final perm = MenuScope.of(context);
-    final canExport = perm?.canExport ?? true;
-    final canPrint = perm?.canPrint ?? true;
-    _reportTitle = isEnglish && perm != null && perm.menuNameEn.isNotEmpty
-        ? perm.menuNameEn
-        : (perm?.menuName ?? (isEnglish ? 'Manufacturing Order Cost/Variance Report' : 'รายงานต้นทุนการผลิต/ผลต่าง'));
+  void dispose() {
+    _im.dispose();
+    super.dispose();
+  }
 
+  Future<void> _load() async {
+    try {
+      _userName = (await AuthService().getAuthHeader())['UserName'] ?? '';
+      _company = await CompanyService().fetchCompany();
+      await ImFilter.loadLookups();
+    } catch (ex) {
+      _error = ex.toString().replaceFirst('Exception: ', '');
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _generate() async {
+    setState(() => _generating = true);
+    try {
+      final j = await moGet('mo_header/report/cost_variance', {
+        'date_from': arYmd.format(_from),
+        'date_to': arYmd.format(_to),
+        if (_st.isNotEmpty) 'statuses': _st.join(','),
+        if (_wh.isNotEmpty) 'warehouse_ids': _wh.join(','),
+        ..._im.params(branch: false, uom: false, warehouse: false),
+        if (_view == 'detail') 'view': 'detail',
+      });
+      if (!mounted) return;
+      final e = _isEnglish;
+      setState(() {
+        _rows = [for (final x in (j as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
+        _rowsView = _view;
+        _generated = true;
+        _runCond = [
+          '${e ? 'MO date' : 'วันที่ใบสั่งผลิต'} ${arDmy.format(_from)} - ${arDmy.format(_to)}',
+          MoStatusCard.label(_st, e),
+          _im.label(e, warehouse: false),
+          PoWarehouseCard.label2(_wh, e),
+          _view == 'detail' ? (e ? 'material detail' : 'รายละเอียดวัตถุดิบ') : '',
+        ].where((s) => s.isNotEmpty).join('  |  ');
+        _version++;
+      });
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
+    } finally {
+      if (mounted) setState(() => _generating = false);
+    }
+  }
+
+  Map<String, dynamic> _presetNow() => {'im': _im.toPreset(), 'wh': _wh.toList(), 'st': _st.toList(), 'v': _view};
+  void _applyPreset(Map<String, dynamic> p) {
+    setState(() {
+      if (p['im'] is Map) _im.applyPreset(Map<String, dynamic>.from(p['im'] as Map));
+      _wh
+        ..clear()
+        ..addAll(((p['wh'] as List?) ?? const []).map((x) => (x as num).toInt()));
+      _st
+        ..clear()
+        ..addAll(((p['st'] as List?) ?? const []).map((x) => '$x'));
+      _view = p['v'] == 'detail' ? 'detail' : 'summary';
+    });
+    _generate();
+  }
+
+  List<Widget> _filters(bool e) => [
+        ArDateRangeCard(
+            no: 1,
+            isEnglish: e,
+            label: e ? 'MO date' : 'วันที่ใบสั่งผลิต',
+            from: _from,
+            to: _to,
+            onChanged: (a, b) => setState(() {
+                  _from = a;
+                  _to = b;
+                })),
+        MoStatusCard(no: 2, isEnglish: e, selected: _st, statuses: _statuses, onChanged: () => setState(() {})),
+        ImItemFilterCard(filter: _im, no: 3, isEnglish: e, onChanged: () => setState(() {}), showType: false, showCosting: false),
+        PoWarehouseCard(no: 4, isEnglish: e, selected: _wh, onChanged: () => setState(() {})),
+        ReportFilterCard(no: 5, title: e ? 'View' : 'มุมมอง', color: ImKit.gMore, children: [
+          ReportSeg<String>(options: [('summary', e ? 'Summary per MO' : 'สรุปต่อใบ'), ('detail', e ? 'Material detail' : 'รายละเอียดวัตถุดิบ')], value: _view, onChanged: (v) => setState(() => _view = v)),
+          Text(
+              e
+                  ? 'Plan = BOM quantities x standard cost and planned hours x rates, scaled to the quantity actually produced. Actual labor/overhead = posted time logs.'
+                  : 'แผน = จำนวนตามแผน × ต้นทุนมาตรฐาน และชั่วโมงตามแผน × อัตรา ปรับตามจำนวนที่ผลิตได้จริง · แรงงาน/โสหุ้ยจริง = ที่ลงบัญชีจากบันทึกเวลา',
+              style: const TextStyle(fontSize: 11.5, color: ImKit.ink3)),
+          const SizedBox(height: 8),
+          ReportPresetBar(reportKey: 'mo_cost_variance', current: _presetNow, onApply: _applyPreset),
+        ]),
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final menu = MenuScope.of(context);
+    final title = e && menu != null && menu.menuNameEn.isNotEmpty ? menu.menuNameEn : (menu?.menuName ?? (e ? 'MO Cost / Variance Report' : 'รายงานต้นทุนการผลิต / ผลต่าง'));
     return Scaffold(
-      appBar: AppBar(
-        title: const MenuTitle(),
-        backgroundColor: Colors.deepOrange[700],
-        foregroundColor: Colors.white,
-        actions: [
-          if (_isExporting)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))),
-            )
-          else
-            IconButton(
-              icon: const Icon(Icons.grid_on),
-              tooltip: isEnglish ? 'Export Excel' : 'ส่งออก Excel',
-              onPressed: (_rows.isEmpty || !canExport) ? null : _exportExcel,
-            ),
-        ],
-      ),
-      body: LayoutBuilder(builder: (context, constraints) {
-        final maxFilterWidth = (constraints.maxWidth - 36 - 5 - 300).clamp(100.0, double.infinity);
-        return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(
-            width: 36,
-            color: Colors.deepOrange[700],
-            child: IconButton(
-              icon: Icon(_isFilterExpanded ? Icons.filter_list_off : Icons.filter_list, color: Colors.white, size: 20),
-              padding: EdgeInsets.zero,
-              tooltip: _isFilterExpanded ? (isEnglish ? 'Collapse Filter' : 'ย่อเงื่อนไข') : (isEnglish ? 'Expand Filter' : 'ขยายเงื่อนไข'),
-              onPressed: () => setState(() => _isFilterExpanded = !_isFilterExpanded),
-            ),
-          ),
-          AnimatedContainer(
-            duration: _isDraggingDivider ? Duration.zero : const Duration(milliseconds: 200),
-            width: _isFilterExpanded ? _filterPanelWidth : 0.0,
-            child: ClipRect(
-              child: OverflowBox(
-                maxWidth: _filterPanelWidth,
-                minWidth: _filterPanelWidth,
-                alignment: Alignment.topLeft,
-                child: _buildFilterPanel(),
-              ),
-            ),
-          ),
-          if (_isFilterExpanded)
-            MouseRegion(
-              cursor: SystemMouseCursors.resizeColumn,
-              child: GestureDetector(
-                onHorizontalDragStart: (_) => setState(() => _isDraggingDivider = true),
-                onHorizontalDragUpdate: (d) => setState(() {
-                  _filterPanelWidth = (_filterPanelWidth + d.delta.dx).clamp(200.0, maxFilterWidth);
-                }),
-                onHorizontalDragEnd: (_) => setState(() => _isDraggingDivider = false),
-                child: Container(width: 5, color: Colors.grey[400]),
-              ),
-            ),
-          Expanded(
-            child: Container(
-              color: Colors.grey[200],
-              child: _isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _rows.isEmpty
-                      ? Center(child: Text(isEnglish ? 'No data' : 'ไม่พบข้อมูล', style: TextStyle(color: Colors.grey.shade600)))
-                      : ZoomablePdfPreview(
-                          documentVersion: _pdfKey,
-                          build: (fmt) => _generatePdf(fmt),
-                          initialPageFormat: PdfPageFormat.a4.landscape,
-                          canChangeOrientation: false,
-                          canDebug: false,
-                          allowPrinting: canPrint,
-                          allowSharing: canPrint,
-                        ),
-            ),
-          ),
-        ]);
-      }),
+      appBar: AppBar(title: const MenuTitle(), backgroundColor: ScreenTheme.of(context).bar, foregroundColor: Colors.white),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(child: Text(_error!, style: const TextStyle(color: ImKit.red)))
+              : ReportShell(
+                  title: title,
+                  condition: _generated ? _runCond : '',
+                  generating: _generating,
+                  onGenerate: _generate,
+                  filters: _filters(e),
+                  body: !_generated
+                      ? Center(child: Text(e ? 'Choose conditions and press Generate' : 'เลือกเงื่อนไขแล้วกด "ประมวลผล"', style: const TextStyle(color: ImKit.ink2)))
+                      : _result(e, title, menu?.canPrint ?? true, menu?.canExport ?? true),
+                ),
+    );
+  }
+
+  String _item(Map<String, dynamic> r, bool e) => '${r['item_code'] ?? ''}  ${imName(r, 'item_name_th', 'item_name_en', e)}';
+  double? _pctOf(double plan, double act) => plan.abs() > 0.005 ? (act - plan) / plan * 100 : null;
+
+  Widget _result(bool e, String title, bool canPrint, bool canExport) {
+    final detail = _rowsView == 'detail';
+    final rows = <ArRow>[];
+    double plan = 0, act = 0, posted = 0, matVar = 0;
+    var noStd = 0;
+    for (final r in _rows) {
+      final p = arNum(r['plan_total']), a = arNum(r['actual_total']);
+      plan += p;
+      act += a;
+      posted += arNum(r['variance_posted']);
+      matVar += arNum(r['actual_material']) - arNum(r['plan_material']);
+      if (r['missing_std_cost'] == true) noStd++;
+      final head = [
+        '${r['doc_no']}',
+        _item(r, e),
+        '${e ? 'produced' : 'ผลิตได้'} ${imQty(r['received_qty'])} / ${imQty(r['order_qty'])} ${r['uom_code'] ?? ''}',
+        moHeaderStatusLabel('${r['status']}', e),
+        if (r['actual_unit_cost'] != null) '${e ? 'per unit' : 'ต่อหน่วย'} ${arMoney.format(arNum(r['actual_unit_cost']))}',
+        if (r['missing_std_cost'] == true) e ? 'no standard cost' : 'ไม่มีต้นทุนมาตรฐาน',
+      ].join(' · ');
+      final v = a - p;
+      if (!detail) {
+        rows.add(ArRow(ArRowKind.group, [head, p, a, v, _pctOf(p, a)], color: v > 0.005 ? ImKit.red : null));
+        for (final el in [
+          (e ? 'Material' : 'วัตถุดิบ', 'material'),
+          (e ? 'Labor (posted time logs)' : 'แรงงาน (จากบันทึกเวลาที่ลงบัญชี)', 'labor'),
+          (e ? 'Machine + overhead' : 'เครื่องจักร + โสหุ้ย', 'overhead'),
+        ]) {
+          final pp = arNum(r['plan_${el.$2}']), aa = arNum(r['actual_${el.$2}']);
+          if (pp.abs() < 0.005 && aa.abs() < 0.005) continue;
+          rows.add(ArRow(ArRowKind.detail, [el.$1, pp, aa, aa - pp, _pctOf(pp, aa)],
+              indent: 1, customerCode: '${r['id']}', customerName: '${r['doc_no']}', color: aa - pp > 0.005 ? ImKit.red : null));
+        }
+      } else {
+        rows.add(ArRow(ArRowKind.group, [head, '', '', '', null, arNum(r['plan_material']), arNum(r['actual_material']), null, null]));
+        for (final c in (r['components'] as List? ?? const [])) {
+          final m = Map<String, dynamic>.from(c as Map);
+          rows.add(ArRow(ArRowKind.detail, [
+            '${m['item_code'] ?? ''}  ${imName(m, 'item_name_th', 'item_name_en', e)}',
+            '${imQty(m['planned_qty'])} ${m['uom_code'] ?? ''}',
+            '${imQty(m['issued_qty'])} ${m['uom_code'] ?? ''}',
+            arMoney.format(arNum(m['std_cost'])),
+            m['actual_unit_cost'] == null ? null : arNum(m['actual_unit_cost']),
+            arNum(m['planned_value']),
+            arNum(m['actual_value']),
+            arNum(m['qty_variance']),
+            arNum(m['price_variance']),
+          ], indent: 1, customerCode: '${r['id']}', customerName: '${r['doc_no']}', color: arNum(m['qty_variance']) > 0.005 ? ImKit.red : (arNum(m['std_cost']) == 0 ? ImKit.amber : null)));
+        }
+      }
+    }
+    if (!detail) rows.add(ArRow(ArRowKind.total, [e ? 'Grand total' : 'รวมทั้งสิ้น', plan, act, act - plan, _pctOf(plan, act)]));
+    final kpis = [
+      ImKpi(e ? 'Actual cost' : 'ต้นทุนจริงรวม', arMoney.format(act), e ? '${_rows.length} MOs' : '${_rows.length} ใบ'),
+      ImKpi(e ? 'Planned cost' : 'ต้นทุนตามแผน', arMoney.format(plan), e ? 'scaled to quantity produced' : 'ปรับตามจำนวนที่ผลิตได้'),
+      ImKpi(e ? 'Variance' : 'ผลต่าง', arMoney.format(act - plan),
+          '${_pctOf(plan, act) == null ? '' : '${_pctOf(plan, act)! >= 0 ? '+' : ''}${_pctOf(plan, act)!.toStringAsFixed(1)}% · '}${e ? 'material' : 'วัตถุดิบ'} ${arMoney.format(matVar)}',
+          warn: act - plan > 0.005),
+      ImKpi(e ? 'Posted variance' : 'ผลต่างที่โพสต์แล้ว', arMoney.format(posted), e ? 'standard-cost MOs' : 'ใบต้นทุนมาตรฐาน'),
+      if (noStd > 0) ImKpi(e ? 'No standard cost' : 'ไม่มีต้นทุนมาตรฐาน', '$noStd', e ? 'MOs with plan material 0' : 'ใบที่แผนวัตถุดิบเป็น 0', warn: true),
+    ];
+    return ArReportResult(
+      key: ValueKey('mocost$_rowsView'),
+      kpis: kpis,
+      cols: detail
+          ? [
+              ArCol(e ? 'Component' : 'ส่วนประกอบ', 9),
+              ArCol(e ? 'Planned qty' : 'จำนวนตามแผน', 3),
+              ArCol(e ? 'Issued qty' : 'เบิกจริง', 3),
+              ArCol(e ? 'Std cost' : 'ต้นทุนมาตรฐาน', 2.6),
+              ArCol(e ? 'Actual cost' : 'ต้นทุนจริง/หน่วย', 2.6, fmt: ArFmt.money),
+              ArCol(e ? 'Planned value' : 'มูลค่าตามแผน', 3, fmt: ArFmt.money),
+              ArCol(e ? 'Actual value' : 'มูลค่าจริง', 3, fmt: ArFmt.money),
+              ArCol(e ? 'Qty variance' : 'ผลต่างจำนวน', 3, fmt: ArFmt.money),
+              ArCol(e ? 'Price variance' : 'ผลต่างราคา', 3, fmt: ArFmt.money),
+            ]
+          : [
+              ArCol(e ? 'MO / cost element' : 'ใบสั่งผลิต / องค์ประกอบ', 14),
+              ArCol(e ? 'Planned' : 'ตามแผน', 3.4, fmt: ArFmt.money),
+              ArCol(e ? 'Actual' : 'จริง', 3.4, fmt: ArFmt.money),
+              ArCol(e ? 'Variance' : 'ผลต่าง', 3.4, fmt: ArFmt.money),
+              const ArCol('%', 2.2, fmt: ArFmt.pct),
+            ],
+      rows: rows,
+      title: title,
+      fileTh: 'ต้นทุนการผลิต_ผลต่าง',
+      fileEn: 'MoCostVariance',
+      condition: _runCond,
+      summary: e ? 'actual ${arMoney.format(act)} · plan ${arMoney.format(plan)} · variance ${arMoney.format(act - plan)}' : 'จริง ${arMoney.format(act)} · แผน ${arMoney.format(plan)} · ผลต่าง ${arMoney.format(act - plan)}',
+      company: _company,
+      userName: _userName,
+      isEnglish: e,
+      version: _version,
+      canPrint: canPrint,
+      canExport: canExport,
+      emptyText: e ? 'No manufacturing orders' : 'ไม่มีใบสั่งผลิต',
+      onCustomer: (code, name) {
+        final id = int.tryParse(code);
+        if (id != null) showMoDocView(context, id: id, docNo: name, isEnglish: e);
+      },
     );
   }
 }
