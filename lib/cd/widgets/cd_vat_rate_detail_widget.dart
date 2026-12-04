@@ -64,6 +64,7 @@ class VatRateDetailWidgetState extends State<VatRateDetailWidget> with ImMasterK
   DateTime? _from;
   DateTime? _to;
   bool _isActive = true;
+  bool _isExempt = false;
   int? _glId;
   bool _isSaving = false;
   String _snapshot = '';
@@ -105,6 +106,7 @@ class VatRateDetailWidgetState extends State<VatRateDetailWidget> with ImMasterK
     _from = copy ? null : (d?.effectiveDate ?? (widget.mode == Mode.add ? DateTime.now() : null));
     _to = copy ? null : d?.endDate;
     _isActive = copy ? true : (d?.isActive ?? true);
+    _isExempt = d?.isExempt ?? false;
     _glId = copy ? null : d?.glAccountId;
     _snapshot = widget.mode == Mode.add ? '' : _fingerprint();
   }
@@ -118,6 +120,7 @@ class VatRateDetailWidgetState extends State<VatRateDetailWidget> with ImMasterK
         effectiveDate: _from ?? DateTime.now(),
         endDate: _to,
         isActive: _isActive,
+        isExempt: _isExempt && (double.tryParse(_rate.text.trim()) ?? 0) == 0,
         remark: _remark.text.trim().isEmpty ? null : _remark.text.trim(),
         glAccountId: _glId,
       );
@@ -182,7 +185,13 @@ class VatRateDetailWidgetState extends State<VatRateDetailWidget> with ImMasterK
             kDate(e ? 'To' : 'ถึง', _to, ro ? null : (d) => setState(() => _to = d)),
           ]),
           kTxt(e ? 'Remark' : 'หมายเหตุ', _remark),
-          kChecks([kCk(e ? 'Active' : 'ใช้งาน', _isActive, ro ? null : (v) => setState(() => _isActive = v))]),
+          kChecks([
+            kCk(e ? 'Active' : 'ใช้งาน', _isActive, ro ? null : (v) => setState(() => _isActive = v)),
+            // ยกเว้นภาษี — เฉพาะอัตรา 0 (รายงานภาษีขาย/ภ.พ.30 แยกจากยอดขาย 0%)
+            kCk(e ? 'VAT exempt (not 0%)' : 'ยกเว้นภาษี (ไม่ใช่ 0%)', _isExempt,
+                ro || (double.tryParse(_rate.text.trim()) ?? 0) != 0 ? null : (v) => setState(() => _isExempt = v),
+                tooltip: e ? 'Only for rate 0 — VAT reports show exempt sales separately from 0% sales' : 'ใช้กับอัตรา 0 เท่านั้น — รายงานภาษีขายแยกยอดขายยกเว้นจากยอดขาย 0%'),
+          ]),
           kNote(e ? 'Documents store this code per line and the rate effective on the document date' : 'เอกสารเก็บรหัสนี้ต่อบรรทัด และใช้อัตราที่มีผล ณ วันที่ของเอกสาร'),
         ]),
         kGroup(2, e ? 'GL account' : 'บัญชี GL', ImKit.gMore, [

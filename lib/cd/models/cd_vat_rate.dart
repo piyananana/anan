@@ -9,6 +9,8 @@ class VatRate {
   final DateTime effectiveDate;
   final DateTime? endDate;
   final bool isActive;
+  /// ยกเว้นภาษี (อัตรา 0 ที่ไม่ใช่ 0%) — รายงานภาษีขาย/ภ.พ.30 แยกยอดขายยกเว้น
+  final bool isExempt;
   final String? remark;
   final int?    glAccountId;
   final String? glAccountCode;
@@ -27,6 +29,7 @@ class VatRate {
     required this.effectiveDate,
     this.endDate,
     required this.isActive,
+    this.isExempt = false,
     this.remark,
     this.glAccountId,
     this.glAccountCode,
@@ -47,6 +50,7 @@ class VatRate {
       effectiveDate: parseLocalDate(json['effective_date']),
       endDate: json['end_date'] != null ? parseLocalDate(json['end_date']) : null,
       isActive: json['is_active'] ?? true,
+      isExempt: json['is_exempt'] == true,
       remark: json['remark'],
       glAccountId: json['gl_account_id'],
       glAccountCode: json['gl_account_code'],
@@ -68,6 +72,7 @@ class VatRate {
       'effective_date': formatLocalDate(effectiveDate),
       'end_date': endDate != null ? formatLocalDate(endDate!) : null,
       'is_active': isActive,
+      'is_exempt': isExempt,
       'remark': remark,
       'gl_account_id': glAccountId,
     };

@@ -71,6 +71,9 @@ class BranchDetailWidgetState extends State<BranchDetailWidget> with ImMasterKit
   final _fax = TextEditingController();
   final _contact = TextEditingController();
   bool _isActive = true;
+  final _taxNo = TextEditingController();
+  int? _vatBranchId;
+  List<Branch> _taxBranches = [];
 
   bool _isSaving = false;
   String _snapshot = '';
@@ -79,7 +82,7 @@ class BranchDetailWidgetState extends State<BranchDetailWidget> with ImMasterKit
   int? _summaryFor;
 
   List<TextEditingController> get _ctrls =>
-      [_code, _nameTh, _nameEn, _addrNo, _building, _soi, _road, _subDistrict, _district, _province, _country, _zip, _phone, _fax, _contact];
+      [_code, _nameTh, _nameEn, _addrNo, _building, _soi, _road, _subDistrict, _district, _province, _country, _zip, _phone, _fax, _contact, _taxNo];
 
   bool get isDirty => !kitReadOnly && !widget.isPlaceholder && _fingerprint() != _snapshot;
   bool get _isCopy => widget.mode == Mode.add && widget.copyFrom != null;
@@ -89,6 +92,15 @@ class BranchDetailWidgetState extends State<BranchDetailWidget> with ImMasterKit
     super.initState();
     _applyCurrent();
     _loadSummary();
+    _loadTaxBranches();
+  }
+
+  // สาขาที่มีเลขที่สาขาตาม ภ.พ.20 — ให้เลือก "ภาษีไปรวมที่"
+  Future<void> _loadTaxBranches() async {
+    try {
+      final rows = await BranchService().fetchRows();
+      if (mounted) setState(() => _taxBranches = rows.where((b) => (b.taxBranchNo ?? '').isNotEmpty).toList());
+    } catch (_) {}
   }
 
   @override
@@ -134,6 +146,8 @@ class BranchDetailWidgetState extends State<BranchDetailWidget> with ImMasterKit
     _fax.text = d?.faxNumber ?? '';
     _contact.text = d?.primaryContactPerson ?? '';
     _isActive = copy ? true : (d?.isActive ?? true);
+    _taxNo.text = copy ? '' : (d?.taxBranchNo ?? '');
+    _vatBranchId = d?.vatBranchId;
     _snapshot = widget.mode == Mode.add ? '' : _fingerprint();
   }
 
@@ -176,6 +190,8 @@ class BranchDetailWidgetState extends State<BranchDetailWidget> with ImMasterKit
         phoneNumber: _t(_phone),
         faxNumber: _t(_fax),
         primaryContactPerson: _t(_contact),
+        taxBranchNo: _taxNo.text.trim().isEmpty ? null : _taxNo.text.trim().padLeft(5, '0'),
+        vatBranchId: _taxNo.text.trim().isEmpty ? _vatBranchId : null,
       );
 
   String _fingerprint() {
@@ -194,6 +210,9 @@ class BranchDetailWidgetState extends State<BranchDetailWidget> with ImMasterKit
       err = e ? 'Please enter the branch code' : 'โปรดระบุรหัสสาขา';
     } else if (_nameTh.text.trim().isEmpty) {
       err = e ? 'Please enter the Thai name' : 'โปรดระบุชื่อ (ไทย)';
+    }
+    if (err == null && _taxNo.text.trim().isNotEmpty && !RegExp(r'^[0-9]{1,5}$').hasMatch(_taxNo.text.trim())) {
+      err = e ? 'PP.20 branch no. must be up to 5 digits' : 'เลขที่สาขาตาม ภ.พ.20 ต้องเป็นตัวเลขไม่เกิน 5 หลัก';
     }
     if (err != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: Colors.red));
@@ -265,8 +284,47 @@ class BranchDetailWidgetState extends State<BranchDetailWidget> with ImMasterKit
           kTxt(e ? 'Country' : 'ประเทศ', _country),
           kNote(e ? 'Choose the zipcode to fill sub-district, district and province' : 'เลือกรหัสไปรษณีย์ ระบบเติมตำบล อำเภอ จังหวัด ให้'),
         ]),
+        _taxGroup(),
       ]),
     );
+  }
+
+  // สถานประกอบการตาม ภ.พ.20 (2026-12-04, project_vt_redesign) — รายงานภาษีซื้อ/ขายแยกตามสถานประกอบการ
+  Widget _taxGroup() {
+    final e = _isEnglish;
+    final ro = kitReadOnly;
+    final hasNo = _taxNo.text.trim().isNotEmpty;
+    final no = hasNo ? _taxNo.text.trim().padLeft(5, '0') : '';
+    final others = _taxBranches.where((b) => widget.mode == Mode.add || b.id != widget.selected?.id).toList();
+    return kGroup(3, e ? 'VAT establishment (PP.20)' : 'สถานประกอบการตาม ภ.พ.20', ImKit.gFin, [
+      kRow([
+        TextField(
+          controller: _taxNo,
+          readOnly: ro,
+          keyboardType: TextInputType.number,
+          maxLength: 5,
+          style: const TextStyle(fontSize: ImKit.font),
+          decoration: kDec(e ? 'PP.20 branch no. (00000 = head office)' : 'เลขที่สาขาตาม ภ.พ.20 (00000 = สำนักงานใหญ่)', editable: !ro).copyWith(counterText: ''),
+          onChanged: (_) => setState(() {}),
+        ),
+        kDd<int?>(
+          e ? 'VAT reported under' : 'รายงานภาษีไปรวมที่',
+          hasNo ? null : _vatBranchId,
+          [
+            DropdownMenuItem<int?>(value: null, child: Text(e ? 'Head office' : 'สำนักงานใหญ่')),
+            for (final b in others)
+              DropdownMenuItem<int?>(value: b.id, child: Text('${b.branchCode} · ${b.taxBranchNo}', overflow: TextOverflow.ellipsis)),
+          ],
+          ro || hasNo ? null : (v) => setState(() => _vatBranchId = v),
+          auto: false,
+        ),
+      ]),
+      kNote(hasNo
+          ? (no == '00000'
+              ? (e ? 'Head office — VAT reports show "Head office"' : 'สำนักงานใหญ่ — รายงานภาษีแสดง "สำนักงานใหญ่"')
+              : (e ? 'Registered branch $no — has its own VAT report' : 'สาขาที่ $no — มีรายงานภาษีของสาขาเอง'))
+          : (e ? 'Not a registered establishment (e.g. warehouse) — its VAT goes to the one chosen' : 'ไม่ได้จดเป็นสถานประกอบการ (เช่น คลัง) — ภาษีของสาขานี้ไปรวมกับที่เลือก')),
+    ]);
   }
 
   Widget _usageCard() {

@@ -17,6 +17,10 @@ class Branch {
   final String? phoneNumber;
   final String? faxNumber;
   final String? primaryContactPerson;
+  /// เลขที่สาขาตาม ภ.พ.20 (5 หลัก, 00000 = สำนักงานใหญ่) — ว่าง = ไม่ได้จดเป็นสถานประกอบการ
+  final String? taxBranchNo;
+  /// ภาษีของสาขานี้ไปรวมที่สาขา (ใช้เมื่อไม่มีเลขที่สาขาเอง) — ว่าง = สำนักงานใหญ่
+  final int? vatBranchId;
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final String? createdBy;
@@ -40,6 +44,8 @@ class Branch {
     this.phoneNumber,
     this.faxNumber,
     this.primaryContactPerson,
+    this.taxBranchNo,
+    this.vatBranchId,
     this.createdAt,
     this.updatedAt,
     this.createdBy,
@@ -65,6 +71,8 @@ class Branch {
       phoneNumber: json['phone_number'],
       faxNumber: json['fax_number'],
       primaryContactPerson: json['primary_contact_person'],
+      taxBranchNo: json['tax_branch_no']?.toString(),
+      vatBranchId: (json['vat_branch_id'] as num?)?.toInt(),
       createdAt: json['created_at'] != null
           ? DateTime.parse(json['created_at']).toLocal()
           : null,
@@ -95,6 +103,8 @@ class Branch {
       'phone_number': phoneNumber,
       'fax_number': faxNumber,
       'primary_contact_person': primaryContactPerson,
+      'tax_branch_no': taxBranchNo ?? '',
+      'vat_branch_id': vatBranchId,
       'created_at': createdAt?.toIso8601String(),
       'updated_at': updatedAt?.toIso8601String(),
       'created_by': createdBy,

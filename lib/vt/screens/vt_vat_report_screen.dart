@@ -1,612 +1,526 @@
-﻿import 'package:flutter/services.dart';
-import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
-import '../../widgets/zoomable_pdf_preview.dart';
+﻿// lib/vt/screens/vt_vat_report_screen.dart — รายงานภาษีซื้อ / ภาษีขาย / สรุป ภ.พ.30 บนชุดรายงานกลาง
+// (user 2026-12-04, project_vt_redesign)
+//   ซ้าย: รายงาน (ภาษีขาย / ภาษีซื้อ / สรุป ภ.พ.30) · เดือนภาษี (หรือช่วงวันที่) · สถานประกอบการตาม ภ.พ.20 ·
+//         แสดงต่อใบกำกับ / แยกอัตราภาษี · ภาษีชำระเกินยกมา (สรุป)
+//   ขวา: ตัวเลขสรุป + ตาราง/PDF/Excel — ยอดขาย 7% / 0% / ยกเว้น แยกกัน, ป้ายตรวจข้อมูล (เลขผู้เสียภาษี, ใบกำกับซื้อเกิน 6 เดือน,
+//        เลขซ้ำ — แสดงเตือนแต่ยังรวมในรายงาน), ใบลดหนี้/ยกเลิกข้ามเดือน, กดแถวเปิดเอกสารต้นทาง
+//        สรุป: ช่องตามแบบ ภ.พ.30 + เทียบยอดบัญชีภาษีใน GL + รายการบัญชีที่ไม่มีข้อมูลภาษี
+//   backend: GET /api/vt/vat_report, /api/vt/vat_report/branches (controllers/vt/vatReportController.js)
+import 'dart:convert';
 
-import '../services/vt_vat_report_service.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:provider/provider.dart';
+import '../../ap/widgets/ap_transaction_detail_widget.dart';
+import '../../ar/widgets/ar_transaction_detail_widget.dart';
+import '../../cm/widgets/cm_transaction_detail_widget.dart';
+import '../../config/app_config.dart';
+import '../../gl/widgets/gl_entry_detail_widget.dart';
+import '../../im/widgets/im_master_kit.dart';
+import '../../im/widgets/im_report_kit.dart';
 import '../../sa/models/sa_company.dart';
 import '../../sa/services/sa_auth_service.dart';
-import '../../sa/utils/sa_menu_scope.dart';
 import '../../sa/services/sa_company_service.dart';
-import 'package:excel/excel.dart';
-import '../../utils/file_download.dart';
-import '../../utils/dot_matrix_pdf.dart';
+import '../../sa/services/sa_language_provider.dart';
+import '../../sa/utils/sa_menu_scope.dart';
+import '../../sa/utils/sa_menu_theme.dart';
+import '../../sa/widgets/sa_report_kit.dart';
 
-// ─── ประเภทภาษีที่แสดงใน dropdown ────────────────────────────────────────────
-enum _VatChoice { output, input }
+/// GET จาก /api/vt
+Future<dynamic> _vtGet(String path, Map<String, String> params) async {
+  final headers = await AuthService().getAuthHeader();
+  final res = await http.get(Uri.parse('${AppConfig.apiVt}/$path').replace(queryParameters: params.isEmpty ? null : params), headers: headers);
+  if (res.statusCode != 200) {
+    String msg = res.body;
+    try {
+      final j = jsonDecode(res.body);
+      msg = (j['message'] ?? j['error'] ?? res.body).toString();
+    } catch (_) {}
+    throw Exception(msg);
+  }
+  return jsonDecode(res.body);
+}
 
-extension _VatChoiceX on _VatChoice {
-  String get apiValue => this == _VatChoice.output ? 'OUTPUT_VAT' : 'INPUT_VAT';
-  String get label    => this == _VatChoice.output ? 'ภาษีขาย' : 'ภาษีซื้อ';
-  String get reportTitle =>
-      this == _VatChoice.output ? 'รายงานภาษีขาย' : 'รายงานภาษีซื้อ';
-  String get entityLabel =>
-      this == _VatChoice.output ? 'ชื่อผู้ซื้อสินค้าหรือผู้รับบริการ'
-                                : 'ชื่อผู้ขายสินค้าหรือผู้ให้บริการ';
-  String get amountLabel =>
-      this == _VatChoice.output ? 'จำนวนเงินภาษีขาย' : 'จำนวนเงินภาษีซื้อ';
+const _thMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+const _enMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+String _monthLabel(DateTime m, bool e) => e ? '${_enMonths[m.month - 1]} ${m.year}' : '${_thMonths[m.month - 1]} ${m.year + 543}';
+
+/// เลขประจำตัวผู้เสียภาษี 13 หลัก → X-XXXX-XXXXX-XX-X
+String _fmtTaxId(String? raw) {
+  final d = (raw ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+  if (d.length == 13) return '${d[0]}-${d.substring(1, 5)}-${d.substring(5, 10)}-${d.substring(10, 12)}-${d[12]}';
+  return raw ?? '';
+}
+
+String _estab(String? code, bool e) {
+  final c = (code ?? '').trim();
+  if (c.isEmpty) return '-';
+  if (c == '00000') return e ? 'HO' : 'สนญ.';
+  return c;
 }
 
 class VatReportScreen extends StatefulWidget {
   const VatReportScreen({super.key});
-
   @override
-  State<VatReportScreen> createState() => _VatReportScreenState();
+  State<VatReportScreen> createState() => _State();
 }
 
-class _VatReportScreenState extends State<VatReportScreen> {
-  final VatReportService _reportService = VatReportService();
-  final CompanyService   _companyService = CompanyService();
-  final AuthService      _authService   = AuthService();
-
-  bool _isLoading        = false;
-  bool _isFilterExpanded = true;
-  double _filterPanelWidth = 280.0;
-  bool _isDraggingDivider = false;
-  int  _pdfKey      = 0;
-  bool _isExporting = false;
-
+class _State extends State<VatReportScreen> {
   Company? _company;
-  Map<String, String>? _headers;
+  String _userName = '';
+  bool _loading = true, _generating = false, _generated = false;
+  String? _error;
+  bool _isEnglish = false;
 
-  // Filters
-  _VatChoice _vatChoice = _VatChoice.output;
-  DateTime _dateFrom = DateTime(DateTime.now().year, DateTime.now().month, 1);
-  DateTime _dateTo   = DateTime.now();
+  String _kind = 'OUTPUT'; // OUTPUT / INPUT / SUMMARY
+  bool _custom = false;
+  late DateTime _month = DateTime(DateTime.now().year, DateTime.now().month - 1);
+  DateTime _from = DateTime(DateTime.now().year, DateTime.now().month, 1);
+  DateTime _to = DateTime.now();
+  String _branch = 'all';
+  String _view = 'invoice'; // invoice / rate
+  final _carry = TextEditingController();
 
-  List<Map<String, dynamic>> _reportData = [];
+  String _taxId = '';
+  List<Map<String, dynamic>> _branches = [];
+  List<String> _unassigned = [];
+
+  Map<String, dynamic> _res = {};
+  String _runCond = '';
+  String _runKind = 'OUTPUT';
+  int _version = 0;
 
   @override
   void initState() {
     super.initState();
-    _loadMasterData();
+    _load();
   }
 
-  Future<void> _loadMasterData() async {
-    _headers = await _authService.getAuthHeader();
-    _company = await _companyService.fetchCompany();
-    if (mounted) setState(() {});
+  @override
+  void dispose() {
+    _carry.dispose();
+    super.dispose();
   }
 
-  // ─── report ───────────────────────────────────────────────────────────────
-
-  Future<void> _generateReport() async {
-    setState(() { _isLoading = true; _reportData = []; });
+  Future<void> _load() async {
     try {
-      final raw = await _reportService.getVatReport(
-        vatType:  _vatChoice.apiValue,
-        dateFrom: DateFormat('yyyy-MM-dd').format(_dateFrom),
-        dateTo:   DateFormat('yyyy-MM-dd').format(_dateTo),
-      );
-      if (raw.isEmpty && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('ไม่พบข้อมูลในช่วงวันที่ที่เลือก')));
-      }
-      setState(() { _reportData = raw; _pdfKey++; });
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Error: $e')));
-      }
+      _userName = (await AuthService().getAuthHeader())['UserName'] ?? '';
+      _company = await CompanyService().fetchCompany();
+      final b = Map<String, dynamic>.from(await _vtGet('vat_report/branches', {}) as Map);
+      _taxId = '${b['tax_id'] ?? _company?.taxIdNumber ?? ''}';
+      _branches = [for (final x in (b['branches'] as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
+      _unassigned = [for (final x in (b['unassigned'] as List? ?? const [])) '$x'];
+      final hq = _branches.where((x) => x['tax_branch_no'] == '00000').firstOrNull;
+      if (hq != null) _branch = '${hq['id']}';
+    } catch (ex) {
+      _error = ex.toString().replaceFirst('Exception: ', '');
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  DateTime get _dFrom => _custom ? _from : DateTime(_month.year, _month.month, 1);
+  DateTime get _dTo => _custom ? _to : DateTime(_month.year, _month.month + 1, 0);
+
+  String _branchLabel(bool e) {
+    if (_branch == 'all') return _branches.isEmpty ? '' : (e ? 'All establishments' : 'รวมทุกสถานประกอบการ');
+    final b = _branches.where((x) => '${x['id']}' == _branch).firstOrNull;
+    if (b == null) return '';
+    final no = '${b['tax_branch_no']}';
+    return no == '00000' ? (e ? 'Head office (00000)' : 'สำนักงานใหญ่ (00000)') : (e ? 'Branch $no' : 'สาขาที่ $no');
+  }
+
+  String _kindTitle(String k, bool e) => switch (k) {
+        'INPUT' => e ? 'Input VAT report' : 'รายงานภาษีซื้อ',
+        'SUMMARY' => e ? 'VAT summary (PP.30)' : 'สรุปภาษีมูลค่าเพิ่ม (ภ.พ.30)',
+        _ => e ? 'Output VAT report' : 'รายงานภาษีขาย',
+      };
+
+  Future<void> _generate() async {
+    final e = _isEnglish;
+    setState(() => _generating = true);
+    try {
+      final j = await _vtGet('vat_report', {
+        'kind': _kind,
+        'date_from': arYmd.format(_dFrom),
+        'date_to': arYmd.format(_dTo),
+        if (_branch != 'all') 'tax_branch_id': _branch,
+        if (_kind == 'SUMMARY' && _carry.text.trim().isNotEmpty) 'carry_forward': _carry.text.trim(),
+      });
+      if (!mounted) return;
+      setState(() {
+        _res = Map<String, dynamic>.from(j as Map);
+        _generated = true;
+        _runKind = _kind;
+        _runCond = [
+          _custom ? '${arDmy.format(_from)} - ${arDmy.format(_to)}' : '${e ? 'Tax month' : 'เดือนภาษี'} ${_monthLabel(_month, e)}',
+          if (_taxId.isNotEmpty) '${e ? 'Tax ID' : 'เลขประจำตัวผู้เสียภาษี'} ${_fmtTaxId(_taxId)}',
+          _branchLabel(e),
+        ].where((s) => s.isNotEmpty).join('  |  ');
+        _version++;
+      });
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) setState(() => _generating = false);
     }
   }
 
-  // ─── helpers ──────────────────────────────────────────────────────────────
-
-  /// จัดรูปแบบเลขประจำตัวผู้เสียภาษี 13 หลัก → X-XXXX-XXXXX-XX-X
-  static String _fmtTaxId(String? raw) {
-    if (raw == null || raw.isEmpty) return '-';
-    final d = raw.replaceAll(RegExp(r'[^0-9]'), '');
-    if (d.length == 13) {
-      return '${d[0]}-${d.substring(1, 5)}-${d.substring(5, 10)}'
-             '-${d.substring(10, 12)}-${d[12]}';
-    }
-    return raw;
-  }
-
-  /// สาขา: '00000' → 'สนญ.' ไม่งั้นแสดงเลขสาขา
-  static String _fmtBranch(String? code) {
-    if (code == null || code.isEmpty || code == '00000') return 'สนญ.';
-    return code;
-  }
-
-  static String _fmtDate(String? raw) {
-    if (raw == null || raw.isEmpty) return '';
-    try {
-      final local = DateTime.parse(raw).toLocal();
-      return DateFormat('dd/MM/yyyy')
-          .format(DateTime(local.year, local.month, local.day));
-    } catch (_) { return raw; }
-  }
-
-  // ─── PDF ──────────────────────────────────────────────────────────────────
-
-  Future<Uint8List> _generatePdf(PdfPageFormat format) async {
-    final doc          = pw.Document();
-    final fontData     = await rootBundle.load('assets/fonts/THSarabun.ttf');
-    final fontBoldData = await rootBundle.load('assets/fonts/THSarabun Bold.ttf');
-    final font     = pw.Font.ttf(fontData);
-    final fontBold = pw.Font.ttf(fontBoldData);
-
-    final companyName  = _company?.thaiName ?? '(ไม่ระบุชื่อบริษัท)';
-    final companyTaxId = _fmtTaxId(_company?.taxIdNumber);
-    final userName     = _headers?['UserName'] ?? '';
-    final printDateStr = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
-    final dateRangeLine =
-        'ช่วงวันที่ ${DateFormat('dd/MM/yyyy').format(_dateFrom)}'
-        ' – ${DateFormat('dd/MM/yyyy').format(_dateTo)}';
-    final vatChoice = _vatChoice;
-
-    // ─── Page header ─────────────────────────────────────────────────────────
-    pw.Widget Function(pw.Context) pageHeader() => (ctx) => pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-          pw.Expanded(flex: 4,
-              child: pw.Text(companyName,
-                  style: const pw.TextStyle(fontSize: 11))),
-          pw.Expanded(flex: 6,
-              child: pw.Text(vatChoice.reportTitle,
-                  textAlign: pw.TextAlign.center,
-                  style: pw.TextStyle(fontSize: 15,
-                      fontWeight: pw.FontWeight.bold))),
-          pw.Expanded(flex: 4,
-              child: pw.Text('หน้า ${ctx.pageNumber}/${ctx.pagesCount}',
-                  textAlign: pw.TextAlign.right,
-                  style: const pw.TextStyle(fontSize: 10))),
-        ]),
-        pw.SizedBox(height: 3),
-        pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-          pw.Expanded(flex: 4,
-              child: pw.Text('เลขประจำตัวผู้เสียภาษี: $companyTaxId',
-                  style: const pw.TextStyle(fontSize: 10))),
-          pw.Expanded(flex: 6,
-              child: pw.Text(dateRangeLine,
-                  textAlign: pw.TextAlign.center,
-                  style: const pw.TextStyle(fontSize: 10))),
-          pw.Expanded(flex: 4,
-              child: pw.Text('พิมพ์โดย $userName',
-                  textAlign: pw.TextAlign.right,
-                  style: const pw.TextStyle(fontSize: 10))),
-        ]),
-        pw.SizedBox(height: 3),
-        pw.Row(children: [
-          pw.Expanded(flex: 10, child: pw.SizedBox()),
-          pw.Expanded(flex: 4,
-              child: pw.Text('พิมพ์เมื่อ $printDateStr',
-                  textAlign: pw.TextAlign.right,
-                  style: const pw.TextStyle(fontSize: 10))),
-        ]),
-        pw.SizedBox(height: 4),
-      ],
-    );
-
-    // ─── Column widths ────────────────────────────────────────────────────────
-    // 8 columns: seq | date | invoice_no | name | tax_id | branch | base | vat
-    const colW = {
-      0: pw.FlexColumnWidth(2),    // ลำดับ
-      1: pw.FlexColumnWidth(5),    // วันที่
-      2: pw.FlexColumnWidth(7),    // เลขที่ใบกำกับ
-      3: pw.FlexColumnWidth(11),   // ชื่อ
-      4: pw.FlexColumnWidth(8),    // เลขผู้เสียภาษี
-      5: pw.FlexColumnWidth(3),    // สาขา
-      6: pw.FlexColumnWidth(6),    // มูลค่าสินค้า
-      7: pw.FlexColumnWidth(5),    // จำนวนเงินภาษี
-    };
-
-    final fmt = NumberFormat('#,##0.00', 'en_US');
-
-    pw.Widget hCell(String t, {pw.TextAlign a = pw.TextAlign.center}) =>
-        pw.Container(
-          padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 3),
-          child: pw.Text(t,
-              style: pw.TextStyle(font: fontBold, fontSize: 8.5),
-              textAlign: a));
-
-    pw.Widget dCell(String t, {pw.TextAlign a = pw.TextAlign.left,
-        pw.Font? f, double fs = 9}) =>
-        pw.Container(
-          padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-          child: pw.Text(t,
-              style: pw.TextStyle(font: f ?? font, fontSize: fs),
-              textAlign: a));
-
-    pw.Widget numCell(double v, {pw.Font? f}) =>
-        pw.Container(
-          padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-          child: pw.Text(fmt.format(v),
-              style: pw.TextStyle(font: f ?? font, fontSize: 9),
-              textAlign: pw.TextAlign.right));
-
-    // ─── Table header row ─────────────────────────────────────────────────────
-    const cGreen  = PdfColor(0.87, 0.94, 0.92);
-    const cYellow = PdfColor(1.0,  0.98, 0.88);
-
-    pw.TableRow headerRow() => pw.TableRow(
-      decoration: const pw.BoxDecoration(color: cGreen),
-      children: [
-        hCell('ลำดับที่'),
-        hCell('วัน เดือน ปี'),
-        hCell('เลขที่ใบกำกับภาษี'),
-        hCell(vatChoice.entityLabel, a: pw.TextAlign.left),
-        hCell('เลขประจำตัว\nผู้เสียภาษีอากร'),
-        hCell('สาขา\nที่'),
-        hCell('มูลค่าสินค้า\nหรือบริการ'),
-        hCell(vatChoice.amountLabel),
-      ],
-    );
-
-    // ─── Data rows ────────────────────────────────────────────────────────────
-    double totalBase = 0;
-    double totalVat  = 0;
-
-    final dataRows = _reportData.map((r) {
-      final base = (r['base_amount'] as num?)?.toDouble() ?? 0;
-      final vat  = (r['vat_amount']  as num?)?.toDouble() ?? 0;
-      totalBase += base;
-      totalVat  += vat;
-      return pw.TableRow(children: [
-        dCell('${r['seq'] ?? ''}', a: pw.TextAlign.center),
-        dCell(_fmtDate(r['tax_invoice_date'] as String?)),
-        dCell(r['tax_invoice_no'] as String? ?? ''),
-        dCell(r['entity_name']   as String? ?? ''),
-        dCell(_fmtTaxId(r['entity_tax_id']      as String?)),
-        dCell(_fmtBranch(r['entity_branch_code'] as String?),
-            a: pw.TextAlign.center),
-        numCell(base),
-        numCell(vat),
-      ]);
-    }).toList();
-
-    // ─── Total / summary rows ─────────────────────────────────────────────────
-    final totalRow = pw.TableRow(
-      decoration: const pw.BoxDecoration(color: cYellow),
-      children: [
-        dCell('', f: fontBold), dCell('', f: fontBold), dCell('', f: fontBold),
-        dCell('ยอดรวม', f: fontBold),
-        dCell('', f: fontBold), dCell('', f: fontBold),
-        numCell(totalBase, f: fontBold),
-        numCell(totalVat,  f: fontBold),
-      ],
-    );
-
-    final summaryRow = pw.TableRow(
-      decoration: const pw.BoxDecoration(color: PdfColor(0.75, 0.88, 0.83)),
-      children: [
-        dCell('', f: fontBold), dCell('', f: fontBold),
-        dCell('จำนวน ${_reportData.length} รายการ',
-            f: fontBold, a: pw.TextAlign.left),
-        dCell('', f: fontBold), dCell('', f: fontBold), dCell('', f: fontBold),
-        numCell(totalBase, f: fontBold),
-        numCell(totalVat,  f: fontBold),
-      ],
-    );
-
-    doc.addPage(
-      pw.MultiPage(
-        pageFormat: dotMatrixPage(PdfPageFormat.a4.landscape),
-        theme: pw.ThemeData.withFont(base: font, bold: fontBold),
-        margin: const pw.EdgeInsets.all(20),
-        header: pageHeader(),
-        build: (ctx) => [
-          pw.Table(
-            border: pw.TableBorder.all(width: 0.3, color: PdfColors.grey400),
-            columnWidths: colW,
-            children: [headerRow(), ...dataRows, totalRow, summaryRow],
+  List<Widget> _filters(bool e) {
+    final now = DateTime.now();
+    final months = [for (var i = 0; i < 24; i++) DateTime(now.year, now.month - i)];
+    return [
+      ReportFilterCard(no: 1, title: e ? 'Report' : 'รายงาน', color: ImKit.gDoc, children: [
+        ReportSeg<String>(
+          options: [('OUTPUT', e ? 'Output VAT' : 'ภาษีขาย'), ('INPUT', e ? 'Input VAT' : 'ภาษีซื้อ'), ('SUMMARY', e ? 'PP.30' : 'สรุป ภ.พ.30')],
+          value: _kind,
+          onChanged: (v) => setState(() => _kind = v),
+        ),
+      ]),
+      ReportFilterCard(no: 2, title: e ? 'Tax period' : 'เดือนภาษี', color: ImKit.gFin, children: [
+        if (!_custom)
+          DropdownButtonFormField<String>(
+            value: '${_month.year}-${_month.month}',
+            isExpanded: true,
+            isDense: true,
+            decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true),
+            items: [for (final m in months) DropdownMenuItem(value: '${m.year}-${m.month}', child: Text(_monthLabel(m, e), style: const TextStyle(fontSize: 13)))],
+            onChanged: (v) {
+              if (v == null) return;
+              final p = v.split('-');
+              setState(() => _month = DateTime(int.parse(p[0]), int.parse(p[1])));
+            },
+          )
+        else
+          Row(children: [
+            Expanded(child: ArDateField(e ? 'From' : 'ตั้งแต่', _from, (d) => setState(() => _from = d ?? _from))),
+            const SizedBox(width: 6),
+            Expanded(child: ArDateField(e ? 'To' : 'ถึง', _to, (d) => setState(() => _to = d ?? _to))),
+          ]),
+        ReportCheck(e ? 'Custom date range' : 'เลือกช่วงวันที่เอง', _custom, (v) => setState(() => _custom = v)),
+        if (_kind == 'INPUT')
+          ReportLabel(e ? 'Input VAT counts in the month it is recorded' : 'ภาษีซื้อนับเข้าเดือนที่บันทึก (เดือนที่ใช้สิทธิ์)'),
+      ]),
+      ReportFilterCard(no: 3, title: e ? 'Establishment (PP.20)' : 'สถานประกอบการ', color: ImKit.gParty, children: [
+        if (_branches.isEmpty)
+          ReportLabel(e
+              ? 'No PP.20 branch numbers yet — all documents are combined. Set them on the Branch screen.'
+              : 'ยังไม่ได้ตั้งเลขที่สาขาตาม ภ.พ.20 — รวมทุกเอกสาร ตั้งได้ที่หน้าสาขา')
+        else ...[
+          Wrap(spacing: 4, runSpacing: 4, children: [
+            for (final b in _branches)
+              ReportChip(
+                b['tax_branch_no'] == '00000' ? (e ? 'HO 00000' : 'สนญ. 00000') : '${e ? 'Branch' : 'สาขา'} ${b['tax_branch_no']}',
+                _branch == '${b['id']}',
+                () => setState(() => _branch = '${b['id']}'),
+              ),
+            ReportChip(e ? 'All' : 'รวมทุกสาขา', _branch == 'all', () => setState(() => _branch = 'all')),
+          ]),
+          if (_unassigned.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: ReportLabel(e ? 'Reported under head office: ${_unassigned.join(', ')}' : 'รวมที่สำนักงานใหญ่: ${_unassigned.join(', ')}'),
+            ),
+        ],
+      ]),
+      ReportFilterCard(no: 4, title: e ? 'Layout' : 'รูปแบบ', color: ImKit.gMore, children: [
+        if (_kind != 'SUMMARY') ...[
+          ReportLabel(e ? 'Show' : 'แสดง'),
+          ReportSeg<String>(
+            options: [('invoice', e ? 'By invoice' : 'ต่อใบกำกับ'), ('rate', e ? 'By VAT rate' : 'แยกอัตราภาษี')],
+            value: _view,
+            onChanged: (v) => setState(() {
+              _view = v;
+              _version++;
+            }),
+          ),
+        ] else ...[
+          ReportLabel(e ? 'Overpaid VAT brought forward' : 'ภาษีที่ชำระเกินยกมา'),
+          TextField(
+            controller: _carry,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+            decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true, hintText: '0.00'),
           ),
         ],
-      ),
-    );
-
-    return doc.save();
+      ]),
+    ];
   }
-
-  // ─── build ────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final menu = MenuScope.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: const MenuTitle(),
-        backgroundColor: Colors.teal[800],
-        foregroundColor: Colors.white,
-        actions: [
-          if (_isExporting)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Center(child: SizedBox(width: 20, height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))),
-            )
-          else
-            IconButton(
-              icon: const Icon(Icons.table_chart_outlined),
-              tooltip: 'Export Excel',
-              onPressed: _reportData.isEmpty ? null : _exportExcel,
-            ),
-        ],
-      ),
-      body: _isLoading && _company == null
+      appBar: AppBar(title: const MenuTitle(), backgroundColor: ScreenTheme.of(context).bar, foregroundColor: Colors.white),
+      body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : LayoutBuilder(builder: (context, constraints) {
-              final maxFilterWidth =
-                  (constraints.maxWidth - 36 - 5 - 300)
-                      .clamp(100.0, double.infinity);
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // toggle
-                  Container(
-                    width: 36,
-                    color: Colors.teal[800],
-                    child: IconButton(
-                      icon: Icon(
-                          _isFilterExpanded
-                              ? Icons.filter_list_off
-                              : Icons.filter_list,
-                          color: Colors.white, size: 20),
-                      padding: EdgeInsets.zero,
-                      tooltip:
-                          _isFilterExpanded ? 'ย่อเงื่อนไข' : 'ขยายเงื่อนไข',
-                      onPressed: () => setState(
-                          () => _isFilterExpanded = !_isFilterExpanded),
-                    ),
-                  ),
-                  // filter panel
-                  AnimatedContainer(
-                    duration: _isDraggingDivider
-                        ? Duration.zero
-                        : const Duration(milliseconds: 200),
-                    width: _isFilterExpanded ? _filterPanelWidth : 0.0,
-                    child: ClipRect(
-                      child: OverflowBox(
-                        maxWidth: _filterPanelWidth,
-                        minWidth: _filterPanelWidth,
-                        alignment: Alignment.topLeft,
-                        child: Card(
-                          margin: const EdgeInsets.all(8),
-                          child: Column(
-                            children: [
-                              Expanded(
-                                child: SingleChildScrollView(
-                                  padding: const EdgeInsets.fromLTRB(
-                                      16, 16, 16, 8),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      const Text('เงื่อนไขรายงาน',
-                                          style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 16)),
-                                      const SizedBox(height: 16),
-
-                                      // ประเภทภาษี
-                                      DropdownButtonFormField<_VatChoice>(
-                                        value: _vatChoice,
-                                        decoration: const InputDecoration(
-                                            labelText: 'ประเภทภาษี',
-                                            border: OutlineInputBorder(),
-                                            isDense: true),
-                                        items: _VatChoice.values
-                                            .map((v) => DropdownMenuItem(
-                                                  value: v,
-                                                  child: Text(v.label),
-                                                ))
-                                            .toList(),
-                                        onChanged: (v) {
-                                          if (v != null) {
-                                            setState(() {
-                                              _vatChoice  = v;
-                                              _reportData = [];
-                                            });
-                                          }
-                                        },
-                                      ),
-
-                                      const SizedBox(height: 12),
-
-                                      _buildDateField(
-                                        label: 'วันที่ ตั้งแต่',
-                                        date: _dateFrom,
-                                        onPick: (d) =>
-                                            setState(() => _dateFrom = d),
-                                      ),
-                                      const SizedBox(height: 12),
-
-                                      _buildDateField(
-                                        label: 'วันที่ ถึง',
-                                        date: _dateTo,
-                                        onPick: (d) =>
-                                            setState(() => _dateTo = d),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                    16, 0, 16, 16),
-                                child: SizedBox(
-                                  width: double.infinity,
-                                  height: 50,
-                                  child: ElevatedButton.icon(
-                                    icon: const Icon(Icons.picture_as_pdf),
-                                    label: const Text('ประมวลผลรายงาน'),
-                                    style: ElevatedButton.styleFrom(
-                                        backgroundColor: Colors.teal[800],
-                                        foregroundColor: Colors.white),
-                                    onPressed:
-                                        _isLoading ? null : _generateReport,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  // draggable divider
-                  if (_isFilterExpanded)
-                    MouseRegion(
-                      cursor: SystemMouseCursors.resizeColumn,
-                      child: GestureDetector(
-                        onHorizontalDragStart: (_) =>
-                            setState(() => _isDraggingDivider = true),
-                        onHorizontalDragUpdate: (d) => setState(() {
-                          _filterPanelWidth =
-                              (_filterPanelWidth + d.delta.dx)
-                                  .clamp(200.0, maxFilterWidth);
-                        }),
-                        onHorizontalDragEnd: (_) =>
-                            setState(() => _isDraggingDivider = false),
-                        child: Container(
-                            width: 5, color: Colors.grey[400]),
-                      ),
-                    ),
-                  // PDF preview
-                  Expanded(
-                    child: Container(
-                      color: Colors.grey[200],
-                      child: _isLoading
-                          ? const Center(child: CircularProgressIndicator())
-                          : _reportData.isEmpty
-                              ? const Center(
-                                  child: Text(
-                                      'กรุณาเลือกเงื่อนไขและกดประมวลผล'))
-                              : ZoomablePdfPreview(
-                                  documentVersion: _pdfKey,
-                                  build: (fmt) => _generatePdf(fmt),
-                                  initialPageFormat:
-                                      PdfPageFormat.a4.landscape,
-                                  canChangeOrientation: false,
-                                  canDebug: false,
-                                ),
-                    ),
-                  ),
-                ],
-              );
-            }),
+          : _error != null
+              ? Center(child: Text(_error!, style: const TextStyle(color: ImKit.red)))
+              : ReportShell(
+                  title: _kindTitle(_generated ? _runKind : _kind, e),
+                  condition: _generated ? _runCond : '',
+                  generating: _generating,
+                  onGenerate: _generate,
+                  filters: _filters(e),
+                  body: !_generated
+                      ? Center(child: Text(e ? 'Choose conditions and press Generate' : 'เลือกเงื่อนไขแล้วกด "ประมวลผล"', style: const TextStyle(color: ImKit.ink2)))
+                      : _runKind == 'SUMMARY'
+                          ? _summary(e, menu?.canPrint ?? true, menu?.canExport ?? true)
+                          : _lines(e, menu?.canPrint ?? true, menu?.canExport ?? true),
+                ),
     );
   }
 
-  // ─── Excel Export ─────────────────────────────────────────────────────────
-
-  Future<void> _exportExcel() async {
-    _isExporting = true;
-    setState(() {});
-    try {
-      final ex    = Excel.createExcel();
-      const sheet = 'VAT';
-      ex.rename('Sheet1', sheet);
-      final s = ex[sheet];
-
-      final hdrBg = ExcelColor.fromHexString('#92D050');
-      final totBg = ExcelColor.fromHexString('#BDD7EE');
-
-      final vatChoice = _vatChoice;
-      final _tsLabel = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
-      _xlCell(s, 0, 0, _company?.thaiName ?? '', bold: true);
-      _xlCell(s, 1, 0, vatChoice.reportTitle, bold: true);
-      _xlCell(s, 2, 0, 'ช่วงวันที่: ${DateFormat('dd/MM/yyyy').format(_dateFrom)} – ${DateFormat('dd/MM/yyyy').format(_dateTo)}  |  พิมพ์: $_tsLabel');
-
-      final hdrs = ['ลำดับที่', 'วัน เดือน ปี', 'เลขที่ใบกำกับภาษี',
-          vatChoice.entityLabel, 'เลขประจำตัวผู้เสียภาษีอากร',
-          'สาขาที่', 'มูลค่าสินค้าหรือบริการ', vatChoice.amountLabel];
-      for (int i = 0; i < hdrs.length; i++) {
-        _xlCell(s, 3, i, hdrs[i], bg: hdrBg, bold: true, align: HorizontalAlign.Center);
-      }
-
-      int row = 4;
-      double totalBase = 0, totalVat = 0;
-
-      for (final r in _reportData) {
-        final base = (r['base_amount'] as num?)?.toDouble() ?? 0;
-        final vat  = (r['vat_amount']  as num?)?.toDouble() ?? 0;
-        totalBase += base;
-        totalVat  += vat;
-
-        _xlCell(s, row, 0, '${r['seq'] ?? ''}',                    align: HorizontalAlign.Center);
-        _xlCell(s, row, 1, _fmtDate(r['tax_invoice_date'] as String?));
-        _xlCell(s, row, 2, r['tax_invoice_no'] as String? ?? '');
-        _xlCell(s, row, 3, r['entity_name']    as String? ?? '');
-        _xlCell(s, row, 4, _fmtTaxId(r['entity_tax_id']       as String?));
-        _xlCell(s, row, 5, _fmtBranch(r['entity_branch_code'] as String?), align: HorizontalAlign.Center);
-        _xlCell(s, row, 6, base, align: HorizontalAlign.Right);
-        _xlCell(s, row, 7, vat,  align: HorizontalAlign.Right);
-        row++;
-      }
-
-      // Total row
-      _xlCell(s, row, 0, '');
-      _xlCell(s, row, 1, '');
-      _xlCell(s, row, 2, '');
-      _xlCell(s, row, 3, 'ยอดรวม', bg: totBg, bold: true);
-      _xlCell(s, row, 4, '', bg: totBg);
-      _xlCell(s, row, 5, '', bg: totBg);
-      _xlCell(s, row, 6, totalBase, bg: totBg, bold: true, align: HorizontalAlign.Right);
-      _xlCell(s, row, 7, totalVat,  bg: totBg, bold: true, align: HorizontalAlign.Right);
-      row++;
-
-      // Summary row
-      _xlCell(s, row, 0, '');
-      _xlCell(s, row, 1, '');
-      _xlCell(s, row, 2, 'จำนวน ${_reportData.length} รายการ', bg: totBg, bold: true);
-      for (int i = 3; i <= 5; i++) _xlCell(s, row, i, '', bg: totBg);
-      _xlCell(s, row, 6, totalBase, bg: totBg, bold: true, align: HorizontalAlign.Right);
-      _xlCell(s, row, 7, totalVat,  bg: totBg, bold: true, align: HorizontalAlign.Right);
-
-      final bytes = ex.encode();
-      if (bytes == null) return;
-      final title = vatChoice.reportTitle;
-      final ts    = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
-      await downloadFile(bytes, '${title}_$ts.xlsx');
-    } finally {
-      if (mounted) setState(() => _isExporting = false);
-    }
-  }
-
-  void _xlCell(Sheet s, int r, int c, dynamic v,
-      {ExcelColor? bg, HorizontalAlign? align, bool bold = false}) {
-    final cell = s.cell(CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r));
-    cell.value = v is double
-        ? DoubleCellValue(v)
-        : TextCellValue(v?.toString() ?? '');
-    cell.cellStyle = CellStyle(
-      backgroundColorHex: bg ?? ExcelColor.none,
-      horizontalAlign: align ?? HorizontalAlign.Left,
-      bold: bold,
-    );
-  }
-
-  Widget _buildDateField({
-    required String label,
-    required DateTime date,
-    required void Function(DateTime) onPick,
-  }) {
-    return InkWell(
-      onTap: () async {
-        final picked = await showDatePicker(
-          context: context,
-          initialDate: date,
-          firstDate: DateTime(2000),
-          lastDate: DateTime(2100),
-        );
-        if (picked != null) onPick(picked);
-      },
-      child: InputDecorator(
-        decoration: InputDecoration(
-          labelText: label,
-          border: const OutlineInputBorder(),
-          isDense: true,
-          suffixIcon: const Icon(Icons.calendar_today, size: 16),
-        ),
-        child: Text(DateFormat('dd/MM/yyyy').format(date)),
+  // ── เปิดเอกสารต้นทาง ──
+  void _open(String code, String docNo) {
+    final p = code.split(':');
+    if (p.length != 2) return;
+    final id = int.tryParse(p[1]);
+    if (id == null) return;
+    final e = _isEnglish;
+    final th = ScreenTheme.of(context);
+    Widget body(BuildContext ctx) => switch (p[0]) {
+          'AR' => ArTransactionDetailWidget(transactionId: id, viewOnly: true, onSaveSuccess: () {}, onCancel: () => Navigator.pop(ctx), canDelete: false),
+          'AP' => ApTransactionDetailWidget(transactionId: id, viewOnly: true, onSaveSuccess: () {}, onCancel: () => Navigator.pop(ctx), canDelete: false),
+          'CM' => CmTransactionDetailWidget(transactionId: id, viewOnly: true, onSaveSuccess: () {}, onCancel: () => Navigator.pop(ctx), canDelete: false),
+          _ => GlEntryDetailWidget(entryId: id, viewOnly: true, onSaveSuccess: () {}, onCancel: () => Navigator.pop(ctx), canDelete: false),
+        };
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (ctx) => Scaffold(
+        appBar: AppBar(title: Text('${e ? 'Document' : 'เอกสาร'}  $docNo'), backgroundColor: th.bar, foregroundColor: Colors.white),
+        body: body(ctx),
       ),
+    ));
+  }
+
+  String _flagText(Map<String, dynamic> r, bool e) {
+    final f = [for (final x in (r['flags'] as List? ?? const [])) '$x'];
+    return [
+      for (final x in f)
+        switch (x) {
+          'NO_TAX_ID' => e ? 'No tax ID' : 'ไม่มีเลขผู้เสียภาษี',
+          'BAD_TAX_ID' => e ? 'Tax ID not 13 digits' : 'เลขผู้เสียภาษีไม่ครบ 13 หลัก',
+          'NO_INVOICE_NO' => e ? 'No invoice no.' : 'ไม่มีเลขที่ใบกำกับ',
+          'OVER_6M' => e ? 'Invoice over 6 months' : 'ใบกำกับเกิน 6 เดือน',
+          'DUP_INVOICE' => e ? 'Duplicate invoice no.' : 'เลขใบกำกับซ้ำ',
+          'VOID_REVERSAL' => e ? 'Void of ${arDate(r['original_date'])}' : 'ยกเลิกใบวันที่ ${arDate(r['original_date'])}',
+          'CREDIT' => '${e ? (r['doc_name_eng'] ?? 'Credit note') : (r['doc_name_thai'] ?? 'ใบลดหนี้')}',
+          _ => x,
+        },
+      if (r['deferred'] == true) e ? 'VAT due on payment' : 'ภาษีถึงกำหนดตอนรับ/จ่ายชำระ',
+    ].join(' · ');
+  }
+
+  String _rateText(Map<String, dynamic> r, bool e) => switch ('${r['category']}') {
+        'ZERO' => '0%',
+        'EXEMPT' => e ? 'Exempt' : 'ยกเว้น',
+        _ => '${arNum(r['vat_rate']).toStringAsFixed(arNum(r['vat_rate']) % 1 == 0 ? 0 : 2)}%',
+      };
+
+  String _catTitle(String c, bool e) => switch (c) {
+        'ZERO' => e ? 'Zero-rated (0%)' : 'อัตราร้อยละ 0',
+        'EXEMPT' => e ? 'VAT exempt' : 'ได้รับยกเว้นภาษี',
+        _ => e ? 'Standard rate' : 'อัตราปกติ',
+      };
+
+  Widget _lines(bool e, bool canPrint, bool canExport) {
+    final input = _runKind == 'INPUT';
+    final rows = [for (final x in (_res['rows'] as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
+    final t = Map<String, dynamic>.from(_res['totals'] as Map? ?? {});
+    final ck = Map<String, dynamic>.from(_res['checks'] as Map? ?? {});
+    Map<String, dynamic> tot(String k) => Map<String, dynamic>.from(t[k] as Map? ?? {});
+    final cols = [
+      ArCol(e ? 'No.' : 'ลำดับ', 1.3),
+      ArCol(e ? 'Date' : 'วันที่', 2.6),
+      ArCol(e ? 'Tax invoice no.' : 'เลขที่ใบกำกับ', 3.4),
+      ArCol(input ? (e ? 'Seller / service provider' : 'ชื่อผู้ขายสินค้า/ผู้ให้บริการ') : (e ? 'Buyer / service recipient' : 'ชื่อผู้ซื้อสินค้า/ผู้รับบริการ'), 7.5),
+      ArCol(e ? 'Tax ID' : 'เลขประจำตัวผู้เสียภาษี', 3.8),
+      ArCol(e ? 'Estab.' : 'สถานประกอบการ', 2.2),
+      ArCol(e ? 'Rate' : 'อัตรา', 1.7),
+      ArCol(e ? 'Amount' : 'มูลค่าสินค้า/บริการ', 3.4, fmt: ArFmt.money),
+      ArCol(e ? 'VAT' : 'จำนวนเงินภาษี', 3, fmt: ArFmt.money),
+      if (input) ArCol(e ? 'Our document' : 'เอกสารของเรา', 3),
+      ArCol(e ? 'Note' : 'หมายเหตุ', 5),
+    ];
+    ArRow line(Map<String, dynamic> r, int seq) {
+      final f = [for (final x in (r['flags'] as List? ?? const [])) '$x'];
+      final warn = f.any((x) => ['NO_TAX_ID', 'BAD_TAX_ID', 'OVER_6M', 'DUP_INVOICE', 'NO_INVOICE_NO'].contains(x));
+      return ArRow(ArRowKind.detail, [
+        '$seq',
+        arDate(r['tax_invoice_date']),
+        '${r['tax_invoice_no'] ?? ''}',
+        '${r['entity_name'] ?? ''}',
+        _fmtTaxId('${r['entity_tax_id'] ?? ''}'),
+        _estab('${r['entity_branch_code'] ?? ''}', e),
+        _rateText(r, e),
+        arNum(r['base_amount']),
+        arNum(r['vat_amount']),
+        if (input) '${r['doc_no'] ?? ''}',
+        _flagText(r, e),
+      ], customerCode: '${r['module_code']}:${r['source_header_id']}', customerName: '${r['doc_no']}',
+          color: warn ? ImKit.red : (f.contains('VOID_REVERSAL') || f.contains('CREDIT') ? ImKit.amber : null));
+    }
+
+    final out = <ArRow>[];
+    List<Object?> totalCells(String label, Map<String, dynamic> s) => [
+          label, '', '', '', '', '', '', arNum(s['base']), arNum(s['vat']), if (input) '', '',
+        ];
+    if (_view == 'rate') {
+      var seq = 0;
+      for (final c in ['STD', 'ZERO', 'EXEMPT']) {
+        final g = rows.where((r) => r['category'] == c).toList();
+        if (g.isEmpty) continue;
+        out.add(ArRow(ArRowKind.group, totalCells('${_catTitle(c, e)}  (${g.length})', tot(c == 'STD' ? 'std' : c == 'ZERO' ? 'zero' : 'exempt'))));
+        for (final r in g) {
+          out.add(line(r, ++seq));
+        }
+      }
+    } else {
+      for (var i = 0; i < rows.length; i++) {
+        out.add(line(rows[i], i + 1));
+      }
+    }
+    out.add(ArRow(ArRowKind.total, totalCells(e ? 'Total' : 'รวมทั้งสิ้น', tot('all'))));
+
+    final issues = arNum(ck['no_tax_id']) + arNum(ck['bad_tax_id']) + arNum(ck['dup_invoice']) + arNum(ck['over_6m']) + arNum(ck['no_invoice_no']);
+    final kpis = input
+        ? [
+            ImKpi(e ? 'Purchases' : 'ยอดซื้อ', arMoney.format(arNum(tot('all')['base'])), '${e ? 'VAT' : 'ภาษี'} ${arMoney.format(arNum(tot('all')['vat']))}'),
+            ImKpi(e ? 'Invoices' : 'ใบกำกับ', '${rows.length}', e ? '${_res['entities'] ?? 0} sellers' : 'ผู้ขาย ${_res['entities'] ?? 0} ราย'),
+            ImKpi(e ? 'Invoices over 6 months' : 'ใบกำกับเกิน 6 เดือน', '${ck['over_6m'] ?? 0}',
+                '${e ? 'VAT' : 'ภาษี'} ${arMoney.format(arNum(ck['over_6m_vat']))} · ${e ? 'still included' : 'ยังรวมในรายงาน'}',
+                warn: arNum(ck['over_6m']) > 0),
+            ImKpi(e ? 'Checks' : 'ตรวจข้อมูล', '${issues.toInt()}',
+                e
+                    ? 'duplicate ${ck['dup_invoice'] ?? 0} · tax ID ${arNum(ck['no_tax_id']) + arNum(ck['bad_tax_id'])}'
+                    : 'เลขซ้ำ ${ck['dup_invoice'] ?? 0} · เลขผู้เสียภาษี ${(arNum(ck['no_tax_id']) + arNum(ck['bad_tax_id'])).toInt()}',
+                warn: issues > 0),
+          ]
+        : [
+            ImKpi(e ? 'Standard-rate sales' : 'ยอดขายอัตราปกติ', arMoney.format(arNum(tot('std')['base'])), '${e ? 'VAT' : 'ภาษี'} ${arMoney.format(arNum(tot('std')['vat']))}'),
+            ImKpi(e ? 'Zero-rated sales' : 'ยอดขายอัตรา 0%', arMoney.format(arNum(tot('zero')['base'])), e ? '${tot('zero')['count'] ?? 0} invoice(s)' : '${tot('zero')['count'] ?? 0} ใบ'),
+            ImKpi(e ? 'Exempt sales' : 'ยอดขายยกเว้นภาษี', arMoney.format(arNum(tot('exempt')['base'])), e ? '${tot('exempt')['count'] ?? 0} invoice(s)' : '${tot('exempt')['count'] ?? 0} ใบ'),
+            ImKpi(e ? 'Checks' : 'ตรวจข้อมูล', '${issues.toInt()}',
+                e ? 'no/invalid tax ID · credit notes ${ck['credit'] ?? 0}' : 'เลขผู้เสียภาษี · ใบลดหนี้ ${ck['credit'] ?? 0} · ยกเลิก ${ck['void_reversal'] ?? 0}',
+                warn: issues > 0),
+          ];
+    final title = _kindTitle(_runKind, e);
+    return ArReportResult(
+      key: ValueKey('vt$_runKind$_view'),
+      kpis: kpis,
+      cols: cols,
+      rows: out,
+      title: title,
+      fileTh: input ? 'รายงานภาษีซื้อ' : 'รายงานภาษีขาย',
+      fileEn: input ? 'InputVatReport' : 'OutputVatReport',
+      condition: _runCond,
+      summary: e
+          ? '${rows.length} invoice(s) · amount ${arMoney.format(arNum(tot('all')['base']))} · VAT ${arMoney.format(arNum(tot('all')['vat']))}'
+          : '${rows.length} ใบ · มูลค่า ${arMoney.format(arNum(tot('all')['base']))} · ภาษี ${arMoney.format(arNum(tot('all')['vat']))}',
+      company: _company,
+      userName: _userName,
+      isEnglish: e,
+      version: _version,
+      canPrint: canPrint,
+      canExport: canExport,
+      groupsCollapsible: false,
+      emptyText: e ? 'No tax invoices in this period' : 'ไม่มีใบกำกับภาษีในช่วงนี้',
+      onCustomer: _open,
+    );
+  }
+
+  Widget _summary(bool e, bool canPrint, bool canExport) {
+    final p = Map<String, dynamic>.from(_res['pp30'] as Map? ?? {});
+    final gl = Map<String, dynamic>.from(_res['gl'] as Map? ?? {});
+    final ck = Map<String, dynamic>.from(_res['checks'] as Map? ?? {});
+    final accs = [for (final x in (gl['accounts'] as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
+    final unmatched = [for (final x in (gl['unmatched'] as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
+    double v(String k) => arNum(p[k]);
+    final cols = [
+      ArCol(e ? 'Box' : 'ช่อง', 1.4),
+      ArCol(e ? 'Item' : 'รายการ', 12),
+      ArCol(e ? 'Amount' : 'จำนวนเงิน', 3.6, fmt: ArFmt.money),
+      ArCol(e ? 'Per GL' : 'ตามบัญชี (GL)', 3.6, fmt: ArFmt.money),
+      ArCol(e ? 'Difference' : 'ผลต่าง', 3.4, fmt: ArFmt.money),
+    ];
+    ArRow box(String no, String th, String en, double amt, {bool bold = false}) =>
+        ArRow(bold ? ArRowKind.sub : ArRowKind.detail, [no, e ? en : th, amt, null, null]);
+    final rows = <ArRow>[
+      ArRow(ArRowKind.group, [e ? 'PP.30' : 'ตามแบบ ภ.พ.30', '', null, null, null]),
+      box('1', 'ยอดขายในเดือนนี้', 'Sales this month', v('b1_sales')),
+      box('2', 'หัก ยอดขายที่เสียภาษีในอัตราร้อยละ 0', 'Less zero-rated sales', v('b2_zero')),
+      box('3', 'หัก ยอดขายที่ได้รับยกเว้น', 'Less exempt sales', v('b3_exempt')),
+      box('4', 'ยอดขายที่ต้องเสียภาษี', 'Taxable sales', v('b4_taxable')),
+      box('5', 'ภาษีขายเดือนนี้', 'Output VAT this month', v('b5_output_vat'), bold: true),
+      box('6', 'ยอดซื้อที่มีสิทธินำภาษีซื้อมาหักในการคำนวณภาษีเดือนนี้', 'Purchases eligible for input VAT', v('b6_purchase')),
+      box('7', 'ภาษีซื้อเดือนนี้', 'Input VAT this month', v('b7_input_vat'), bold: true),
+      box('8', 'ภาษีที่ต้องชำระเดือนนี้ (5 - 7)', 'VAT payable this month (5 - 7)', v('b8_payable')),
+      box('9', 'ภาษีที่ชำระเกินเดือนนี้ (7 - 5)', 'VAT overpaid this month (7 - 5)', v('b9_overpaid')),
+      box('10', 'ภาษีที่ชำระเกินยกมา', 'Overpaid VAT brought forward', v('b10_carry_forward')),
+      box('11', 'ภาษีสุทธิที่ต้องชำระ', 'Net VAT payable', v('b11_net_payable'), bold: true),
+      box('12', 'ภาษีสุทธิที่ชำระเกิน', 'Net VAT overpaid', v('b12_net_overpaid'), bold: true),
+    ];
+    if (accs.isNotEmpty) {
+      rows.add(ArRow(ArRowKind.group, ['', e ? 'Compare with VAT accounts in GL' : 'เทียบยอดบัญชีภาษีใน GL', null, null, null]));
+      for (final a in accs) {
+        final names = [for (final x in (a['accounts'] as List? ?? const [])) Map<String, dynamic>.from(x as Map)]
+            .map((x) => '${x['account_code']} ${e && '${x['account_name_eng'] ?? ''}'.isNotEmpty ? x['account_name_eng'] : x['account_name_thai']}')
+            .join(', ');
+        final diff = arNum(a['diff']);
+        rows.add(ArRow(ArRowKind.detail, [
+          a['side'] == 'OUTPUT' ? '5' : '7',
+          '${a['side'] == 'OUTPUT' ? (e ? 'Output VAT' : 'ภาษีขาย') : (e ? 'Input VAT' : 'ภาษีซื้อ')} — $names',
+          arNum(a['report']),
+          arNum(a['gl']),
+          diff,
+        ], color: diff.abs() >= 0.01 ? ImKit.red : null));
+      }
+      if (unmatched.isNotEmpty) {
+        rows.add(ArRow(ArRowKind.group, ['', e ? 'GL entries on VAT accounts without tax data (${unmatched.length})' : 'รายการบัญชีบนบัญชีภาษีที่ไม่มีข้อมูลภาษี (${unmatched.length})', null, null, null]));
+        for (final u in unmatched) {
+          rows.add(ArRow(ArRowKind.detail, [
+            '',
+            '${arDate(u['doc_date'])}  ${u['doc_no']}  ${u['account_code']}  ${u['description'] ?? ''}',
+            null,
+            arNum(u['amount']),
+            null,
+          ], indent: 1, customerCode: 'GL:${u['id']}', customerName: '${u['doc_no']}', color: ImKit.amber));
+        }
+      }
+    }
+    final diffs = accs.where((a) => arNum(a['diff']).abs() >= 0.01).toList();
+    final net = v('b11_net_payable') > 0 ? v('b11_net_payable') : -v('b12_net_overpaid');
+    final checks = arNum(ck['output_tax_id']) + arNum(ck['input_tax_id']) + arNum(ck['over_6m']) + arNum(ck['dup_invoice']);
+    final kpis = [
+      ImKpi(e ? 'Output VAT' : 'ภาษีขาย', arMoney.format(v('b5_output_vat')), e ? '${p['output_count'] ?? 0} invoice(s)' : '${p['output_count'] ?? 0} ใบ'),
+      ImKpi(e ? 'Input VAT' : 'ภาษีซื้อ', arMoney.format(v('b7_input_vat')), e ? '${p['input_count'] ?? 0} invoice(s)' : '${p['input_count'] ?? 0} ใบ'),
+      ImKpi(net >= 0 ? (e ? 'VAT payable' : 'ภาษีที่ต้องชำระ') : (e ? 'VAT overpaid' : 'ภาษีที่ชำระเกิน'), arMoney.format(net.abs()),
+          '${e ? 'File by' : 'ยื่นภายใน'} ${arDate(_res['due_date'])}'),
+      ImKpi(e ? 'Differs from GL' : 'ไม่ตรงกับบัญชี', diffs.isEmpty ? (e ? 'None' : 'ไม่มี') : arMoney.format(diffs.fold<double>(0, (s, a) => s + arNum(a['diff']).abs())),
+          checks > 0 ? (e ? '${checks.toInt()} data check(s)' : 'ตรวจข้อมูล ${checks.toInt()} รายการ') : (e ? 'per VAT account' : 'เทียบบัญชีภาษี'),
+          warn: diffs.isNotEmpty || checks > 0),
+    ];
+    return ArReportResult(
+      key: const ValueKey('vtsum'),
+      kpis: kpis,
+      cols: cols,
+      rows: rows,
+      title: _kindTitle('SUMMARY', e),
+      fileTh: 'สรุปภาษีมูลค่าเพิ่ม',
+      fileEn: 'VatSummary',
+      condition: _runCond,
+      summary: e ? 'Net ${net >= 0 ? 'payable' : 'overpaid'} ${arMoney.format(net.abs())}' : '${net >= 0 ? 'ภาษีสุทธิที่ต้องชำระ' : 'ภาษีสุทธิที่ชำระเกิน'} ${arMoney.format(net.abs())}',
+      company: _company,
+      userName: _userName,
+      isEnglish: e,
+      version: _version,
+      canPrint: canPrint,
+      canExport: canExport,
+      landscape: false,
+      groupsCollapsible: false,
+      onCustomer: _open,
     );
   }
 }
