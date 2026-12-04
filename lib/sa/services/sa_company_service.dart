@@ -3,7 +3,7 @@
 
 import 'dart:convert';
 // import 'dart:io'; // สำหรับ File
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 // import 'package:http_parser/http_parser.dart'; // สำหรับ MediaType
 import '../models/sa_company.dart';
 import '../utils/sa_platform_file_picker.dart'; // import ไฟล์ใหม่

@@ -1,7 +1,7 @@
 ﻿import '../../config/app_config.dart';
 // lib/services/api_service.dart
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 // import 'package:shared_preferences/shared_preferences.dart';
 import '../models/sa_password_policy.dart';
 import 'sa_auth_service.dart';

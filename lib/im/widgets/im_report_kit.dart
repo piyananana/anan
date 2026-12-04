@@ -9,7 +9,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import '../../ar/widgets/ar_report_kit.dart';
 import '../../config/app_config.dart';
 import '../../sa/models/sa_user_branch.dart';

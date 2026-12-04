@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import '../../config/app_config.dart';
 import '../../sa/services/sa_auth_service.dart';
@@ -63,7 +63,7 @@ class ImPriceListService {
     );
     if (response.statusCode == 201) {
       return ImPriceListHeader.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to add data.');
     } else {
@@ -81,7 +81,7 @@ class ImPriceListService {
     );
     if (response.statusCode == 200) {
       return ImPriceListHeader.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to update data.');
     } else {
@@ -94,7 +94,7 @@ class ImPriceListService {
     final headers = await authService.getAuthHeader();
     final response = await http.delete(Uri.parse('$baseUrl/im_price_list/$id'), headers: headers);
     if (response.statusCode == 204) return;
-    if (response.statusCode == 401 || response.statusCode == 403) {
+    if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to delete data.');
     } else {

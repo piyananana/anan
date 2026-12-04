@@ -1,6 +1,6 @@
 ﻿// lib/ap/services/ap_vendor_group_service.dart
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import '../../../config/app_config.dart';
 import '../../sa/services/sa_auth_service.dart';
 import '../models/ap_vendor_group.dart';

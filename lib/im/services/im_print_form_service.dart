@@ -1,6 +1,6 @@
 // lib/im/services/im_print_form_service.dart — แบบฟอร์มพิมพ์กลาง (ออกแบบ / พิมพ์ / ประวัติการพิมพ์)
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import '../../config/app_config.dart';
 import '../models/im_print_form.dart';
 import '../../sa/services/sa_auth_service.dart';

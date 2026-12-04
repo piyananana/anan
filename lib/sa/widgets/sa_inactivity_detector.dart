@@ -1,6 +1,6 @@
 ﻿import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import 'package:provider/provider.dart';
 import '../services/sa_auth_service.dart';
 import '../services/sa_inactivity_service.dart';

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'sa/screens/sa_home_screen.dart';
 import 'sa/screens/sa_login_screen.dart';
 
+import 'config/api_http.dart';
 import 'sa/services/sa_auth_service.dart';
 import 'sa/services/sa_language_provider.dart';
 import 'sa/services/sa_font_provider.dart';
@@ -100,12 +101,15 @@ class MyApp extends StatelessWidget {
       child: Consumer<FontProvider>(
         builder: (context, font, _) => MaterialApp(
           title: 'ANAN System',
+          // แถบข้อความกลาง — ใช้แจ้ง "ไม่มีสิทธิ์" (403 PERM_DENIED) จาก api_http.dart
+          scaffoldMessengerKey: ApiHttp.messengerKey,
           theme: ThemeData(
             primarySwatch: Colors.blue,
             fontFamily: font.fontFamily,
           ),
           // ขนาดตัวอักษรที่ผู้ใช้เลือก (ปุ่ม Aa) — คูณกับค่าของระบบ/เบราว์เซอร์ ใช้กับทุกหน้าจอ
           builder: (context, child) {
+            ApiHttp.isEnglish = context.watch<LanguageProvider>().isEnglish; // ภาษาของข้อความไม่มีสิทธิ์
             final mq = MediaQuery.of(context);
             return MediaQuery(
               data: mq.copyWith(textScaler: TextScaler.linear(mq.textScaler.scale(1) * font.textScale)),

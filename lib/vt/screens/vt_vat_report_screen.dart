@@ -10,7 +10,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import 'package:provider/provider.dart';
 import '../../ap/widgets/ap_transaction_detail_widget.dart';
 import '../../ar/widgets/ar_transaction_detail_widget.dart';

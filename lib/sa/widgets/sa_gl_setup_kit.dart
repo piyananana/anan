@@ -8,7 +8,7 @@
 // บันทึกด้วย POST <baseUrl>/<doc_code> — ช่องที่ประเภทนี้ไม่ใช้ บันทึกเป็นค่าว่างเสมอ (เหมือน IM)
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import 'package:provider/provider.dart';
 import '../../gl/models/gl_account.dart';
 import '../../gl/services/gl_account_service.dart';

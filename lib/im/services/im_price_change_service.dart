@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import '../../config/app_config.dart';
 import '../../sa/services/sa_auth_service.dart';
 import '../../sa/models/sa_module_document.dart';
@@ -105,7 +105,7 @@ class ImPriceChangeService {
     );
     if (response.statusCode == 201) {
       return ImPriceChangeHeader.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to add data.');
     } else {
@@ -123,7 +123,7 @@ class ImPriceChangeService {
     );
     if (response.statusCode == 200) {
       return ImPriceChangeHeader.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to update data.');
     } else {
@@ -137,7 +137,7 @@ class ImPriceChangeService {
     final response = await http.put(Uri.parse('$baseUrl/im_price_change/$id/$action'), headers: headers, body: json.encode(body));
     if (response.statusCode == 200) {
       return ImPriceChangeHeader.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized.');
     } else {
@@ -160,7 +160,7 @@ class ImPriceChangeService {
         ? await http.delete(uri, headers: headers, body: body)
         : await http.put(uri, headers: headers, body: body);
     if (response.statusCode == 200) return;
-    if (response.statusCode == 401 || response.statusCode == 403) {
+    if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized.');
     }

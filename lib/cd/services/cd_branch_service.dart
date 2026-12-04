@@ -3,7 +3,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb; // Import kIsWeb
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import 'dart:html' as html;
 import 'package:path_provider/path_provider.dart';
 import '../../sa/services/sa_auth_service.dart';
@@ -85,7 +85,7 @@ class BranchService {
 
     if (response.statusCode == 201) {
       return Branch.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to add data. Please login again.');
     } else {
@@ -121,7 +121,7 @@ class BranchService {
 
     if (response.statusCode == 200) {
       return Branch.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to update data. Please login again.');
     } else {
@@ -139,7 +139,7 @@ class BranchService {
     if (response.statusCode == 204) {
       // No content, successful
       return;
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to delete data. Please login again.');
     } else if (response.statusCode == 404) {
@@ -149,25 +149,6 @@ class BranchService {
     }
   }
 
-  Future<void> deleteRows() async {
-    final headers = await authService.getAuthHeader();
-    final response = await http.delete(
-      Uri.parse('$baseUrl/cd_branch'),
-      headers: headers,
-    );
-
-    if (response.statusCode == 200) {
-      // No content, successful
-      return;
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
-      authService.logout();
-      throw Exception('Unauthorized to delete all data Please login again.');
-    } else if (response.statusCode == 404) {
-      throw Exception('Branch not found.');
-    } else {
-      throw Exception('Failed to delete all data: ${response.body}');
-    }
-  }
 
   // *** ปรับปรุง: Export Menus to Excel (สำหรับการดาวน์โหลดบน Web) ***
   Future<void> exportDataExcel() async {
@@ -203,7 +184,7 @@ class BranchService {
         print('Branch exported to: $filePath');
       }
       return;
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to export cd_branch. Please login again.');
     } else {

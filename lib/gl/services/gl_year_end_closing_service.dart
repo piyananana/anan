@@ -1,6 +1,6 @@
 ﻿// lib/gl/services/gl_year_end_closing_service.dart
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import '../../../config/app_config.dart';
 import '../../sa/services/sa_auth_service.dart';
 import '../models/gl_year_end_closing.dart';
@@ -61,23 +61,6 @@ class YearEndClosingService {
     );
     if (response.statusCode == 201) return AdjustingTemplate.fromJson(jsonDecode(response.body));
     throw Exception(jsonDecode(response.body)['message'] ?? 'Failed to add template');
-  }
-
-  Future<AdjustingTemplate> updateTemplate(AdjustingTemplate t) async {
-    final headers = await authService.getAuthHeader();
-    final response = await http.put(
-      Uri.parse('$baseUrl/gl_adjusting_template/${t.id}'),
-      headers: headers,
-      body: jsonEncode(t.toJson()),
-    );
-    if (response.statusCode == 200) return AdjustingTemplate.fromJson(jsonDecode(response.body));
-    throw Exception(jsonDecode(response.body)['message'] ?? 'Failed to update template');
-  }
-
-  Future<void> deleteTemplate(int id) async {
-    final headers = await authService.getAuthHeader();
-    final response = await http.delete(Uri.parse('$baseUrl/gl_adjusting_template/$id'), headers: headers);
-    if (response.statusCode != 200) throw Exception('Failed to delete template');
   }
 
   // ─── Year-End Closing Wizard ───────────────────────────────────────────────

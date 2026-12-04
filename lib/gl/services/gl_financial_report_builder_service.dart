@@ -1,6 +1,6 @@
 ﻿import '../../../config/app_config.dart';
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import '../../sa/services/sa_auth_service.dart';
 
 class FinancialReportBuilderService {
@@ -30,11 +30,6 @@ class FinancialReportBuilderService {
     throw Exception('Failed to update report: ${res.body}');
   }
 
-  Future<void> deleteReport(int id) async {
-    final headers = await authService.getAuthHeader();
-    final res = await http.delete(Uri.parse('$baseUrl/gl_fin_report/$id'), headers: headers);
-    if (res.statusCode != 204) throw Exception('Failed to delete report');
-  }
 
   // --- export / import / แม่แบบ (ย้ายแบบงบข้ามฐานข้อมูล) ---
 

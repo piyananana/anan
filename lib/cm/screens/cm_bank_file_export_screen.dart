@@ -5,7 +5,7 @@
 //   backend: GET /cm_bank_file_export/payments, POST /generate (บันทึก cm_bank_file_export_log/_line), GET /logs, /logs/:id
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import 'package:provider/provider.dart';
 import '../../cd/services/cd_currency_service.dart';
 import '../../config/app_config.dart';

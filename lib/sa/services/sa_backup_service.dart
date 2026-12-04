@@ -3,7 +3,7 @@
 
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import '../models/sa_backup_schedule.dart';
 import 'sa_auth_service.dart';
 

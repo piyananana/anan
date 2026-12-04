@@ -1,5 +1,5 @@
 ﻿import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import '../../config/app_config.dart';
 import '../models/sa_module_document.dart';
 import 'sa_auth_service.dart';
@@ -82,37 +82,7 @@ class DocNumberBranchService {
     }
   }
 
-  Future<void> upsertByBranch(int branchId, List<DocNumberBranchConfig> configs) async {
-    final headers = await _auth.getAuthHeader();
-    final enabled = configs.where((c) => c.hasConfig).toList();
-    final response = await http.put(
-      Uri.parse('$_baseUrl/sa_doc_number_branch/$branchId'),
-      headers: headers,
-      body: json.encode({
-        'configs': enabled.map((c) => c.toSaveJson()).toList(),
-      }),
-    );
-    if (response.statusCode != 200) {
-      throw Exception('Failed to save configs: ${response.statusCode}');
-    }
-  }
 
-  Future<void> resetCounter({int? branchId, required int docId, required int newValue}) async {
-    final headers = await _auth.getAuthHeader();
-    final response = await http.post(
-      Uri.parse('$_baseUrl/sa_doc_number_branch/reset'),
-      headers: headers,
-      body: json.encode({
-        'branch_id': branchId,
-        'doc_id': docId,
-        'new_value': newValue,
-      }),
-    );
-    if (response.statusCode != 200) {
-      final body = json.decode(response.body);
-      throw Exception(body['error'] ?? 'Failed to reset counter');
-    }
-  }
 
   // ── เริ่มเลขที่เอกสารใหม่หลายตัวนับพร้อมกัน (user 2026-11-29) ──
   Future<List<Map<String, dynamic>>> resetList() async {

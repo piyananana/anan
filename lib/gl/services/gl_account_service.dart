@@ -1,11 +1,9 @@
 ﻿import '../../../config/app_config.dart';
 import 'dart:convert';
-import 'package:http/http.dart' as http;
-import 'package:http_parser/http_parser.dart'; // For MediaType
+import 'package:anan/config/api_http.dart' as http;
 import 'package:path_provider/path_provider.dart'; // For getDownloadsDirectory
 import 'dart:io'; // For File
 import 'package:flutter/foundation.dart' show kIsWeb; // Import kIsWeb
-import 'package:file_picker/file_picker.dart'; // Import FilePicker for PlatformFile
 import 'dart:html' as html;
 
 import '../models/gl_account.dart';
@@ -141,7 +139,7 @@ class AccountService {
 
     if (response.statusCode == 201) {
       return Account.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to add row. Please login again.');
     } else {
@@ -173,7 +171,7 @@ class AccountService {
 
     if (response.statusCode == 200) {
       return Account.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to update row. Please login again.');
     } else {
@@ -192,7 +190,7 @@ class AccountService {
     if (response.statusCode == 204) {
       // No content, successful
       return;
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to delete row. Please login again.');
     } else if (response.statusCode == 404) {
@@ -215,7 +213,7 @@ class AccountService {
     if (response.statusCode == 204) {
       // No content, successful
       return;
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to delete all rows. Please login again.');
     } else {
@@ -223,55 +221,6 @@ class AccountService {
     }
   }
 
-  // *** ปรับปรุง: Import Accounts from Excel ***
-  Future<void> importDataExcel(PlatformFile excelPlatformFile) async {
-    // เปลี่ยนประเภทพารามิเตอร์
-    final headers = await authService.getAuthHeader();
-    final request = http.MultipartRequest(
-      'POST',
-      Uri.parse('$baseUrl/gl_account/import'),
-    );
-
-    request.headers.addAll({
-      'Authorization': headers['Authorization'] ?? '',
-    });
-
-    // --- Logic แยกสำหรับ Web และ Non-Web ---
-    if (kIsWeb) {
-      // สำหรับ Web, ใช้ bytes โดยตรงจาก PlatformFile
-      request.files.add(http.MultipartFile.fromBytes(
-        'excelFile', // นี่คือชื่อ field ที่ Node.js multer คาดหวัง
-        excelPlatformFile.bytes!, // เข้าถึง bytes โดยตรง
-        filename: excelPlatformFile.name, // ชื่อไฟล์
-        contentType: MediaType('application',
-            'vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
-      ));
-    } else {
-      // สำหรับ Non-Web (Mobile/Desktop), ใช้จาก path
-      request.files.add(await http.MultipartFile.fromPath(
-        'excelFile',
-        excelPlatformFile.path!, // ต้องแน่ใจว่า path ไม่เป็น null บน Non-web
-        contentType: MediaType('application',
-            'vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
-      ));
-    }
-    // --- สิ้นสุด Logic แยก ---
-
-    final streamedResponse = await request.send();
-    final response = await http.Response.fromStream(streamedResponse);
-
-    if (response.statusCode == 200) {
-      print('Import successful: ${response.body}');
-      return;
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
-      authService.logout();
-      throw Exception('Unauthorized to import data. Please login again.');
-    } else {
-      final errorBody = json.decode(response.body);
-      throw Exception(
-          'Failed to import data: ${errorBody['details'] ?? errorBody['message']}');
-    }
-  }
 
   // *** ปรับปรุง: Export Accounts to Excel (สำหรับการดาวน์โหลดบน Web) ***
   Future<void> exportDataExcel() async {
@@ -307,7 +256,7 @@ class AccountService {
         print('Data exported to: $filePath');
       }
       return;
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to export data. Please login again.');
     } else {

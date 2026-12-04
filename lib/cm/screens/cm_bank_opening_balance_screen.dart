@@ -5,7 +5,7 @@
 //   แก้/ลบต้องมีเหตุผล เก็บประวัติที่ cm_bank_opening_balance_log (ไม่มีนำเข้าจาก Excel — user 2026-12-02 ข้อ 15)
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../cd/services/cd_currency_service.dart';

@@ -6,7 +6,7 @@
 //   ทะเบียนนี้ไม่มีรายการบัญชี (สถานะอย่างเดียว) — ถอยสถานะ/ยกเลิก/ลบ ต้องมีเหตุผล บันทึกที่ sa_document_reverse_log
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../cd/models/cd_bank.dart';

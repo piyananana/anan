@@ -1,6 +1,6 @@
 ﻿import '../../config/app_config.dart';
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import 'package:http_parser/http_parser.dart'; // For MediaType
 import 'package:path_provider/path_provider.dart'; // For getDownloadsDirectory
 import 'dart:io'; // For File
@@ -134,7 +134,7 @@ class MenuService {
 
     if (response.statusCode == 201) {
       return Menu.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to add menu. Please login again.');
     } else {
@@ -178,7 +178,7 @@ class MenuService {
 
     if (response.statusCode == 200) {
       return Menu.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to update menu. Please login again.');
     } else {
@@ -226,7 +226,7 @@ class MenuService {
     if (response.statusCode == 204) {
       // No content, successful
       return;
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to delete menu. Please login again.');
     } else if (response.statusCode == 404) {
@@ -247,7 +247,7 @@ class MenuService {
     if (response.statusCode == 204) {
       // No content, successful
       return;
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception(
           'Unauthorized to delete all sa_menu. Please login again.');
@@ -296,7 +296,7 @@ class MenuService {
     if (response.statusCode == 200) {
       print('Import successful: ${response.body}');
       return;
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to import sa_menu. Please login again.');
     } else {
@@ -340,7 +340,7 @@ class MenuService {
         print('Menus exported to: $filePath');
       }
       return;
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to export sa_menu. Please login again.');
     } else {

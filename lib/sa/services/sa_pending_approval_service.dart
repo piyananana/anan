@@ -2,7 +2,7 @@
 // endpoint my_pending ของแต่ละโมดูลพร้อมกัน แล้ว normalize เป็น PendingApprovalItem เดียวกันสำหรับกระดิ่งแจ้งเตือน
 // ที่ home screen — โมดูลไหน fetch ไม่สำเร็จ (เช่น ไม่มีสิทธิ์) ให้ข้ามไปเงียบๆ ไม่ทำให้รายการโมดูลอื่นหาย
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import '../../config/app_config.dart';
 import 'sa_auth_service.dart';
 import '../models/sa_pending_approval.dart';

@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart'; // สำหรับ kIsWeb
 import 'package:http_parser/http_parser.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io' if (dart.library.html) 'dart:html'; // Conditional import
-import 'package:http/http.dart' as http; // สำหรับ http.MultipartFile
+import 'package:anan/config/api_http.dart' as http; // สำหรับ http.MultipartFile
 
 // Class เพื่อห่อหุ้มข้อมูลไฟล์ที่เลือกได้จาก ImagePicker/html.File
 class PickedPlatformFile {

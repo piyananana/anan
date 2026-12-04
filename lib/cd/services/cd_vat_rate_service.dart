@@ -1,5 +1,5 @@
 ﻿import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import '../../../config/app_config.dart';
 import '../../sa/services/sa_auth_service.dart';
 import '../models/cd_vat_rate.dart';
@@ -69,7 +69,7 @@ class VatRateService {
     );
     if (response.statusCode == 201) {
       return VatRate.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to add data. Please login again.');
     } else {
@@ -87,7 +87,7 @@ class VatRateService {
     );
     if (response.statusCode == 200) {
       return VatRate.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to update data. Please login again.');
     } else {
@@ -104,7 +104,7 @@ class VatRateService {
     );
     if (response.statusCode == 204) {
       return;
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to delete data. Please login again.');
     } else if (response.statusCode == 404) {

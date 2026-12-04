@@ -2,7 +2,7 @@
 // หนึ่งของ workflow จัดซื้อเดียวกับ PO — endpoint ย้ายไปอยู่ใต้ /api/po ด้วย (ดู routes/po.js) จึงใช้ AppConfig.apiPo
 // แทน AppConfig.apiPr เดิม (ลบทิ้งแล้ว) — ชื่อ class/method ทั้งหมดยังคงเดิมทุกประการ
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import '../../config/app_config.dart';
 import '../../sa/services/sa_auth_service.dart';
 import '../../sa/models/sa_module_document.dart';

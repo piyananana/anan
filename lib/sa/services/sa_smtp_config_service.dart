@@ -1,6 +1,6 @@
 ﻿// lib/sa/services/sa_smtp_config_service.dart
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import '../../config/app_config.dart';
 import 'sa_auth_service.dart';
 import '../models/sa_smtp_config.dart';

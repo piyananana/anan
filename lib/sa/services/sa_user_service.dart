@@ -1,7 +1,7 @@
 ﻿import '../../config/app_config.dart';
 // services/sa_user_service.dart
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import 'sa_auth_service.dart';
 
 import '../models/sa_user.dart';
@@ -51,7 +51,7 @@ class UserService {
 
     if (response.statusCode == 201) {
       return User.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to add user. Please login again.');
     } else {
@@ -78,7 +78,7 @@ class UserService {
 
     if (response.statusCode == 200) {
       return User.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to update user. Please login again.');
     } else {
@@ -97,7 +97,7 @@ class UserService {
     if (response.statusCode == 204) {
       // No content, successful
       return;
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to delete user. Please login again.');
     } else if (response.statusCode == 404) {

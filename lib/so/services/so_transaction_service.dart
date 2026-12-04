@@ -1,6 +1,6 @@
 // lib/so/services/so_transaction_service.dart — มิเรอร์ po_transaction_service.dart ทุกประการ (sys_module='41')
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import '../../config/app_config.dart';
 import '../../sa/services/sa_auth_service.dart';
 import '../../sa/models/sa_module_document.dart';

@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/sa_company.dart';
 import '../models/sa_menu.dart';

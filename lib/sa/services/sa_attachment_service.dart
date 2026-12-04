@@ -1,7 +1,7 @@
 // lib/sa/services/sa_attachment_service.dart — ไฟล์แนบท้ายรายการแบบ generic ใช้ร่วมกันได้ทุกโมดูล
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import '../../config/app_config.dart';
 import 'sa_auth_service.dart';

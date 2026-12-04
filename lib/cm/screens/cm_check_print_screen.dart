@@ -6,7 +6,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import 'package:pdf/pdf.dart';
 import 'package:provider/provider.dart';
 import '../../config/app_config.dart';

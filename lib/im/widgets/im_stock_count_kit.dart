@@ -6,7 +6,7 @@
 //   - scLocTree: ผังตำแหน่ง > จำนวนบรรทัดที่นับแล้ว/ทั้งหมด (รวมตำแหน่งย่อย)
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import 'package:intl/intl.dart';
 import '../../config/app_config.dart';
 import '../../sa/services/sa_auth_service.dart';

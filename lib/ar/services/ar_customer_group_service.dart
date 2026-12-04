@@ -1,6 +1,6 @@
 // services/ar_customer_group_service.dart
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import '../../../config/app_config.dart';
 import '../../sa/services/sa_auth_service.dart';
 import '../models/ar_customer_group.dart';
@@ -99,7 +99,7 @@ class ArCustomerGroupService {
 
     if (response.statusCode == 201) {
       return ArCustomerGroup.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to add data. Please login again.');
     } else {
@@ -117,7 +117,7 @@ class ArCustomerGroupService {
 
     if (response.statusCode == 200) {
       return ArCustomerGroup.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to update data. Please login again.');
     } else {
@@ -134,7 +134,7 @@ class ArCustomerGroupService {
 
     if (response.statusCode == 204) {
       return;
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to delete data. Please login again.');
     } else if (response.statusCode == 404) {
@@ -156,7 +156,7 @@ class ArCustomerGroupService {
 
     if (response.statusCode == 204) {
       return;
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to delete all data. Please login again.');
     } else {

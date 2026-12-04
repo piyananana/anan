@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb; // Import kIsWeb
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import 'dart:html' as html;
 import 'package:http_parser/http_parser.dart';
 import 'package:path_provider/path_provider.dart';
@@ -53,7 +53,7 @@ class ZipcodeService {
 
     if (response.statusCode == 201) {
       return Zipcode.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to add zipcode. Please login again.');
     } else {
@@ -80,7 +80,7 @@ class ZipcodeService {
 
     if (response.statusCode == 200) {
       return Zipcode.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to update zipcode. Please login again.');
     } else {
@@ -98,7 +98,7 @@ class ZipcodeService {
     if (response.statusCode == 204) {
       // No content, successful
       return;
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to delete zipcode. Please login again.');
     } else if (response.statusCode == 404) {
@@ -118,7 +118,7 @@ class ZipcodeService {
     if (response.statusCode == 200) {
       // No content, successful
       return;
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to delete all zipcodes. Please login again.');
     } else if (response.statusCode == 404) {
@@ -162,7 +162,7 @@ class ZipcodeService {
     if (response.statusCode == 200) {
       print('Import successful: ${response.body}');
       return;
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to import sa_menu. Please login again.');
     } else {
@@ -206,7 +206,7 @@ class ZipcodeService {
         print('Zipcode exported to: $filePath');
       }
       return;
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to export cd_zipcode. Please login again.');
     } else {

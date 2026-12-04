@@ -2,11 +2,9 @@
 // services/cd_currency_service.dart
 import 'dart:convert';
 import 'dart:io';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb; // Import kIsWeb
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import 'dart:html' as html;
-import 'package:http_parser/http_parser.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../sa/services/sa_auth_service.dart';
 
@@ -110,7 +108,7 @@ class CurrencyService {
     if (response.statusCode == 201) {
       clearBaseCurrencyCache();
       return Currency.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to add data. Please login again.');
     } else {
@@ -139,7 +137,7 @@ class CurrencyService {
     if (response.statusCode == 200) {
       clearBaseCurrencyCache();
       return Currency.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to update data. Please login again.');
     } else {
@@ -157,77 +155,13 @@ class CurrencyService {
     if (response.statusCode == 204) {
       // No content, successful
       return;
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to delete data. Please login again.');
     } else if (response.statusCode == 404) {
       throw Exception('Currency not found.');
     } else {
       throw Exception('Failed to delete data: ${response.body}');
-    }
-  }
-
-  Future<void> deleteRows() async {
-    final headers = await authService.getAuthHeader();
-    final response = await http.delete(
-      Uri.parse('$baseUrl/cd_currency'),
-      headers: headers,
-    );
-
-    if (response.statusCode == 200) {
-      // No content, successful
-      return;
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
-      authService.logout();
-      throw Exception('Unauthorized to delete all data Please login again.');
-    } else if (response.statusCode == 404) {
-      throw Exception('Currency not found.');
-    } else {
-      throw Exception('Failed to delete all data: ${response.body}');
-    }
-  }
-
-  Future<void> importDataExcel(PlatformFile excelPlatformFile) async {
-    final headers = await authService.getAuthHeader();
-    var request = http.MultipartRequest('POST',
-      Uri.parse('$baseUrl/cd_currency/import'),
-    );
-    request.headers.addAll(headers);
-
-    // --- Logic แยกสำหรับ Web และ Non-Web ---
-    if (kIsWeb) {
-      // สำหรับ Web, ใช้ bytes โดยตรงจาก PlatformFile
-      request.files.add(http.MultipartFile.fromBytes(
-        'excelFile', // นี่คือชื่อ field ที่ Node.js multer คาดหวัง
-        excelPlatformFile.bytes!, // เข้าถึง bytes โดยตรง
-        filename: excelPlatformFile.name, // ชื่อไฟล์
-        contentType: MediaType('application',
-            'vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
-      ));
-    } else {
-      // สำหรับ Non-Web (Mobile/Desktop), ใช้จาก path
-      request.files.add(await http.MultipartFile.fromPath(
-        'excelFile',
-        excelPlatformFile.path!, // ต้องแน่ใจว่า path ไม่เป็น null บน Non-web
-        contentType: MediaType('application',
-            'vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
-      ));
-    }
-    // --- สิ้นสุด Logic แยก ---
-
-    final streamedResponse = await request.send();
-    final response = await http.Response.fromStream(streamedResponse);
-
-    if (response.statusCode == 200) {
-      print('Import successful: ${response.body}');
-      return;
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
-      authService.logout();
-      throw Exception('Unauthorized to import sa_menu. Please login again.');
-    } else {
-      final errorBody = json.decode(response.body);
-      throw Exception(
-          'Failed to import sa_menu: ${errorBody['details'] ?? errorBody['message']}');
     }
   }
 
@@ -265,7 +199,7 @@ class CurrencyService {
         print('Currency exported to: $filePath');
       }
       return;
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to export cd_currency. Please login again.');
     } else {

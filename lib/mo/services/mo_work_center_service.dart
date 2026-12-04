@@ -1,6 +1,6 @@
 // lib/mo/services/mo_work_center_service.dart — มิเรอร์ im_price_group_service.dart ทุกประการ
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import '../../config/app_config.dart';
 import '../../sa/services/sa_auth_service.dart';
 import '../models/mo_work_center.dart';
@@ -58,7 +58,7 @@ class MoWorkCenterService {
     );
     if (response.statusCode == 201) {
       return MoWorkCenter.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to add data.');
     } else {
@@ -76,7 +76,7 @@ class MoWorkCenterService {
     );
     if (response.statusCode == 200) {
       return MoWorkCenter.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to update data.');
     } else {
@@ -89,7 +89,7 @@ class MoWorkCenterService {
     final headers = await authService.getAuthHeader();
     final response = await http.delete(Uri.parse('$baseUrl/mo_work_center/$id'), headers: headers);
     if (response.statusCode == 204) return;
-    if (response.statusCode == 401 || response.statusCode == 403) {
+    if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to delete data.');
     } else {

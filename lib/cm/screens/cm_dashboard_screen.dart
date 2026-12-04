@@ -6,7 +6,7 @@
 //   backend: GET /cm_dashboard?as_of_date — วงเงินกองเงินสดย่อยจาก cm_bank_account.petty_cash_limit (user 2026-12-02)
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import 'package:provider/provider.dart';
 import '../../config/app_config.dart';
 import '../../im/widgets/im_master_kit.dart';

@@ -5,7 +5,7 @@
 //   ถอยเป็นร่าง → แก้แล้วโพสต์ใหม่ด้วยเลขที่เดิม / ลบร่าง / ยกเลิกเมื่อถอยไม่ได้ — ทุกการกระทำต้องมีเหตุผล
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../config/app_config.dart';

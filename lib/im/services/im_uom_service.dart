@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import '../../config/app_config.dart';
 import '../../sa/services/sa_auth_service.dart';
 import '../models/im_uom.dart';
@@ -69,7 +69,7 @@ class ImUomService {
     );
     if (response.statusCode == 201) {
       return ImUom.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to add data.');
     } else {
@@ -87,7 +87,7 @@ class ImUomService {
     );
     if (response.statusCode == 200) {
       return ImUom.fromJson(json.decode(response.body));
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to update data.');
     } else {
@@ -100,7 +100,7 @@ class ImUomService {
     final headers = await authService.getAuthHeader();
     final response = await http.delete(Uri.parse('$baseUrl/im_uom/$id'), headers: headers);
     if (response.statusCode == 204) return;
-    if (response.statusCode == 401 || response.statusCode == 403) {
+    if (response.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized to delete data.');
     } else {
@@ -111,7 +111,7 @@ class ImUomService {
 
   // ── อัตราแปลงมาตรฐาน (ไม่ขึ้นกับสินค้า) ──────────────────────────────
   Never _fail(http.Response r, String fallback) {
-    if (r.statusCode == 401 || r.statusCode == 403) {
+    if (r.statusCode == 401) {
       authService.logout();
       throw Exception('Unauthorized. Please login again.');
     }

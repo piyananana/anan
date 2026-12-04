@@ -2,7 +2,7 @@
 // GET ไม่ต้องล็อกอิน (หน้าล็อกอินเรียกก่อนเลือกฐานข้อมูล), PUT เฉพาะผู้พัฒนาระบบ
 import 'dart:convert';
 import 'dart:typed_data';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import '../../config/app_config.dart';
 import 'sa_auth_service.dart';

@@ -1,6 +1,6 @@
 // lib/sa/services/sa_favorite_menu_service.dart — เมนูโปรดของผู้ใช้ที่ login อยู่ (หน้าหลัก)
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:anan/config/api_http.dart' as http;
 import '../../config/app_config.dart';
 import 'sa_auth_service.dart';
 
