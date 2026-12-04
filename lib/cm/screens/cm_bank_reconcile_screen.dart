@@ -5,6 +5,9 @@
 //            POST /cm_reconcile/match (ตรวจยอด ทิศทาง จับคู่ซ้ำ บัญชี — เอกสารรอเคลียร์เป็นเคลียร์แล้วอัตโนมัติ)
 //            PUT /cm_reconcile/statement_line/:id/unreconcile (กลับเป็นรอเคลียร์เฉพาะที่เคลียร์โดยการจับคู่)
 //            POST /cm_reconcile/statement_line/:id/record_fee (สร้างธุรกรรม CM ร่าง 70/90 จากบรรทัดที่ไม่มีเอกสาร)
+//   เมนูท้ายแถวเอกสาร (user 2026-12-04 ย้ายมาจากหน้ารายการรับ/จ่ายเงินเดิมที่ลบแล้ว — ใช้เมื่อไม่มี Statement):
+//            PUT /cm_receipt|cm_payment/:id/clear | unclear (เคลียร์เอง / ยกเลิกการเคลียร์ — ต้องมีเหตุผล)
+//            PUT /cm_receipt/:id/bounce (เช็คคืน — ยกเลิกใบเสร็จ AR ต้นทาง ใบแจ้งหนี้กลับมามียอดค้าง)
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../im/widgets/im_master_kit.dart';
@@ -15,6 +18,7 @@ import '../../sa/services/sa_company_service.dart';
 import '../../sa/services/sa_language_provider.dart';
 import '../../sa/utils/sa_menu_scope.dart';
 import '../../sa/utils/sa_menu_theme.dart';
+import '../../sa/widgets/sa_document_reverse_widgets.dart';
 import '../../sa/widgets/sa_report_kit.dart';
 import '../models/cm_bank_account.dart';
 import '../models/cm_bank_statement.dart';
@@ -276,6 +280,110 @@ class _State extends State<CmBankReconcileScreen> with AutomaticKeepAliveClientM
     if (mounted) setState(() => _busy = false);
   }
 
+  // ── เคลียร์เอง / ยกเลิกการเคลียร์ / เช็คคืน (เมนูท้ายแถวเอกสาร) ──────────────────
+  Widget? _docMenu(bool e, CmReconcileDoc x) {
+    final canBounce = x.isReceipt && x.isPending && x.isCheck;
+    if (!x.isPending && !x.isCleared) return null;
+    return PopupMenuButton<String>(
+      tooltip: e ? 'Actions' : 'คำสั่ง',
+      padding: EdgeInsets.zero,
+      iconSize: 18,
+      icon: const Icon(Icons.more_vert, size: 18, color: ImKit.ink2),
+      onSelected: (v) => switch (v) {
+        'clear' => _clearDoc(x),
+        'unclear' => _unclearDoc(x),
+        _ => _bounceDoc(x),
+      },
+      itemBuilder: (_) => [
+        if (x.isPending) PopupMenuItem(value: 'clear', child: Text(e ? 'Clear manually' : 'เคลียร์เอง')),
+        if (x.isCleared) PopupMenuItem(value: 'unclear', child: Text(e ? 'Unclear' : 'ยกเลิกการเคลียร์')),
+        if (canBounce) PopupMenuItem(value: 'bounce', child: Text(e ? 'Cheque bounced' : 'เช็คคืน', style: const TextStyle(color: ImKit.red))),
+      ],
+    );
+  }
+
+  String _docLabel(CmReconcileDoc x, bool e) =>
+      '${x.docNo ?? ''}${(x.checkNo ?? '').isNotEmpty ? ' ${e ? 'chq' : 'เช็ค'} ${x.checkNo}' : ''}  ${arMoney.format(x.amount)}';
+
+  Future<void> _runDoc(Future<void> Function() fn, String okMsg) async {
+    setState(() => _busy = true);
+    try {
+      await fn();
+      _ok(okMsg);
+      await _generate(keepSelection: true);
+    } catch (ex) {
+      _err('$ex');
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _clearDoc(CmReconcileDoc x) async {
+    final e = _isEnglish;
+    DateTime date = DateTime.now();
+    final noteCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: Text(e ? 'Clear manually' : 'เคลียร์เอง'),
+          content: SizedBox(
+            width: 420,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_docLabel(x, e), style: const TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              Text(
+                  e
+                      ? 'Use when the money has passed through the bank but no statement is imported. Status only; no accounting entry.'
+                      : 'ใช้เมื่อเงินผ่านธนาคารแล้วแต่ไม่ได้นำเข้า Statement เปลี่ยนสถานะอย่างเดียว ไม่ลงบัญชี',
+                  style: const TextStyle(fontSize: 12, color: ImKit.ink2)),
+              const SizedBox(height: 12),
+              ArDateField(e ? 'Clearing date' : 'วันที่เคลียร์', date, (d) => set(() => date = d ?? date)),
+              const SizedBox(height: 10),
+              TextField(
+                controller: noteCtrl,
+                decoration: InputDecoration(labelText: e ? 'Note' : 'หมายเหตุ', border: const OutlineInputBorder(), isDense: true),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(e ? 'Cancel' : 'ยกเลิก')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(e ? 'Clear' : 'เคลียร์')),
+          ],
+        ),
+      ),
+    );
+    final note = noteCtrl.text.trim();
+    noteCtrl.dispose();
+    if (ok != true) return;
+    await _runDoc(() => _svc.clearDoc(x.type, x.id, clearingDate: arYmd.format(date), note: note.isEmpty ? null : note),
+        e ? 'Cleared' : 'เคลียร์แล้ว');
+  }
+
+  Future<void> _unclearDoc(CmReconcileDoc x) async {
+    final e = _isEnglish;
+    final reason = await showDocReasonDialog(context,
+        isEnglish: e,
+        title: e ? 'Unclear' : 'ยกเลิกการเคลียร์',
+        message: e ? '${_docLabel(x, e)}\nThe item goes back to pending.' : '${_docLabel(x, e)}\nรายการจะกลับเป็นรอเคลียร์',
+        confirmLabel: e ? 'Unclear' : 'ยกเลิกการเคลียร์',
+        confirmColor: Colors.orange.shade800);
+    if (reason == null) return;
+    await _runDoc(() => _svc.unclearDoc(x.type, x.id, reason), e ? 'Set back to pending' : 'กลับเป็นรอเคลียร์แล้ว');
+  }
+
+  Future<void> _bounceDoc(CmReconcileDoc x) async {
+    final e = _isEnglish;
+    final reason = await showDocReasonDialog(context,
+        isEnglish: e,
+        title: e ? 'Cheque bounced' : 'เช็คคืน',
+        message: e
+            ? '${_docLabel(x, e)}\nThe source AR receipt is voided today and the invoices become outstanding again. Other bank items of the same receipt are voided with it; issue a new receipt for any part actually received.'
+            : '${_docLabel(x, e)}\nระบบยกเลิกใบเสร็จ AR ต้นทาง (ลงวันที่วันนี้) ใบแจ้งหนี้กลับมามียอดค้าง รายการรับอื่นของใบเสร็จเดียวกันถูกยกเลิกด้วย ส่วนที่ได้รับจริงให้ออกใบเสร็จใหม่',
+        confirmLabel: e ? 'Cheque bounced' : 'บันทึกเช็คคืน');
+    if (reason == null) return;
+    await _runDoc(() => _svc.bounceReceipt(x.id, reason), e ? 'Cheque bounce recorded' : 'บันทึกเช็คคืนแล้ว');
+  }
+
   // ── UI ──────────────────────────────────────────────────────────────────────
   List<Widget> _filters(bool e) => [
         ReportFilterCard(no: 1, title: e ? 'Account and date' : 'บัญชีและงวด', color: ImKit.gDoc, children: [
@@ -391,7 +499,7 @@ class _State extends State<CmBankReconcileScreen> with AutomaticKeepAliveClientM
         ]),
       );
 
-  Widget _row(List<(String, int, bool)> cells, {bool head = false, Color? bg, VoidCallback? onTap, Widget? lead, Color? color}) => InkWell(
+  Widget _row(List<(String, int, bool)> cells, {bool head = false, Color? bg, VoidCallback? onTap, Widget? lead, Widget? trail, bool trailSlot = false, Color? color}) => InkWell(
         onTap: onTap,
         child: Container(
           color: bg ?? (head ? const Color(0xFFF6F8FA) : null),
@@ -408,6 +516,7 @@ class _State extends State<CmBankReconcileScreen> with AutomaticKeepAliveClientM
                     textAlign: right ? TextAlign.right : TextAlign.left,
                     style: TextStyle(fontSize: 12.5, fontWeight: head ? FontWeight.w600 : null, color: head ? ImKit.ink2 : color)),
               ),
+            if (trailSlot) SizedBox(width: 30, child: trail),
           ]),
         ),
       );
@@ -505,7 +614,7 @@ class _State extends State<CmBankReconcileScreen> with AutomaticKeepAliveClientM
       sel == null ? (e ? 'select several' : 'เลือกได้หลายรายการ') : (sel.isDeposit ? (e ? 'money in only' : 'เฉพาะเงินเข้า') : (e ? 'money out only' : 'เฉพาะเงินออก')),
       Column(children: [
         _row([(e ? 'Date' : 'วันที่', 9, false), (e ? 'Doc no.' : 'เลขที่', 14, false), (e ? 'Name' : 'ชื่อ', 12, false), (e ? 'In' : 'รับ', 10, true), (e ? 'Out' : 'จ่าย', 10, true)],
-            head: true),
+            head: true, trailSlot: true),
         Expanded(
           child: docs.isEmpty
               ? Center(child: Text(e ? 'No documents' : 'ไม่มีเอกสาร', style: const TextStyle(color: ImKit.ink3)))
@@ -514,13 +623,15 @@ class _State extends State<CmBankReconcileScreen> with AutomaticKeepAliveClientM
                     _row(
                       [
                         (arDmy.format(x.date), 9, false),
-                        ('${x.docNo ?? ''}${(x.checkNo ?? '').isNotEmpty ? ' ${e ? 'chq' : 'เช็ค'} ${x.checkNo}' : ''}', 14, false),
+                        ('${x.docNo ?? ''}${(x.checkNo ?? '').isNotEmpty ? ' ${e ? 'chq' : 'เช็ค'} ${x.checkNo}' : ''}${!x.isReconciled && x.isCleared ? ' · ${e ? 'cleared' : 'เคลียร์'} ${x.clearingDate == null ? '' : arDmy.format(x.clearingDate!)}' : ''}', 14, false),
                         (x.partyName ?? '', 12, false),
                         (x.isReceipt ? _m(x.amount) : '', 10, true),
                         (x.isReceipt ? '' : _m(x.amount), 10, true),
                       ],
                       bg: _docKeys.contains(x.key) ? pick : (sugDocs.contains(x.key) ? sugBg : null),
-                      color: x.isReconciled ? ImKit.ink3 : null,
+                      color: x.isReconciled ? ImKit.ink3 : (x.isCleared ? ImKit.ok : null),
+                      trailSlot: true,
+                      trail: canEdit && !x.isReconciled && !_busy ? _docMenu(e, x) : null,
                       lead: x.isReconciled
                           ? const Icon(Icons.link, size: 16, color: ImKit.ok)
                           : Icon(_docKeys.contains(x.key) ? Icons.check_box : Icons.check_box_outline_blank, size: 16, color: ImKit.ink2),

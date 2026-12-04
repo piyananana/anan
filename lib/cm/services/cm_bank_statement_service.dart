@@ -182,4 +182,25 @@ class CmBankStatementService {
     if (resp.statusCode == 201) return Map<String, dynamic>.from(json.decode(resp.body) as Map);
     throw Exception(_err(resp.body));
   }
+
+  // เคลียร์เอง / ยกเลิกการเคลียร์ / เช็คคืน ของรายการเงินเข้า-ออก (RECEIPT = cm_receipt, PAYMENT = cm_payment)
+  // ย้ายมาจากหน้ารายการรับ/จ่ายเงินเดิมที่ลบแล้ว (user 2026-12-04)
+  String _docPath(String type, int id) => '$_base/${type == 'RECEIPT' ? 'cm_receipt' : 'cm_payment'}/$id';
+
+  Future<void> clearDoc(String type, int id, {required String clearingDate, String? note}) async {
+    final resp = await http.put(Uri.parse('${_docPath(type, id)}/clear'),
+        headers: await _h(), body: json.encode({'clearing_date': clearingDate, 'clearing_note': note}));
+    if (resp.statusCode != 200) throw Exception(_err(resp.body));
+  }
+
+  Future<void> unclearDoc(String type, int id, String reason) async {
+    final resp = await http.put(Uri.parse('${_docPath(type, id)}/unclear'), headers: await _h(), body: json.encode({'reason': reason}));
+    if (resp.statusCode != 200) throw Exception(_err(resp.body));
+  }
+
+  /// เช็คคืน — ยกเลิกใบเสร็จ AR ต้นทาง (ใบแจ้งหนี้กลับมามียอดค้าง)
+  Future<void> bounceReceipt(int id, String reason) async {
+    final resp = await http.put(Uri.parse('$_base/cm_receipt/$id/bounce'), headers: await _h(), body: json.encode({'reason': reason}));
+    if (resp.statusCode != 200) throw Exception(_err(resp.body));
+  }
 }

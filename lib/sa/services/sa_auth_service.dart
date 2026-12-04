@@ -171,11 +171,7 @@ class AuthService with ChangeNotifier {
       final String token = data['token'];
       _currentUser = User.fromJson(data['user']);
 
-      final CompanyService companyService = CompanyService();
-      final company = await companyService.fetchCompany();
-      _company = company;
-      await FontProvider().apply(company?.uiFont);
-
+      // เก็บ token ก่อนเรียก API อื่น — backend ตรวจ token ทุกเส้นทาง (user 2026-12-04)
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_authTokenKey, token);
       await prefs.setString(_userKey, json.encode(_currentUser!.toJson()));
@@ -184,6 +180,11 @@ class AuthService with ChangeNotifier {
       setToken(token);
       await saveDefaultDatabase(databaseName);
       await saveSelectedDatabase(databaseName);
+
+      final CompanyService companyService = CompanyService();
+      final company = await companyService.fetchCompany();
+      _company = company;
+      await FontProvider().apply(company?.uiFont);
 
       // Load user's allowed branches (use token directly to avoid SharedPreferences race)
       try {

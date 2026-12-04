@@ -471,7 +471,7 @@ class _State extends State<VatReportScreen> {
         final diff = arNum(a['diff']);
         rows.add(ArRow(ArRowKind.detail, [
           a['side'] == 'OUTPUT' ? '5' : '7',
-          '${a['side'] == 'OUTPUT' ? (e ? 'Output VAT' : 'ภาษีขาย') : (e ? 'Input VAT' : 'ภาษีซื้อ')} — $names',
+          '${a['side'] == 'OUTPUT' ? (e ? 'Output VAT' : 'ภาษีขาย') : (e ? 'Input VAT' : 'ภาษีซื้อ')}: $names',
           arNum(a['report']),
           arNum(a['gl']),
           diff,

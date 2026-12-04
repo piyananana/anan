@@ -234,6 +234,7 @@ class CmReconcileDoc {
   final int? statementLineId;
   final String? sourceType;
   final String? methodType;
+  final DateTime? clearingDate;
 
   const CmReconcileDoc({
     required this.type,
@@ -248,8 +249,12 @@ class CmReconcileDoc {
     this.statementLineId,
     this.sourceType,
     this.methodType,
+    this.clearingDate,
   });
 
+  bool get isPending => status == 'Pending';
+  bool get isCleared => status == 'Cleared';
+  bool get isCheck => methodType == 'CHECK';
   bool get isReceipt => type == 'RECEIPT';
   String get key => '$type$id';
 
@@ -266,6 +271,7 @@ class CmReconcileDoc {
         statementLineId: j['statement_line_id'] as int?,
         sourceType: j['source_type'] as String?,
         methodType: j['payment_method_type'] as String?,
+        clearingDate: parseLocalDateNullable(j['clearing_date']),
       );
 }
 
