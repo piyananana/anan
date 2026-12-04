@@ -866,11 +866,22 @@ class _QuoteTransactionDetailWidgetState extends State<QuoteTransactionDetailWid
       a.add(DocBarAction.primary(en ? 'Submit' : 'ส่งอนุมัติ', busy ? null : _submit, DocBarColors.submit));
     }
     if (['Approved', 'PartiallyConverted', 'FullyConverted'].contains(_status) && canApprove && !widget.viewOnly) {
-      a.add(DocBarAction.primary(en ? 'Close' : 'ปิดใบเสนอราคา', busy ? null : () => _confirmAction(
-          'ยืนยันปิดใบเสนอราคา', 'Close Sale Quote',
-          'ปิดใบเสนอราคานี้? ใช้เมื่อไม่มีการสั่งขายเพิ่มแล้ว (แม้ยังแปลงเป็น SO ไม่ครบ 100%)',
-          'Close this Quote? Use this when no more SO conversion is expected (even if not 100% converted).',
-          () => _service.closeTransaction(_id!)), DocBarColors.post));
+      // ยังออกใบสั่งขายไม่ครบ = ต้องใส่เหตุผล (บันทึกในประวัติเอกสาร) · ครบแล้วยืนยันอย่างเดียว
+      final open = _lines.any((l) => l.qtyQuoted - l.qtyConverted > 0.0000001);
+      a.add(DocBarAction.primary(en ? 'Close' : 'ปิดใบเสนอราคา', busy ? null : open
+          ? () => _reasonAction(
+              title: en ? 'Close Sale Quote' : 'ปิดใบเสนอราคา',
+              message: en
+                  ? 'Not all of this quote has been ordered. Closing ends the rest; please give a reason (e.g. expired, customer declined).'
+                  : 'ใบเสนอราคานี้ยังออกใบสั่งขายไม่ครบ การปิดคือยุติส่วนที่เหลือ กรุณาระบุเหตุผล (เช่น หมดอายุ ลูกค้าไม่ตอบรับ)',
+              confirmLabel: en ? 'Close' : 'ปิดใบเสนอราคา',
+              color: DocBarColors.post,
+              action: (r) => _service.closeTransaction(_id!, reason: r))
+          : () => _confirmAction(
+              'ยืนยันปิดใบเสนอราคา', 'Close Sale Quote',
+              'ปิดใบเสนอราคานี้? ออกใบสั่งขายครบแล้ว',
+              'Close this Quote? It has been fully converted to sales orders.',
+              () => _service.closeTransaction(_id!)), DocBarColors.post));
     }
     if (['Approved', 'PartiallyConverted', 'FullyConverted'].contains(_status) && canApprove && _id != null && !widget.viewOnly) {
       a.add(DocBarAction.primary(en ? 'Void' : 'ยกเลิก', guard(_actions.voidBlock, _voidDoc), DocBarColors.voidBg, tooltip: _actions.voidBlock?.text(en)));

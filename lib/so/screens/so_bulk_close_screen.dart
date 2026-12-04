@@ -1,50 +1,20 @@
-// lib/so/screens/so_bulk_close_screen.dart — ปิดใบสั่งขายทีละหลายใบ (bulk close) — เลือกจากรายการที่กรองได้
-// แล้วปิดพร้อมกันหลายใบ การปิดจริงเรียก SoTransactionService.closeTransaction ทีละใบ (endpoint เดิม ไม่มี
-// endpoint เขียนใหม่) ดังนั้น 1 ใบล้มเหลว (เช่นถูกใบอื่นปิดไปแล้วระหว่างนั้น) จะไม่บล็อกใบที่เหลือในชุดเดียวกัน —
-// มิเรอร์ po_bulk_close_screen.dart ทุกประการ (vendor->customer)
-import 'dart:math' show max;
+// lib/so/screens/so_bulk_close_screen.dart — ปิดใบสั่งขาย / ใบเสนอราคาหมดอายุหลายใบ แบบรายงาน
+// (user 2026-12-04, project_so_redesign ข้อ 7-9 — มิเรอร์ po_bulk_close_screen)
+//   ซ้าย: เอกสารที่จะปิด (ใบสั่งขาย / ใบเสนอราคาหมดอายุ) · วันที่ · ลูกค้า (ตัวกรองมาตรฐาน AR รวมพนักงานขาย) · คลัง · เงื่อนไขที่บันทึกไว้
+//   ขวา: ตัวเลขสรุป + ตารางเลือกใบ
+//        ใบสั่งขาย: มีใบส่งสินค้าร่างอ้างอิง = เลือกไม่ได้ · ค้างส่งต้องใส่เหตุผล · มัดจำคงเหลือ = เตือนแต่ปิดได้ (คืน/ตัดภายหลัง)
+//        ใบเสนอราคาหมดอายุ: เลยวันใช้ได้ถึงและยังสั่งไม่ครบ ปิดพร้อมเหตุผล
+//   ปิดในคำสั่งเดียว (POST /so_transaction/bulk_close) แสดงผลรายใบ + ประวัติการปิดล่าสุด · เปิดใหม่ได้ที่หน้าเอกสาร
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-
-import '../../sa/utils/sa_menu_scope.dart';
+import '../../ar/widgets/ar_report_kit.dart';
+import '../../im/widgets/im_master_kit.dart';
+import '../../im/widgets/im_report_kit.dart';
 import '../../sa/services/sa_language_provider.dart';
-import '../../ar/models/ar_customer.dart';
-import '../../ar/services/ar_customer_service.dart';
-import '../../po/widgets/po_search_multi_picker.dart';
-import '../models/so_closable_row.dart';
-import '../models/so_transaction.dart';
-import '../services/so_closable_service.dart';
-import '../services/so_transaction_service.dart';
-import '../../cd/services/cd_currency_service.dart';
-
-// ─── Column widths (all fixed — no Expanded in horizontal scroll) ─────────────
-const double _wCB = 40.0;
-const double _wDocNo = 110.0;
-const double _wDate = 92.0;
-const double _wCustomer = 220.0;
-const double _wWarehouse = 160.0;
-const double _wStatus = 130.0;
-const double _wQty = 90.0;
-const double _wPct = 70.0;
-const double _wValue = 120.0;
-
-const double _totalTableWidth = _wCB +
-    _wDocNo +
-    _wDate * 2 +
-    _wCustomer +
-    _wWarehouse +
-    _wStatus +
-    _wQty * 2 +
-    _wPct +
-    _wValue;
-
-class _CloseResult {
-  final String docNo;
-  final bool success;
-  final String? error;
-  _CloseResult({required this.docNo, required this.success, this.error});
-}
+import '../../sa/utils/sa_menu_scope.dart';
+import '../../sa/utils/sa_menu_theme.dart';
+import '../../sa/widgets/sa_report_kit.dart';
+import '../widgets/so_report_kit.dart';
 
 class SoBulkCloseScreen extends StatefulWidget {
   const SoBulkCloseScreen({super.key});
@@ -53,572 +23,556 @@ class SoBulkCloseScreen extends StatefulWidget {
   State<SoBulkCloseScreen> createState() => _SoBulkCloseScreenState();
 }
 
+class _Doc {
+  final Map<String, dynamic> j;
+  final bool quote;
+  bool sel = false;
+  _Doc(this.j, this.quote);
+  int get id => ((quote ? j['quote_id'] : j['so_id']) as num).toInt();
+  String get docNo => '${(quote ? j['quote_doc_no'] : j['so_doc_no']) ?? ''}';
+  double get ordered => arNum(j['qty_ordered']);
+  double get delivered => arNum(j['qty_delivered']);
+  bool get outstanding => quote ? arNum(j['open_value_lc']) > 0.005 : ordered - delivered > 0.0000001;
+  String get draft => quote ? '' : '${j['draft_dln_docs'] ?? ''}';
+  bool get blocked => draft.isNotEmpty;
+  double get deposit => quote ? 0 : arNum(j['deposit_balance_lc']);
+  double get valueLc => quote ? arNum(j['open_value_lc']) : arNum(j['outstanding_value_lc']);
+  int get pct => ordered > 0 ? (delivered / ordered * 100).floor() : 0;
+}
+
+const _closable = ['Approved', 'PartiallyDelivered', 'FullyDelivered'];
+
 class _SoBulkCloseScreenState extends State<SoBulkCloseScreen> {
-  final _closableService = SoClosableService();
-  final _transactionService = SoTransactionService();
-  final _customerService = ArCustomerService();
-  final _fmt = NumberFormat('#,##0.00', 'en_US');
-  final _dateFmt = DateFormat('dd/MM/yyyy');
-  final _hScroll = ScrollController();
-  final _vScroll = ScrollController();
-
+  final _ar = ArFilter();
+  final Set<int> _wh = {};
+  final Set<String> _st = {};
+  final _reason = TextEditingController();
+  bool _loading = true, _generating = false, _generated = false, _closing = false, _confirming = false;
+  String? _error;
   bool _isEnglish = false;
-  bool _isLoading = false;
-  bool _isClosing = false;
-  bool _hasLoaded = false;
-  int _closingProgress = 0;
 
-  bool _isFilterExpanded = true;
-  double _filterPanelWidth = 320.0;
-  bool _isDraggingDivider = false;
+  String _mode = 'SO'; // SO / QUOTE
+  DateTime _asOf = DateTime.now();
+  DateTime? _from, _to = DateTime.now(), _dueFrom, _dueTo;
+  String _show = 'all'; // all / full / open / draft / deposit
 
-  DateTime? _soDateFrom;
-  DateTime? _soDateTo;
-  DateTime? _dueDateFrom;
-  DateTime? _dueDateTo;
-  List<ArCustomer> _customers = [];
-  List<int> _selectedCustomerIds = [];
-  final Set<String> _selectedStatuses = {'Approved', 'PartiallyDelivered', 'FullyDelivered'};
-
-  List<SoClosableRow> _rows = [];
+  List<_Doc> _rows = [];
+  String _rowsMode = 'SO';
+  List<Map<String, dynamic>> _results = [];
+  List<Map<String, dynamic>> _log = [];
+  String _runCond = '';
 
   @override
   void initState() {
     super.initState();
-    _loadMasterData();
+    _load();
   }
 
   @override
   void dispose() {
-    _hScroll.dispose();
-    _vScroll.dispose();
+    _ar.dispose();
+    _reason.dispose();
     super.dispose();
   }
 
-  Future<void> _loadMasterData() async {
-    final customers = await _customerService.fetchRows();
-    if (mounted) setState(() => _customers = customers.where((c) => c.isActive).toList());
-  }
-
-  Future<void> _loadData() async {
-    final isEnglish = _isEnglish;
-    setState(() => _isLoading = true);
+  Future<void> _load() async {
     try {
-      final rows = await _closableService.fetchClosableList(
-        soDateFrom: _soDateFrom,
-        soDateTo: _soDateTo,
-        dueDateFrom: _dueDateFrom,
-        dueDateTo: _dueDateTo,
-        customerIds: _selectedCustomerIds,
-        statuses: _selectedStatuses.toList(),
-      );
-      if (rows.isEmpty && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(isEnglish
-                ? 'No closable sale orders found for the selected conditions'
-                : 'ไม่พบใบสั่งขายที่ปิดได้ตามเงื่อนไขที่เลือก')));
-      }
+      await Future.wait([ArFilter.loadLookups(), ImFilter.loadLookups()]);
+      await _loadLog();
+    } catch (ex) {
+      _error = ex.toString().replaceFirst('Exception: ', '');
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _loadLog() async {
+    try {
+      final j = await soGet('so_transaction/close_log', {'limit': '30'});
+      _log = [for (final x in (j as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
+    } catch (_) {}
+  }
+
+  Future<void> _generate({bool keepResults = false}) async {
+    setState(() => _generating = true);
+    final quote = _mode == 'QUOTE';
+    try {
+      final j = quote
+          ? await soGet('quote_transaction/expired_list', {
+              'as_of': arYmd.format(_asOf),
+              if (_from != null) 'quote_date_from': arYmd.format(_from!),
+              if (_to != null) 'quote_date_to': arYmd.format(_to!),
+              ..._ar.params(currency: false),
+              if (_wh.isNotEmpty) 'warehouse_ids': _wh.join(','),
+            })
+          : await soGet('so_transaction/closable_list', {
+              if (_from != null) 'so_date_from': arYmd.format(_from!),
+              if (_to != null) 'so_date_to': arYmd.format(_to!),
+              if (_dueFrom != null) 'due_date_from': arYmd.format(_dueFrom!),
+              if (_dueTo != null) 'due_date_to': arYmd.format(_dueTo!),
+              if (_st.isNotEmpty) 'statuses': _st.join(','),
+              ..._ar.params(),
+              if (_wh.isNotEmpty) 'warehouse_ids': _wh.join(','),
+            });
+      if (!mounted) return;
+      final e = _isEnglish;
+      String range(String label, DateTime? a, DateTime? b) => a == null && b == null ? '' : '$label ${a == null ? '...' : arDmy.format(a)} - ${b == null ? '...' : arDmy.format(b)}';
       setState(() {
-        _rows = rows;
-        _hasLoaded = true;
+        _rows = [for (final x in (j as List? ?? const [])) _Doc(Map<String, dynamic>.from(x as Map), quote)];
+        _rowsMode = _mode;
+        _generated = true;
+        _confirming = false;
+        _show = 'all';
+        if (!keepResults) _results = [];
+        _runCond = [
+          quote ? '${e ? 'Quotes expired before' : 'ใบเสนอราคาหมดอายุก่อน'} ${arDmy.format(_asOf)}' : (e ? 'Sales orders' : 'ใบสั่งขาย'),
+          range(quote ? (e ? 'Quote date' : 'วันที่ใบเสนอราคา') : (e ? 'SO date' : 'วันที่ใบสั่งขาย'), _from, _to),
+          if (!quote) range(e ? 'Due' : 'ครบกำหนด', _dueFrom, _dueTo),
+          if (!quote && _st.isNotEmpty) '${e ? 'Status' : 'สถานะ'}: ${_st.map((s) => soStatusName(s, e)).join(', ')}',
+          _ar.label(e, currency: !quote),
+          PoWarehouseCard.label2(_wh, e),
+        ].where((s) => s.isNotEmpty).join('  |  ');
       });
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(isEnglish ? 'Error: $e' : 'เกิดข้อผิดพลาด: $e')));
-      }
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) setState(() => _generating = false);
     }
   }
 
-  // ─── selection helpers ──────────────────────────────────────────────────────
+  bool get _quoteRows => _rowsMode == 'QUOTE';
+  List<_Doc> get _selected => _rows.where((r) => r.sel && !r.blocked).toList();
+  bool get _needReason => _selected.any((r) => r.outstanding);
+  bool get _reasonOk => !_needReason || _reason.text.trim().isNotEmpty;
 
-  List<SoClosableRow> get _selectedRows => _rows.where((r) => r.selected).toList();
-  bool get _allSelected => _rows.isNotEmpty && _rows.every((r) => r.selected);
-  bool get _someSelected => _rows.any((r) => r.selected);
-  double get _selectedTotal => _selectedRows.fold(0.0, (s, r) => s + r.totalValueLc);
-
-  void _toggleAll(bool? v) {
-    setState(() {
-      for (final r in _rows) {
-        r.selected = v ?? false;
-      }
-    });
-  }
-
-  // ─── bulk close ─────────────────────────────────────────────────────────────
-
-  Future<void> _closeSelected() async {
-    final isEnglish = _isEnglish;
-    final selected = _selectedRows;
-    if (selected.isEmpty) return;
-
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text(isEnglish ? 'Confirm Closing Sale Orders' : 'ยืนยันการปิดใบสั่งขาย'),
-        content: Text(isEnglish
-            ? 'Will close ${selected.length} sale order(s)\n'
-                'Total value ${_fmt.format(_selectedTotal)}\n\n'
-                'Do you want to proceed?'
-            : 'จะปิดใบสั่งขาย ${selected.length} ใบ\n'
-                'มูลค่ารวม ${_fmt.format(_selectedTotal)} ${CurrencyService.baseCode}\n\n'
-                'ต้องการดำเนินการหรือไม่?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(isEnglish ? 'Cancel' : 'ยกเลิก')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.teal[800], foregroundColor: Colors.white),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(isEnglish ? 'Confirm' : 'ยืนยัน'),
-          ),
-        ],
-      ),
-    );
-    if (confirm != true) return;
-
-    setState(() {
-      _isClosing = true;
-      _closingProgress = 0;
-    });
-
-    final results = <_CloseResult>[];
-    for (final row in selected) {
-      try {
-        await _transactionService.closeTransaction(row.soId);
-        results.add(_CloseResult(docNo: row.soDocNo, success: true));
-      } catch (e) {
-        results.add(_CloseResult(docNo: row.soDocNo, success: false, error: e.toString().replaceFirst('Exception: ', '')));
-      }
-      if (mounted) setState(() => _closingProgress++);
+  Future<void> _close() async {
+    final ids = [for (final r in _selected) r.id];
+    if (ids.isEmpty || !_reasonOk) return;
+    setState(() => _closing = true);
+    try {
+      final j = await soPost('so_transaction/bulk_close', {'kind': _rowsMode, 'ids': ids, 'reason': _reason.text.trim()});
+      final res = [for (final x in ((j as Map)['results'] as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
+      await _loadLog();
+      if (!mounted) return;
+      setState(() {
+        _results = res;
+        _confirming = false;
+        if (res.every((r) => r['ok'] == true)) _reason.clear();
+      });
+      await _generate(keepResults: true);
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
+    } finally {
+      if (mounted) setState(() => _closing = false);
     }
-
-    if (mounted) setState(() => _isClosing = false);
-    if (mounted) await _showResultDialog(results);
-    if (mounted) await _loadData();
   }
 
-  Future<void> _showResultDialog(List<_CloseResult> results) async {
-    final isEnglish = _isEnglish;
-    final succeeded = results.where((r) => r.success).toList();
-    final failed = results.where((r) => !r.success).toList();
-    await showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Row(children: [
-          Icon(failed.isEmpty ? Icons.check_circle : Icons.warning_amber, color: failed.isEmpty ? Colors.teal[700] : Colors.orange[700]),
-          const SizedBox(width: 8),
-          Text(isEnglish ? 'Close Sale Orders Result' : 'ผลการปิดใบสั่งขาย'),
-        ]),
-        content: SizedBox(
-          width: 460,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  isEnglish
-                      ? 'Succeeded: ${succeeded.length}   Failed: ${failed.length}'
-                      : 'สำเร็จ: ${succeeded.length} ใบ   ล้มเหลว: ${failed.length} ใบ',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                if (succeeded.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Text(isEnglish ? 'Succeeded' : 'ปิดสำเร็จ', style: TextStyle(color: Colors.teal[800], fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 4),
-                  ...succeeded.map((r) => Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 1),
-                        child: Row(children: [
-                          Icon(Icons.check, size: 14, color: Colors.teal[700]),
-                          const SizedBox(width: 4),
-                          Text(r.docNo, style: const TextStyle(fontSize: 13)),
-                        ]),
-                      )),
-                ],
-                if (failed.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Text(isEnglish ? 'Failed' : 'ปิดไม่สำเร็จ', style: TextStyle(color: Colors.red[700], fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 4),
-                  ...failed.map((r) => Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 1),
-                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Icon(Icons.close, size: 14, color: Colors.red[700]),
-                          const SizedBox(width: 4),
-                          Expanded(
-                              child: Text('${r.docNo}: ${r.error}',
-                                  style: TextStyle(fontSize: 13, color: Colors.red[900]))),
-                        ]),
-                      )),
-                ],
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.teal[800], foregroundColor: Colors.white),
-            onPressed: () => Navigator.pop(context),
-            child: Text(isEnglish ? 'Close' : 'ปิด'),
-          ),
+  Map<String, dynamic> _presetNow() => {'ar': _ar.toPreset(), 'wh': _wh.toList(), 'st': _st.toList(), 'mode': _mode};
+  void _applyPreset(Map<String, dynamic> p) {
+    setState(() {
+      if (p['ar'] is Map) _ar.applyPreset(Map<String, dynamic>.from(p['ar'] as Map));
+      _wh
+        ..clear()
+        ..addAll(((p['wh'] as List?) ?? const []).map((x) => (x as num).toInt()));
+      _st
+        ..clear()
+        ..addAll(((p['st'] as List?) ?? const []).map((x) => '$x'));
+      _mode = p['mode'] == 'QUOTE' ? 'QUOTE' : 'SO';
+    });
+    _generate();
+  }
+
+  Widget _datePair(DateTime? a, DateTime? b, void Function(DateTime?) onA, void Function(DateTime?) onB, bool e) => Row(children: [
+        Expanded(child: ArDateField(e ? 'From' : 'ตั้งแต่', a, onA, clearable: true)),
+        const SizedBox(width: 6),
+        Expanded(child: ArDateField(e ? 'To' : 'ถึง', b, onB, clearable: true)),
+      ]);
+
+  List<Widget> _filters(bool e) {
+    final quote = _mode == 'QUOTE';
+    return [
+      ReportFilterCard(no: 1, title: e ? 'Documents to close' : 'เอกสารที่จะปิด', color: ImKit.gDoc, children: [
+        ReportSeg<String>(
+            options: [('SO', e ? 'Sales orders' : 'ใบสั่งขาย'), ('QUOTE', e ? 'Expired quotes' : 'ใบเสนอราคาหมดอายุ')],
+            value: _mode,
+            onChanged: (v) => setState(() => _mode = v)),
+        if (quote) ...[
+          ReportLabel(e ? 'Expired before (valid-until date passed)' : 'หมดอายุก่อนวันที่ (เลยวันใช้ได้ถึง)'),
+          ArDateField('', _asOf, (d) => setState(() => _asOf = d ?? _asOf)),
         ],
-      ),
-    );
+        ReportLabel(quote ? (e ? 'Quote date' : 'วันที่ใบเสนอราคา') : (e ? 'SO date' : 'วันที่ใบสั่งขาย')),
+        _datePair(_from, _to, (d) => setState(() => _from = d), (d) => setState(() => _to = d), e),
+        if (!quote) ...[
+          ReportLabel(e ? 'Due date' : 'วันครบกำหนดส่ง'),
+          _datePair(_dueFrom, _dueTo, (d) => setState(() => _dueFrom = d), (d) => setState(() => _dueTo = d), e),
+          ReportLabel(e ? 'Status' : 'สถานะ'),
+          Wrap(spacing: 4, runSpacing: 4, children: [
+            ReportChip(e ? 'All' : 'ทั้งหมด', _st.isEmpty, () => setState(_st.clear)),
+            for (final s in _closable)
+              ReportChip(soStatusName(s, e), _st.contains(s), () => setState(() {
+                    _st.contains(s) ? _st.remove(s) : _st.add(s);
+                    if (_st.length == _closable.length) _st.clear();
+                  })),
+          ]),
+        ],
+      ]),
+      ArFilterCard(filter: _ar, no: 2, isEnglish: e, onChanged: () => setState(() {}), showCurrency: !quote, salespersonLabel: e ? 'Salesperson of the document' : 'พนักงานขายของเอกสาร'),
+      PoWarehouseCard(no: 3, isEnglish: e, selected: _wh, onChanged: () => setState(() {})),
+      ReportFilterCard(no: 4, title: e ? 'Saved conditions' : 'เงื่อนไขที่บันทึกไว้', color: ImKit.gMore, children: [
+        ReportPresetBar(reportKey: 'so_bulk_close', current: _presetNow, onApply: _applyPreset),
+      ]),
+    ];
   }
-
-  // ─── build ────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    _isEnglish = isEnglish;
-    final canApprove = MenuScope.of(context)?.canApprove ?? true;
-
+    final e = context.watch<LanguageProvider>().isEnglish;
+    _isEnglish = e;
+    final menu = MenuScope.of(context);
+    final canEdit = menu?.canEdit ?? true;
+    final title = e && menu != null && menu.menuNameEn.isNotEmpty ? menu.menuNameEn : (menu?.menuName ?? (e ? 'Bulk Close Sales Orders' : 'ปิดใบสั่งขายหลายใบ'));
+    final n = _selected.length;
     return Scaffold(
-      appBar: AppBar(
-        title: const MenuTitle(),
-        backgroundColor: Colors.teal[800],
-        foregroundColor: Colors.white,
-      ),
-      body: LayoutBuilder(builder: (context, constraints) {
-        final maxFilterWidth = (constraints.maxWidth - 36 - 5 - 300).clamp(100.0, double.infinity);
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              width: 36,
-              color: Colors.teal[800],
-              child: IconButton(
-                icon: Icon(_isFilterExpanded ? Icons.filter_list_off : Icons.filter_list, color: Colors.white, size: 20),
-                padding: EdgeInsets.zero,
-                tooltip: _isFilterExpanded ? (isEnglish ? 'Collapse filter' : 'ย่อเงื่อนไข') : (isEnglish ? 'Expand filter' : 'ขยายเงื่อนไข'),
-                onPressed: () => setState(() => _isFilterExpanded = !_isFilterExpanded),
-              ),
-            ),
-            AnimatedContainer(
-              duration: _isDraggingDivider ? Duration.zero : const Duration(milliseconds: 200),
-              width: _isFilterExpanded ? _filterPanelWidth : 0.0,
-              child: ClipRect(
-                child: OverflowBox(
-                  maxWidth: _filterPanelWidth,
-                  minWidth: _filterPanelWidth,
-                  alignment: Alignment.topLeft,
-                  child: Card(
-                    margin: const EdgeInsets.all(8),
-                    child: Column(children: [
-                      Expanded(
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(isEnglish ? 'Report Conditions' : 'เงื่อนไขรายงาน',
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                              const SizedBox(height: 16),
-                              Text(isEnglish ? 'Order Date' : 'วันที่สั่งขาย', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                              const SizedBox(height: 4),
-                              Row(children: [
-                                Expanded(child: _dateField(isEnglish ? 'From' : 'ตั้งแต่', _soDateFrom, (d) => setState(() => _soDateFrom = d))),
-                                const SizedBox(width: 8),
-                                Expanded(child: _dateField(isEnglish ? 'To' : 'ถึง', _soDateTo, (d) => setState(() => _soDateTo = d))),
-                              ]),
-                              const SizedBox(height: 12),
-                              Text(isEnglish ? 'Due Date' : 'วันที่ครบกำหนด', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                              const SizedBox(height: 4),
-                              Row(children: [
-                                Expanded(child: _dateField(isEnglish ? 'From' : 'ตั้งแต่', _dueDateFrom, (d) => setState(() => _dueDateFrom = d))),
-                                const SizedBox(width: 8),
-                                Expanded(child: _dateField(isEnglish ? 'To' : 'ถึง', _dueDateTo, (d) => setState(() => _dueDateTo = d))),
-                              ]),
-                              const SizedBox(height: 12),
-                              SearchMultiPicker<ArCustomer>(
-                                items: _customers,
-                                selectedIds: _selectedCustomerIds,
-                                idOf: (c) => c.id!,
-                                labelOf: (c, en) => '${c.customerCode}  ${en && (c.customerNameEn ?? '').isNotEmpty ? c.customerNameEn! : c.customerNameTh}',
-                                searchTextOf: (c) => '${c.customerCode} ${c.customerNameTh} ${c.customerNameEn ?? ''}',
-                                onChanged: (v) => setState(() => _selectedCustomerIds = v),
-                                labelTh: 'ลูกค้า',
-                                labelEn: 'Customer',
-                                allLabelTh: '— ทุกลูกค้า —',
-                                allLabelEn: '— All customers —',
-                              ),
-                              const SizedBox(height: 16),
-                              const Divider(height: 1),
-                              const SizedBox(height: 12),
-                              Text(isEnglish ? 'Status' : 'สถานะ', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                              for (final s in const ['Approved', 'PartiallyDelivered', 'FullyDelivered'])
-                                CheckboxListTile(
-                                  dense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  controlAffinity: ListTileControlAffinity.leading,
-                                  value: _selectedStatuses.contains(s),
-                                  title: Text(soTransactionStatusLabel(s, isEnglish), style: const TextStyle(fontSize: 13)),
-                                  onChanged: (v) => setState(() {
-                                    if (v == true) {
-                                      _selectedStatuses.add(s);
-                                    } else {
-                                      _selectedStatuses.remove(s);
-                                    }
-                                  }),
-                                ),
-                            ],
-                          ),
-                        ),
+      appBar: AppBar(title: const MenuTitle(), backgroundColor: ScreenTheme.of(context).bar, foregroundColor: Colors.white),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(child: Text(_error!, style: const TextStyle(color: ImKit.red)))
+              : ReportShell(
+                  title: title,
+                  condition: _generated ? _runCond : '',
+                  generating: _generating,
+                  onGenerate: _generate,
+                  filters: _filters(e),
+                  actions: [
+                    if (canEdit && _generated)
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(backgroundColor: ImKit.gold, foregroundColor: const Color(0xFF0B3A2A)),
+                        onPressed: n == 0 || _closing ? null : () => setState(() => _confirming = true),
+                        icon: const Icon(Icons.lock_outline, size: 16),
+                        label: Text(_quoteRows ? (e ? 'Close $n quotes' : 'ปิดใบเสนอราคา $n ใบ') : (e ? 'Close $n SOs' : 'ปิด $n ใบ')),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                        child: SizedBox(
-                          width: double.infinity,
-                          height: 50,
-                          child: ElevatedButton.icon(
-                            icon: const Icon(Icons.refresh),
-                            label: Text(isEnglish ? 'Load Data' : 'โหลดข้อมูล'),
-                            style: ElevatedButton.styleFrom(backgroundColor: Colors.teal[800], foregroundColor: Colors.white),
-                            onPressed: (_isLoading || _selectedStatuses.isEmpty) ? null : _loadData,
-                          ),
-                        ),
-                      ),
-                    ]),
+                  ],
+                  body: !_generated
+                      ? Column(children: [
+                          Expanded(child: Center(child: Text(e ? 'Choose conditions and press Generate' : 'เลือกเงื่อนไขแล้วกด "ประมวลผล"', style: const TextStyle(color: ImKit.ink2)))),
+                          if (_log.isNotEmpty) Padding(padding: const EdgeInsets.all(14), child: SizedBox(height: 260, child: _history(e))),
+                        ])
+                      : _body(e),
+                ),
+    );
+  }
+
+  Widget _box(Widget child, Color bg, Color border) => Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: bg, border: Border.all(color: border), borderRadius: BorderRadius.circular(9)),
+      child: child);
+
+  Widget _body(bool e) {
+    final base = ArFilter.baseCurrency;
+    final q = _quoteRows;
+    final full = _rows.where((r) => !r.outstanding && !r.blocked).length;
+    final open = _rows.where((r) => r.outstanding && !r.blocked).length;
+    final draft = _rows.where((r) => r.blocked).length;
+    final depN = _rows.where((r) => r.deposit > 0.005).length;
+    final sel = _selected;
+    final selOpen = sel.where((r) => r.outstanding).toList();
+    final lost = selOpen.fold(0.0, (s, r) => s + r.valueLc);
+    final selDep = sel.fold(0.0, (s, r) => s + r.deposit);
+    final shown = _rows.where((r) => switch (_show) {
+          'full' => !r.outstanding && !r.blocked,
+          'open' => r.outstanding && !r.blocked,
+          'draft' => r.blocked,
+          'deposit' => r.deposit > 0.005,
+          _ => true,
+        }).toList();
+    ImKpi k(String label, String v, String sub, String key, {bool warn = false}) =>
+        ImKpi(label, v, sub, warn: warn, onTap: () => setState(() => _show = _show == key ? 'all' : key));
+    final kpis = q
+        ? [
+            ImKpi(e ? 'Expired quotes' : 'ใบเสนอราคาหมดอายุ', '${_rows.length}', e ? 'not fully ordered' : 'ยังสั่งไม่ครบ'),
+            ImKpi(e ? 'Open value' : 'มูลค่าที่ยังไม่สั่ง', '${arMoney.format(_rows.fold(0.0, (s, r) => s + r.valueLc))} $base', ''),
+            ImKpi(e ? 'Selected' : 'เลือกปิด', '${sel.length}', e ? 'reason required' : 'ต้องใส่เหตุผล'),
+            ImKpi(e ? 'Value ended' : 'มูลค่าที่ยุติ', '${arMoney.format(lost)} $base', '', warn: lost > 0),
+          ]
+        : [
+            k(e ? 'Fully delivered' : 'ส่งครบ', '$full', e ? 'click to show only' : 'กดเพื่อกรอง', 'full'),
+            k(e ? 'Pending delivery' : 'ค้างส่ง', '$open', e ? 'needs a reason to close' : 'ปิดต้องใส่เหตุผล', 'open'),
+            k(e ? 'With draft delivery' : 'มีใบส่งร่าง', '$draft', e ? 'cannot be selected' : 'เลือกไม่ได้', 'draft', warn: draft > 0),
+            k(e ? 'Deposit not deducted' : 'มีมัดจำคงเหลือ', '$depN', e ? 'warned, can close' : 'เตือน ปิดได้', 'deposit', warn: depN > 0),
+            ImKpi(e ? 'Value not delivered' : 'มูลค่าที่จะไม่ส่ง', '${arMoney.format(lost)} $base', e ? '${sel.length} selected' : 'เลือก ${sel.length} ใบ', warn: lost > 0),
+          ];
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ReportKpiRow(kpis),
+        if (_needReason || _confirming) ...[
+          const SizedBox(height: 10),
+          _box(
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (_needReason) ...[
+                  Text(
+                      q
+                          ? (e ? 'Reason for closing (applies to all selected quotes; kept in each document history)' : 'เหตุผลการปิด (ใช้กับทุกใบที่เลือก · บันทึกในประวัติเอกสาร)')
+                          : (e
+                              ? 'Reason for closing (applies to the ${selOpen.length} SOs still pending; kept in each document history)'
+                              : 'เหตุผลการปิด (ใช้กับ ${selOpen.length} ใบที่ยังค้างส่ง · บันทึกในประวัติเอกสาร)'),
+                      style: const TextStyle(fontSize: 12.5, color: ImKit.ink2)),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _reason,
+                    maxLength: 500,
+                    onChanged: (_) => setState(() {}),
+                    style: const TextStyle(fontSize: 13),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      border: const OutlineInputBorder(),
+                      counterText: '',
+                      hintText: q
+                          ? (e ? 'e.g. expired, customer declined' : 'เช่น หมดอายุ ลูกค้าไม่ตอบรับ')
+                          : (e ? 'e.g. customer cancelled the remaining quantity' : 'เช่น ลูกค้ายกเลิกยอดคงเหลือ'),
+                      errorText: _confirming && !_reasonOk ? (e ? 'Reason required' : 'ต้องระบุเหตุผล') : null,
+                    ),
                   ),
-                ),
-              ),
-            ),
-            if (_isFilterExpanded)
-              MouseRegion(
-                cursor: SystemMouseCursors.resizeColumn,
-                child: GestureDetector(
-                  onHorizontalDragStart: (_) => setState(() => _isDraggingDivider = true),
-                  onHorizontalDragUpdate: (d) => setState(() {
-                    _filterPanelWidth = (_filterPanelWidth + d.delta.dx).clamp(200.0, maxFilterWidth);
-                  }),
-                  onHorizontalDragEnd: (_) => setState(() => _isDraggingDivider = false),
-                  child: Container(width: 5, color: Colors.grey[400]),
-                ),
-              ),
-            Expanded(child: _buildRightPanel(isEnglish, canApprove)),
-          ],
-        );
-      }),
-    );
-  }
-
-  // ─── right panel ────────────────────────────────────────────────────────────
-
-  Widget _buildRightPanel(bool isEnglish, bool canApprove) {
-    final selCount = _selectedRows.length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          color: Colors.grey[100],
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          child: Row(children: [
-            Checkbox(
-              value: _rows.isEmpty ? false : (_allSelected ? true : (_someSelected ? null : false)),
-              tristate: true,
-              onChanged: _rows.isEmpty ? null : _toggleAll,
-            ),
-            Text(isEnglish ? 'Select All' : 'เลือกทั้งหมด', style: const TextStyle(fontSize: 13)),
-            const Spacer(),
-            if (_rows.isNotEmpty)
-              Text(
-                isEnglish
-                    ? 'Selected $selCount of ${_rows.length} | Total ${_fmt.format(_selectedTotal)}'
-                    : 'เลือก $selCount จาก ${_rows.length} ใบ | รวม ${_fmt.format(_selectedTotal)} ${CurrencyService.baseCode}',
-                style: TextStyle(fontSize: 13, color: Colors.teal[800], fontWeight: FontWeight.w600),
-              ),
-          ]),
-        ),
-        const Divider(height: 1),
-        Expanded(
-          child: _isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : _rows.isEmpty
-                  ? Center(
+                ],
+                if (_confirming) ...[
+                  const SizedBox(height: 8),
+                  if (selDep > 0.005)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
                       child: Text(
-                        _hasLoaded
-                            ? (isEnglish ? 'No closable sale orders found' : 'ไม่พบใบสั่งขายที่ปิดได้')
-                            : (isEnglish ? 'Please set conditions and press "Load Data"' : 'กรุณากำหนดเงื่อนไขและกด "โหลดข้อมูล"'),
-                        style: TextStyle(color: Colors.grey[500], fontSize: 14),
-                      ),
-                    )
-                  : LayoutBuilder(builder: (ctx, constraints) {
-                      final tableW = max(constraints.maxWidth, _totalTableWidth);
-                      return Scrollbar(
-                        controller: _hScroll,
-                        scrollbarOrientation: ScrollbarOrientation.bottom,
-                        thumbVisibility: true,
-                        child: SingleChildScrollView(
-                          controller: _hScroll,
-                          scrollDirection: Axis.horizontal,
-                          child: SizedBox(
-                            width: tableW,
-                            height: constraints.maxHeight,
-                            child: Column(children: [
-                              _buildHeader(isEnglish),
-                              const Divider(height: 1),
-                              Expanded(
-                                child: Scrollbar(
-                                  controller: _vScroll,
-                                  thumbVisibility: true,
-                                  child: ListView.builder(
-                                    controller: _vScroll,
-                                    itemCount: _rows.length,
-                                    itemBuilder: (_, i) => _buildRow(i, _rows[i], isEnglish),
-                                  ),
-                                ),
-                              ),
-                            ]),
-                          ),
-                        ),
-                      );
-                    }),
-        ),
-        if (_rows.isNotEmpty) _buildFooter(isEnglish, canApprove),
-      ],
-    );
-  }
-
-  static const _headerStyle = TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5);
-
-  Widget _buildHeader(bool isEnglish) {
-    return Container(
-      color: const Color(0xFFDCEFE9),
-      child: Row(children: [
-        const SizedBox(width: _wCB),
-        _hCell(isEnglish ? 'SO No.' : 'เลขที่ใบสั่งขาย', _wDocNo),
-        _hCell(isEnglish ? 'SO Date' : 'วันที่สั่งขาย', _wDate),
-        _hCell(isEnglish ? 'Due Date' : 'วันครบกำหนด', _wDate),
-        _hCell(isEnglish ? 'Customer' : 'ลูกค้า', _wCustomer),
-        _hCell(isEnglish ? 'Warehouse' : 'คลังสินค้า', _wWarehouse),
-        _hCell(isEnglish ? 'Status' : 'สถานะ', _wStatus),
-        _hCell(isEnglish ? 'Ordered' : 'สั่งขาย', _wQty, right: true),
-        _hCell(isEnglish ? 'Delivered' : 'ส่งแล้ว', _wQty, right: true),
-        _hCell('%', _wPct, right: true),
-        _hCell(isEnglish ? 'Total Value' : 'มูลค่ารวม', _wValue, right: true),
-      ]),
-    );
-  }
-
-  Widget _hCell(String t, double w, {bool right = false}) => SizedBox(
-        width: w,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
-          child: Text(t, style: _headerStyle, textAlign: right ? TextAlign.right : TextAlign.left),
-        ),
-      );
-
-  Widget _buildRow(int index, SoClosableRow row, bool isEnglish) {
-    final customerName = isEnglish && (row.customerNameEn ?? '').isNotEmpty ? row.customerNameEn! : (row.customerNameTh ?? '');
-    final warehouseName = isEnglish && (row.warehouseNameEn ?? '').isNotEmpty ? row.warehouseNameEn! : (row.warehouseNameTh ?? '');
-    return Container(
-      color: index.isEven ? Colors.white : const Color(0xFFF7FAFA),
-      child: Row(children: [
-        SizedBox(
-          width: _wCB,
-          child: Checkbox(value: row.selected, onChanged: (v) => setState(() => row.selected = v ?? false)),
-        ),
-        _dCell(row.soDocNo, _wDocNo),
-        _dCell(row.soDocDate != null ? _dateFmt.format(row.soDocDate!) : '-', _wDate),
-        _dCell(row.dueDate != null ? _dateFmt.format(row.dueDate!) : '-', _wDate),
-        _dCell('${row.customerCode ?? ''}  $customerName', _wCustomer),
-        _dCell('${row.warehouseCode ?? ''}  $warehouseName', _wWarehouse),
-        _dCell(soTransactionStatusLabel(row.status, isEnglish), _wStatus),
-        _numCell(row.qtyOrdered, _wQty),
-        _numCell(row.qtyDelivered, _wQty),
-        _dCell('${row.deliveredPct.toStringAsFixed(0)}%', _wPct, center: true),
-        _numCell(row.totalValueLc, _wValue),
-      ]),
-    );
-  }
-
-  Widget _dCell(String t, double w, {bool center = false}) => SizedBox(
-        width: w,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-          child: Text(t,
-              style: const TextStyle(fontSize: 13), textAlign: center ? TextAlign.center : TextAlign.left, overflow: TextOverflow.ellipsis),
-        ),
-      );
-
-  Widget _numCell(double v, double w) => SizedBox(
-        width: w,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-          child: Text(_fmt.format(v), style: const TextStyle(fontSize: 13), textAlign: TextAlign.right),
-        ),
-      );
-
-  Widget _buildFooter(bool isEnglish, bool canApprove) {
-    final selCount = _selectedRows.length;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: BoxDecoration(color: Colors.grey[50], border: Border(top: BorderSide(color: Colors.grey[300]!))),
-      child: Row(children: [
+                          e
+                              ? 'Deposits of ${arMoney.format(selDep)} $base are not yet deducted on the selected SOs - refund or apply them afterwards.'
+                              : 'ใบที่เลือกมีมัดจำคงเหลือยังไม่ได้หัก ${arMoney.format(selDep)} $base — ต้องคืนหรือตัดใบมัดจำเองภายหลัง',
+                          style: const TextStyle(color: ImKit.red, fontSize: 12.5)),
+                    ),
+                  Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 10, runSpacing: 8, children: [
+                    Text(
+                        q
+                            ? (e ? 'Close ${sel.length} quotes (${arMoney.format(lost)} $base not ordered)?' : 'ปิดใบเสนอราคา ${sel.length} ใบ (มูลค่าที่ยังไม่สั่ง ${arMoney.format(lost)} $base) ใช่หรือไม่?')
+                            : (e
+                                ? 'Close ${sel.length} SOs${selOpen.isEmpty ? '' : ' (${selOpen.length} pending, ${arMoney.format(lost)} $base will not be delivered)'}?'
+                                : 'ปิดใบสั่งขาย ${sel.length} ใบ${selOpen.isEmpty ? '' : ' (ค้างส่ง ${selOpen.length} ใบ มูลค่า ${arMoney.format(lost)} $base จะไม่ส่ง)'} ใช่หรือไม่?'),
+                        style: const TextStyle(color: ImKit.amber, fontWeight: FontWeight.w600)),
+                    TextButton(onPressed: _closing ? null : () => setState(() => _confirming = false), child: Text(e ? 'Cancel' : 'ยกเลิก')),
+                    ElevatedButton(
+                      onPressed: _closing || !_reasonOk ? null : _close,
+                      style: ElevatedButton.styleFrom(backgroundColor: ImKit.ok, foregroundColor: Colors.white),
+                      child: Text(_closing ? (e ? 'Closing...' : 'กำลังปิด...') : (e ? 'Confirm close' : 'ยืนยันปิด')),
+                    ),
+                  ]),
+                ],
+              ]),
+              ImKit.goldSoft,
+              const Color(0xFFF1D58F)),
+        ],
+        if (_results.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _resultBox(e),
+        ],
+        const SizedBox(height: 10),
         Expanded(
-          child: Wrap(spacing: 20, runSpacing: 4, children: [
-            _chip(Icons.description, isEnglish ? '$selCount doc(s) selected' : 'เลือก $selCount ใบ', Colors.orange[700]!),
-            _chip(Icons.payments, _fmt.format(_selectedTotal), Colors.teal[700]!),
-            if (!canApprove)
-              _chip(Icons.lock, isEnglish ? 'No permission to close' : 'ไม่มีสิทธิ์ปิดใบสั่งขาย', Colors.red[600]!),
-            if (_isClosing)
-              _chip(Icons.hourglass_top, isEnglish ? 'Closing $_closingProgress/$selCount…' : 'กำลังปิด $_closingProgress/$selCount…',
-                  Colors.blue[700]!),
+          flex: 3,
+          child: Container(
+            decoration: BoxDecoration(color: Colors.white, border: Border.all(color: ImKit.line), borderRadius: BorderRadius.circular(10)),
+            clipBehavior: Clip.antiAlias,
+            child: shown.isEmpty
+                ? Center(child: Text(q ? (e ? 'No expired quotes' : 'ไม่มีใบเสนอราคาหมดอายุ') : (e ? 'No sales orders to close' : 'ไม่มีใบสั่งขายที่ปิดได้'), style: const TextStyle(color: ImKit.ink2)))
+                : _table(e, shown),
+          ),
+        ),
+        if (_log.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Expanded(flex: 2, child: _history(e)),
+        ],
+      ]),
+    );
+  }
+
+  Widget _resultBox(bool e) {
+    final base = ArFilter.baseCurrency;
+    final ok = _results.where((r) => r['ok'] == true).toList();
+    final bad = _results.where((r) => r['ok'] != true).toList();
+    final dep = ok.where((r) => arNum(r['deposit_balance_lc']) > 0.005).toList();
+    String why(Map<String, dynamic> r) => switch ('${r['code']}') {
+          'DRAFT_DLN' => e ? 'draft delivery ${r['ref'] ?? ''}' : 'มีใบส่งร่าง ${r['ref'] ?? ''}',
+          'REASON_REQUIRED' => e ? 'pending, reason required' : 'ยังค้าง ต้องใส่เหตุผล',
+          'STATUS' => e ? 'status changed' : 'สถานะเปลี่ยนแล้ว',
+          'NOT_FOUND' => e ? 'not found' : 'ไม่พบเอกสาร',
+          _ => '${r['message'] ?? ''}',
+        };
+    return _box(
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(e ? 'Closed ${ok.length}${bad.isEmpty ? '' : ', ${bad.length} skipped'}' : 'ปิดแล้ว ${ok.length} ใบ${bad.isEmpty ? '' : ' · ข้าม ${bad.length} ใบ'}',
+              style: TextStyle(color: bad.isEmpty ? ImKit.ok : ImKit.amber, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          Wrap(spacing: 14, runSpacing: 4, children: [
+            for (final r in ok) Text('${r['doc_no']}', style: const TextStyle(fontSize: 12.5)),
+            for (final r in bad) Text('${r['doc_no'] ?? r['id']}: ${why(r)}', style: const TextStyle(fontSize: 12.5, color: ImKit.red)),
+          ]),
+          if (dep.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+                e
+                    ? 'Deposits still to refund or apply: ${dep.map((r) => '${r['doc_no']} ${r['deposit_docs'] ?? ''} ${arMoney.format(arNum(r['deposit_balance_lc']))} $base').join(' · ')}'
+                    : 'มัดจำที่ต้องคืน/ตัดต่อ: ${dep.map((r) => '${r['doc_no']} ${r['deposit_docs'] ?? ''} ${arMoney.format(arNum(r['deposit_balance_lc']))} $base').join(' · ')}',
+                style: const TextStyle(fontSize: 12.5, color: ImKit.red)),
+          ],
+        ]),
+        bad.isEmpty && dep.isEmpty ? ImKit.okSoft : ImKit.goldSoft,
+        bad.isEmpty && dep.isEmpty ? const Color(0xFFBFE0C9) : const Color(0xFFF1D58F));
+  }
+
+  Widget _table(bool e, List<_Doc> rows) {
+    final th = ScreenTheme.of(context);
+    final q = _quoteRows;
+    const w = <double>[36, 120, 92, 92, 260, 80, 110, 120, 240];
+    final total = w.fold<double>(0, (s, x) => s + x) + 28;
+    Widget cell(int i, Widget c) => SizedBox(width: w[i], child: c);
+    Text t(String s, {bool b = false, bool right = false, Color? c}) => Text(s,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: right ? TextAlign.right : TextAlign.left,
+        style: TextStyle(fontSize: 12.5, fontWeight: b ? FontWeight.w600 : null, color: c, fontFeatures: right ? const [FontFeature.tabularFigures()] : null));
+    final selectable = rows.where((r) => !r.blocked).toList();
+    final all = selectable.isNotEmpty && selectable.every((r) => r.sel);
+    final some = selectable.any((r) => r.sel);
+    return ReportScroll2D(
+      minWidth: total,
+      builder: (v) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(
+          color: const Color(0xFFF6F8FA),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          child: Row(children: [
+            cell(0, Checkbox(
+                value: all ? true : (some ? null : false),
+                tristate: true,
+                visualDensity: VisualDensity.compact,
+                onChanged: (_) => setState(() {
+                      for (final r in selectable) {
+                        r.sel = !all;
+                      }
+                    }))),
+            cell(1, t(q ? (e ? 'Quote' : 'ใบเสนอราคา') : (e ? 'SO' : 'ใบสั่งขาย'), b: true)),
+            cell(2, t(e ? 'Date' : 'วันที่', b: true)),
+            cell(3, t(q ? (e ? 'Valid until' : 'ใช้ได้ถึง') : (e ? 'Due' : 'ครบกำหนด'), b: true)),
+            cell(4, t(e ? 'Customer' : 'ลูกค้า', b: true)),
+            cell(5, t(q ? '' : (e ? 'Whse' : 'คลัง'), b: true)),
+            cell(6, t(q ? (e ? 'Expired' : 'หมดอายุ') : (e ? 'Delivered' : 'ส่งแล้ว'), b: true)),
+            cell(7, t(q ? (e ? 'Not ordered' : 'ยังไม่สั่ง') : (e ? 'Pending value' : 'มูลค่าค้าง'), b: true, right: true)),
+            cell(8, Padding(padding: const EdgeInsets.only(left: 10), child: t(e ? 'Note' : 'หมายเหตุ', b: true))),
           ]),
         ),
-        SizedBox(
-          height: 44,
-          child: ElevatedButton.icon(
-            icon: _isClosing
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : const Icon(Icons.lock_outline),
-            label: Text(isEnglish ? 'Close Selected' : 'ปิดรายการที่เลือก'),
-            style: ElevatedButton.styleFrom(
-                backgroundColor: (_isClosing || !canApprove || selCount == 0) ? Colors.grey[400] : Colors.teal[800],
-                foregroundColor: Colors.white),
-            onPressed: (_isClosing || !canApprove || selCount == 0) ? null : _closeSelected,
+        const Divider(height: 1, color: Color(0xFFDDE3EA)),
+        Expanded(
+          child: ListView.builder(
+            controller: v,
+            itemCount: rows.length,
+            itemBuilder: (_, i) {
+              final r = rows[i];
+              final cust = '${r.j['customer_code'] ?? ''}  ${imName(r.j, 'customer_name_th', 'customer_name_en', e)}';
+              final chip = q
+                  ? ('${r.j['expired_days'] ?? ''} ${e ? 'days' : 'วัน'}', ImKit.red)
+                  : r.blocked
+                      ? (e ? 'Draft delivery' : 'มีใบส่งร่าง', ImKit.red)
+                      : r.outstanding
+                          ? ('${e ? 'Pending' : 'ค้าง'} ${100 - r.pct}%', ImKit.amber)
+                          : (e ? 'Fully delivered' : 'ส่งครบ', ImKit.ok);
+              final cur = '${r.j['currency_code'] ?? ''}';
+              final note = q
+                  ? soStatusName('${r.j['status']}', e)
+                  : r.blocked
+                      ? '${r.draft} (${e ? 'draft' : 'ร่าง'})'
+                      : [
+                          if (r.deposit > 0.005) '${e ? 'deposit left' : 'มัดจำคงเหลือ'} ${r.j['deposit_docs'] ?? ''} ${arMoney.format(r.deposit)}',
+                          if (r.j['credit_status'] == 'Pending') e ? 'credit approval pending' : 'รออนุมัติวงเงิน',
+                          if (r.j['last_delivery_date'] != null) '${e ? 'last delivery' : 'ส่งล่าสุด'} ${arDate(r.j['last_delivery_date'])}',
+                        ].join(' · ');
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                decoration: BoxDecoration(color: r.blocked ? const Color(0xFFFBFBFB) : null, border: const Border(bottom: BorderSide(color: Color(0xFFEEF1F4)))),
+                child: Row(children: [
+                  cell(0, Tooltip(
+                    message: r.blocked ? (e ? 'Post or delete the draft delivery ${r.draft} first' : 'โพสต์หรือลบใบส่งร่าง ${r.draft} ก่อน') : '',
+                    child: Checkbox(value: r.sel && !r.blocked, visualDensity: VisualDensity.compact, onChanged: r.blocked ? null : (x) => setState(() => r.sel = x == true)),
+                  )),
+                  cell(1, PoDocLink(r.docNo, () => showSoDocView(context, kind: q ? 'QUOTE' : 'SO', id: r.id, docNo: r.docNo, isEnglish: e))),
+                  cell(2, t(arDate(q ? r.j['quote_doc_date'] : r.j['so_doc_date']))),
+                  cell(3, t(arDate(q ? r.j['valid_until_date'] : r.j['due_date']))),
+                  cell(4, t(cust)),
+                  cell(5, t(q ? '' : '${r.j['warehouse_code'] ?? ''}')),
+                  cell(6, Row(children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(color: chip.$2.withOpacity(0.1), borderRadius: BorderRadius.circular(999)),
+                      child: Text(chip.$1, style: TextStyle(fontSize: 11.5, color: chip.$2, fontWeight: FontWeight.w600)),
+                    ),
+                  ])),
+                  cell(7, t(
+                      q
+                          ? arMoney.format(r.valueLc)
+                          : (r.outstanding ? '${arMoney.format(arNum(r.j['outstanding_value_fc']))}${cur.isNotEmpty && cur != ArFilter.baseCurrency ? ' $cur' : ''}' : ''),
+                      right: true,
+                      c: r.outstanding ? th.ink : null)),
+                  cell(8, Padding(
+                    padding: const EdgeInsets.only(left: 10),
+                    child: t(note, c: r.blocked || r.deposit > 0.005 ? ImKit.red : ImKit.ink3),
+                  )),
+                ]),
+              );
+            },
           ),
         ),
       ]),
     );
   }
 
-  Widget _chip(IconData icon, String label, Color color) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 15, color: color),
-        const SizedBox(width: 4),
-        Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 13)),
-      ]);
-
-  Widget _dateField(String label, DateTime? value, ValueChanged<DateTime?> onPicked) {
-    return InputDecorator(
-      decoration: InputDecoration(
-        labelText: label,
-        border: const OutlineInputBorder(),
-        isDense: true,
-        suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (value != null)
-            InkWell(
-              onTap: () => onPicked(null),
-              child: const Padding(padding: EdgeInsets.symmetric(horizontal: 2), child: Icon(Icons.clear, size: 14, color: Colors.grey)),
-            ),
-          InkWell(
-            onTap: () async {
-              final picked = await showDatePicker(context: context, initialDate: value ?? DateTime.now(), firstDate: DateTime(2000), lastDate: DateTime(2100));
-              if (picked != null) onPicked(picked);
-            },
-            child: const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Icon(Icons.calendar_today, size: 14)),
-          ),
-        ]),
-      ),
-      child: InkWell(
-        onTap: () async {
-          final picked = await showDatePicker(context: context, initialDate: value ?? DateTime.now(), firstDate: DateTime(2000), lastDate: DateTime(2100));
-          if (picked != null) onPicked(picked);
-        },
-        child: Text(value != null ? _dateFmt.format(value) : (_isEnglish ? '— Any —' : '— ไม่ระบุ —'),
-            style: TextStyle(fontSize: 13, color: value != null ? Colors.black87 : Colors.black38)),
-      ),
+  Widget _history(bool e) {
+    Text t(String s, {bool b = false, Color? c}) =>
+        Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: b ? FontWeight.w600 : null, color: c));
+    Widget row(List<Widget> c, {Color? bg}) => Container(
+          color: bg,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          child: Row(children: [
+            SizedBox(width: 130, child: c[0]),
+            SizedBox(width: 120, child: c[1]),
+            SizedBox(width: 150, child: c[2]),
+            SizedBox(width: 130, child: c[3]),
+            Expanded(child: c[4]),
+          ]),
+        );
+    return Container(
+      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: ImKit.line), borderRadius: BorderRadius.circular(10)),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+          child: Text(e ? 'Recent closes (reopen from the document screen)' : 'ประวัติการปิดล่าสุด (เปิดใหม่ได้ที่หน้าเอกสาร)', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+        ),
+        row([t(e ? 'Document' : 'เอกสาร', b: true), t(e ? 'From status' : 'สถานะเดิม', b: true), t(e ? 'Closed by' : 'ผู้ปิด', b: true), t(e ? 'When' : 'เวลา', b: true), t(e ? 'Reason' : 'เหตุผล', b: true)],
+            bg: const Color(0xFFF6F8FA)),
+        Expanded(
+          child: ListView(children: [
+            for (final l in _log)
+              row([
+                PoDocLink('${l['doc_no'] ?? ''}',
+                    l['record_id'] == null ? null : () => showSoDocView(context, kind: '${l['kind']}', id: (l['record_id'] as num).toInt(), docNo: '${l['doc_no']}', isEnglish: e)),
+                t(soStatusName('${l['from_status'] ?? ''}', e)),
+                t('${l['created_by_name'] ?? ''}'),
+                t(_when(l['created_at'])),
+                t('${l['reason'] ?? ''}${l['current_status'] != null && l['current_status'] != 'Closed' ? '  (${e ? 'now' : 'ปัจจุบัน'} ${soStatusName('${l['current_status']}', e)})' : ''}',
+                    c: l['current_status'] != null && l['current_status'] != 'Closed' ? ImKit.ink3 : null),
+              ]),
+          ]),
+        ),
+      ]),
     );
+  }
+
+  String _when(dynamic v) {
+    final d = DateTime.tryParse('${v ?? ''}')?.toLocal();
+    if (d == null) return '';
+    String p(int n) => n.toString().padLeft(2, '0');
+    return '${arDmy.format(d)} ${p(d.hour)}:${p(d.minute)}';
   }
 }

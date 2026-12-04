@@ -1082,11 +1082,23 @@ class _SoTransactionDetailWidgetState extends State<SoTransactionDetailWidget> i
       a.add(DocBarAction.primary(en ? 'Submit' : 'ส่งอนุมัติ', busy ? null : () => _submit(perm!.id), DocBarColors.submit));
     }
     if (['Approved', 'PartiallyDelivered', 'FullyDelivered'].contains(_status) && canApprove && !widget.viewOnly) {
-      a.add(DocBarAction.primary(en ? 'Close' : 'ปิดใบสั่งขาย', busy ? null : () => _confirmAction(
-          'ยืนยันปิดใบสั่งขาย', 'Close Sale Order',
-          'ปิดใบสั่งขายนี้? ใช้เมื่อไม่มีการส่งสินค้าเพิ่มแล้ว (แม้ยังส่งไม่ครบ 100%)${orderDepositCloseNote(_deposits, false)}',
-          'Close this SO? Use this when no more delivery is expected (even if not 100% delivered).${orderDepositCloseNote(_deposits, true)}',
-          () => _service.closeTransaction(_id!)), DocBarColors.post));
+      // ยังค้างส่ง = ต้องใส่เหตุผล (บันทึกในประวัติเอกสาร) · ส่งครบแล้วยืนยันอย่างเดียว
+      // มีใบส่งสินค้าร่างอ้างอิงอยู่ backend ไม่ให้ปิด (DRAFT_DLN) — ข้อความแจ้งเลขที่ใบส่ง
+      final outstanding = _lines.any((l) => l.qtyOrdered - l.qtyDelivered > 0.0000001);
+      a.add(DocBarAction.primary(en ? 'Close' : 'ปิดใบสั่งขาย', busy ? null : outstanding
+          ? () => _reasonAction(
+              title: en ? 'Close Sale Order' : 'ปิดใบสั่งขาย',
+              message: en
+                  ? 'This SO still has quantities not delivered. Closing cancels the rest; please give a reason (kept in the document history).${orderDepositCloseNote(_deposits, true)}'
+                  : 'ใบสั่งขายนี้ยังส่งสินค้าไม่ครบ การปิดคือยกเลิกยอดที่เหลือ กรุณาระบุเหตุผล (บันทึกในประวัติเอกสาร)${orderDepositCloseNote(_deposits, false)}',
+              confirmLabel: en ? 'Close' : 'ปิดใบสั่งขาย',
+              color: DocBarColors.post,
+              action: (r) => _service.closeTransaction(_id!, reason: r))
+          : () => _confirmAction(
+              'ยืนยันปิดใบสั่งขาย', 'Close Sale Order',
+              'ปิดใบสั่งขายนี้? ส่งสินค้าครบแล้ว${orderDepositCloseNote(_deposits, false)}',
+              'Close this SO? All quantities have been delivered.${orderDepositCloseNote(_deposits, true)}',
+              () => _service.closeTransaction(_id!)), DocBarColors.post));
     }
     if (['Approved', 'PartiallyDelivered', 'FullyDelivered'].contains(_status) && _id != null && canApprove && !widget.viewOnly) {
       a.add(DocBarAction.primary(en ? 'Void' : 'ยกเลิก', guard(_actions.voidBlock, _voidDoc), DocBarColors.voidBg, tooltip: _actions.voidBlock?.text(en)));

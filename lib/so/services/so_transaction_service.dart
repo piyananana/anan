@@ -131,9 +131,11 @@ class SoTransactionService {
   Future<SoTransactionHeader> rejectTransaction(int id, {String? remarks}) =>
       _approvalPut(id, 'reject', {'remarks': remarks}, 'ปฏิเสธล้มเหลว');
 
-  Future<SoTransactionHeader> closeTransaction(int id) async {
+  /// ปิดเอกสาร — ใบที่ยังค้างต้องมีเหตุผล (backend REASON_REQUIRED), มีใบส่งร่างอ้างอิงปิดไม่ได้ (DRAFT_DLN)
+  Future<SoTransactionHeader> closeTransaction(int id, {String? reason}) async {
     final headers = await authService.getAuthHeader();
-    final response = await http.put(Uri.parse('$baseUrl/so_transaction/$id/close'), headers: headers);
+    final response = await http.put(Uri.parse('$baseUrl/so_transaction/$id/close'),
+        headers: {...headers, 'Content-Type': 'application/json'}, body: jsonEncode({'reason': reason ?? ''}));
     if (response.statusCode == 200) {
       return SoTransactionHeader.fromJson(json.decode(response.body));
     }
