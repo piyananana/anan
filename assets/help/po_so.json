@@ -1,0 +1,136 @@
+{
+  "PrTransactionScreen": {
+    "overview": {
+      "th": "ใบขอซื้อ (PR): ขอให้ฝ่ายจัดซื้อสั่งซื้อสินค้า ยังไม่มีผลทางบัญชีหรือสต็อก\n\nสถานะ: ร่าง > รออนุมัติ > อนุมัติ > ออกใบสั่งซื้อ (บางส่วน/ครบ) > ปิด\n- ผู้ขายไม่บังคับ ใส่ได้ถ้ารู้แหล่งซื้อ\n- ใบที่อนุมัติแล้วดึงไปทำใบสั่งซื้อได้ (หน้าใบสั่งซื้อ \"จากใบขอซื้อ\")\n- ปิดใบขอซื้อที่ไม่ต้องการสั่งต่อได้\n- ใบขอซื้อสร้างอัตโนมัติได้จากใบแนะนำสั่งซื้อและหน้าตรวจวัตถุดิบพร้อมผลิต",
+      "en": "Purchase requisition (PR): asks purchasing to buy items; no accounting or stock effect.\n\nStatus: Draft > Waiting approval > Approved > Ordered (partly/fully) > Closed.\n- Vendor is optional, for a known source.\n- Approved PRs are pulled into purchase orders (\"From PR\" on the PO screen).\n- Close a PR that will not be ordered further.\n- PRs can be created automatically from the replenishment report and the material availability screen."
+    },
+    "fields": [
+      { "th": "ผู้ขาย", "en": "Vendor", "d": { "th": "ไม่บังคับ ผู้ขายที่แนะนำ", "en": "Optional; suggested vendor." } },
+      { "th": "คลังปลายทาง", "en": "Destination Warehouse", "d": { "th": "คลังที่ต้องการให้รับสินค้าเข้า", "en": "Warehouse the goods should go to." } },
+      { "th": "สกุลเงิน", "en": "Currency", "d": { "th": "สกุลเงินของราคาที่ประมาณการ", "en": "Currency of the estimated prices." } },
+      { "th": "สาขา", "en": "Branch", "d": { "th": "สาขาของเอกสาร", "en": "Document branch." } },
+      { "th": "สินค้า", "en": "Item", "req": true, "d": { "th": "สินค้าที่ขอซื้อ", "en": "Item requested." } },
+      { "th": "จำนวน", "en": "Qty", "d": { "th": "จำนวนที่ขอ ในหน่วยที่เลือก", "en": "Quantity in the chosen unit." } },
+      { "th": "ราคา/หน่วย", "en": "Unit Cost", "d": { "th": "ราคาประมาณการ ใช้คิดมูลค่าเพื่ออนุมัติ", "en": "Estimated price, used for the approval value." } },
+      { "th": "หมายเหตุ", "en": "Remark", "d": { "th": "รายละเอียดเพิ่มเติมของบรรทัด", "en": "Line note." } }
+    ],
+    "related": ["PoTransactionScreen", "PrPoStatusReportScreen", "PoReplenishmentReportScreen"]
+  },
+  "PoTransactionScreen": {
+    "overview": {
+      "th": "ใบสั่งซื้อ (PO): สั่งซื้อจากผู้ขาย เป็นภาระผูกพัน ไม่ลงบัญชี ผลทางบัญชีเกิดตอนรับสินค้าที่หน้าเอกสารสินค้า (รับสินค้า / รับพร้อมตั้งหนี้ / รับรอตั้งหนี้)\n\nสถานะ: ร่าง > รออนุมัติ > อนุมัติ > รับบางส่วน > รับครบ / ปิด\n- ดึงบรรทัดจากใบขอซื้อที่อนุมัติแล้วได้\n- รับสินค้าได้ไม่เกินจำนวนค้างรับ และสกุลเงินต้องตรงกับใบสั่งซื้อ\n- ราคาในใบรับต่างจากใบสั่งซื้อ ระบบเตือน\n- ผูกใบจ่ายเงินมัดจำ AP กับใบสั่งซื้อได้ ใบรับสินค้าที่ตั้งหนี้จะหักมัดจำให้\n- ปิดใบที่ยังค้างรับต้องระบุเหตุผล ใบที่มีใบรับสินค้าร่างอ้างอิงปิดไม่ได้",
+      "en": "Purchase order (PO): a commitment to the vendor; it does not post. Accounting happens at goods receipt on the inventory document screen (receipt / receipt with bill / received, bill later).\n\nStatus: Draft > Waiting approval > Approved > Partly received > Received / Closed.\n- Lines can be pulled from approved PRs.\n- Receipts cannot exceed the outstanding quantity and must use the PO currency.\n- A receipt price different from the PO gives a warning.\n- AP deposits can be linked to the PO; receipts that create bills deduct them.\n- Closing a PO with outstanding quantity needs a reason; a PO with a draft receipt cannot be closed."
+    },
+    "fields": [
+      { "th": "ผู้ขาย", "en": "Vendor", "d": { "th": "ผู้ขายที่สั่งซื้อ ระบบเติมเครดิตและสกุลเงิน", "en": "Vendor ordered from; credit and currency are filled in." } },
+      { "th": "คลังปลายทาง", "en": "Destination Warehouse", "d": { "th": "คลังที่จะรับสินค้าเข้า", "en": "Warehouse receiving the goods." } },
+      { "th": "เครดิต (วัน)", "en": "Credit (days)", "d": { "th": "เครดิตจากผู้ขาย ใช้คำนวณวันครบกำหนด", "en": "Vendor credit; used for the due date." } },
+      { "th": "วันครบกำหนด", "en": "Due Date", "d": { "th": "วันที่ต้องการรับสินค้า ใช้ในรายงานค้างรับ (เลยกำหนด)", "en": "Required receipt date; used by the pending receipt report (overdue)." } },
+      { "th": "สกุลเงิน", "en": "Currency", "d": { "th": "สกุลเงินของใบสั่งซื้อ ใบรับสินค้าต้องใช้สกุลเดียวกัน (อัตราตามวันที่รับ)", "en": "PO currency; receipts must use the same one (at the receipt-date rate)." } },
+      { "th": "สาขา", "en": "Branch", "d": { "th": "สาขาของเอกสาร", "en": "Document branch." } },
+      { "th": "สินค้า", "en": "Item", "req": true, "d": { "th": "สินค้าที่สั่งซื้อ", "en": "Item ordered." } },
+      { "th": "ราคา/หน่วย", "en": "Unit Price", "d": { "th": "ราคาตกลงกับผู้ขาย ใบรับสินค้าเทียบกับราคานี้", "en": "Agreed price; receipts are compared with it." } },
+      { "th": "ส่วนลด %", "en": "Disc %", "d": { "th": "ส่วนลดบรรทัด", "en": "Line discount." } },
+      { "th": "ราคารวม VAT", "en": "Prices include VAT", "d": { "th": "ติ๊กเมื่อราคาที่กรอกรวม VAT แล้ว", "en": "Tick when the prices include VAT." } },
+      { "th": "เลขที่มัดจำ", "en": "Deposit No.", "d": { "th": "ใบจ่ายเงินมัดจำ AP ที่ผูกกับใบสั่งซื้อนี้", "en": "AP deposits linked to this PO." } }
+    ],
+    "steps": {
+      "th": "1. กด \"เพิ่ม\" เลือกผู้ขายและคลังปลายทาง (หรือกด \"จากใบขอซื้อ\")\n2. เพิ่มรายการ ราคา ส่วนลด VAT\n3. บันทึก แล้ว \"ส่งอนุมัติ\"\n4. เมื่ออนุมัติแล้ว รับสินค้าที่หน้าเอกสารสินค้า โดยอ้างอิงใบสั่งซื้อนี้",
+      "en": "1. Press \"Add\"; choose the vendor and destination warehouse (or press \"From PR\").\n2. Add lines: price, discount, VAT.\n3. Save, then \"Submit\".\n4. Once approved, receive the goods on the inventory document screen referencing this PO."
+    },
+    "related": ["PrTransactionScreen", "ImTransactionScreen", "PoPendingReceiptReportScreen", "PoBulkCloseScreen"]
+  },
+  "PoReplenishmentReportScreen": {
+    "overview": {
+      "th": "ใบแนะนำสั่งซื้อเพื่อเติมสต็อกของคลังที่เลือก ณ วันที่\n- ความต้องการ = ยอดใช้ย้อนหลัง N วัน (ขาย − รับคืน, เบิกใช้, เบิกผลิต เลือกนับได้) คิดให้พอใช้ N วัน\n- หักคงเหลือ ของกำลังเข้า (ใบสั่งซื้ออนุมัติที่ยังค้างรับ) และเลือกหักใบสั่งซื้อร่าง/รออนุมัติ และใบขอซื้อที่ยังไม่ออกใบสั่งซื้อ\n- ปัดเป็นหน่วยซื้อ แสดงผู้ขายและราคาซื้อล่าสุด\n\nติ๊กรายการแล้วสร้างใบขอซื้อหรือใบสั่งซื้อ ระบบจัดกลุ่มตามผู้ขาย + คลัง + สกุลเงิน",
+      "en": "Replenishment suggestions for the chosen warehouse as of a date.\n- Demand = usage over the last N days (sales − returns, issues, MO issues; each optional), sized to last N days.\n- Less on-hand, incoming (approved POs not yet received) and optionally draft/pending POs and PRs not yet ordered.\n- Rounded to the purchase unit, with the last vendor and purchase price.\n\nTick lines and create PRs or POs, grouped by vendor + warehouse + currency."
+    },
+    "related": ["PrTransactionScreen", "PoTransactionScreen", "ImItemScreen"]
+  },
+  "PoPendingReceiptReportScreen": {
+    "overview": {
+      "th": "สินค้าค้างรับจากใบสั่งซื้อ ณ วันที่ กรองช่วงวันที่ใบสั่งซื้อ/ครบกำหนด ผู้ขาย สินค้า คลัง แสดงมูลค่าค้างรับ (สกุลเอกสาร/สกุลหลัก) จำนวนวันเลยกำหนด และใบรับสินค้าร่างที่อ้างอิงอยู่",
+      "en": "Items not yet received on POs as of a date; filter by PO/due date range, vendor, item and warehouse. Shows outstanding value (document/base currency), days overdue and draft receipts referencing the PO."
+    },
+    "related": ["PoTransactionScreen", "PoBulkCloseScreen"]
+  },
+  "PrPoStatusReportScreen": {
+    "overview": {
+      "th": "ติดตามระดับบรรทัด ใบขอซื้อ > ใบสั่งซื้อ > รับสินค้า ณ วันที่ กรองสถานะใบขอซื้อ ความคืบหน้า สินค้า คลัง ตัวเลขสรุปแสดงใบที่อนุมัติแล้วยังไม่ออกใบสั่งซื้อ (พร้อมอายุเก่าสุด) สั่งแล้วรอรับ จำนวนวันรอและรอบเวลา และชื่อผู้อนุมัติ เลือกรวมใบสั่งซื้อที่ไม่มีใบขอซื้อได้",
+      "en": "Line-level tracking PR > PO > receipt as of a date; filter by PR status, progress, item and warehouse. Tiles show approved PRs not yet ordered (with the oldest age), ordered awaiting receipt, waiting/cycle days and approver names. POs without a PR can be included."
+    },
+    "related": ["PrTransactionScreen", "PoTransactionScreen"]
+  },
+  "PoBulkCloseScreen": {
+    "overview": {
+      "th": "ปิดใบสั่งซื้อหลายใบพร้อมกัน กรองวันที่ใบสั่งซื้อ/ครบกำหนด ผู้ขาย คลัง สถานะ ตัวเลขสรุปแสดงรับครบ ค้างรับ มีใบรับร่าง เลือกแล้ว และมูลค่าที่จะไม่รับ\n- ใบที่มีใบรับสินค้าร่างอ้างอิงเลือกไม่ได้ (โพสต์หรือลบใบรับก่อน)\n- ใบที่ยังค้างรับต้องใส่เหตุผล\n- ผลการปิดแสดงทีละใบ และเก็บประวัติการปิด",
+      "en": "Closes many POs at once; filter by PO/due date, vendor, warehouse and status. Tiles show fully received, outstanding, with draft receipts, selected and the value that will not be received.\n- POs with a draft receipt cannot be selected (post or delete the receipt first).\n- POs with outstanding quantity need a reason.\n- Results are shown per PO and the close is logged."
+    },
+    "related": ["PoTransactionScreen", "PoPendingReceiptReportScreen"]
+  },
+  "QuoteTransactionScreen": {
+    "overview": {
+      "th": "ใบเสนอราคา: เสนอราคาให้ลูกค้า ไม่มีผลทางบัญชีหรือสต็อก\n\nสถานะ: ร่าง > รออนุมัติ > อนุมัติ > สั่งขาย (บางส่วน/ครบ) > ปิด\n- \"ใช้ได้ถึง\" เลยวันแล้วเป็น หมดอายุ\n- ดึงไปทำใบสั่งขายได้\n- ปิดใบที่ยังสั่งขายไม่ครบต้องระบุเหตุผล ปิดใบหมดอายุหลายใบได้ที่หน้าปิดใบสั่งขาย",
+      "en": "Quotation: prices offered to a customer; no accounting or stock effect.\n\nStatus: Draft > Waiting approval > Approved > Ordered (partly/fully) > Closed.\n- Past \"Valid until\" it is Expired.\n- Pull it into a sales order.\n- Closing a quote not fully ordered needs a reason; expired quotes can be closed in bulk on the bulk close screen."
+    },
+    "fields": [
+      { "th": "ลูกค้า", "en": "Customer", "d": { "th": "ลูกค้าที่เสนอราคา", "en": "Customer quoted." } },
+      { "th": "คลังต้นทาง", "en": "Source Warehouse", "d": { "th": "คลังที่จะส่งสินค้า", "en": "Warehouse that will ship." } },
+      { "th": "ใช้ได้ถึง", "en": "Valid until", "d": { "th": "วันหมดอายุของใบเสนอราคา", "en": "Expiry date of the quote." } },
+      { "th": "พนักงานขาย", "en": "Salespersons", "d": { "th": "พนักงานขายของเอกสาร (หลายคนได้)", "en": "Salespersons of the document (several allowed)." } },
+      { "th": "สกุลเงิน", "en": "Currency", "d": { "th": "สกุลเงินของราคาเสนอ", "en": "Quote currency." } },
+      { "th": "สินค้า", "en": "Item", "req": true, "d": { "th": "สินค้าที่เสนอ", "en": "Item quoted." } },
+      { "th": "ราคา/หน่วย", "en": "Unit Price", "d": { "th": "ราคาเสนอ ตามตารางราคาของลูกค้า", "en": "Quoted price from the customer's price list." } },
+      { "th": "ส่วนลด % (10+5)", "en": "Disc % (10+5)", "d": { "th": "ส่วนลดเป็น % หรือขั้นบันได เช่น 10+5", "en": "Discount in % or steps, e.g. 10+5." } },
+      { "th": "ส่วนลด (เงิน)", "en": "Disc (amt)", "d": { "th": "ส่วนลดเป็นจำนวนเงินต่อบรรทัด", "en": "Discount amount per line." } },
+      { "th": "ราคารวม VAT", "en": "Prices include VAT", "d": { "th": "ติ๊กเมื่อราคารวม VAT แล้ว", "en": "Tick when prices include VAT." } }
+    ],
+    "related": ["SoTransactionScreen", "QuoteSoStatusReportScreen", "SoBulkCloseScreen"]
+  },
+  "SoTransactionScreen": {
+    "overview": {
+      "th": "ใบสั่งขาย (SO): คำสั่งซื้อจากลูกค้า ไม่ลงบัญชี ผลทางบัญชีเกิดตอนส่งสินค้าที่หน้าเอกสารสินค้า (ส่งสินค้า / ส่งพร้อมตั้งหนี้ / ขายเงินสด)\n\nสถานะ: ร่าง > รออนุมัติ > อนุมัติ > ส่งบางส่วน > ส่งครบ / ปิด\n- ส่งอนุมัติแล้วระบบตรวจวงเงินเครดิตของลูกค้า เกินวงเงินต้องขออนุมัติวงเงิน ระหว่างรอแก้ไม่ได้\n- ดึงจากใบเสนอราคาได้\n- ส่งสินค้าได้ไม่เกินจำนวนค้างส่ง ราคาในใบส่งต่างจากใบสั่งขาย ระบบเตือน\n- ผูกใบรับเงินมัดจำ AR กับใบสั่งขายได้\n- ปิดใบที่ค้างส่งต้องระบุเหตุผล ใบที่มีใบส่งสินค้าร่างอ้างอิงปิดไม่ได้ มีมัดจำคงเหลือระบบเตือน",
+      "en": "Sales order (SO): a customer order; it does not post. Accounting happens at delivery on the inventory document screen (delivery / delivery with invoice / cash sale).\n\nStatus: Draft > Waiting approval > Approved > Partly delivered > Delivered / Closed.\n- On submit the customer's credit limit is checked; over the limit needs credit approval and the SO is locked meanwhile.\n- Lines can be pulled from a quotation.\n- Deliveries cannot exceed the outstanding quantity; a different price gives a warning.\n- AR deposits can be linked to the SO.\n- Closing with outstanding quantity needs a reason; an SO with a draft delivery cannot be closed; an open deposit gives a warning."
+    },
+    "fields": [
+      { "th": "ลูกค้า", "en": "Customer", "d": { "th": "ลูกค้า ระบบเติมเครดิต สกุลเงิน พนักงานขาย", "en": "Customer; credit, currency and salespersons are filled in." } },
+      { "th": "คลังต้นทาง", "en": "Source Warehouse", "d": { "th": "คลังที่จะส่งสินค้า", "en": "Warehouse that will ship." } },
+      { "th": "เครดิต (วัน)", "en": "Credit (days)", "d": { "th": "เครดิตของลูกค้า", "en": "Customer credit." } },
+      { "th": "วันครบกำหนด", "en": "Due Date", "d": { "th": "วันที่ต้องส่งสินค้า ใช้จัดลำดับการจัดสรรสต็อกในรายงานค้างส่ง", "en": "Required delivery date; orders stock allocation in the pending delivery report." } },
+      { "th": "พนักงานขาย", "en": "Salespersons", "d": { "th": "พนักงานขาย (หลายคนได้)", "en": "Salespersons (several allowed)." } },
+      { "th": "สกุลเงิน", "en": "Currency", "d": { "th": "สกุลเงินของใบสั่งขาย ใบส่งสินค้าต้องใช้สกุลเดียวกัน", "en": "SO currency; deliveries must use the same one." } },
+      { "th": "สินค้า", "en": "Item", "req": true, "d": { "th": "สินค้าที่สั่ง", "en": "Item ordered." } },
+      { "th": "ราคา/หน่วย", "en": "Unit Price", "d": { "th": "ราคาขาย เติมจากตารางราคาของลูกค้า ใบส่งสินค้าใช้ราคานี้", "en": "Sales price, filled from the customer price list; deliveries use it." } },
+      { "th": "ส่วนลด % (10+5)", "en": "Disc % (10+5)", "d": { "th": "ส่วนลดเป็น % หรือขั้นบันได", "en": "Discount in % or steps." } },
+      { "th": "ส่วนลด (เงิน)", "en": "Disc (amt)", "d": { "th": "ส่วนลดเป็นจำนวนเงินต่อบรรทัด", "en": "Discount amount per line." } },
+      { "th": "ราคารวม VAT", "en": "Prices include VAT", "d": { "th": "ติ๊กเมื่อราคารวม VAT แล้ว", "en": "Tick when prices include VAT." } },
+      { "th": "เลขที่มัดจำ", "en": "Deposit No.", "d": { "th": "ใบรับเงินมัดจำ AR ที่ผูกกับใบสั่งขายนี้", "en": "AR deposits linked to this SO." } }
+    ],
+    "steps": {
+      "th": "1. กด \"เพิ่ม\" เลือกลูกค้าและคลัง (หรือดึงจากใบเสนอราคา)\n2. เพิ่มรายการ ราคา ส่วนลด\n3. บันทึก แล้ว \"ส่งอนุมัติ\" (เกินวงเงินรออนุมัติวงเงิน)\n4. เมื่ออนุมัติแล้ว ส่งสินค้าที่หน้าเอกสารสินค้า โดยอ้างอิงใบสั่งขายนี้",
+      "en": "1. Press \"Add\"; choose the customer and warehouse (or pull from a quotation).\n2. Add lines, prices and discounts.\n3. Save, then \"Submit\" (over-limit waits for credit approval).\n4. Once approved, deliver on the inventory document screen referencing this SO."
+    },
+    "related": ["QuoteTransactionScreen", "ImTransactionScreen", "SoPendingDeliveryReportScreen", "SoBulkCloseScreen", "ArCreditLimitReportScreen"]
+  },
+  "SoPendingDeliveryReportScreen": {
+    "overview": {
+      "th": "สินค้าค้างส่งจากใบสั่งขาย ณ วันที่ กรองวันที่ใบสั่งขาย/ครบกำหนด ลูกค้า พนักงานขาย สินค้า คลัง\n- จัดสรรสต็อกให้ใบสั่งขายที่ครบกำหนดก่อน แสดง พอส่ง / ขาด / ไม่มีของ\n- แสดงมูลค่าค้างส่ง วันเลยกำหนด ใบส่งร่าง และลูกค้าที่ติดวงเงิน\n- จัดกลุ่มได้ 5 แบบ เลือกเฉพาะเลยกำหนด หรือเฉพาะของพอส่ง",
+      "en": "Items not yet delivered on SOs as of a date; filter by SO/due date, customer, salesperson, item and warehouse.\n- Stock is allocated to SOs due first: enough / short / none.\n- Shows outstanding value, days overdue, draft deliveries and credit holds.\n- 5 groupings; overdue-only or deliverable-only filters."
+    },
+    "related": ["SoTransactionScreen", "SoBulkCloseScreen"]
+  },
+  "QuoteSoStatusReportScreen": {
+    "overview": {
+      "th": "ติดตามระดับบรรทัด ใบเสนอราคา > ใบสั่งขาย > ส่งของ ณ วันที่ กรองสถานะ ความคืบหน้า (รวมหมดอายุ) ลูกค้า พนักงานขาย แสดงมูลค่าเสนอเทียบสั่งขาย (อัตราปิดการขาย) และรอบเวลา เลือกรวมใบสั่งขายที่ไม่มีใบเสนอราคาได้",
+      "en": "Line-level tracking quote > SO > delivery as of a date; filter by status, progress (incl. expired), customer and salesperson. Shows quoted vs ordered value (win rate) and cycle days. SOs without a quote can be included."
+    },
+    "related": ["QuoteTransactionScreen", "SoTransactionScreen"]
+  },
+  "SoBulkCloseScreen": {
+    "overview": {
+      "th": "ปิดเอกสารขายหลายใบพร้อมกัน เลือกว่าจะปิด ใบสั่งขาย หรือ ใบเสนอราคาหมดอายุ กรองวันที่และลูกค้า\n- ใบสั่งขายที่มีใบส่งสินค้าร่างอ้างอิงเลือกไม่ได้\n- ใบที่ยังค้างส่ง/ยังสั่งขายไม่ครบต้องใส่เหตุผล\n- ใบสั่งขายที่มีเงินมัดจำคงเหลือแสดงเตือน แต่ปิดได้\n- ผลแสดงทีละใบ และเก็บประวัติการปิด",
+      "en": "Closes many sales documents at once: choose sales orders or expired quotations; filter by date and customer.\n- SOs with a draft delivery cannot be selected.\n- Documents with outstanding quantity need a reason.\n- SOs with an open deposit are warned about but can be closed.\n- Results are shown per document and the close is logged."
+    },
+    "related": ["SoTransactionScreen", "QuoteTransactionScreen", "SoPendingDeliveryReportScreen"]
+  }
+}

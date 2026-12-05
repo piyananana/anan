@@ -1,0 +1,161 @@
+{
+  "MoWorkCenterScreen": {
+    "overview": {
+      "th": "ศูนย์ปฏิบัติงาน (ศูนย์งาน) เช่น ไลน์ผลิต เครื่องจักร กำหนดอัตราต่อชั่วโมงของค่าแรง ค่าเครื่องจักร และค่าโสหุ้ย ใช้คิดต้นทุนแปรรูปของสูตรที่คิดต้นทุนตามขั้นตอนผลิต (Routing)\n\nด้านขวาแสดงสูตรที่ใช้ศูนย์งานนี้ และใบสั่งผลิตที่เกี่ยวข้อง อัตราเป็น 0 ทั้งหมดระบบเตือนว่าขั้นตอนที่ใช้ศูนย์งานนี้จะไม่มีต้นทุน",
+      "en": "Work centers (lines, machines) with hourly rates for labor, machine and overhead, used for conversion cost when a BOM is costed by routing.\n\nThe right side lists BOMs and MOs using the work center. All-zero rates are warned about (routing steps here would cost nothing)."
+    },
+    "fields": [
+      { "th": "รหัสศูนย์งาน", "en": "Work center code", "req": true, "d": { "th": "รหัสไม่ซ้ำ", "en": "Unique code." } },
+      { "th": "ชื่อ (ไทย)", "en": "Name (TH)", "req": true, "d": { "th": "ชื่อศูนย์งาน", "en": "Work center name." } },
+      { "th": "ชื่อ (อังกฤษ)", "en": "Name (EN)", "d": { "th": "ชื่อภาษาอังกฤษ", "en": "English name." } },
+      { "th": "ค่าแรง", "en": "Labor", "d": { "th": "อัตราค่าแรงต่อชั่วโมงแรงงาน", "en": "Labor rate per labor hour." } },
+      { "th": "ค่าเครื่องจักร", "en": "Machine", "d": { "th": "อัตราต่อชั่วโมงเครื่องจักร", "en": "Rate per machine hour." } },
+      { "th": "ค่าโสหุ้ย", "en": "Overhead", "d": { "th": "อัตราโสหุ้ยต่อชั่วโมง", "en": "Overhead rate per hour." } },
+      { "th": "ใช้งาน", "en": "Active", "d": { "th": "ปิดเพื่อไม่ให้เลือกในสูตรใหม่", "en": "Turn off to hide from new BOMs." } }
+    ],
+    "related": ["MoBomScreen", "MoWorkCenterEfficiencyReportScreen"]
+  },
+  "MoBomScreen": {
+    "overview": {
+      "th": "สูตรการผลิต (BOM) ต่อสินค้า มีหลายเวอร์ชันได้ ประกอบด้วย ส่วนประกอบ (วัตถุดิบ จำนวนต่อรอบ % ของเสีย สูตรย่อย) ขั้นตอนผลิต (ศูนย์งาน ชั่วโมงแรงงาน/เครื่องจักร/ติดตั้ง) และผลผลิตอื่นที่ได้พร้อมสินค้าหลัก\n\n## นโยบายต้นทุน\n- วิธีเบิกวัตถุดิบ: เบิกแยก (Explicit) หรือ อัตโนมัติตามสูตรตอนรับผลผลิต (Backflush)\n- วิธีตีมูลค่าผลผลิต: ต้นทุนจริง หรือ ต้นทุนมาตรฐาน\n- ต้นทุนแปรรูป: เปอร์เซ็นต์ Overhead หรือ ตามขั้นตอนผลิต (อัตราศูนย์งาน × ชั่วโมง)\n\nการ์ดแสดงต้นทุนต่อหน่วยตามสูตร และเทียบต้นทุนมาตรฐานของสินค้า สร้างเวอร์ชันใหม่ได้จากแถบหัว",
+      "en": "Bills of materials per item, with versions: components (material, qty per batch, scrap %, sub-BOM), routing (work center, labor/machine/setup hours) and by-products produced with the main item.\n\n## Costing policy\n- Material issue: explicit (issued separately) or backflush (automatic from the BOM at receipt).\n- Output costing: actual or standard cost.\n- Conversion cost: overhead % or routing (work center rates × hours).\n\nCards show the unit cost by BOM and compare it with the item's standard cost. Create a new version from the header bar."
+    },
+    "fields": [
+      { "th": "สินค้าผลผลิต", "en": "Output Item", "req": true, "d": { "th": "สินค้าที่ผลิตจากสูตรนี้", "en": "Item produced by this BOM." } },
+      { "th": "เวอร์ชัน", "en": "Version", "d": { "th": "เวอร์ชันของสูตร สินค้าหนึ่งมีได้หลายเวอร์ชัน", "en": "BOM version; an item can have several." } },
+      { "th": "วันที่มีผล", "en": "Effective date", "d": { "th": "วันที่เริ่มใช้เวอร์ชันนี้", "en": "Date this version takes effect." } },
+      { "th": "จำนวนผลผลิตต่อรอบ", "en": "Output qty per batch", "d": { "th": "จำนวนที่ได้ต่อการผลิต 1 รอบ ส่วนประกอบคิดตามจำนวนนี้", "en": "Output per batch; component quantities are per this amount." } },
+      { "th": "หน่วยนับผลผลิต", "en": "Output UOM", "d": { "th": "หน่วยของผลผลิต", "en": "Unit of the output." } },
+      { "th": "วิธีเบิกวัตถุดิบ", "en": "Material issue", "d": { "th": "Explicit = เบิกที่หน้าเบิกวัตถุดิบเข้าผลิต / Backflush = ระบบเบิกให้ตามสัดส่วนที่รับผลผลิต ของไม่พอรับไม่ได้", "en": "Explicit = issue on the material issue screen; Backflush = issued automatically in proportion to the output received (shortage blocks the receipt)." } },
+      { "th": "วิธีตีมูลค่าผลผลิต", "en": "Output costing", "d": { "th": "ต้นทุนจริง = ต้นทุนที่เบิก+แปรรูป / ต้นทุนมาตรฐาน = ใช้ต้นทุนมาตรฐานของสินค้า ผลต่างไปบัญชีผลต่างตอนปิดใบสั่งผลิต", "en": "Actual = issued + conversion cost; Standard = the item's standard cost, with the difference to the variance account at MO close." } },
+      { "th": "ต้นทุนแปรรูป", "en": "Conversion cost", "d": { "th": "เปอร์เซ็นต์ Overhead ของวัตถุดิบ หรือ ตามขั้นตอนผลิต (ชั่วโมง × อัตราศูนย์งาน)", "en": "Overhead % of materials, or routing (hours × work center rates)." } },
+      { "th": "เปอร์เซ็นต์ Overhead", "en": "Overhead %", "d": { "th": "ใช้เมื่อเลือกต้นทุนแปรรูปแบบเปอร์เซ็นต์", "en": "Used with the overhead % method." } },
+      { "th": "ของเสีย", "en": "Scrap", "d": { "th": "% เผื่อของเสียของส่วนประกอบ เพิ่มจำนวนที่ต้องใช้", "en": "Scrap % of the component; increases the quantity needed." } },
+      { "th": "สูตรย่อย", "en": "Sub BOM", "d": { "th": "เวอร์ชันสูตรของส่วนประกอบที่ผลิตเอง ใช้ตอนสร้างใบสั่งผลิตย่อย", "en": "BOM version of a self-made component, used when creating sub-assembly MOs." } },
+      { "th": "ศูนย์งาน", "en": "Work Center", "req": true, "d": { "th": "ศูนย์งานของขั้นตอนผลิต", "en": "Work center of the routing step." } },
+      { "th": "ชม. แรงงาน", "en": "Labor Hrs", "d": { "th": "ชั่วโมงแรงงานต่อรอบ", "en": "Labor hours per batch." } },
+      { "th": "ใช้งาน", "en": "Active", "d": { "th": "เวอร์ชันที่เลือกใช้ได้ในใบสั่งผลิต", "en": "Version available to MOs." } }
+    ],
+    "related": ["MoWorkCenterScreen", "MoHeaderScreen", "MoBomCostReportScreen"]
+  },
+  "MoGlAccountSetupScreen": {
+    "overview": {
+      "th": "บัญชีของประเภทเอกสารใบสั่งผลิต ใช้ชุดเดียวต่อใบสั่งผลิต กับการเบิก/รับที่อ้างอิงใบสั่งผลิต การบันทึกเวลา และการปิดใบสั่งผลิต เพื่อให้ WIP ของใบสั่งผลิตอยู่ในบัญชีเดียว\n- งานระหว่างผลิต (WIP)\n- ผลต่างต้นทุนการผลิต (ใช้ตอนปิดใบสั่งผลิต)\n- ค่าแรงที่ปันเข้างาน / โสหุ้ยการผลิตที่ปันเข้างาน (ใช้ตอนบันทึกเวลา)",
+      "en": "Accounts of the MO document type: one set per MO, used by issues/receipts referencing the MO, time logs and MO closing, so the MO's WIP stays in one account.\n- Work in process (WIP).\n- Manufacturing cost variance (at MO close).\n- Applied labor / applied manufacturing overhead (at time logging)."
+    },
+    "gl": {
+      "th": "- เบิกวัตถุดิบเข้าผลิต: Dr WIP / Cr สินค้าคงเหลือ\n- บันทึกเวลา: Dr WIP / Cr ค่าแรงที่ปันเข้างาน + Cr โสหุ้ยที่ปันเข้างาน\n- รับผลผลิต: Dr สินค้าคงเหลือ / Cr WIP\n- ปิดใบสั่งผลิต: WIP คงเหลือ ปิดเข้าบัญชีผลต่างต้นทุนการผลิต",
+      "en": "- Material issue: Dr WIP / Cr inventory.\n- Time log: Dr WIP / Cr applied labor + Cr applied overhead.\n- Output receipt: Dr inventory / Cr WIP.\n- MO close: remaining WIP to the manufacturing cost variance account."
+    },
+    "related": ["MoHeaderScreen", "MoWipValuationReportScreen"]
+  },
+  "MoHeaderScreen": {
+    "overview": {
+      "th": "ใบสั่งผลิต (MO): สั่งผลิตสินค้าตามสูตร ระบบดึงส่วนประกอบ ขั้นตอนผลิต และนโยบายต้นทุนจากสูตรที่เลือก\n\nสถานะ: ร่าง > รออนุมัติ > ปล่อยแล้ว > กำลังผลิต > ผลิตครบแล้ว > ปิดแล้ว (หรือ ยกเลิก)\n- เบิกวัตถุดิบ รับผลผลิต และบันทึกเวลาทำที่หน้าจองานผลิตแต่ละหน้า\n- ส่วนสรุปการผลิตแสดงต้นทุนสะสมและ WIP คงเหลือ\n- ปิดใบสั่งผลิต: WIP คงเหลือปิดเข้าบัญชีผลต่างต้นทุน ถอยการปิดได้\n- ยกเลิกต้องระบุเหตุผล",
+      "en": "Manufacturing order (MO): produce an item by a BOM; components, routing and costing policy come from the chosen BOM.\n\nStatus: Draft > Waiting approval > Released > In progress > Completed > Closed (or Cancelled).\n- Material issue, output receipt and time logging are done on their shop-floor screens.\n- The production summary shows accumulated cost and remaining WIP.\n- Closing moves the remaining WIP to the cost variance account; closing can be reversed.\n- Cancelling needs a reason."
+    },
+    "fields": [
+      { "th": "สิ่งที่ผลิต", "en": "What to Produce", "d": { "th": "สินค้าที่จะผลิต", "en": "Item to produce." } },
+      { "th": "สูตรการผลิต", "en": "BOM", "d": { "th": "เวอร์ชันสูตรที่ใช้ เปลี่ยนสูตรแล้วระบบแทนที่ส่วนประกอบและขั้นตอนให้", "en": "BOM version; changing it replaces components and routing." } },
+      { "th": "จำนวนที่จะผลิต", "en": "Planned Qty", "req": true, "d": { "th": "จำนวนผลผลิตตามแผน ส่วนประกอบคิดตามสัดส่วน", "en": "Planned output; components scale with it." } },
+      { "th": "คลังปลายทาง", "en": "Destination Warehouse", "d": { "th": "คลังที่รับผลผลิตเข้า", "en": "Warehouse receiving the output." } },
+      { "th": "วันครบกำหนด", "en": "Due Date", "d": { "th": "วันที่ต้องผลิตเสร็จ ใช้จัดลำดับการจัดสรรวัตถุดิบและรายงานเลยกำหนด", "en": "Required completion date; orders material allocation and overdue reports." } },
+      { "th": "วิธีเบิกวัตถุดิบ", "en": "Material Issue", "d": { "th": "ตามสูตร: Explicit หรือ Backflush", "en": "From the BOM: explicit or backflush." } },
+      { "th": "วิธีตีมูลค่าผลผลิต", "en": "Output Costing", "d": { "th": "ตามสูตร: ต้นทุนจริง หรือ ต้นทุนมาตรฐาน", "en": "From the BOM: actual or standard." } },
+      { "th": "จำนวนที่ใช้", "en": "Planned Qty", "d": { "th": "จำนวนส่วนประกอบตามแผน", "en": "Planned component quantity." } },
+      { "th": "ตำแหน่งเบิก", "en": "Issue Location", "d": { "th": "ตำแหน่งจัดเก็บที่จะเบิก ไม่ระบุ = เลือกตอนเบิก", "en": "Storage location to issue from; any = chosen at issue." } },
+      { "th": "ศูนย์งาน", "en": "Work Center", "req": true, "d": { "th": "ศูนย์งานของขั้นตอน", "en": "Work center of the step." } }
+    ],
+    "related": ["MoBomScreen", "MoIssueScreen", "MoReceiptScreen", "MoOperationTimeLogScreen", "MoStatusReportScreen"]
+  },
+  "MoIssueScreen": {
+    "overview": {
+      "th": "เบิกวัตถุดิบเข้าผลิต (เอกสารสินค้า ประเภทเบิกผลิต) ด้านซ้ายคือใบสั่งผลิตที่ปล่อยแล้ว/กำลังผลิต/ผลิตครบ พร้อมป้าย % เบิก ด้านขวาแสดงวัตถุดิบ แผน/เบิกแล้ว/คงเหลือในคลัง และประวัติการเบิก\n- ระบบแบ่งเบิกตามล็อต/ตำแหน่งให้ (ล็อตหมดอายุก่อนออกก่อน) หรือเลือกแหล่งเอง\n- เบิกเกินแผนได้เมื่อระบุเหตุผล\n- ใบสั่งผลิตแบบ Backflush ไม่ต้องเบิกที่นี่",
+      "en": "Material issue to production (inventory document, MO issue type). The left lists released/in-progress/completed MOs with an issued % tag; the right shows materials planned/issued/on hand and the issue history.\n- Issues are split across lots/locations automatically (earliest expiry first), or choose a source.\n- Over-plan issues are allowed with a reason.\n- Backflush MOs need no issue here."
+    },
+    "fields": [
+      { "th": "ประเภทเอกสาร", "en": "Document Type", "d": { "th": "ประเภทเอกสารเบิกผลิต", "en": "MO issue document type." } },
+      { "th": "วันที่เอกสาร", "en": "Doc Date", "d": { "th": "วันที่เบิก ต้องอยู่ในงวดที่เปิด", "en": "Issue date; must be in an open period." } }
+    ],
+    "related": ["MoHeaderScreen", "MoMaterialAvailabilityScreen", "MoReceiptScreen"]
+  },
+  "MoReceiptScreen": {
+    "overview": {
+      "th": "รับผลผลิตเข้าคลังจากการผลิต (เอกสารสินค้า ประเภทรับจากการผลิต) ด้านซ้ายคือใบสั่งผลิตพร้อมป้าย % รับ ด้านขวาใส่จำนวนรับครั้งนี้ต่อผลผลิต ดูต้นทุนต่อหน่วยตัวอย่างก่อนบันทึก\n- สินค้าติดตามล็อตต้องใส่เลขล็อต\n- รับเกินแผนได้เมื่อระบุเหตุผล\n- ใบสั่งผลิตแบบ Backflush: ระบบเบิกวัตถุดิบตามสัดส่วนให้ก่อนรับ ถ้าของไม่พอรับไม่ได้",
+      "en": "Receives production output into stock (inventory document, MO receipt type). The left lists MOs with a received % tag; the right takes the quantity per output and previews the unit cost before saving.\n- Lot-tracked items need a lot number.\n- Over-plan receipts are allowed with a reason.\n- Backflush MOs: materials are issued proportionally first; a shortage blocks the receipt."
+    },
+    "fields": [
+      { "th": "ประเภทเอกสาร", "en": "Document Type", "d": { "th": "ประเภทเอกสารรับจากการผลิต", "en": "MO receipt document type." } },
+      { "th": "วันที่เอกสาร", "en": "Doc Date", "d": { "th": "วันที่รับ ต้องอยู่ในงวดที่เปิด", "en": "Receipt date; must be in an open period." } }
+    ],
+    "related": ["MoHeaderScreen", "MoIssueScreen", "ImLotScreen"]
+  },
+  "MoOperationTimeLogScreen": {
+    "overview": {
+      "th": "บันทึกเวลาปฏิบัติงาน เฉพาะใบสั่งผลิตที่คิดต้นทุนตามขั้นตอนผลิต (Routing) และปล่อยแล้ว/กำลังผลิต ป้ายแสดง % ชั่วโมงแรงงานจริงเทียบแผน ใส่ชั่วโมงครั้งนี้ต่อขั้นตอน ติ๊กเสร็จขั้นตอน ระบบคิดต้นทุนตามอัตราศูนย์งานและลงบัญชีเข้า WIP",
+      "en": "Operation time logging for routing-costed MOs that are released/in progress. Tags show actual vs planned labor hours. Enter this time's hours per step and tick steps done; cost is computed at work center rates and posted to WIP."
+    },
+    "related": ["MoHeaderScreen", "MoWorkCenterEfficiencyReportScreen", "MoGlAccountSetupScreen"]
+  },
+  "MoMaterialAvailabilityScreen": {
+    "overview": {
+      "th": "ตรวจวัตถุดิบพร้อมผลิต ดูได้ 2 แบบ\n- ทุกใบที่เปิดอยู่: จัดสรรคงเหลือให้ใบที่กำหนดเสร็จก่อน\n- ทีละใบ: ใช้คงเหลือเต็มของคลัง\n\nเลือกรวมใบร่าง และนับของกำลังเข้าจากใบสั่งซื้อที่อนุมัติแล้ว สถานะ พอ / รอใบสั่งซื้อ / ขาด สร้างใบขอซื้อสำหรับรายการที่ขาดได้",
+      "en": "Checks material availability in two views.\n- All open MOs: stock is allocated to MOs due first.\n- One MO: uses the full warehouse stock.\n\nDraft MOs can be included and incoming approved POs counted. Status: enough / waiting PO / short. Create a PR for the shortages."
+    },
+    "related": ["MoIssueScreen", "PrTransactionScreen"]
+  },
+  "MoExplodeSubAssemblyScreen": {
+    "overview": {
+      "th": "สร้างใบสั่งผลิตย่อยสำหรับส่วนประกอบที่ผลิตเอง (มีสูตรที่ใช้งาน) ด้านขวาแสดงสินค้าย่อย จำนวนที่ต้องใช้อีก จำนวนที่มีใบย่อยแล้วแต่ยังผลิตไม่เสร็จ และจำนวนที่สร้างได้ สร้างเกินจำนวนที่ยังขาดไม่ได้",
+      "en": "Creates sub-assembly MOs for self-made components (with an active BOM). The right shows each component, the quantity still needed, quantity already on unfinished child MOs and the quantity that can be created; creating more than the shortfall is blocked."
+    },
+    "related": ["MoHeaderScreen", "MoBomScreen"]
+  },
+  "MoStatusReportScreen": {
+    "overview": {
+      "th": "สถานะใบสั่งผลิต ณ วันที่ กรองวันที่ หลายสถานะ (เฉพาะเลยกำหนด) สินค้าผลิต คลัง ตัวเลขสรุปเปิดอยู่ เลยกำหนด ผลิตเสร็จรอปิด และมูลค่า WIP ตารางแสดงความคืบหน้าการเบิก/รับ",
+      "en": "MO status as of a date; filter by date, statuses (overdue only), output item and warehouse. Tiles for open, overdue, completed awaiting close and WIP value; the table shows issue/receipt progress."
+    },
+    "related": ["MoHeaderScreen", "MoWipValuationReportScreen"]
+  },
+  "MoCostVarianceReportScreen": {
+    "overview": {
+      "th": "ต้นทุนการผลิต แผนเทียบจริง ต่อใบสั่งผลิต (สรุปหรือรายละเอียด) วัตถุดิบ ค่าแรง โสหุ้ย แผนปรับตามสัดส่วนผลผลิตที่รับจริง ตัวเลขสรุปต้นทุนจริง แผน ผลต่าง และผลต่างที่ลงบัญชีแล้ว",
+      "en": "Planned vs actual production cost per MO (summary or detail): materials, labor, overhead. The plan is scaled by output actually received. Tiles for actual, plan, variance and posted variance."
+    },
+    "related": ["MoHeaderScreen", "MoBomCostReportScreen"]
+  },
+  "MoWipValuationReportScreen": {
+    "overview": {
+      "th": "มูลค่างานระหว่างผลิต ณ วันที่ = เบิก + ค่าแรง/โสหุ้ยที่บันทึก − รับผลผลิต ต่อใบสั่งผลิต เทียบยอดบัญชี WIP และแสดงรายการในบัญชี WIP ที่ไม่ได้มาจากใบสั่งผลิต ตัวเลขสรุป WIP ตามใบสั่งผลิต ยอดบัญชี ผลต่าง และใบที่ค้างนาน",
+      "en": "WIP value as of a date = issued + logged labor/overhead − output received, per MO, compared with the WIP account; GL lines in the WIP account not from MOs are listed. Tiles for WIP by MO, GL balance, difference and long-open MOs."
+    },
+    "related": ["MoStatusReportScreen", "MoGlAccountSetupScreen"]
+  },
+  "MoBomCostReportScreen": {
+    "overview": {
+      "th": "ต้นทุนตามสูตรการผลิต รวมสูตรย่อย เลือกต้นทุนวัตถุดิบจาก มาตรฐาน / เฉลี่ยของคงเหลือ / ราคาซื้อล่าสุด เทียบต้นทุนมาตรฐานของสินค้าและเตือนเมื่อต่างเกิน % ที่กำหนด แสดงวัตถุดิบที่ไม่มีต้นทุน",
+      "en": "Cost by BOM including sub-BOMs, with material cost from standard / average on-hand / last purchase price. Compared with the item's standard cost, warning beyond the tolerance %; materials without a cost are flagged."
+    },
+    "related": ["MoBomScreen", "MoCostVarianceReportScreen"]
+  },
+  "MoWorkCenterEfficiencyReportScreen": {
+    "overview": {
+      "th": "ประสิทธิภาพศูนย์งานตามวันที่บันทึกเวลา: ชั่วโมงแรงงาน/เครื่องจักร แผนเทียบจริง และต้นทุนที่ลงบัญชี เลือกหลายศูนย์งาน แสดงศูนย์งานที่ไม่มีงานได้ กดเพื่อดูบันทึกเวลา",
+      "en": "Work center efficiency by time-log date: labor/machine hours planned vs actual and posted cost. Several work centers; idle ones can be shown; click for the time logs."
+    },
+    "related": ["MoWorkCenterScreen", "MoOperationTimeLogScreen"]
+  },
+  "VatReportScreen": {
+    "overview": {
+      "th": "รายงานภาษีมูลค่าเพิ่ม 3 แบบ: ภาษีขาย / ภาษีซื้อ / สรุป ภ.พ.30 เลือกเดือนภาษี (หรือช่วงวันที่) และสถานประกอบการ (สำนักงานใหญ่ / สาขาตาม ภ.พ.20 หรือรวมทุกสถานประกอบการ)\n- แสดงต่อใบกำกับ หรือแยกอัตราภาษี ยอดขายอัตราปกติ 0% และยกเว้นภาษีแยกกัน\n- ภาษีซื้อนับเข้าเดือนที่บันทึก (เดือนที่ใช้สิทธิ์)\n- ป้ายตรวจข้อมูล: ไม่มี/ไม่ครบ 13 หลักของเลขผู้เสียภาษี ไม่มีเลขที่ใบกำกับ เลขใบกำกับซ้ำ ใบกำกับเกิน 6 เดือน (เตือนแต่ยังอยู่ในรายงาน) ใบลดหนี้ และรายการกลับจากการยกเลิกข้ามเดือน\n- สรุป ภ.พ.30: ช่อง 1-12 ใส่ภาษีที่ชำระเกินยกมาได้ และเทียบยอดบัญชีภาษีใน GL\n\nกดรายการเพื่อเปิดเอกสาร AR/AP/CM/GL ต้นทาง",
+      "en": "VAT reports in 3 kinds: output VAT / input VAT / PP.30 summary. Choose the tax month (or a date range) and establishment (head office / PP.20 branch, or all).\n- By invoice or by VAT rate; standard-rate, 0% and exempt sales are separate.\n- Input VAT counts in the month it is recorded (claimed).\n- Checks: missing/not-13-digit tax ID, no invoice number, duplicate invoice number, invoice over 6 months (warned but kept), credit notes, and reversals of cross-month voids.\n- PP.30 summary: boxes 1-12, overpaid VAT brought forward, and comparison with the VAT accounts in GL.\n\nClick a line to open the source AR/AP/CM/GL document."
+    },
+    "fields": [
+      { "th": "รายงาน", "en": "Report", "d": { "th": "ภาษีขาย ภาษีซื้อ หรือสรุป ภ.พ.30", "en": "Output VAT, input VAT or PP.30 summary." } },
+      { "th": "สถานประกอบการ", "en": "Establishment (PP.20)", "alt": ["Estab."], "d": { "th": "สถานประกอบการตาม ภ.พ.20 ตั้งเลขสาขาภาษีและการยื่นรวมที่หน้าสาขา (CD)", "en": "PP.20 establishment; the tax branch number and filing-under are set on the branch screen (CD)." } },
+      { "th": "ภาษีที่ชำระเกินยกมา", "en": "Overpaid VAT brought forward", "d": { "th": "สรุป ภ.พ.30: ยอดชำระเกินจากเดือนก่อน", "en": "PP.30 summary: overpayment carried from the previous month." } }
+    ],
+    "related": ["ArTransactionScreen", "ApTransactionScreen", "CmTransactionScreen"]
+  }
+}
