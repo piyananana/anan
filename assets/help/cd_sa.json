@@ -1,0 +1,308 @@
+{
+  "BankScreen": { "sameAs": "CmBankScreen" },
+  "BranchScreen": {
+    "overview": {
+      "th": "สาขาของบริษัท ใช้กับเอกสารทุกโมดูล (ลงบัญชีตามสาขา) ผู้ใช้ และคลังสินค้า การ์ดแสดงจังหวัด จำนวนผู้ใช้ และคลัง\n\nส่วน \"สถานประกอบการตาม ภ.พ.20\" กำหนดเลขที่สาขาภาษี (00000 = สำนักงานใหญ่) และสาขาที่รายงานภาษีไปรวม ใช้ในรายงานภาษีมูลค่าเพิ่ม",
+      "en": "Company branches, used by documents in every module (posting by branch), users and warehouses. Cards show province, users and warehouses.\n\nThe \"VAT establishment (PP.20)\" section sets the tax branch number (00000 = head office) and the branch whose VAT report it is filed under; used by the VAT report."
+    },
+    "fields": [
+      { "th": "รหัสสาขา", "en": "Branch code", "req": true, "d": { "th": "รหัสไม่ซ้ำ ใช้ในรูปแบบเลขที่เอกสารของสาขา", "en": "Unique; used in branch document numbering." } },
+      { "th": "ชื่อ (ไทย)", "en": "Name (TH)", "req": true, "d": { "th": "ชื่อสาขา", "en": "Branch name." } },
+      { "th": "ชื่อ (อังกฤษ)", "en": "Name (EN)", "d": { "th": "ชื่อภาษาอังกฤษ", "en": "English name." } },
+      { "th": "สำนักงานใหญ่", "en": "Head office", "d": { "th": "สาขาที่เป็นสำนักงานใหญ่", "en": "The head-office branch." } },
+      { "th": "เลขที่สาขาตาม ภ.พ.20 (00000 = สำนักงานใหญ่)", "en": "PP.20 branch no. (00000 = head office)", "alt": ["รหัสสาขา (ภาษี)", "Tax Branch No."], "d": { "th": "ตัวเลขไม่เกิน 5 หลัก ไม่ซ้ำ ว่าง = ไม่ใช่สถานประกอบการแยก", "en": "Up to 5 digits, unique; empty = not a separate establishment." } },
+      { "th": "รายงานภาษีไปรวมที่", "en": "VAT reported under", "d": { "th": "สาขาที่ยื่นภาษีรวม ต้องเป็นสาขาที่มีเลขสาขาภาษี", "en": "Branch whose VAT return includes this one; it must have a tax branch number." } },
+      { "th": "รหัสไปรษณีย์", "en": "Zip code", "d": { "th": "เลือกแล้วระบบเติมตำบล อำเภอ จังหวัด", "en": "Fills sub-district, district and province." } },
+      { "th": "ใช้งาน", "en": "Active", "d": { "th": "ปิดเพื่อไม่ให้เลือกในเอกสารใหม่", "en": "Turn off to hide from new documents." } }
+    ],
+    "related": ["DocNumberBranchSetupScreen", "VatReportScreen", "UserScreen"]
+  },
+  "BusinessTypeScreen": {
+    "overview": {
+      "th": "ประเภทธุรกิจ ใช้จัดกลุ่มลูกค้าและผู้ขายเพื่อกรองรายงาน การ์ดแสดงจำนวนลูกค้า/ผู้ขายที่ใช้",
+      "en": "Business types, used to classify customers and vendors for report filters. Cards show how many customers/vendors use each."
+    },
+    "fields": [
+      { "th": "รหัส", "en": "Code", "req": true, "d": { "th": "รหัสไม่ซ้ำ", "en": "Unique code." } },
+      { "th": "ชื่อ (ไทย)", "en": "Name (TH)", "req": true, "d": { "th": "ชื่อภาษาไทย", "en": "Thai name." } },
+      { "th": "ชื่อ (อังกฤษ)", "en": "Name (EN)", "req": true, "d": { "th": "ชื่อภาษาอังกฤษ", "en": "English name." } },
+      { "th": "ใช้งาน", "en": "Active", "d": { "th": "ปิดเพื่อไม่ให้เลือกในข้อมูลใหม่", "en": "Turn off to hide from new records." } }
+    ],
+    "related": ["ArCustomerScreen", "ApVendorScreen"]
+  },
+  "CurrencyScreen": {
+    "overview": {
+      "th": "สกุลเงิน ใช้กับเอกสารทุกโมดูล หนึ่งสกุลเป็นสกุลเงินหลักของบริษัท (ยอดบัญชีแปลงเป็นสกุลนี้) อัตราตั้งต้นเติมให้ในเอกสารและการปรับมูลค่า แก้ได้ในเอกสาร การ์ดแสดงสัญลักษณ์ อัตรา และจำนวนเอกสารปีนี้",
+      "en": "Currencies for documents in every module. One is the company's base currency (accounting amounts are converted to it). The default rate fills documents and revaluations and can be changed there. Cards show symbol, rate and documents this year."
+    },
+    "fields": [
+      { "th": "รหัสสกุลเงิน", "en": "Currency code", "req": true, "d": { "th": "รหัส 3 ตัวอักษร เช่น THB USD", "en": "3-letter code, e.g. THB, USD." } },
+      { "th": "ชื่อ (ไทย)", "en": "Name (TH)", "req": true, "d": { "th": "ชื่อภาษาไทย", "en": "Thai name." } },
+      { "th": "ชื่อ (อังกฤษ)", "en": "Name (EN)", "req": true, "d": { "th": "ชื่อภาษาอังกฤษ", "en": "English name." } },
+      { "th": "สัญลักษณ์", "en": "Symbol", "d": { "th": "เช่น ฿ $", "en": "E.g. ฿, $." } },
+      { "th": "ทศนิยม", "en": "Decimals", "d": { "th": "จำนวนทศนิยมของจำนวนเงิน", "en": "Decimal places of amounts." } },
+      { "th": "อัตราตั้งต้น", "en": "Default rate", "d": { "th": "อัตราแลกเปลี่ยนเป็นสกุลเงินหลัก", "en": "Exchange rate to the base currency." } },
+      { "th": "สกุลหลัก", "en": "Base currency", "d": { "th": "สกุลเงินหลักของบริษัท มีได้สกุลเดียว", "en": "The company's base currency; only one." } },
+      { "th": "ใช้งาน", "en": "Active", "d": { "th": "ปิดเพื่อไม่ให้เลือกในเอกสารใหม่", "en": "Turn off to hide from new documents." } }
+    ],
+    "related": ["CompanyProfileScreen", "ArFxRevaluationScreen", "ApFxRevaluationScreen", "CmBankFxRevaluationScreen"]
+  },
+  "ZipcodeScreen": {
+    "overview": {
+      "th": "ข้อมูลพื้นที่ (ตำบล/แขวง อำเภอ/เขต จังหวัด รหัสไปรษณีย์) ใช้เติมที่อยู่อัตโนมัติในทุกหน้าจอ กรองตามจังหวัด/อำเภอ นำเข้า/ส่งออก Excel ได้",
+      "en": "Area data (sub-district, district, province, zip code) used to fill addresses on every screen. Filter by province/district; import/export Excel."
+    },
+    "fields": [
+      { "th": "ตำบล/แขวง", "en": "Sub-district", "req": true, "d": { "th": "ชื่อตำบลหรือแขวง", "en": "Sub-district name." } },
+      { "th": "อำเภอ/เขต", "en": "District", "req": true, "d": { "th": "ชื่ออำเภอหรือเขต", "en": "District name." } },
+      { "th": "จังหวัด", "en": "Province", "req": true, "d": { "th": "ชื่อจังหวัด", "en": "Province name." } },
+      { "th": "รหัสไปรษณีย์", "en": "Zip code", "req": true, "d": { "th": "รหัส 5 หลัก", "en": "5 digits." } }
+    ]
+  },
+  "VatRateScreen": {
+    "overview": {
+      "th": "ประเภทภาษีมูลค่าเพิ่ม (อัตรา % และช่วงวันที่มีผล) ใช้เลือกในบรรทัดเอกสารซื้อ/ขาย การ์ดแสดงอัตรา ช่วงวันที่ และจำนวนสินค้าที่ใช้\n\nติ๊ก \"ยกเว้นภาษี\" สำหรับอัตรา 0 ที่เป็นการยกเว้น (ไม่ใช่ 0%) รายงานภาษีขายจะแยกยอดขายยกเว้นจากยอดขาย 0%",
+      "en": "VAT types (rate % and effective dates), chosen on purchase/sales document lines. Cards show rate, dates and items using it.\n\nTick \"VAT exempt\" for a 0 rate that is an exemption (not 0%); the output VAT report shows exempt sales separately from 0% sales."
+    },
+    "fields": [
+      { "th": "รหัส", "en": "Code", "req": true, "d": { "th": "รหัสไม่ซ้ำ", "en": "Unique code." } },
+      { "th": "ชื่อ (ไทย)", "en": "Name (TH)", "req": true, "d": { "th": "ชื่อประเภทภาษี", "en": "VAT type name." } },
+      { "th": "อัตรา %", "en": "Rate %", "req": true, "d": { "th": "อัตราภาษี เช่น 7", "en": "Tax rate, e.g. 7." } },
+      { "th": "มีผลตั้งแต่", "en": "Effective from", "req": true, "d": { "th": "ช่วงวันที่ใช้อัตรานี้", "en": "Dates this rate applies." } },
+      { "th": "ยกเว้นภาษี (ไม่ใช่ 0%)", "en": "VAT exempt (not 0%)", "d": { "th": "ใช้กับอัตรา 0 เท่านั้น", "en": "Rate 0 only." } },
+      { "th": "บัญชี GL", "en": "GL account", "d": { "th": "บัญชีอ้างอิง การลงบัญชีภาษีใช้บัญชีจากหน้าตั้งค่าบัญชี GL ของแต่ละโมดูล", "en": "Reference only; postings use the accounts on each module's GL setup screen." } },
+      { "th": "ใช้งาน", "en": "Active", "d": { "th": "ปิดเพื่อไม่ให้เลือกในเอกสารใหม่", "en": "Turn off to hide from new documents." } }
+    ],
+    "related": ["VatReportScreen"]
+  },
+  "CdWhtTypeScreen": {
+    "overview": {
+      "th": "ประเภทภาษีหัก ณ ที่จ่าย (อัตรา % ประเภทเงินได้ตามมาตรา และช่วงวันที่มีผล) ใช้ในใบจ่ายชำระ AP ใบรับชำระ AR และธุรกรรม CM การ์ดแสดงอัตราและจำนวนครั้งที่ใช้ปีนี้ ตัวกรองแสดงประเภทที่ยังไม่ระบุประเภทเงินได้ (จำเป็นสำหรับรายงาน ภ.ง.ด.)",
+      "en": "Withholding tax types (rate %, income type by section, effective dates), used on AP payments, AR receipts and CM transactions. Cards show rate and uses this year; a filter shows types without an income type (needed for the PND reports)."
+    },
+    "fields": [
+      { "th": "รหัส", "en": "Code", "req": true, "d": { "th": "รหัสไม่ซ้ำ", "en": "Unique code." } },
+      { "th": "ชื่อ (ไทย)", "en": "Name (TH)", "req": true, "d": { "th": "เช่น ค่าบริการ ค่าเช่า", "en": "E.g. service fee, rent." } },
+      { "th": "อัตรา %", "en": "Rate %", "req": true, "d": { "th": "อัตราภาษีที่หัก", "en": "Withholding rate." } },
+      { "th": "ประเภทเงินได้ (มาตรา)", "en": "Income type (section)", "d": { "th": "ประเภทเงินได้ตามมาตรา 40 ใช้ในรายงาน ภ.ง.ด.", "en": "Income type under section 40; used on the PND reports." } },
+      { "th": "มีผลตั้งแต่", "en": "Effective from", "d": { "th": "ช่วงวันที่ใช้ได้", "en": "Dates it applies." } },
+      { "th": "บัญชี GL", "en": "GL account", "d": { "th": "บัญชีอ้างอิง การลงบัญชีใช้บัญชีจากหน้าตั้งค่าบัญชี GL ของแต่ละโมดูล", "en": "Reference only; postings use each module's GL setup accounts." } },
+      { "th": "ใช้งาน", "en": "Active", "d": { "th": "ปิดเพื่อไม่ให้เลือกในเอกสารใหม่", "en": "Turn off to hide from new documents." } }
+    ],
+    "related": ["ApWhtReportScreen", "ArWhtReportScreen"]
+  },
+  "SalesTerritoryScreen": {
+    "overview": {
+      "th": "เขตการขายแบบต้นไม้หลายระดับ (กด + ที่โหนดเพื่อเพิ่มเขตย่อย) มีช่วงวันที่มีผล ด้านขวาแสดงพนักงานขายและลูกค้าในเขต (ทุกชั้นหรือเฉพาะเขตนี้) ใช้กรองรายงานขาย",
+      "en": "Sales territories as a multi-level tree (press + on a node to add a sub-territory) with effective dates. The right shows salespersons and customers in the territory (all levels or this one); used in sales report filters."
+    },
+    "fields": [
+      { "th": "รหัสเขต", "en": "Territory code", "req": true, "d": { "th": "รหัสไม่ซ้ำ", "en": "Unique code." } },
+      { "th": "ชื่อ (ไทย)", "en": "Name (TH)", "req": true, "d": { "th": "ชื่อเขต", "en": "Territory name." } },
+      { "th": "อยู่ใต้", "en": "Parent", "d": { "th": "เขตแม่ ว่าง = เขตหลัก", "en": "Parent territory; empty = top level." } },
+      { "th": "มีผลตั้งแต่", "en": "Effective from", "d": { "th": "ช่วงวันที่ใช้ได้", "en": "Dates it applies." } },
+      { "th": "ใช้งาน", "en": "Active", "d": { "th": "ปิดเพื่อไม่ให้เลือกในข้อมูลใหม่", "en": "Turn off to hide from new records." } }
+    ],
+    "related": ["SalespersonScreen", "ArCustomerScreen"]
+  },
+  "SalespersonScreen": {
+    "overview": {
+      "th": "พนักงานขาย กำหนดประเภท เขตการขาย % ค่าคอม ผู้ใช้ในระบบที่ผูก และลูกค้าที่ดูแล (พร้อมส่วนแบ่ง) ใช้ในใบเสนอราคา ใบสั่งขาย และเอกสารขาย (หลายคนต่อเอกสารได้) และรายงานตามพนักงานขาย",
+      "en": "Salespersons: type, territories, commission %, linked system user and customers handled (with shares). Used on quotations, sales orders and sales documents (several per document) and in reports by salesperson."
+    },
+    "fields": [
+      { "th": "รหัส", "en": "Code", "req": true, "d": { "th": "รหัสไม่ซ้ำ", "en": "Unique code." } },
+      { "th": "ชื่อ (ไทย)", "en": "Name (TH)", "req": true, "d": { "th": "ชื่อพนักงานขาย", "en": "Salesperson name." } },
+      { "th": "ประเภท", "en": "Type", "d": { "th": "ประเภทพนักงานขาย", "en": "Salesperson type." } },
+      { "th": "ค่าคอม %", "en": "Commission %", "d": { "th": "อัตราค่าคอมมิชชัน", "en": "Commission rate." } },
+      { "th": "เขตการขาย", "en": "Territories", "d": { "th": "เขตที่รับผิดชอบ กำหนดเขตหลักได้", "en": "Territories handled; one can be the main one." } },
+      { "th": "ผู้ใช้ในระบบ", "en": "System user", "d": { "th": "ผู้ใช้ที่เป็นพนักงานขายคนนี้", "en": "The system user who is this salesperson." } },
+      { "th": "ส่วนแบ่ง", "en": "Share", "d": { "th": "% ส่วนแบ่งยอดขายของลูกค้าที่ดูแลร่วมกัน", "en": "Sales share % for shared customers." } },
+      { "th": "ใช้งาน", "en": "Active", "d": { "th": "ปิดเพื่อไม่ให้เลือกในเอกสารใหม่", "en": "Turn off to hide from new documents." } }
+    ],
+    "related": ["SalesTerritoryScreen", "SoTransactionScreen"]
+  },
+  "CompanyProfileScreen": {
+    "overview": {
+      "th": "ข้อมูลบริษัท: ชื่อไทย/อังกฤษ เลขผู้เสียภาษี ที่อยู่ (เลือกจากรหัสไปรษณีย์) การติดต่อ โลโก้ สกุลเงินหลัก ฟอนต์ของระบบ และสัญญา ใช้พิมพ์บนเอกสารและรายงานทุกหน้า\n\nเปิดมาเป็นโหมดดู กด \"แก้ไข\" ช่องสำคัญที่ยังว่างแสดงสีแดง ตัวเลขสรุปแสดงสาขา ผู้ใช้ สกุลเงินหลัก และสัญญาบำรุงรักษา",
+      "en": "Company profile: Thai/English names, tax ID, address (from the zip code), contact, logo, base currency, system font and contract; printed on every document and report.\n\nOpens read-only; press \"Edit\". Important empty fields are red. Tiles show branches, users, base currency and the maintenance contract."
+    },
+    "fields": [
+      { "th": "ชื่อภาษาไทย", "en": "Thai name", "req": true, "d": { "th": "ชื่อบริษัทที่พิมพ์บนเอกสาร", "en": "Company name printed on documents." } },
+      { "th": "เลขภาษี", "en": "Tax ID", "d": { "th": "เลขประจำตัวผู้เสียภาษี 13 หลัก", "en": "13-digit tax ID." } },
+      { "th": "สกุลเงินหลัก", "en": "Base currency", "d": { "th": "สกุลเงินที่ใช้ลงบัญชี", "en": "Accounting currency." } },
+      { "th": "ฟอนต์ของระบบ", "en": "System font", "d": { "th": "ฟอนต์ที่ใช้แสดงผลทั้งระบบของบริษัทนี้", "en": "Font used across the system for this company." } },
+      { "th": "โลโก้", "en": "Logo", "d": { "th": "พิมพ์บนหัวเอกสารและรายงาน", "en": "Printed on document and report headers." } }
+    ],
+    "related": ["BranchScreen", "CurrencyScreen"]
+  },
+  "UserScreen": {
+    "overview": {
+      "th": "ผู้ใช้ระบบ กำหนดชื่อผู้ใช้ ประเภท สาขาที่ใช้ได้ (สาขาหลัก) และอีเมล การ์ดแสดงประเภท การเข้าใช้ล่าสุด และรหัสผ่านใกล้หมดอายุ\n- เห็นและจัดการได้เฉพาะประเภทผู้ใช้ที่เท่ากับหรือต่ำกว่าตัวเอง\n- แถบหัว: แก้ไข / ตั้งรหัสผ่านใหม่ / สำเนาสิทธิ์เป็นผู้ใช้ใหม่ / ลบ\n- ด้านขวาแสดงกลุ่ม สิทธิ์เมนูที่มีผลจริง ประเภทเอกสาร การอนุมัติ และประวัติการเข้าใช้\n\nประเภทผู้ใช้: ผู้พัฒนาระบบ > ผู้ดูแลระบบ > ผู้ใช้ > ผู้เยี่ยมชม",
+      "en": "System users: user name, type, allowed branches (main branch) and email. Cards show type, last login and passwords about to expire.\n- You see and manage only user types equal to or below your own.\n- Header bar: edit / reset password / copy rights to a new user / delete.\n- The right shows groups, effective menu rights, document types, approvals and login history.\n\nUser types: developer > administrator > user > guest."
+    },
+    "fields": [
+      { "th": "ชื่อผู้ใช้", "en": "User name", "req": true, "d": { "th": "ชื่อที่ใช้ล็อกอิน ไม่ซ้ำ", "en": "Login name; unique." } },
+      { "th": "รหัสผ่าน", "en": "Password", "req": true, "d": { "th": "ต้องผ่านนโยบายรหัสผ่าน", "en": "Must meet the password policy." } },
+      { "th": "ประเภทผู้ใช้", "en": "User type", "d": { "th": "กำหนดระดับการจัดการระบบ", "en": "Sets the administration level." } },
+      { "th": "สาขาหลัก", "en": "Main branch", "alt": ["สาขา", "Branch"], "d": { "th": "สาขาที่ผู้ใช้ทำงานได้ สาขาหลักเป็นค่าตั้งต้นในเอกสาร", "en": "Branches the user may work in; the main one is the document default." } },
+      { "th": "อีเมล", "en": "Email", "d": { "th": "อีเมลของผู้ใช้", "en": "User's email." } },
+      { "th": "ใช้งาน", "en": "Active", "d": { "th": "ปิดเพื่อไม่ให้เข้าระบบได้", "en": "Turn off to block login." } }
+    ],
+    "related": ["UserMenuScreen", "UserDocumentScreen", "GroupUserManagementScreen", "PasswordPolicyScreen"]
+  },
+  "GroupManagementScreen": {
+    "overview": {
+      "th": "กลุ่มผู้ใช้แบบต้นไม้ (กด + ที่โหนดเพื่อเพิ่มกลุ่มย่อย) กลุ่มเป็นแม่แบบสิทธิ์ ด้านขวาแสดงสมาชิกและสิทธิ์เมนูของกลุ่มแบบอ่านอย่างเดียว แก้สมาชิกที่หน้าจัดกลุ่มผู้ใช้ และแก้สิทธิ์ที่หน้าสิทธิ์เมนูของกลุ่ม",
+      "en": "User groups as a tree (press + on a node for a sub-group). Groups are rights templates. The right shows members and menu rights read-only; edit members on the group users screen and rights on the group menu screen."
+    },
+    "fields": [
+      { "th": "ชื่อกลุ่ม", "en": "Group name", "req": true, "d": { "th": "ชื่อกลุ่ม", "en": "Group name." } },
+      { "th": "อยู่ใต้", "en": "Parent", "d": { "th": "กลุ่มแม่ ว่าง = กลุ่มหลัก", "en": "Parent group; empty = top level." } },
+      { "th": "คำอธิบาย", "en": "Description", "d": { "th": "รายละเอียดของกลุ่ม", "en": "Group description." } },
+      { "th": "ใช้งาน", "en": "Active", "d": { "th": "ปิดเพื่อหยุดใช้กลุ่ม", "en": "Turn off to retire the group." } }
+    ],
+    "related": ["GroupUserManagementScreen", "GroupMenuManagementScreen"]
+  },
+  "GroupUserManagementScreen": {
+    "overview": {
+      "th": "จัดสมาชิกของกลุ่ม การ์ดแสดงจำนวนสมาชิกและสมาชิกที่ยังได้รับสิทธิ์ไม่ครบ\n- เพิ่มสมาชิก = ผู้ใช้ได้รับสิทธิ์เมนูของกลุ่มรวมกับสิทธิ์เดิม\n- เอาออก ไม่ลบสิทธิ์ที่ผู้ใช้ได้รับไปแล้ว\n- \"ส่งสิทธิ์กลุ่มให้สมาชิกทุกคน\" ใช้หลังแก้สิทธิ์ของกลุ่ม",
+      "en": "Group membership. Cards show members and members missing some group rights.\n- Adding a member gives the user the group's menu rights merged with their own.\n- Removing does not take back rights already given.\n- \"Send group rights to all members\" after changing group rights."
+    },
+    "related": ["GroupManagementScreen", "GroupMenuManagementScreen", "UserMenuScreen"]
+  },
+  "GroupMenuManagementScreen": {
+    "overview": {
+      "th": "สิทธิ์เมนูของกลุ่ม (ดู เพิ่ม แก้ไข ลบ พิมพ์ อนุมัติ ฯลฯ ต่อเมนู) กลุ่มเป็นแม่แบบ: แก้สิทธิ์กลุ่มแล้วสมาชิกเดิมยังไม่ได้รับจนกว่าจะกด \"ส่งสิทธิ์กลุ่มให้สมาชิกทุกคน\" (รวมกับสิทธิ์เดิมของแต่ละคน)",
+      "en": "Group menu rights (view, add, edit, delete, print, approve, ... per menu). Groups are templates: existing members get changed rights only after \"Send group rights to all members\" (merged with each user's own rights)."
+    },
+    "related": ["GroupUserManagementScreen", "UserMenuScreen"]
+  },
+  "UserMenuScreen": {
+    "overview": {
+      "th": "สิทธิ์เมนูรายผู้ใช้ ซึ่งเป็นสิทธิ์ที่มีผลจริง (ระบบตรวจทั้งหน้าจอและ API) การ์ดแสดงจำนวนเมนู กลุ่ม และเมนูกลุ่มที่ยังไม่ได้รับ\n- แก้ไขสิทธิ์ต่อเมนู: ดู เพิ่ม แก้ไข ลบ พิมพ์ อนุมัติ\n- คัดลอกจากผู้ใช้อื่นหรือกลุ่ม\n- \"รับสิทธิ์จากกลุ่ม\" เพื่อรับสิทธิ์ที่กลุ่มเพิ่มภายหลัง\n- สิทธิ์ \"อนุมัติ\" ทำให้ผู้ใช้เข้าคิวผู้อนุมัติของเมนูนั้น (ลำดับ/วงเงินตั้งที่หน้าสิทธิ์การอนุมัติ)",
+      "en": "Menu rights per user; these are the effective rights (checked on screens and the API). Cards show menus, groups and group menus not yet received.\n- Edit rights per menu: view, add, edit, delete, print, approve.\n- Copy from another user or a group.\n- \"Receive group rights\" to get rights a group added later.\n- The \"approve\" right puts the user in that menu's approver queue (order/limits on the approval screen)."
+    },
+    "related": ["UserScreen", "GroupMenuManagementScreen", "SaModuleApproverScreen"]
+  },
+  "UserDocumentScreen": {
+    "overview": {
+      "th": "สิทธิ์ประเภทเอกสารรายผู้ใช้ แยกตามโมดูล ติ๊กทั้งโมดูลได้ ผู้ใช้เห็นเฉพาะประเภทเอกสารที่ได้รับสิทธิ์ในหน้าเอกสาร ระบบเตือนเมื่อให้สิทธิ์เอกสารของโมดูลแต่ผู้ใช้ไม่มีสิทธิ์เมนูธุรกรรมของโมดูลนั้น",
+      "en": "Document type rights per user, by module (tick a whole module at once). Users see only document types they have rights to. A warning shows when a module's documents are granted but the user lacks that module's transaction menu."
+    },
+    "related": ["UserMenuScreen", "ModuleDocumentScreen"]
+  },
+  "SaModuleApproverScreen": {
+    "overview": {
+      "th": "สิทธิ์การอนุมัติและลายเซ็นต่อเมนูที่เปิดการอนุมัติ ผู้อนุมัติมาจากสิทธิ์ \"อนุมัติ\" ในหน้าสิทธิ์เมนูผู้ใช้ (ได้สิทธิ์ใหม่ = เพิ่มท้ายคิว) ที่นี่ปรับได้\n- รูปแบบ: ตามลำดับทุกระดับ หรือ คนใดคนหนึ่ง\n- ลำดับ งด (ข้ามชั่วคราว) วงเงินอนุมัติ/วงเงินจ่าย และลายเซ็นของผู้อนุมัติ\n- แยกคิวตามประเภทเอกสารได้\n- ไม่มีผู้อนุมัติ: ให้ผ่าน หรือ ไม่ให้ผ่าน\n\nการ์ดแสดงรูปแบบ จำนวนระดับ ผู้อนุมัติ และคำเตือน (เช่น ไม่มีผู้มีวงเงินจ่ายพอ)",
+      "en": "Approval rights and signatures per menu with approval. Approvers come from the \"approve\" right on user menu rights (new ones join the end of the queue). Here you set:\n- Mode: in order through all levels, or any one.\n- Order, skip (temporarily), approval/payment limits and signatures.\n- Separate queues per document type.\n- No approver: pass or block.\n\nCards show mode, levels, approvers and warnings (e.g. no approver with a high enough payment limit)."
+    },
+    "related": ["UserMenuScreen", "MenuScreen"]
+  },
+  "MenuScreen": {
+    "overview": {
+      "th": "โครงสร้างเมนูแบบต้นไม้ ป้ายชนิด F = โฟลเดอร์ W = หน้าจอ L = ลิงก์ จุดสีคือสีธีมของเมนู (ทึบ = ตั้งเอง / ขอบ = ตามเมนูแม่)\n- กด + เพิ่มเมนูย่อย ลากวางบนโฟลเดอร์เพื่อย้าย หรือที่ขอบแถวเพื่อเรียงลำดับ\n- หน้าจอเลือกจากรายการหน้าจอที่ลงทะเบียนไว้\n- สีธีม 10 แบบ หรือตามเมนูแม่\n- ด้านขวาแสดงกลุ่มผู้ใช้ที่มีสิทธิ์ (อ่านอย่างเดียว)\n- นำเข้า/ส่งออก Excel ลบทั้งหมดอยู่ในเมนู ⋮ และต้องพิมพ์คำยืนยัน",
+      "en": "Menu structure as a tree. Tags: F = folder, W = screen (widget), L = link; the dot is the theme colour (filled = own, outlined = from parent).\n- Press + for a sub-menu; drag onto a folder to move, or to a row edge to reorder.\n- Screens are chosen from the registered screen list.\n- 10 theme colours or follow the parent.\n- The right shows user groups with rights (read-only).\n- Import/export Excel; delete all is in the ⋮ menu and needs a typed confirmation."
+    },
+    "fields": [
+      { "th": "ประเภทเมนู", "en": "Menu type", "req": true, "d": { "th": "โฟลเดอร์ หน้าจอ (Widget) หรือ ลิงก์", "en": "Folder, screen (widget) or link." } },
+      { "th": "หน้าจอ (Widget)", "en": "Screen (Widget)", "alt": ["Widget Name"], "d": { "th": "หน้าจอที่เปิดเมื่อเลือกเมนู", "en": "Screen opened by the menu." } },
+      { "th": "ลิงก์ / URL", "en": "Link / URL", "req": true, "d": { "th": "ลิงก์ที่เปิดเมื่อเป็นเมนูชนิดลิงก์", "en": "URL opened by a link menu." } },
+      { "th": "อยู่ภายใต้", "en": "Parent", "d": { "th": "โฟลเดอร์แม่", "en": "Parent folder." } },
+      { "th": "สีธีม", "en": "Theme colour", "d": { "th": "สีแถบหัวของหน้าจอ", "en": "Header colour of the screen." } },
+      { "th": "ใช้งาน", "en": "Active", "d": { "th": "ปิดเพื่อซ่อนเมนู", "en": "Turn off to hide the menu." } }
+    ],
+    "related": ["UserMenuScreen", "GroupMenuManagementScreen"]
+  },
+  "ModuleDocumentScreen": {
+    "overview": {
+      "th": "ประเภทเอกสารของทุกโมดูล เป็นต้นไม้ตามโมดูล (หัวข้อ > ประเภทเอกสาร) แต่ละประเภทผูกกับประเภทเอกสารของระบบ ซึ่งกำหนดพฤติกรรมของเอกสาร\n- การ์ดเลขที่อัตโนมัติ: คำนำหน้า ส่วนวันที่ อักษรคั่น เลขลำดับ ตัวอย่างเลขที่ และเลขถัดไป\n- ระบบออกเลขข้ามเลขที่ใช้แล้วเสมอ เตือนเลขซ้ำ\n- แสดงเลขที่ของแต่ละสาขา ผู้ใช้ที่มีสิทธิ์ และจุดที่อ้างถึง\n- เปลี่ยนโมดูล/ประเภทเอกสารของระบบไม่ได้เมื่อมีเอกสารแล้ว",
+      "en": "Document types of every module, as a tree by module (heading > document type). Each is linked to a system document type that sets the document's behaviour.\n- Auto-numbering card: prefix, date part, separator, running number, sample and next number.\n- Numbers always skip ones already used; duplicates are warned about.\n- Shows branch numbering, users with rights and where it is referenced.\n- Module/system type cannot change once documents exist."
+    },
+    "fields": [
+      { "th": "คำนำหน้า", "en": "Prefix", "d": { "th": "ข้อความนำหน้าเลขที่", "en": "Text before the number." } },
+      { "th": "ส่วนวันที่", "en": "Date part", "d": { "th": "ปี/เดือนในเลขที่", "en": "Year/month in the number." } },
+      { "th": "อักษรคั่น", "en": "Separator", "d": { "th": "อักขระคั่นระหว่างส่วน", "en": "Character between parts." } },
+      { "th": "เลขลำดับ", "en": "Running number", "d": { "th": "จำนวนหลักของเลขลำดับ", "en": "Digits of the running number." } },
+      { "th": "เลขที่ถัดไป", "en": "Next number", "d": { "th": "เลขลำดับที่จะใช้ต่อไป", "en": "Next running number." } },
+      { "th": "ระบุเลขเอง", "en": "Manual number", "d": { "th": "ให้ผู้ใช้พิมพ์เลขที่เอง ไม่ออกอัตโนมัติ", "en": "Users type the number; no auto-numbering." } },
+      { "th": "ใช้งาน", "en": "Active", "d": { "th": "ปิดเพื่อไม่ให้เลือกในเอกสารใหม่", "en": "Turn off to hide from new documents." } }
+    ],
+    "related": ["DocNumberBranchSetupScreen", "DocNumberResetScreen", "UserDocumentScreen"]
+  },
+  "DocNumberBranchSetupScreen": {
+    "overview": {
+      "th": "เลขที่เอกสารของสาขา การ์ดแสดงจำนวนประเภทที่สาขาแยกเลข และเลขซ้ำ ตารางแสดงทุกประเภทเอกสารเลขอัตโนมัติของสาขา (ใช้เลขบริษัท / แยกเลข รูปแบบ เลขถัดไป) กดแถวเพื่อตั้งเลขของสาขา ช่องว่าง = ใช้ของบริษัท",
+      "en": "Branch document numbering. Cards show how many types the branch numbers separately and duplicates. The table lists every auto-numbered type for the branch (company numbering / separate, pattern, next number). Click a row to set the branch numbering; empty fields = company setting."
+    },
+    "related": ["ModuleDocumentScreen", "BranchScreen", "DocNumberResetScreen"]
+  },
+  "DocNumberResetScreen": {
+    "overview": {
+      "th": "รีเซ็ตตัวนับเลขที่เอกสาร (ของบริษัทและสาขาที่แยกเลข) เลือกหลายตัวพร้อมกันได้ ระบบออกเลขข้ามเลขที่ใช้แล้วเสมอ จึงไม่เกิดเลขซ้ำ ต้องพิมพ์คำยืนยัน ใช้ได้เฉพาะผู้ดูแลระบบ/ผู้พัฒนาระบบ",
+      "en": "Resets document number counters (company and separately numbered branches); several at once. Numbering always skips used numbers, so no duplicates occur. A typed confirmation is required; administrators/developers only."
+    },
+    "related": ["ModuleDocumentScreen", "DocNumberBranchSetupScreen"]
+  },
+  "PasswordPolicyScreen": {
+    "overview": {
+      "th": "นโยบายรหัสผ่านของทั้งระบบ ใช้กับผู้ใช้ทุกคน: ความยาวขั้นต่ำ ความซับซ้อน (ตัวพิมพ์ใหญ่ เล็ก ตัวเลข อักขระพิเศษ) อายุรหัสผ่าน แจ้งเตือนก่อนหมดอายุ และการเข้าใช้ (Session) ตัวเลขสรุปแสดงรหัสผ่านหมดอายุแล้ว/ใกล้หมดอายุ และตัวอย่างรหัสที่ผ่าน ระบบบอกผลกระทบก่อนบันทึกเมื่อลดอายุรหัสผ่าน",
+      "en": "System-wide password policy for every user: minimum length, complexity (upper/lower case, digits, special characters), password age, expiry warning and sessions. Tiles show expired/expiring passwords and a sample passing password; shortening the age shows the impact before saving."
+    },
+    "fields": [
+      { "th": "ความยาวขั้นต่ำ", "en": "Minimum length", "d": { "th": "จำนวนตัวอักษรขั้นต่ำ", "en": "Minimum characters." } },
+      { "th": "อายุรหัสผ่าน (วัน)", "en": "Password age (days)", "d": { "th": "ต้องเปลี่ยนรหัสผ่านทุก N วัน", "en": "Change every N days." } },
+      { "th": "แจ้งเตือนก่อน (วัน)", "en": "Warn before (days)", "d": { "th": "เตือนผู้ใช้ก่อนหมดอายุ", "en": "Warn users before expiry." } },
+      { "th": "Login พร้อมกัน", "en": "Concurrent login", "d": { "th": "ผู้ใช้แต่ละคน Login ได้ครั้งละ 1 เครื่อง เมื่อ Login จากเครื่องใหม่: ถามก่อน Logout เครื่องเก่า หรือ ให้เครื่องเก่าออกทันที", "en": "Each user can be logged in on one device at a time. On a new login: ask before logging out the old device, or log it out right away." } },
+      { "th": "หมดเวลาเมื่อไม่ใช้งาน (นาที)", "en": "Idle timeout (minutes)", "d": { "th": "ไม่มีการใช้งานนานเท่านี้ ระบบให้ออกจากระบบ", "en": "Logs the user out after this much inactivity." } }
+    ],
+    "related": ["UserScreen", "SaUserAuditLogScreen"]
+  },
+  "LoginBrandingScreen": {
+    "overview": {
+      "th": "ตั้งค่าหน้าล็อกอิน (เฉพาะผู้พัฒนาระบบ): แบบหน้าล็อกอิน A/B โลโก้ระบบ (PNG/JPG ไม่เกิน 1MB) ชื่อระบบและคำโปรยไทย/อังกฤษ รูปพื้นหลังของแบบ B (ไม่เกิน 3MB ไม่มี = ไล่สีเขียว-ทอง) และตัวอย่างหน้าล็อกอิน",
+      "en": "Login page settings (developers only): layout A/B, system logo (PNG/JPG up to 1 MB), system name and tagline in Thai/English, layout B background (up to 3 MB; none = green-gold gradient) and a preview."
+    }
+  },
+  "BackupScreen": {
+    "overview": {
+      "th": "สำรองฐานข้อมูล ตั้งเวลาสำรอง รายวัน/รายเดือน/รายปี หรือสำรองทันที กำหนดจำนวนไฟล์ที่เก็บ ตารางแสดงไฟล์ของฐานข้อมูลที่ใช้อยู่ (ดาวน์โหลด / Restore / ลบ)\n- ใช้ได้เฉพาะผู้ดูแลระบบและผู้พัฒนาระบบ\n- Restore จากไฟล์ไปฐานข้อมูลอื่นได้เฉพาะผู้พัฒนาระบบ\n- Restore เขียนทับข้อมูลปัจจุบันทั้งหมด",
+      "en": "Database backup: schedule daily/monthly/yearly or back up now, and set how many files to keep. The table lists files of the current database (download / restore / delete).\n- Administrators and developers only.\n- Restoring a file into another database is for developers only.\n- Restore overwrites all current data."
+    },
+    "related": ["SaSystemResetScreen"]
+  },
+  "SaSmtpConfigScreen": {
+    "overview": {
+      "th": "ตั้งค่าเซิร์ฟเวอร์ส่งอีเมล (SMTP) ของระบบ: เซิร์ฟเวอร์ Port (587 = STARTTLS, 465 = SSL) ผู้ใช้ รหัสผ่าน อีเมลและชื่อผู้ส่ง ขณะนี้ยังไม่มีส่วนใดของระบบส่งอีเมลด้วยค่านี้",
+      "en": "Outgoing mail server (SMTP) settings: server, port (587 = STARTTLS, 465 = SSL), user, password, sender email and name. No part of the system sends email with it yet."
+    }
+  },
+  "SaUserAuditLogScreen": {
+    "overview": {
+      "th": "ประวัติการเข้าใช้ระบบ: ผู้ใช้ เวลาเข้า/ออก เครื่อง/IP และวิธีออก (ยังอยู่ / ออกเอง / หมดเวลา / ถูกให้ออก) กรองช่วงวันที่ (วันนี้ / 30 วันล่าสุด) ผู้ใช้ และสถานะ เรียงลำดับได้ พิมพ์รายงานได้",
+      "en": "Login history: user, login/logout time, device/IP and how the session ended (still active / logged out / timed out / forced out). Filter by date range (today / last 30 days), user and status; sortable and printable."
+    },
+    "related": ["UserScreen", "SaAuditLogResetScreen"]
+  },
+  "SaAuditLogResetScreen": {
+    "overview": {
+      "th": "ล้างประวัติการเข้าใช้ระบบตามช่วงวันที่ ตัวเลขสรุปแสดงสิ่งที่จะถูกลบ สำรองฐานข้อมูลก่อนล้างได้ ใช้ได้เฉพาะผู้พัฒนาระบบ",
+      "en": "Clears login history for a date range. Tiles show what will be deleted; back up the database first if needed. Developers only."
+    },
+    "related": ["SaUserAuditLogScreen", "BackupScreen"]
+  },
+  "SaSystemResetScreen": {
+    "overview": {
+      "th": "ล้างธุรกรรมทุกโมดูล (เอกสาร รายการบัญชี ยอดสะสม ยอดยกมา การปิดงวด/ปิดปี) แต่เก็บข้อมูลหลักและการตั้งค่าไว้ ใช้เริ่มใช้งานจริงหลังทดลองระบบ ตัวเลขสรุปแสดงแถวที่จะลบ สิ่งที่เก็บไว้ และการสำรองล่าสุด กด \"สำรองก่อนล้าง\" ได้ ต้องพิมพ์ข้อความยืนยัน การลบย้อนกลับไม่ได้",
+      "en": "Clears transactions in every module (documents, GL entries, balances, opening balances, period/year closings) while keeping master data and settings; used to go live after trials. Tiles show rows to delete, what is kept and the latest backup; \"Back up before reset\" is available. A typed confirmation is required; deletion cannot be undone."
+    },
+    "related": ["BackupScreen"]
+  },
+  "SaPermMapScreen": {
+    "overview": {
+      "th": "ตรวจตารางจับคู่สิทธิ์ API กับเมนู (เฉพาะผู้พัฒนาระบบ)\n- โหมดของฐานข้อมูลนี้: บันทึกอย่างเดียว (log) หรือ บังคับ (enforce)\n- สรุปต่อโมดูล: เส้นเขียนข้อมูลที่จับคู่แล้ว ยกเว้น ไม่ใช้แล้ว ยังไม่จับคู่ และการปฏิเสธ 7 วันล่าสุด\n- รายการทุกเส้นที่ตรวจ พร้อมสิทธิ์ที่ต้องมีและเมนูที่จับคู่\n- การปฏิเสธล่าสุด\n\nเริ่มจากโหมดบันทึกเพื่อดูว่าจะปฏิเสธอะไร แล้วจึงเปลี่ยนเป็นบังคับ",
+      "en": "Checks the API-to-menu permission map (developers only).\n- Mode of this database: log only or enforce.\n- Per module: write routes mapped, exempt, retired, unmapped and denials in the last 7 days.\n- Every checked route with the right required and its menu.\n- Recent denials.\n\nStart in log mode to see what would be denied, then switch to enforce."
+    },
+    "related": ["UserMenuScreen"]
+  }
+}
