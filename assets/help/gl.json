@@ -1,0 +1,202 @@
+{
+  "AccountScreen": {
+    "overview": {
+      "th": "ผังบัญชีแบบต้นไม้ ป้ายหน้าบัญชี: H = หัวบัญชี (รวมยอดบัญชีย่อย ลงรายการไม่ได้) P = ลงรายการได้ K = Control (บันทึกได้เฉพาะจากโมดูลอื่น เช่น ลูกหนี้ เจ้าหนี้)\n- ข้างบัญชีแสดงยอดทั้งปี กด + เพื่อเพิ่มบัญชีใต้หัวบัญชี\n- ลากบัญชีไปวางบนหัวบัญชีประเภทเดียวกันเพื่อย้าย\n- ด้านขวาเปิดเป็นโหมดดู มียอดรายงวด รายการล่าสุด และบัญชีย่อย กด \"แก้ไข\" หรือสำเนาเป็นบัญชีใหม่",
+      "en": "Chart of accounts as a tree. Tags: H = header (sums sub-accounts, cannot be posted to), P = postable, K = control (posted only from other modules such as AR/AP).\n- Each account shows its year balance; press + to add an account under a header.\n- Drag an account onto a header of the same type to move it.\n- The right side opens read-only with balances by period, recent lines and sub-accounts; press \"Edit\" or copy as a new account."
+    },
+    "fields": [
+      { "th": "รหัสบัญชี", "en": "Account Code", "req": true, "d": { "th": "รหัสไม่ซ้ำ", "en": "Unique code." } },
+      { "th": "ชื่อบัญชี (ไทย)", "en": "Account Name (Thai)", "req": true, "d": { "th": "ชื่อภาษาไทย ใช้ในรายงานและงบการเงิน", "en": "Thai name, used in reports and statements." } },
+      { "th": "ชื่อบัญชี (อังกฤษ)", "en": "Account Name (English)", "req": true, "d": { "th": "ชื่อภาษาอังกฤษ", "en": "English name." } },
+      { "th": "ประเภทบัญชี", "en": "Account Type", "d": { "th": "สินทรัพย์ หนี้สิน ส่วนของเจ้าของ รายได้ ค่าใช้จ่าย ตั้งต้นตามหัวบัญชี ล็อกเมื่อมีรายการลงบัญชีแล้ว", "en": "Asset, liability, equity, revenue or expense. Defaults from the parent header; locked once the account has postings." } },
+      { "th": "อยู่ภายใต้", "en": "Parent", "d": { "th": "หัวบัญชีที่บัญชีนี้อยู่ใต้", "en": "Header account above this one." } },
+      { "th": "ชนิด", "en": "Kind", "d": { "th": "หัวบัญชี หรือ ลงรายการได้ ยอดของหัวบัญชีคือผลรวมบัญชีย่อย", "en": "Header or postable. A header's balance is the sum of its sub-accounts." } },
+      { "th": "ดุลบัญชีปกติ", "en": "Normal Balance", "d": { "th": "เดบิต หรือ เครดิต เปลี่ยนตามประเภทบัญชี", "en": "Debit or credit; follows the account type." } },
+      { "th": "สาขา", "en": "Branch", "d": { "th": "ไม่ต้องระบุ / ต้องระบุ สาขาในบรรทัดรายการบัญชี ต้องระบุ = รายงานแยกยอดตามสาขา", "en": "Branch on GL lines: not required / required. Required = reports split the balance by branch." } },
+      { "th": "สาขาและมิติที่ต้องระบุ", "en": "Branch and Required Dimensions", "alt": ["มิติ", "Dimensions"], "d": { "th": "กำหนดต่อมิติว่า ไม่ใช้ / ระบุได้ / ต้องระบุ เอกสารทุกโมดูลที่ลงบัญชีนี้ต้องใส่มิติที่บังคับ", "en": "Per dimension: not used / optional / required. Documents in every module posting here must supply the required dimensions." } },
+      { "th": "ใช้งาน", "en": "Active", "d": { "th": "ปิดเพื่อไม่ให้เลือกในเอกสารใหม่", "en": "Turn off to hide from new documents." } }
+    ],
+    "related": ["AccountImportScreen", "ChartOfAccountsReportScreen", "GlDimensionTypeScreen", "TrialBalanceReportScreen"]
+  },
+  "AccountImportScreen": {
+    "overview": {
+      "th": "นำเข้าผังบัญชีจาก Excel แผงซ้ายแสดงคอลัมน์ในเทมเพลตและรหัสอ้างอิง รหัสที่มีในระบบแล้วแจ้งตั้งแต่ขั้นตรวจ (ตอนนำเข้าข้าม ไม่เขียนทับ) นำเข้าได้เมื่อไม่มีแถวผิด เพื่อกันบัญชีลูกที่ไม่มีบัญชีแม่",
+      "en": "Imports the chart of accounts from Excel. The left panel lists template columns and reference codes. Existing codes are reported at validation (skipped on import, not overwritten). Import is allowed only when no row is invalid, so no child account lacks its parent."
+    },
+    "steps": {
+      "th": "1. ดาวน์โหลดเทมเพลต กรอกบัญชี (บัญชีแม่ต้องมีอยู่หรืออยู่ในไฟล์)\n2. เลือกไฟล์ ดูแท็บข้อมูลผิด (ส่งออก Excel ได้)\n3. แก้ไฟล์แล้วตรวจใหม่จนไม่มีแถวผิด\n4. กดนำเข้า",
+      "en": "1. Download the template and fill in accounts (parents must exist or be in the file).\n2. Choose the file; check the invalid-rows tab (exportable to Excel).\n3. Fix the file and validate again until no row is invalid.\n4. Import."
+    },
+    "related": ["AccountScreen"]
+  },
+  "GlDimensionTypeScreen": {
+    "overview": {
+      "th": "ประเภทมิติ มี 5 ช่อง (slot) ตายตัว เช่น แผนก โครงการ ช่องที่ยังไม่เปิดใช้แสดงจาง ด้านขวาแสดงจำนวนค่า บัญชีที่ใช้มิตินี้ บรรทัดปีนี้ และเอกสารร่างที่ขาดมิติ รหัสแก้ไม่ได้เมื่อมีค่ามิติหรือบัญชีอ้างแล้ว",
+      "en": "Dimension types in 5 fixed slots (e.g. department, project); unused slots are dimmed. The right side shows the number of values, accounts using it, lines this year and drafts missing it. The code cannot change once values or accounts refer to it."
+    },
+    "fields": [
+      { "th": "ช่อง (slot)", "en": "Slot", "d": { "th": "ตำแหน่งมิติ 1-5 ในทุกเอกสาร", "en": "Dimension position 1-5 on every document." } },
+      { "th": "รหัส (type_code)", "en": "Code (type_code)", "req": true, "d": { "th": "รหัสประเภทมิติ", "en": "Dimension type code." } },
+      { "th": "ชื่อ (ไทย)", "en": "Thai Name", "req": true, "d": { "th": "ชื่อที่แสดงเป็นหัวช่องมิติในเอกสาร", "en": "Shown as the dimension field label on documents." } },
+      { "th": "ชื่อ (อังกฤษ)", "en": "English Name", "d": { "th": "ชื่อภาษาอังกฤษ", "en": "English name." } },
+      { "th": "เปิดใช้", "en": "Enabled", "d": { "th": "เปิดเพื่อให้ช่องนี้แสดงในเอกสาร", "en": "Turn on to show this slot on documents." } }
+    ],
+    "related": ["GlDimensionValueScreen", "AccountScreen"]
+  },
+  "GlDimensionValueScreen": {
+    "overview": {
+      "th": "ค่ามิติของแต่ละประเภท เป็นต้นไม้หลายระดับ (ระดับบน-ล่าง) ลากไปวางบนค่าอื่นเพื่อย้ายระดับ กรองค่าที่ไม่เคยใช้/หยุดใช้ ด้านขวาแสดงบรรทัดปีนี้ รายได้/ค่าใช้จ่ายปีนี้ ยอดตามบัญชี (เปิดงบทดลองของค่านี้ได้) และค่าย่อย",
+      "en": "Values of each dimension type as a multi-level tree; drag a value onto another to move it. Filter never-used/inactive values. The right side shows lines, revenue and expense this year, balance by account (open its trial balance) and sub-values."
+    },
+    "fields": [
+      { "th": "รหัส", "en": "Code", "req": true, "d": { "th": "รหัสไม่ซ้ำในประเภทมิติ", "en": "Unique within the dimension type." } },
+      { "th": "ประเภทมิติ", "en": "Dimension", "d": { "th": "ประเภทมิติของค่านี้", "en": "Dimension type of the value." } },
+      { "th": "ชื่อ (ไทย)", "en": "Thai Name", "req": true, "d": { "th": "ชื่อที่แสดงในเอกสารและรายงาน", "en": "Shown on documents and reports." } },
+      { "th": "ชื่อ (อังกฤษ)", "en": "English Name", "d": { "th": "ชื่อภาษาอังกฤษ", "en": "English name." } },
+      { "th": "ระดับบน", "en": "Parent", "d": { "th": "ค่าระดับบน ใช้รวมยอดในรายงาน", "en": "Parent value, used for roll-ups in reports." } },
+      { "th": "ลำดับแสดงผล", "en": "Display order", "d": { "th": "ลำดับในรายการเลือก", "en": "Order in pick lists." } },
+      { "th": "ใช้งาน", "en": "Active", "d": { "th": "ปิดเพื่อไม่ให้เลือกในเอกสารใหม่", "en": "Turn off to hide from new documents." } }
+    ],
+    "related": ["GlDimensionTypeScreen", "TrialBalanceReportScreen"]
+  },
+  "PeriodScreen": {
+    "overview": {
+      "th": "ปีบัญชีและงวดบัญชี การ์ดซ้ายแสดงความคืบหน้างวดที่ปิด GL แล้ว ปุ่ม \"สร้างปีบัญชีถัดไป\" สร้างจากปีล่าสุดด้วยโครงงวดเดิมในคลิกเดียว\n\n## สถานะงวด (แยกต่อโมดูล GL AR AP IM CM)\n- OPEN: บันทึกได้\n- LOCKED: ล็อกชั่วคราว ปลดล็อกได้\n- CLOSED: ปิดถาวร\n\nการปิดงวด GL ของผู้ไม่มีสิทธิ์อนุมัติเป็น \"ขอปิดงวด\" รอผู้อนุมัติอนุมัติ/ปฏิเสธ ก่อนปิดดูเอกสาร Draft ที่ค้างในงวดเปิดได้",
+      "en": "Fiscal years and posting periods. Cards show progress of GL-closed periods; \"Create next fiscal year\" copies the latest year's period layout in one click.\n\n## Period status (per module GL, AR, AP, IM, CM)\n- OPEN: posting allowed.\n- LOCKED: temporarily locked; can be unlocked.\n- CLOSED: permanently closed.\n\nUsers without the approve right send a \"Request close\" for the GL period; an approver approves or rejects it. Drafts left in open periods can be reviewed before closing."
+    },
+    "fields": [
+      { "th": "จำนวนงวด", "en": "Number of periods", "req": true, "d": { "th": "จำนวนงวดปกติของปี (ปกติ 12)", "en": "Regular periods in the year (usually 12)." } },
+      { "th": "งวดพิเศษ", "en": "Special periods", "d": { "th": "งวดเพิ่มท้ายปีสำหรับรายการปรับปรุง/ปิดบัญชี", "en": "Extra year-end periods for adjustments/closing." } },
+      { "th": "คำอธิบาย", "en": "Description", "d": { "th": "รายละเอียดของปีบัญชี", "en": "Fiscal year description." } },
+      { "th": "ใช้งาน", "en": "Active", "d": { "th": "ปีที่ใช้งาน", "en": "Year in use." } }
+    ],
+    "related": ["YearEndClosingScreen", "GlEntryScreen"]
+  },
+  "GlEntryScreen": {
+    "overview": {
+      "th": "บันทึกรายการบัญชี (สมุดรายวันทั่วไป) และดูรายการที่โมดูลอื่นสร้าง\n- เดบิตรวมต้องเท่าเครดิตรวม (ผลต่าง = 0) จึง Post ได้\n- บรรทัดใช้ได้เฉพาะบัญชีลงรายการได้ ต้องใส่สาขา/มิติตามที่บัญชีบังคับ\n- รายการจากโมดูลอื่นถอยหรือยกเลิกที่เอกสารต้นทาง รายการปิดบัญชีสิ้นปีถอยที่หน้าปิดบัญชีสิ้นปี\n- ถอยเป็นร่างต้องระบุเหตุผล เก็บประวัติไว้",
+      "en": "Journal entries, plus entries created by other modules.\n- Total debit must equal total credit (difference 0) to Post.\n- Lines use postable accounts only, with the branch/dimensions each account requires.\n- Entries from other modules are reversed/voided at the source document; year-end closing entries on the year-end closing screen.\n- Reverse to draft needs a reason; history is kept."
+    },
+    "fields": [
+      { "th": "ประเภทเอกสาร", "en": "Document Type", "d": { "th": "ประเภทเอกสาร GL กำหนดรูปแบบเลขที่", "en": "GL document type; sets the numbering." } },
+      { "th": "เลขที่เอกสาร", "en": "Doc No.", "d": { "th": "ออกอัตโนมัติ หรือระบุเองถ้าประเภทเอกสารไม่ได้ตั้งเลขอัตโนมัติ", "en": "Automatic, or typed when the type has no auto-numbering." } },
+      { "th": "วันที่เอกสาร", "en": "Doc Date", "d": { "th": "วันที่ลงบัญชี ต้องอยู่ในงวด GL ที่เปิด ระบบแสดงงวดให้", "en": "Posting date; must be in an open GL period (shown)." } },
+      { "th": "เอกสารอ้างอิง", "en": "Reference Document", "d": { "th": "ประเภทเอกสารต้นทางที่อ้างถึง", "en": "Type of the source document referred to." } },
+      { "th": "เลขที่อ้างอิง", "en": "Reference No.", "d": { "th": "เลขที่เอกสารอ้างอิง", "en": "Reference document number." } },
+      { "th": "วันที่อ้างอิง", "en": "Reference Date", "d": { "th": "วันที่ของเอกสารอ้างอิง", "en": "Date of the reference document." } },
+      { "th": "สกุลเงิน", "en": "Currency", "d": { "th": "สกุลเงินของรายการ", "en": "Entry currency." } },
+      { "th": "สาขา", "en": "Branch", "d": { "th": "สาขาของหัวรายการ บรรทัดใช้สาขานี้ถ้าไม่ได้ระบุ", "en": "Header branch; lines use it when not set." } },
+      { "th": "คำอธิบาย", "en": "Description", "d": { "th": "คำอธิบายรายการ", "en": "Entry description." } },
+      { "th": "รหัสบัญชี", "en": "Account", "d": { "th": "บัญชีลงรายการได้ของบรรทัด", "en": "Postable account of the line." } },
+      { "th": "มิติ", "en": "Dimensions", "d": { "th": "มิติของบรรทัด บัญชีที่บังคับมิติต้องระบุ", "en": "Line dimensions; required ones must be set." } },
+      { "th": "เดบิต", "en": "Debit", "d": { "th": "ยอดเดบิตของบรรทัด", "en": "Debit amount." } },
+      { "th": "เครดิต", "en": "Credit", "d": { "th": "ยอดเครดิตของบรรทัด", "en": "Credit amount." } }
+    ],
+    "steps": {
+      "th": "1. กด \"เพิ่ม\" เลือกประเภทเอกสารและวันที่\n2. เพิ่มบรรทัด เลือกบัญชี ใส่เดบิตหรือเครดิต สาขา มิติ\n3. ตรวจผลต่างเป็น 0 (สมดุล)\n4. บันทึกดราฟท์ หรือ Post",
+      "en": "1. Press \"Add\"; choose the document type and date.\n2. Add lines: account, debit or credit, branch, dimensions.\n3. Check the difference is 0 (balanced).\n4. Save draft or Post."
+    },
+    "related": ["AccountScreen", "PeriodScreen", "DailyTransactionReportScreen", "GeneralLedgerReportScreen"]
+  },
+  "GlOpeningBalanceImportScreen": {
+    "overview": {
+      "th": "นำเข้ายอดบัญชียกมาจาก Excel 2 sheet (หัวเอกสาร / บรรทัด) ระบบสร้างรายการบัญชียกมาที่ Post แล้ว\n- เตือนเมื่อมีเอกสารยอดยกมาที่ Post แล้วในงวดเดียวกัน (ยอดจะเข้าซ้ำ)\n- เตือนเมื่อมีบัญชีรายได้/ค่าใช้จ่าย (ปกติยอดยกมามีเฉพาะบัญชีงบดุล)\n- แท็บเอกสาร (จัดกลุ่มตามเอกสาร) ข้อมูลผิด และสรุปตามประเภทบัญชี\n- นำเข้าได้เมื่อทุกเอกสารสมดุลและไม่มีแถวผิด\n\nยอดลูกหนี้/เจ้าหนี้รายใบนำเข้าแยกที่หน้านำเข้ายอดยกมาของ AR/AP",
+      "en": "Imports opening balances from Excel with 2 sheets (header / lines); posted opening entries are created.\n- Warns when a posted opening entry already exists in the same period (amounts would double).\n- Warns about revenue/expense accounts (openings are normally balance-sheet only).\n- Tabs: documents (grouped), invalid rows and summary by account type.\n- Import is allowed when every document balances and no row is invalid.\n\nOpen AR/AP documents are imported separately on the AR/AP opening-balance screens."
+    },
+    "related": ["GlEntryScreen", "TrialBalanceReportScreen", "ArCustomerBalanceImportScreen", "ApVendorBalanceImportScreen"]
+  },
+  "YearEndClosingConfigScreen": {
+    "overview": {
+      "th": "ตั้งค่าปิดบัญชีสิ้นปี: บัญชีและประเภทเอกสารที่หน้าปิดบัญชีสิ้นปีใช้ การ์ดขั้นตอนแสดงว่าค่าไหนใช้ในขั้นใด ตัวเลขสรุปแสดงปีล่าสุดที่ปิด ปีถัดไปที่ต้องปิด และกำไร(ขาดทุน)ปีนี้ บัญชีถูกตรวจให้อัตโนมัติ (ส่วนของเจ้าของ ลงรายการได้ ไม่ใช่ Control)",
+      "en": "Year-end closing settings: the accounts and document types used by year-end closing. The steps card shows which value each step uses; tiles show the last closed year, the next year to close and this year's net income. Accounts are checked automatically (equity, postable, not control)."
+    },
+    "fields": [
+      { "th": "บัญชีสรุปกำไรขาดทุน (Income Summary)", "en": "Income Summary account", "req": true, "d": { "th": "รับยอดรายได้/ค่าใช้จ่ายตอนปิดบัญชี (ขั้น 3) แล้วโอนเข้ากำไรสะสม (ขั้น 4)", "en": "Receives revenue/expense at closing (step 3), then moves to retained earnings (step 4)." } },
+      { "th": "บัญชีกำไรสะสม (Retained Earnings)", "en": "Retained Earnings account", "req": true, "d": { "th": "บัญชีที่รับกำไร(ขาดทุน)สุทธิของปี", "en": "Receives the year's net income (loss)." } },
+      { "th": "เอกสารปิดบัญชีรายได้/ค่าใช้จ่าย (ขั้นตอน 3 และ 4)", "en": "Revenue/expense closing document (steps 3 and 4)", "req": true, "d": { "th": "ประเภทเอกสาร GL ของรายการปิดบัญชี", "en": "GL document type of the closing entries." } },
+      { "th": "เอกสารยกยอดงบดุล (ขั้นตอน 5)", "en": "Balance sheet carry-forward document (step 5)", "req": true, "d": { "th": "ประเภทเอกสาร GL ของรายการยกยอดไปปีถัดไป", "en": "GL document type of the carry-forward entry." } }
+    ],
+    "related": ["YearEndClosingScreen", "AccountScreen"]
+  },
+  "YearEndClosingScreen": {
+    "overview": {
+      "th": "ปิดบัญชีสิ้นปีและยกยอด ทำทีละขั้น 6 ขั้น:\n1. ตรวจงวด: เตือนงวด GL และโมดูลอื่นที่ยังเปิด (ไม่บังคับ)\n2. รายการปรับปรุง: บันทึกให้ครบ ไม่มี Draft ค้าง\n3. โอนรายได้/ค่าใช้จ่ายเข้าบัญชีสรุปกำไรขาดทุน\n4. โอนบัญชีสรุปกำไรขาดทุนเข้ากำไรสะสม\n5. ยกยอดสินทรัพย์/หนี้สิน/ทุนไปปีถัดไป\n6. ล็อกงวด (ต้องพิมพ์รหัสปีเพื่อยืนยัน)\n\nขั้น 3-5 แสดงตัวอย่างรายการ (ยอดรวม ตรวจสมดุล ส่งออก Excel) และเลขที่เอกสารที่สร้าง ย้อนขั้น 2-5 ได้ก่อนล็อก",
+      "en": "Year-end closing and carry-forward in 6 steps:\n1. Check periods: warns about open GL/module periods (not enforced).\n2. Adjusting entries: post them; no drafts left.\n3. Close revenue/expense into the income summary account.\n4. Move the income summary into retained earnings.\n5. Carry assets/liabilities/equity forward to next year.\n6. Lock periods (type the year code to confirm).\n\nSteps 3-5 show a preview (totals, balance check, Excel export) and the document numbers created. Steps 2-5 can be undone before locking."
+    },
+    "gl": {
+      "th": "- ขั้น 3: Dr รายได้ / Cr บัญชีสรุปกำไรขาดทุน และ Dr บัญชีสรุปกำไรขาดทุน / Cr ค่าใช้จ่าย\n- ขั้น 4: กำไร: Dr บัญชีสรุปกำไรขาดทุน / Cr กำไรสะสม (ขาดทุน: กลับด้าน)\n- ขั้น 5: ยอดคงเหลือบัญชีงบดุลเป็นยอดยกมาของปีถัดไป",
+      "en": "- Step 3: Dr revenue / Cr income summary, and Dr income summary / Cr expense.\n- Step 4: profit: Dr income summary / Cr retained earnings (loss: the reverse).\n- Step 5: balance-sheet balances become next year's opening balances."
+    },
+    "related": ["YearEndClosingConfigScreen", "PeriodScreen", "TrialBalanceReportScreen"]
+  },
+  "FinancialReportBuilderScreen": {
+    "overview": {
+      "th": "ออกแบบงบการเงินอื่นๆ (เช่น งบตามรูปแบบที่ผู้บริหารต้องการ) แท็บ บรรทัด / คอลัมน์ / ตั้งค่างบ / ตัวอย่างงบ\n\n## ชนิดบรรทัด\n- ACCOUNTS: ยอดจากช่วงบัญชี หรือทั้งกลุ่มใต้หัวบัญชี (ยกเว้นบางบัญชีได้ แตกเป็นบัญชีย่อยได้)\n- FORMULA: คำนวณจากบรรทัดอื่นด้วยรหัสบรรทัด\n- TEXT (ข้อความ), BLANK (บรรทัดว่าง), DIVIDER (เส้นคั่น)\n\n## ชนิดคอลัมน์\n- AMOUNT: ยอดจากบัญชี (งวด สะสม ปีก่อน สาขาเฉพาะคอลัมน์)\n- CALC: คำนวณจากคอลัมน์อื่น เช่น ผลต่าง % ของรายได้\n\nกด \"ตรวจผังบัญชี\" เพื่อหาบัญชีที่ไม่อยู่ในงบหรือถูกนับซ้ำ สร้างจากแม่แบบหรือคัดลอกเป็นงบใหม่ได้",
+      "en": "Designs other financial statements (e.g. management formats). Tabs: rows / columns / settings / preview.\n\n## Row kinds\n- ACCOUNTS: balance of an account range or everything under a header (exclusions and breakdown into sub-accounts allowed).\n- FORMULA: calculated from other rows by row code.\n- TEXT, BLANK (empty line), DIVIDER (line).\n\n## Column kinds\n- AMOUNT: balance from GL (period, year-to-date, prior year, branch for that column).\n- CALC: formula over other columns, e.g. difference or % of revenue.\n\nPress \"Check chart\" to find accounts missing from the report or counted twice. Create from a template or copy as a new report."
+    },
+    "fields": [
+      { "th": "รหัส (report_code)", "en": "Code (report_code)", "d": { "th": "รหัสของงบ", "en": "Report code." } },
+      { "th": "รหัส (ใช้ในสูตร)", "en": "Code (used in formulas)", "d": { "th": "รหัสบรรทัด/คอลัมน์ ใช้อ้างในสูตร FORMULA/CALC", "en": "Row/column code referenced in FORMULA/CALC." } },
+      { "th": "ช่วงบัญชี", "en": "Account range", "alt": ["ทั้งกลุ่มใต้หัวบัญชี", "Accounts under header"], "d": { "th": "บัญชีที่รวมในบรรทัด คลิกเพื่อสลับ รวม / ยกเว้น", "en": "Accounts summed in the row; click to switch include / exclude." } },
+      { "th": "หน่วยจำนวนเงิน", "en": "Amount unit", "d": { "th": "บาท พันบาท ล้านบาท", "en": "Baht, thousands or millions." } },
+      { "th": "ทศนิยม", "en": "Decimals", "d": { "th": "จำนวนทศนิยมที่แสดง", "en": "Decimal places shown." } },
+      { "th": "ไม่รวมรายการปิดบัญชีสิ้นปี", "en": "Exclude year-end closing entries", "d": { "th": "ติ๊กสำหรับงบกำไรขาดทุน เพื่อไม่ให้รายการปิดบัญชีทำให้ยอดเป็นศูนย์", "en": "Tick for income statements so closing entries do not zero the figures." } }
+    ],
+    "related": ["FinancialReportScreen", "AccountScreen"]
+  },
+  "FinancialReportScreen": {
+    "overview": {
+      "th": "พิมพ์งบการเงินที่ออกแบบไว้ในหน้าสร้างแบบงบการเงิน เลือกงบ ปี/งวด และสาขา (เลือกได้ 1 สาขา) ตัวเลขสรุปแสดงรายการร่างค้างที่ยังไม่รวมในงบ กดตัวเลขเพื่อดูรายบัญชี ส่งออก PDF ตามแบบ หรือ Excel",
+      "en": "Prints statements designed in the report builder. Choose the report, year/period and one branch. Tiles show draft entries not yet included; click a figure for its accounts. Export the designed PDF or Excel."
+    },
+    "related": ["FinancialReportBuilderScreen", "BalanceSheetReportScreen", "IncomeStatementReportScreen"]
+  },
+  "BalanceSheetReportScreen": {
+    "overview": {
+      "th": "งบแสดงฐานะการเงิน ณ สิ้นงวด เลือกปีบัญชี งวด หลายสาขา และคอลัมน์ (สิ้นปีก่อน + ผลต่าง) แถบตรวจแสดง สินทรัพย์ = หนี้สิน + ส่วนของเจ้าของ กำไร(ขาดทุน)สุทธิของปีที่ยังไม่ปิดบัญชีแสดงเป็นแถวในส่วนของเจ้าของ",
+      "en": "Balance sheet at period end. Choose fiscal year, period, several branches and columns (prior year end + difference). A check bar shows assets = liabilities + equity. Net income of a year not yet closed appears as a row in equity."
+    },
+    "related": ["IncomeStatementReportScreen", "TrialBalanceReportScreen", "YearEndClosingScreen"]
+  },
+  "IncomeStatementReportScreen": {
+    "overview": {
+      "th": "งบกำไรขาดทุนตามงวดและสาขา คอลัมน์งวดที่เลือก สะสมต้นปี และปีก่อน ตัวเลขสรุปรายได้ ค่าใช้จ่าย กำไรสุทธิ อัตรากำไร เทียบปีก่อน ไม่นับรายการปิดบัญชีสิ้นปี",
+      "en": "Income statement by period and branch, with selected period, year-to-date and prior-year columns. Tiles for revenue, expense, net income, margin and prior-year comparison. Year-end closing entries are excluded."
+    },
+    "related": ["BalanceSheetReportScreen", "TrialBalanceReportScreen"]
+  },
+  "TrialBalanceReportScreen": {
+    "overview": {
+      "th": "งบทดลองตามช่วงงวดและหลายสาขา: ยอดยกมา เดบิต เครดิต คงเหลือ ต่อบัญชี ตัวเลขสรุปตรวจเดบิต = เครดิต กำไรขาดทุน และรายการร่างค้าง กดบัญชีเพื่อดูรายการเคลื่อนไหวในช่วงเดียวกัน",
+      "en": "Trial balance for a period range and several branches: opening, debit, credit and closing per account. Tiles check debit = credit, net income and pending drafts. Click an account for its movements in the same range."
+    },
+    "related": ["GeneralLedgerReportScreen", "BalanceSheetReportScreen"]
+  },
+  "GeneralLedgerReportScreen": {
+    "overview": {
+      "th": "บัญชีแยกประเภทตามช่วงงวดและหลายสาขา ค้นหา/เลือกบัญชี ตารางย่อ/ขยายทีละบัญชี ยอดยกมา > รายการ > ยอดคงเหลือ แยกก้อนตามสาขา/มิติเฉพาะบัญชีที่ผังบัญชีบังคับ ส่งออก PDF/Excel",
+      "en": "General ledger for a period range and several branches. Search/select accounts; collapse per account: opening > lines > closing. Split by branch/dimension only for accounts that require them. Export to PDF/Excel."
+    },
+    "related": ["TrialBalanceReportScreen", "DailyTransactionReportScreen"]
+  },
+  "DailyTransactionReportScreen": {
+    "overview": {
+      "th": "สมุดรายวัน: รายการบัญชีตามช่วงงวดและสาขา กรองวันที่ ประเภทเอกสาร เลขที่ อ้างอิง และเฉพาะเอกสารที่ไม่สมดุล ตารางจัดกลุ่มตามเอกสาร ย่อ/ขยายได้",
+      "en": "Journal report: entries by period range and branch; filter by date, document type, number, reference and unbalanced only. The table is grouped by document and collapsible."
+    },
+    "related": ["GlEntryScreen", "GeneralLedgerReportScreen"]
+  },
+  "ChartOfAccountsReportScreen": {
+    "overview": {
+      "th": "รายงานผังบัญชี กรองช่วงรหัส ประเภทบัญชี ชนิด และสถานะ เลือกข้อมูลเพิ่มเติม (สาขา/มิติที่บังคับ ฯลฯ) ตัวเลขสรุปกดเพื่อกรอง ส่งออก PDF (Laser/Dot matrix) หรือ Excel",
+      "en": "Chart of accounts report filtered by code range, type, kind and status, with optional details (required branch/dimensions, ...). Tiles act as filters. Export PDF (laser/dot matrix) or Excel."
+    },
+    "related": ["AccountScreen"]
+  },
+  "GlResetScreen": {
+    "overview": {
+      "th": "ล้างข้อมูลหลักและการตั้งค่าของ GL (ผังบัญชี มิติ ปีบัญชี/งวด การตั้งค่าปิดสิ้นปี) สำหรับทดลองระบบหรือเริ่มใหม่ ระบบแสดงผลกระทบก่อนยืนยัน การลบย้อนกลับไม่ได้ รายการบัญชี ยอดสะสม การปิดงวด/ปิดปี ให้ล้างที่หน้าจอ \"ล้างธุรกรรมทุกโมดูล\"",
+      "en": "Clears GL master data and settings (chart of accounts, dimensions, fiscal years/periods, year-end settings) for trials or a fresh start. The impact is shown before you confirm. Deletion cannot be undone. Clear entries, balances and period/year closings on the \"Reset all transactions\" screen."
+    }
+  }
+}
