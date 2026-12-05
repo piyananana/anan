@@ -216,7 +216,8 @@ class _HelpPaneState extends State<_HelpPane> {
       if (h != null && !h.gl.isEmpty) (_Tab.gl, e ? 'Accounting' : 'ผลทางบัญชี'),
       (_Tab.notes, e ? 'Company notes' : 'หมายเหตุบริษัท'),
     ];
-    if (!tabs.any((t) => t.$1 == _tab)) _tab = tabs.first.$1;
+    // ระหว่างโหลดคู่มือยังไม่มีแท็บภาพรวม — อย่าเปลี่ยน _tab ไม่งั้นค้างที่หมายเหตุบริษัท
+    if (!_loading && !tabs.any((t) => t.$1 == _tab)) _tab = tabs.first.$1;
 
     return Material(
       color: Colors.white,
@@ -224,21 +225,22 @@ class _HelpPaneState extends State<_HelpPane> {
         decoration: BoxDecoration(border: Border(left: BorderSide(color: Colors.grey.shade400))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Container(
-            color: th.bar,
+            color: th.soft, // โทนอ่อนกว่า AppBar ของหน้าจอ ไม่ให้ดูเป็นแถบเดียวกัน
             padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
             constraints: const BoxConstraints(minHeight: 56),
             child: Row(children: [
-              const Icon(Icons.help_outline, color: Colors.white, size: 20),
+              Icon(Icons.help_outline, color: th.ink, size: 20),
               const SizedBox(width: 8),
               Expanded(
                 child: Text('${e ? 'Help' : 'คู่มือ'}: $name',
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 15), maxLines: 2, overflow: TextOverflow.ellipsis),
+                    style: TextStyle(color: th.ink, fontWeight: FontWeight.w600, fontSize: 15), maxLines: 2, overflow: TextOverflow.ellipsis),
               ),
-              IconButton(icon: const Icon(Icons.close, color: Colors.white), tooltip: e ? 'Close' : 'ปิด', onPressed: widget.onClose),
+              IconButton(icon: Icon(Icons.close, color: th.ink), tooltip: e ? 'Close' : 'ปิด', onPressed: widget.onClose),
             ]),
           ),
+          Container(height: 1, color: th.strip),
           Container(
-            color: th.soft,
+            color: Color.lerp(th.soft, Colors.white, 0.6),
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
             child: Wrap(spacing: 4, runSpacing: 4, children: [
               for (final t in tabs)

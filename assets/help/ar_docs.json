@@ -1,0 +1,165 @@
+{
+  "ArTransactionScreen": {
+    "overview": {
+      "th": "เอกสารลูกหนี้ทุกประเภทในหน้าจอเดียว เลือกประเภทเอกสารตอนสร้าง ระบบแสดงช่องที่ประเภทนั้นใช้\n\n## ประเภทเอกสาร\n- ใบแจ้งหนี้ / ขายเงินสด: ตั้งหนี้ลูกค้า (ขายเงินสดรับเงินพร้อมกัน)\n- เพิ่มหนี้ / เพิ่มหนี้ใบแจ้งหนี้: เพิ่มยอดหนี้ (อิสระ หรืออ้างอิงใบแจ้งหนี้)\n- ลดหนี้ / ลดหนี้ใบแจ้งหนี้: ลดยอดหนี้\n- รับเงินมัดจำ / คืนเงินมัดจำ\n- วางบิล: รวมเอกสารค้างรับส่งให้ลูกค้า (ไม่ลงบัญชี)\n- รับชำระ: รับเงินและจับคู่กับเอกสารค้าง หักใบลดหนี้ หักมัดจำ ภาษีถูกหัก ณ ที่จ่าย ส่วนลด\n\nเอกสารที่ตั้งหนี้จากการส่งสินค้า (หน้าเอกสารสินค้า) จะมาแสดงที่นี่ด้วย",
+      "en": "Every receivable document on one screen. Choose the document type when creating; the screen shows the fields that type uses.\n\n## Document types\n- Invoice / Cash sale: bills the customer (a cash sale receives payment at once).\n- Debit note / Debit note to invoice: increases the debt (standalone or against an invoice).\n- Credit note / Credit note to invoice: decreases the debt.\n- Deposit / Deposit refund.\n- Bill collection: groups open documents to present to the customer (no GL).\n- Receipt: receives money and matches open documents, deducting credit notes, deposits, withholding tax and discounts.\n\nInvoices created from deliveries (stock documents) also appear here."
+    },
+    "fields": [
+      {"th": "ประเภทเอกสาร", "en": "Document Type", "req": true, "d": {"th": "กำหนดผลทางบัญชีและช่องที่ต้องกรอก เห็นเฉพาะประเภทที่ได้รับสิทธิ์", "en": "Decides the accounting and the fields; only types you have rights to are listed."}},
+      {"th": "เลขที่เอกสาร", "en": "Doc No.", "d": {"th": "ออกอัตโนมัติตามรูปแบบเลขที่ของประเภทเอกสารและสาขา", "en": "Issued automatically from the document type's numbering (per branch)."}},
+      {"th": "วันที่เอกสาร", "en": "Doc Date", "req": true, "d": {"th": "วันที่ลงบัญชี ต้องอยู่ในงวดที่เปิด", "en": "Posting date; must be in an open period."}},
+      {"th": "ลูกค้า", "en": "Customer", "req": true, "d": {"th": "เลือกลูกค้า ระบบเติมเครดิต สกุลเงิน พนักงานขาย และเงื่อนไขวางบิล/รับชำระ", "en": "Choosing the customer fills in credit, currency, salespersons and billing/payment terms."}},
+      {"th": "อ้างอิงใบสั่งขาย", "en": "Sales Order", "d": {"th": "ดึงรายการจากใบสั่งขาย", "en": "Pulls lines from a sales order."}},
+      {"th": "เลขที่อ้างอิง", "en": "Reference No.", "d": {"th": "เลขที่เอกสารภายนอก", "en": "External reference."}},
+      {"th": "เครดิต (วัน)", "en": "Credit (days)", "d": {"th": "ใช้คำนวณวันครบกำหนด", "en": "Used for the due date."}},
+      {"th": "วันครบกำหนด", "en": "Due Date", "d": {"th": "วันครบกำหนดชำระ ใช้ในรายงานอายุลูกหนี้และครบกำหนด", "en": "Payment due date; used by the aging and due reports."}},
+      {"th": "วันที่วางบิล", "en": "Billing Date", "d": {"th": "คำนวณจากเงื่อนไขวางบิลของลูกค้า แก้ได้", "en": "From the customer's billing conditions; editable."}},
+      {"th": "วันที่ชำระ (คาด)", "en": "Expected Payment", "d": {"th": "วันที่คาดว่าจะได้รับเงิน จากเงื่อนไขรับชำระของลูกค้า ใช้ในรายงานครบกำหนด", "en": "Expected payment date from the customer's payment conditions; used by the due report."}},
+      {"th": "สกุลเงิน", "en": "Currency", "d": {"th": "สกุลเงินเอกสาร แปลงเป็นสกุลเงินหลักตอนลงบัญชี", "en": "Document currency; converted to base currency when posting."}},
+      {"th": "อัตราแลกเปลี่ยน", "en": "Exchange Rate", "d": {"th": "อัตราแปลงเป็นสกุลเงินหลัก", "en": "Rate to base currency."}},
+      {"th": "สาขา", "en": "Branch", "d": {"th": "สาขาที่ลงบัญชีและพิมพ์บนใบกำกับภาษี", "en": "Branch for posting and printed on the tax invoice."}},
+      {"th": "พนักงานขาย", "en": "Salespersons", "d": {"th": "พนักงานขายของเอกสาร (หลายคนได้)", "en": "Salespersons (several allowed)."}},
+      {"th": "ชื่อสินค้า/บริการ", "en": "Item / Service Name", "req": true, "d": {"th": "รายการที่พิมพ์บนใบแจ้งหนี้", "en": "Line text printed on the invoice."}},
+      {"th": "ราคา/หน่วย", "en": "Unit Price", "d": {"th": "ราคาต่อหน่วย (รวม VAT ถ้าติ๊ก \"ราคารวม VAT\")", "en": "Unit price (including VAT when \"Prices include VAT\" is ticked)."}},
+      {"th": "ส่วนลด % (10+5)", "en": "Disc % (10+5)", "alt": ["ส่วนลด %", "Disc %"], "d": {"th": "ส่วนลดบรรทัด เป็น % หรือขั้นบันได เช่น 10+5", "en": "Line discount, % or stepped, e.g. 10+5."}},
+      {"th": "ส่วนลดท้ายบิล %", "en": "Bill discount %", "d": {"th": "ส่วนลดทั้งบิล", "en": "Discount on the whole bill."}},
+      {"th": "ส่วนลดเงินสดท้ายบิล", "en": "Cash discount", "d": {"th": "ส่วนลดเงินสด หักหลังส่วนลดท้ายบิล", "en": "Cash discount after the bill discount."}},
+      {"th": "VAT รอตัด", "en": "Deferred VAT", "d": {"th": "ติ๊กสำหรับงานบริการ: ภาษีขายถึงกำหนดเมื่อรับชำระ ระบบบันทึกภาษีขายยังไม่ถึงกำหนดก่อน แล้วโอนเป็นภาษีขายตอนรับชำระ", "en": "Tick for services: output VAT is due on receipt. It is posted to deferred output VAT and moved to output VAT when paid."}},
+      {"th": "หักเงินมัดจำ", "en": "Advance Deduction", "d": {"th": "เลือกใบรับมัดจำของลูกค้าที่ยังมีคงเหลือ เพื่อหักจากใบแจ้งหนี้นี้", "en": "Choose the customer's open deposits to deduct from this invoice."}},
+      {"th": "ภาษีถูกหัก ณ ที่จ่าย", "en": "WHT deducted", "alt": ["ประเภทภาษี", "WHT Type"], "d": {"th": "ใบรับชำระ: ภาษีที่ลูกค้าหักไว้ ระบุประเภท อัตรา ฐานภาษี และเลขที่หนังสือรับรอง", "en": "Receipts: tax withheld by the customer; enter type, rate, base and certificate number."}},
+      {"th": "วิธีชำระ", "en": "Payment Method", "d": {"th": "เงินสด โอน เช็ค บัตร ฯลฯ ใส่ได้หลายวิธี รวมต้องเท่ายอดที่ต้องรับ เช็คต้องใส่เลขที่และวันที่บนเช็ค", "en": "Cash, transfer, cheque, card, ... several allowed; the total must equal the amount due. Cheques need number and date."}},
+      {"th": "ชำระครั้งนี้", "en": "Pay this time", "d": {"th": "ใบรับชำระ: จำนวนที่ตัดหนี้ของเอกสารแต่ละใบ (ชำระบางส่วนได้)", "en": "Receipts: amount applied to each open document (partial payments allowed)."}}
+    ],
+    "steps": {
+      "th": "## ใบแจ้งหนี้\n1. กด \"เพิ่ม\" เลือกประเภท ใบแจ้งหนี้\n2. เลือกลูกค้า (หรือดึงจากใบสั่งขาย)\n3. เพิ่มรายการ ราคา ส่วนลด VAT\n4. หักมัดจำ (ถ้ามี)\n5. ดู \"ตัวอย่าง GL Entry\" แล้วกด Post\n- เกินวงเงินเครดิต ต้องขออนุมัติก่อน Post\n\n## รับชำระ\n1. เลือกประเภท รับชำระ และลูกค้า (หรือ \"ดึงข้อมูลจากใบวางบิล\")\n2. ใส่ยอด \"ชำระครั้งนี้\" ของเอกสารที่รับเงิน หักใบลดหนี้ (ถ้ามี)\n3. ใส่ภาษีถูกหัก ณ ที่จ่าย และวิธีชำระ จนส่วนต่างเป็น 0\n4. Post\n\n## หลัง Post\nถอยเป็นร่าง (ต้องระบุเหตุผล) หรือยกเลิกเอกสาร เอกสารที่ถูกรับชำระแล้วต้องถอยใบรับชำระก่อน",
+      "en": "## Invoice\n1. Press \"Add\" and choose the invoice type.\n2. Choose the customer (or pull from a sales order).\n3. Add lines, prices, discounts and VAT.\n4. Deduct deposits if any.\n5. Check the \"GL Entry Preview\", then Post.\n- Over the credit limit, approval is needed before Post.\n\n## Receipt\n1. Choose the receipt type and the customer (or \"Fetch from bill collection\").\n2. Enter \"Pay this time\" for the documents being paid; deduct credit notes if any.\n3. Enter withholding tax and payment methods until the difference is 0.\n4. Post.\n\n## After Post\nReverse to draft (reason required) or void. A document that has been paid needs the receipt reversed first."
+    },
+    "gl": {
+      "th": "- ใบแจ้งหนี้/เพิ่มหนี้: Dr ลูกหนี้ / Cr รายได้ + Cr ภาษีขาย (บรรทัด VAT รอตัด: Cr ภาษีขายยังไม่ถึงกำหนด)\n- หักมัดจำในใบแจ้งหนี้: ลูกหนี้ลดลงเท่ายอดที่หัก + Dr เงินมัดจำรับ (และภาษีขายของมัดจำ)\n- ลดหนี้: กลับด้านของใบแจ้งหนี้\n- รับมัดจำ: Dr เงินสด/ธนาคาร / Cr เงินมัดจำรับ + Cr ภาษีขาย · คืนมัดจำ: กลับด้าน\n- วางบิล: ไม่ลงบัญชี\n- รับชำระ: Dr เงินสด/ธนาคาร + Dr ภาษีถูกหัก ณ ที่จ่าย + Dr ส่วนลดจ่าย / Cr ลูกหนี้ ถ้ามี VAT รอตัด: Dr ภาษีขายยังไม่ถึงกำหนด / Cr ภาษีขาย · สกุลเงินต่างประเทศ: กำไร/ขาดทุนจากอัตราแลกเปลี่ยน\n\nบัญชีลูกหนี้: ลูกค้า > กลุ่มลูกค้า > ประเภทเอกสาร บัญชีอื่นตั้งที่หน้าตั้งค่าบัญชี GL ของ AR",
+      "en": "- Invoice / debit note: Dr AR / Cr Revenue + Cr Output VAT (deferred-VAT lines: Cr Deferred output VAT).\n- Deposit deducted on an invoice: AR is reduced by the deducted amount + Dr Deposits received (and the deposit's output VAT).\n- Credit note: the reverse of an invoice.\n- Deposit: Dr Cash/Bank / Cr Deposits received + Cr Output VAT · Refund: the reverse.\n- Bill collection: no GL.\n- Receipt: Dr Cash/Bank + Dr Withholding tax + Dr Discount / Cr AR; with deferred VAT: Dr Deferred output VAT / Cr Output VAT · Foreign currency: FX gain/loss.\n\nReceivable account: customer > customer group > document type. Other accounts are set on the AR GL account setup screen."
+    },
+    "related": ["ArCustomerScreen", "ArGlAccountSetupScreen", "ArBulkBillingScreen", "ArAgingReportScreen", "ArTransactionReportScreen"]
+  },
+
+  "ArBulkBillingScreen": {
+    "overview": {
+      "th": "สร้างใบวางบิลหลายใบในครั้งเดียว ระบบดึงเอกสารค้างรับที่ถึงวันวางบิลตามเงื่อนไข จัดกลุ่มตาม ลูกค้า + สกุลเงิน (+ สาขา) = ใบวางบิล 1 ใบต่อกลุ่ม",
+      "en": "Creates many bill collections at once. Open documents due for billing are grouped by customer + currency (+ branch) = one bill collection per group."
+    },
+    "steps": {
+      "th": "1. เลือกวันวางบิล ลูกค้า ผู้วางบิล และประเภท/วันที่ของใบวางบิลที่จะสร้าง\n2. กด \"ประมวลผล\"\n3. ติ๊กหัวกลุ่มหรือเอกสารที่จะรวม\n4. กด \"สร้างใบวางบิล N ใบ\" ที่แถบหัว ยืนยัน แล้วระบบแสดงเลขที่ที่สร้าง",
+      "en": "1. Choose the billing date, customers, biller and the type/date of the bills to create.\n2. Press \"Generate\".\n3. Tick groups or documents to include.\n4. Press \"Create N bill collections\" in the header and confirm; the new numbers are shown."
+    },
+    "related": ["ArBillingPlanReportScreen", "ArBillingStatusReportScreen", "ArTransactionScreen", "ArCollectorScreen"]
+  },
+
+  "ArAllowanceRunScreen": {
+    "overview": {
+      "th": "ตั้งค่าเผื่อหนี้สงสัยจะสูญตามอายุลูกหนี้ อัตรา % ต่อช่วงอายุมาจากหน้าตั้งค่าสิ้นปี AR ระบบคำนวณยอดที่ควรเป็นเทียบกับยอดเดิม แล้วลงเฉพาะส่วนต่าง\n\nสถานะ: ร่าง > ผ่านรายการ ถอยเป็นร่าง/ยกเลิกต้องมีเหตุผล",
+      "en": "Books the bad-debt allowance by receivable age. The % per age band comes from the AR year-end setup. The system computes the required allowance against the current one and posts only the difference.\n\nStatus: Draft > Posted; reverse/void need a reason."
+    },
+    "gl": {
+      "th": "เพิ่มค่าเผื่อ: Dr ค่าใช้จ่ายหนี้สงสัยจะสูญ / Cr ค่าเผื่อหนี้สงสัยจะสูญ · ลดค่าเผื่อ: กลับด้าน (แยกตามสาขาตอนผ่านรายการ)",
+      "en": "Increase: Dr Bad-debt expense / Cr Allowance for doubtful accounts · Decrease: the reverse (split by branch when posted)."
+    },
+    "related": ["ArYearEndSetupScreen", "ArAgingReportScreen"]
+  },
+
+  "ArFxRevaluationScreen": {
+    "overview": {
+      "th": "ปรับมูลค่าลูกหนี้สกุลเงินต่างประเทศตามอัตราแลกเปลี่ยน ณ วันสิ้นงวด\n- วิธีกลับรายการ: ลงกำไร/ขาดทุนที่ยังไม่เกิดขึ้น แล้วกลับรายการวันถัดไป (ตั้งวันกลับรายการได้)\n- วิธีเกิดจริง: ปรับมูลค่าคงอยู่\n\nตารางอัตราแยกสกุลเงิน ถอยเป็นร่างแล้วโพสต์ใหม่ใช้เลขที่รายการบัญชีเดิม",
+      "en": "Revalues foreign-currency receivables at the period-end rate.\n- Reversing method: posts unrealised gain/loss and reverses it on the next day (reversal date can be set).\n- Realised method: the revaluation stays.\n\nRates are entered per currency. Reverse to draft and re-post keeps the same GL document number."
+    },
+    "gl": {
+      "th": "อัตราสูงขึ้น: Dr ลูกหนี้ / Cr กำไรจากอัตราแลกเปลี่ยน · อัตราลดลง: Dr ขาดทุนจากอัตราแลกเปลี่ยน / Cr ลูกหนี้",
+      "en": "Rate up: Dr AR / Cr FX gain · Rate down: Dr FX loss / Cr AR."
+    },
+    "related": ["ArYearEndSetupScreen", "ArFxGainLossReportScreen"]
+  },
+
+  "ArPreCloseCheckScreen": {
+    "overview": {
+      "th": "ตรวจลูกหนี้ก่อนปิดสิ้นปี เลือกปีบัญชี แล้วดูความพร้อม ยอดลูกหนี้ AR เทียบ GL ณ สิ้นปี และผลต่าง\n- รายการตรวจ 8 ข้อ: เอกสารร่าง (ต้องแก้) และ 7 ข้อเตือน กดเพื่อดูเอกสาร หรือไปหน้าที่ต้องแก้\n- กระทบยอดรายบัญชีลูกหนี้ ณ สิ้นปี",
+      "en": "Checks receivables before year-end close. Choose the fiscal year to see readiness, AR vs GL at year end and the difference.\n- 8 checks: drafts (must fix) and 7 warnings; click to see the documents or jump to the screen to fix them.\n- Reconciliation per receivable account at year end."
+    },
+    "related": ["ArYearEndSetupScreen", "ArAllowanceRunScreen", "ArFxRevaluationScreen"]
+  },
+
+  "ArAgingReportScreen": {
+    "overview": {
+      "th": "อายุลูกหนี้ ณ วันที่ แบ่งช่วงอายุ (วัน/สัปดาห์/เดือน กำหนดจำนวนช่วงและนับจากวันครบกำหนดหรือวันที่เอกสารได้) แสดงรายลูกค้าหรือรายใบ ตัวเลขสรุปต่อช่วงกดเพื่อกรองลูกค้าที่มียอดในช่วงนั้น กดลูกค้าเพื่อดูรายการเคลื่อนไหว\n\nตั้งเงื่อนไขในแผงซ้าย กด \"ประมวลผล\" แล้วส่งออก PDF/Excel ได้",
+      "en": "Receivable aging as of a date, with age bands (days/weeks/months, number of bands, counted from due date or document date), per customer or per document. Band tiles filter customers with a balance in that band. Click a customer for its movements.\n\nSet conditions on the left, press \"Generate\", then export PDF/Excel."
+    },
+    "related": ["ArDueReportScreen", "ArMovementReportScreen", "ArAllowanceRunScreen"]
+  },
+  "ArDueReportScreen": {
+    "overview": {
+      "th": "ประมาณการรับเงิน: ยอดค้างแบ่งตามช่วงเวลาข้างหน้าจาก ณ วันที่ (วัน/สัปดาห์/เดือน) พร้อมคอลัมน์ \"เกินกำหนดแล้ว\" และ \"หลังจากนั้น\" นับตามวันครบกำหนด หรือวันที่คาดว่าจะได้รับเงินตามเงื่อนไขรับชำระของลูกค้า แสดงเงื่อนไขวางบิล/รับชำระของลูกค้าได้",
+      "en": "Cash collection forecast: outstanding split into future periods from the as-of date (days/weeks/months) plus \"Overdue\" and \"Later\" columns, by due date or by the expected payment date from the customer's payment conditions. Can show each customer's billing/payment conditions."
+    },
+    "related": ["ArAgingReportScreen", "ArBillingPlanReportScreen"]
+  },
+  "ArMovementReportScreen": {
+    "overview": {
+      "th": "รายการเคลื่อนไหวลูกหนี้ต่อลูกค้า: ยอดยกมา > เอกสารในช่วง (เพิ่มหนี้/ลดหนี้/คงเหลือสะสม) > ยอดคงเหลือ ย่อ/ขยายทีละลูกค้า แสดงการจับคู่เอกสาร (รับชำระ > ใบแจ้งหนี้, หักมัดจำ) และซ่อนลูกค้าที่ไม่เคลื่อนไหวได้",
+      "en": "Receivable movements per customer: opening > documents in the period (debit/credit/running balance) > closing. Collapse per customer; optionally show document matching (receipt > invoice, deposit deductions) and hide customers without movement."
+    },
+    "related": ["ArAgingReportScreen", "ArTransactionReportScreen"]
+  },
+  "ArBillingPlanReportScreen": {
+    "overview": {
+      "th": "แผนวางบิล: เอกสารค้างชำระที่ถึงวันวางบิลในช่วง จัดกลุ่มตามผู้วางบิล/วันที่/ลูกค้า ใช้มอบงานผู้วางบิล เลือกรวมเอกสารที่สร้างใบวางบิลแล้วได้ (มีป้าย) และเตือนลูกค้าที่ไม่มีเบอร์โทร",
+      "en": "Billing plan: open documents whose billing date falls in the period, grouped by biller/date/customer, for assigning billing work. Optionally include documents already billed (labelled); customers without a phone number are flagged."
+    },
+    "related": ["ArBulkBillingScreen", "ArBillingStatusReportScreen", "ArCollectorScreen"]
+  },
+  "ArBillingStatusReportScreen": {
+    "overview": {
+      "th": "สถานะใบวางบิลในช่วง (รอชำระ / ชำระแล้ว / ยกเลิก) และจำนวนวันที่ค้างหลังวางบิล กรอง \"ค้างเกิน N วัน\" ได้ แสดงเอกสารในใบวางบิลได้",
+      "en": "Bill collections in the period with status (awaiting payment / paid / cancelled) and days outstanding since billing; filter \"outstanding over N days\". Can show the documents in each bill."
+    },
+    "related": ["ArBulkBillingScreen", "ArBillingPlanReportScreen"]
+  },
+  "ArTransactionReportScreen": {
+    "overview": {
+      "th": "รายงานเอกสาร AR ตามช่วงวันที่ ลูกค้า ประเภทเอกสาร สถานะ (ผ่านรายการ/ร่าง/ยกเลิก) จัดกลุ่มได้ ตัวเลขสรุปต่อประเภทและภาษีขาย ตารางมียอดก่อนภาษี ภาษี รวม และยอดสกุลเงินเอกสาร",
+      "en": "AR documents by date range, customer, type and status (posted/draft/void), with grouping. Tiles per type and output VAT; the table has amount before VAT, VAT, total and document-currency amounts."
+    },
+    "related": ["ArTransactionScreen", "ArMovementReportScreen"]
+  },
+  "ArReceiptPaymentReportScreen": {
+    "overview": {
+      "th": "รายงานรับชำระตามช่วงวันที่ ลูกค้า และวิธีรับชำระ ตัวเลขสรุปตามวิธีรับชำระ แยกภาษีหัก ณ ที่จ่ายและส่วนลดจากยอดรับ แสดงเอกสารที่รับชำระ",
+      "en": "Receipts by date range, customer and payment method. Tiles per payment method, with withholding tax and discounts separated from the amount received; shows the documents paid."
+    },
+    "related": ["ArTransactionScreen", "ArWhtReportScreen"]
+  },
+  "ArCreditLimitReportScreen": {
+    "overview": {
+      "th": "สถานะวงเงินเครดิตต่อลูกค้า: เกินวงเงิน / ใกล้เต็ม (ใช้ไป ≥ x% ตั้งได้) / ปกติ / ไม่ระบุวงเงิน รวมเอกสารร่างที่รออนุมัติวงเงินในยอดใช้ไปได้",
+      "en": "Credit limit status per customer: over limit / nearly full (used ≥ x%, configurable) / normal / no limit. Can include drafts awaiting credit approval in the used amount."
+    },
+    "related": ["ArCustomerScreen", "ArAgingReportScreen"]
+  },
+  "ArCustomerReportScreen": {
+    "overview": {
+      "th": "รายงานข้อมูลลูกค้า กรองตามช่วงรหัส กลุ่ม พนักงานขาย สกุลเงิน และสถานะ เลือกหมวดรายละเอียดที่จะแสดง (ที่อยู่ ผู้ติดต่อ เงื่อนไข บัญชีธนาคาร ฯลฯ)",
+      "en": "Customer master report, filtered by code range, group, salesperson, currency and status. Choose which detail sections to show (addresses, contacts, conditions, bank accounts, ...)."
+    },
+    "related": ["ArCustomerScreen"]
+  },
+  "ArFxGainLossReportScreen": {
+    "overview": {
+      "th": "กำไร/ขาดทุนจากอัตราแลกเปลี่ยนที่เกิดจริงตอนรับชำระ = ยอดเงินตราต่างประเทศ × (อัตรารับชำระ − อัตราแจ้งหนี้) ต่อลูกค้าและสกุลเงิน ไม่รวมการปรับมูลค่าสิ้นงวด (ดูที่หน้าปรับมูลค่าหนี้ตามอัตราแลกเปลี่ยน)",
+      "en": "Realised FX gain/loss at receipt = foreign amount × (receipt rate − invoice rate), per customer and currency. Period-end revaluation is not included (see the FX revaluation screen)."
+    },
+    "related": ["ArFxRevaluationScreen"]
+  },
+  "ArWhtReportScreen": {
+    "overview": {
+      "th": "รายงานภาษีถูกหัก ณ ที่จ่าย: ใบรับชำระ AR ที่ลูกค้าหักภาษี (รวมรายรับ CM ได้) ตัวเลขสรุปตามอัตราภาษี ค้นหาด้วยรหัส ชื่อ เลขผู้เสียภาษี หรือเลขที่หนังสือรับรอง ใช้ตรวจหนังสือรับรองที่ต้องได้รับจากลูกค้า",
+      "en": "Withholding tax deducted by customers on AR receipts (CM receipts optional). Tiles per tax rate; search by code, name, tax ID or certificate number. Use it to follow up certificates from customers."
+    },
+    "related": ["ArReceiptPaymentReportScreen"]
+  }
+}
