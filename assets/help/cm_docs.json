@@ -1,0 +1,200 @@
+{
+  "CmTransactionScreen": {
+    "overview": {
+      "th": "ธุรกรรมเงินสด/ธนาคารทุกประเภทในหน้าจอเดียว เลือกประเภทเอกสารตอนสร้าง ระบบแสดงช่องที่ประเภทนั้นใช้\n\n## ประเภทเอกสาร\n- รายรับ: รับเงินที่ไม่ผ่าน AR (หลายบรรทัด มี VAT และภาษีถูกหัก ณ ที่จ่ายได้)\n- รายจ่าย: จ่ายเงินที่ไม่ผ่าน AP (หลายบรรทัด มี VAT และหักภาษี ณ ที่จ่ายได้)\n- เติมเงินสดย่อย: จ่ายเงินเข้ากองเงินสดย่อยตามใบเบิกที่นำมาเติม\n- เบิกเงินสดย่อย: บันทึกค่าใช้จ่ายที่จ่ายจากเงินสดย่อย รอนำไปเติม\n- โอนเงินระหว่างบัญชี (สกุลเงินเดียวกัน)\n- ค่าธรรมเนียมธนาคาร / ดอกเบี้ย (รับหรือจ่าย)\n- รายรับจาก AR / รายจ่ายจาก AP: สร้างจาก AR/AP ตอน Post ดูได้อย่างเดียว\n\n## การอนุมัติ\nรายจ่าย เติมเงินสดย่อย เบิกเงินสดย่อย และโอนเงินระหว่างบัญชี ต้องขออนุมัติก่อน Post ผู้อนุมัติต้องมีวงเงินอนุมัติจ่ายพอกับยอด",
+      "en": "All cash/bank transactions on one screen. Choose the document type when creating; only the fields that type uses are shown.\n\n## Document types\n- Receipt: money received outside AR (several lines, VAT and withholding tax allowed).\n- Payment: money paid outside AP (several lines, VAT and withholding tax allowed).\n- Petty cash replenishment: pays into the petty cash fund for the vouchers being reimbursed.\n- Petty cash expense: records expenses paid from petty cash, waiting to be reimbursed.\n- Inter-account transfer (same currency).\n- Bank charge / interest (income or expense).\n- Receipt from AR / Payment from AP: created by AR/AP on Post; read-only.\n\n## Approval\nPayments, petty cash replenishment, petty cash expenses and transfers need approval before Post; the approver's payment limit must cover the amount."
+    },
+    "fields": [
+      { "th": "ประเภทเอกสาร", "en": "Document Type", "d": { "th": "กำหนดผลทางบัญชีและช่องที่ต้องกรอก เห็นเฉพาะประเภทที่ได้รับสิทธิ์", "en": "Sets the accounting and fields required. Only types you have rights to are listed." } },
+      { "th": "เลขที่เอกสาร", "en": "Doc No.", "d": { "th": "ออกอัตโนมัติตามรูปแบบเลขที่ของประเภทเอกสารและสาขา", "en": "Issued automatically from the document type and branch numbering." } },
+      { "th": "วันที่เอกสาร", "en": "Doc Date", "d": { "th": "วันที่ลงบัญชี ต้องอยู่ในงวด CM ที่เปิด", "en": "Posting date; must be in an open CM period." } },
+      { "th": "เลขที่อ้างอิง", "en": "Reference No.", "d": { "th": "เลขที่เอกสารภายนอก เช่น ใบเสร็จ", "en": "External document number, e.g. a receipt." } },
+      { "th": "ผู้รับเงิน", "en": "Payee", "alt": ["ผู้จ่ายเงิน", "Payer"], "d": { "th": "พิมพ์เอง หรือค้นหาจากลูกค้า/ผู้ขาย ระบบเติมเลขผู้เสียภาษี สาขา และที่อยู่ ใช้ในรายงานภาษีและหนังสือรับรองการหักภาษี", "en": "Type it or pick a customer/vendor; tax ID, branch and address are filled. Used in tax reports and WHT certificates." } },
+      { "th": "เลขผู้เสียภาษี", "en": "Tax ID", "d": { "th": "ของผู้รับ/ผู้จ่ายเงิน จำเป็นเมื่อมี VAT หรือภาษีหัก ณ ที่จ่าย", "en": "Of the payee/payer; needed with VAT or withholding tax." } },
+      { "th": "ประเภท (ภ.ง.ด.)", "en": "Type (PND)", "d": { "th": "บุคคลธรรมดา (ภ.ง.ด.3) หรือ นิติบุคคล (ภ.ง.ด.53) ของผู้รับเงินที่ถูกหักภาษี", "en": "Individual (PND 3) or juristic person (PND 53) of the payee whose tax is withheld." } },
+      { "th": "เลขที่ใบกำกับ", "en": "Tax Invoice No.", "d": { "th": "เลขที่ใบกำกับภาษีของบรรทัดที่มี VAT แสดงในรายงานภาษี", "en": "Tax invoice number of VAT lines; shown in the VAT reports." } },
+      { "th": "บัญชีต้นทาง", "en": "From Account", "d": { "th": "โอนเงิน: บัญชีที่เงินออก", "en": "Transfer: account the money leaves." } },
+      { "th": "บัญชีปลายทาง", "en": "To Account", "d": { "th": "โอนเงิน: บัญชีที่เงินเข้า ต้องสกุลเงินเดียวกับต้นทาง", "en": "Transfer: account the money goes to; same currency as the source." } },
+      { "th": "บัญชีเงินสดย่อย", "en": "Petty Cash Account", "d": { "th": "กองเงินสดย่อยที่เติมหรือเบิก", "en": "The petty cash fund being replenished or spent." } },
+      { "th": "เติมครั้งนี้", "en": "Reimburse now", "alt": ["ใบเบิกเงินสดย่อยที่นำมาเติม", "Vouchers to Reimburse"], "d": { "th": "เติมเงินสดย่อย: เลือกใบเบิกที่ Post แล้วและยอดที่จะเติม", "en": "Replenishment: choose posted vouchers and the amount to reimburse." } },
+      { "th": "ประเภทดอกเบี้ย", "en": "Direction", "d": { "th": "ดอกเบี้ยรับ หรือ ดอกเบี้ยจ่าย ดอกเบี้ยรับที่ธนาคารหักภาษีบันทึกภาษีถูกหักได้", "en": "Interest income or expense. Tax withheld by the bank on interest income can be recorded." } },
+      { "th": "บัญชีรายได้", "en": "Revenue Account", "d": { "th": "รายรับ: บัญชีรายได้ของบรรทัด ว่าง = ใช้ของการตั้งค่าบัญชี CM", "en": "Receipt: the line's revenue account; empty = CM GL setup." } },
+      { "th": "บัญชีค่าใช้จ่าย", "en": "Expense Account", "d": { "th": "รายจ่าย/เบิกเงินสดย่อย/ค่าธรรมเนียม: บัญชีค่าใช้จ่ายของบรรทัด", "en": "Payment/petty cash/charge: the line's expense account." } },
+      { "th": "จำนวนเงินรวม VAT", "en": "Amount includes VAT", "d": { "th": "ติ๊กเมื่อยอดที่กรอกรวม VAT แล้ว ระบบแยกยอดก่อน VAT ให้", "en": "Tick when the amounts include VAT; the net is calculated." } },
+      { "th": "มิติของบรรทัด", "en": "Line Dimensions", "alt": ["มิติ", "Dimensions"], "d": { "th": "มิติของบรรทัด ว่าง = ใช้ของหัวเอกสาร บัญชีที่บังคับมิติต้องระบุ", "en": "Line dimensions; empty = header. Accounts with required dimensions must have them." } },
+      { "th": "ประเภทเงินได้", "en": "Income Type", "d": { "th": "ภาษีหัก ณ ที่จ่าย: ประเภทเงินได้ อัตรา และฐานภาษี", "en": "Withholding tax: income type, rate and base." } },
+      { "th": "ประเภทการชำระ", "en": "Payment Method", "alt": ["ช่องทางรับเงิน", "Received Via"], "d": { "th": "ช่องทางรับ/จ่ายเงินและบัญชีธนาคาร ใส่ได้หลายช่องทาง รวมต้องเท่ายอดสุทธิ (ส่วนต่าง = 0)", "en": "Channels and bank accounts; several allowed. The total must equal the net amount (difference = 0)." } },
+      { "th": "เลขที่เช็ค", "en": "Check No.", "alt": ["สมุดเช็ค", "Checkbook"], "d": { "th": "เลือกสมุดเช็คให้ระบบออกเลขตอน Post หรือพิมพ์เลขเอง", "en": "Choose a chequebook to number on Post, or type the number." } },
+      { "th": "วันที่บนเช็ค", "en": "Check Date", "d": { "th": "วันที่ลงบนเช็ค", "en": "Date on the cheque." } }
+    ],
+    "steps": {
+      "th": "## รายจ่าย\n1. กด \"เพิ่ม\" เลือกประเภท รายจ่าย\n2. ใส่ผู้รับเงิน (ค้นหาจากผู้ขายได้)\n3. เพิ่มรายการ บัญชีค่าใช้จ่าย ยอด VAT และมิติ\n4. ใส่ภาษีหัก ณ ที่จ่าย (ถ้ามี) และช่องทางจ่ายจนส่วนต่างเป็น 0\n5. กด \"ขออนุมัติ\" เมื่ออนุมัติแล้วกด Post\n\n## เงินสดย่อย\n1. บันทึกใบเบิกเงินสดย่อยแต่ละครั้งที่จ่าย แล้ว Post\n2. เมื่อจะเติม สร้างเอกสาร เติมเงินสดย่อย เลือกใบเบิกที่ค้าง ระบบรวมยอดให้\n3. ขออนุมัติ แล้ว Post\n\n## หลัง Post\nถอยเป็นร่าง (ต้องระบุเหตุผล) แล้วโพสต์ใหม่ใช้เลขที่รายการบัญชีเดิม หรือยกเลิกเอกสาร รายการที่กระทบยอดแล้วต้องยกเลิกการจับคู่ก่อน",
+      "en": "## Payment\n1. Press \"Add\" and choose Payment.\n2. Enter the payee (or pick a vendor).\n3. Add lines: expense account, amount, VAT and dimensions.\n4. Enter withholding tax if any, and payment channels until the difference is 0.\n5. Press \"Request Approval\"; once approved, Post.\n\n## Petty cash\n1. Record a petty cash voucher for each expense, then Post.\n2. To replenish, create a Petty cash replenishment, pick the open vouchers; the total is filled in.\n3. Request approval, then Post.\n\n## After Post\nReverse to draft (reason required) and re-post with the same GL number, or void. Reconciled items must be unmatched first."
+    },
+    "gl": {
+      "th": "- รายรับ: Dr ธนาคาร/วิธีชำระ + Dr ภาษีถูกหัก ณ ที่จ่าย / Cr รายได้ (ต่อบรรทัด) + Cr ภาษีขาย\n- รายจ่าย: Dr ค่าใช้จ่าย (ต่อบรรทัด) + Dr ภาษีซื้อ / Cr ภาษีหัก ณ ที่จ่ายค้างจ่าย + Cr ธนาคาร/วิธีชำระ\n- เติมเงินสดย่อย: Dr เงินสดย่อย (บัญชี GL ของกองเงินสดย่อย ถ้าไม่มีใช้บัญชีเงินสดย่อยในการตั้งค่า) / Cr ธนาคาร/วิธีชำระ\n- เบิกเงินสดย่อย: Dr ค่าใช้จ่าย + Dr ภาษีซื้อ / Cr เงินสดย่อย (บัญชีเดียวกับตอนเติม)\n- โอนเงิน: Dr บัญชีปลายทาง / Cr บัญชีต้นทาง\n- ค่าธรรมเนียม: Dr ค่าธรรมเนียม + Dr ภาษีซื้อ / Cr ธนาคาร\n- ดอกเบี้ยรับ: Dr ธนาคาร + Dr ภาษีถูกหัก / Cr ดอกเบี้ยรับ · ดอกเบี้ยจ่าย: กลับด้าน\n\nฝั่งธนาคาร: บัญชี GL ของวิธีชำระ > บัญชี GL ของบัญชีธนาคาร บัญชีอื่นตั้งที่หน้าตั้งค่าบัญชี GL ของ CM",
+      "en": "- Receipt: Dr bank/payment method + Dr WHT deducted / Cr revenue (per line) + Cr output VAT.\n- Payment: Dr expense (per line) + Dr input VAT / Cr WHT payable + Cr bank/payment method.\n- Petty cash replenishment: Dr petty cash (the fund's GL account, else the petty cash account in the setup) / Cr bank/payment method.\n- Petty cash expense: Dr expense + Dr input VAT / Cr petty cash (same account as replenishment).\n- Transfer: Dr destination / Cr source.\n- Bank charge: Dr charge + Dr input VAT / Cr bank.\n- Interest income: Dr bank + Dr WHT deducted / Cr interest income. Interest expense: the reverse.\n\nBank side: payment method GL account > bank account GL account. Other accounts are set on the CM GL setup screen."
+    },
+    "related": ["CmBankAccountScreen", "CmTransactionGlSetupScreen", "CmBankReconcileScreen", "CmBankTransactionReportScreen"]
+  },
+  "CmPostDatedCheckScreen": {
+    "overview": {
+      "th": "ทะเบียนเช็ครับและเช็คจ่ายล่วงหน้า ติดตามสถานะ: ถือไว้ > นำฝากแล้ว > เคลียร์แล้ว หรือ คืนแล้ว / ยกเลิก\n- การ์ดแสดงป้ายกำหนด (อีก N วัน / เลยกำหนด)\n- ตัวเลขสรุป: ถือไว้ ถึงกำหนดใน 7 วัน เลยกำหนดยังไม่นำฝาก นำฝากรอเคลียร์ เช็คคืนเดือนนี้\n- นำฝากหลายใบพร้อมกันได้\n- เช็คคืน: รับเช็คใหม่แทนได้ (ใบเดิมเก็บเลขเช็คใหม่ไว้)\n\nทะเบียนนี้เก็บสถานะอย่างเดียว ไม่สร้างรายการบัญชี ถอยสถานะ/ยกเลิก/ลบต้องมีเหตุผล",
+      "en": "Register of post-dated cheques received and issued. Status: Holding > Deposited > Cleared, or Returned / Cancelled.\n- Cards show due tags (in N days / overdue).\n- Tiles: holding, due in 7 days, overdue not deposited, deposited pending clearing, returned this month.\n- Several cheques can be deposited at once.\n- Returned cheque: record a replacement cheque (the old one keeps the new number).\n\nThis register tracks status only and creates no GL entry. Reverting, cancelling or deleting needs a reason."
+    },
+    "fields": [
+      { "th": "ทิศทาง", "en": "Direction", "req": true, "d": { "th": "เช็ครับ หรือ เช็คจ่าย", "en": "Cheque received or issued." } },
+      { "th": "เลขที่เช็ค", "en": "Cheque no.", "req": true, "d": { "th": "เลขที่บนเช็ค", "en": "Number on the cheque." } },
+      { "th": "วันที่บนเช็ค", "en": "Cheque date", "req": true, "d": { "th": "วันที่ครบกำหนดบนเช็ค ใช้คำนวณป้ายกำหนด", "en": "Due date on the cheque; drives the due tags." } },
+      { "th": "จำนวนเงิน", "en": "Amount", "req": true, "d": { "th": "ยอดเงินบนเช็ค", "en": "Cheque amount." } },
+      { "th": "ผู้สั่งจ่าย", "en": "Drawer", "d": { "th": "เช็ครับ: ผู้ออกเช็ค และธนาคารผู้สั่งจ่าย", "en": "Received cheque: the issuer and drawee bank." } },
+      { "th": "ผู้รับเงิน", "en": "Payee", "d": { "th": "เช็คจ่าย: ผู้รับเงิน", "en": "Issued cheque: the payee." } },
+      { "th": "จ่ายจากบัญชี", "en": "Paid from", "d": { "th": "เช็คจ่าย: บัญชีธนาคารที่ออกเช็ค", "en": "Issued cheque: the bank account it is drawn on." } },
+      { "th": "นำฝากเข้าบัญชี", "en": "Deposit into", "d": { "th": "บัญชีที่นำเช็ครับไปฝาก", "en": "Account the received cheque is deposited into." } },
+      { "th": "สกุลเงิน", "en": "Currency", "d": { "th": "สกุลเงินของเช็ค", "en": "Cheque currency." } }
+    ],
+    "related": ["CmCheckReportScreen", "CmBankReconcileScreen", "CmDashboardScreen"]
+  },
+  "CmCheckPrintScreen": {
+    "overview": {
+      "th": "พิมพ์เช็คจ่ายจากเอกสารจ่ายเงินที่ Post แล้ว เลือกบัญชี (เฉพาะที่มีแบบพิมพ์เช็ค) แบบพิมพ์ ช่วงวันที่จ่าย และสถานะ ยังไม่พิมพ์/พิมพ์แล้ว ติ๊กเช็คที่จะพิมพ์ ดูตัวอย่าง แล้วพิมพ์ พิมพ์ซ้ำต้องระบุเหตุผล ประวัติการพิมพ์เก็บไว้ทุกครั้ง เช็คที่ยกเลิกไม่แสดง",
+      "en": "Prints cheques from posted payments. Choose the account (only those with a cheque layout), layout, payment date range and printed status. Tick cheques, preview, then print. Reprints need a reason; every print is logged. Void cheques are not listed."
+    },
+    "steps": {
+      "th": "1. เลือกบัญชีธนาคารและแบบพิมพ์\n2. ตั้งช่วงวันที่จ่าย สถานะ \"ยังไม่พิมพ์\"\n3. ติ๊กเช็คที่จะพิมพ์ ดูแท็บตัวอย่างพิมพ์\n4. กด \"พิมพ์เช็ค\"",
+      "en": "1. Choose the bank account and layout.\n2. Set the payment date range and status \"Not printed\".\n3. Tick the cheques and check the preview tab.\n4. Press \"Print Cheques\"."
+    },
+    "related": ["CmCheckPrintConfigScreen", "CmCheckbookScreen", "CmCheckReportScreen"]
+  },
+  "CmBankFileExportScreen": {
+    "overview": {
+      "th": "สร้างไฟล์โอนเงินส่งธนาคารจากรายการจ่ายที่ Post แล้ว เลือกบัญชีที่จ่ายออก รูปแบบไฟล์ (เลือกของธนาคารเดียวกันให้อัตโนมัติ) ช่วงวันที่ และวิธีจ่าย\n- รายการที่ผู้รับไม่มีเลขบัญชีเลือกไม่ได้\n- รายการที่ส่งออกแล้วมีป้าย ส่งออกซ้ำได้หลังยืนยัน\n- แท็บเนื้อไฟล์แสดงข้อมูลก่อนดาวน์โหลด แท็บประวัติไฟล์ดาวน์โหลดไฟล์เดิมซ้ำได้",
+      "en": "Creates bank transfer files from posted payments. Choose the paying account, file format (the same bank's is picked automatically), date range and payment method.\n- Payments whose payee has no account number cannot be selected.\n- Exported payments are tagged; exporting again asks for confirmation.\n- The file content tab shows the data before download; the history tab re-downloads earlier files."
+    },
+    "fields": [
+      { "th": "รูปแบบไฟล์", "en": "File format", "d": { "th": "รูปแบบไฟล์ของธนาคาร ตั้งที่หน้ารูปแบบไฟล์ธนาคาร", "en": "The bank's file format, set on the bank file format screen." } },
+      { "th": "วิธีจ่าย", "en": "Payment method", "d": { "th": "กรองรายการตามวิธีจ่าย (โอน เช็ค เงินสด อื่น ๆ)", "en": "Filters payments by method (transfer, cheque, cash, other)." } }
+    ],
+    "related": ["CmBankFileFormatScreen", "ApPaymentRunScreen", "ApBulkPaymentScreen"]
+  },
+  "CmBankStatementScreen": {
+    "overview": {
+      "th": "Bank Statement ต่อบัญชีธนาคาร ใช้เป็นฝั่งธนาคารของการกระทบยอด\n- ตัวเลขสรุป: ยอดยกมา (เทียบยอดปิดงวดก่อน) ฝาก ถอน ยอดปิดตามธนาคาร ผลต่าง และจำนวนที่กระทบยอดแล้ว\n- คอลัมน์ \"จับคู่กับ\" แสดงเอกสารที่จับคู่ในหน้ากระทบยอด\n- ยืนยันได้เมื่อ ยกมา + ฝาก − ถอน = ยอดปิด และช่วงวันที่ไม่ซ้อนกับ Statement ที่ยืนยันแล้ว\n\nสร้างเองทีละบรรทัด หรือกด \"นำเข้าไฟล์\"",
+      "en": "Bank statements per bank account, the bank side of reconciliation.\n- Tiles: opening (vs the previous closing), deposits, withdrawals, closing per bank, difference and lines reconciled.\n- The \"Matched with\" column shows documents matched on the reconcile screen.\n- Confirm when opening + deposits − withdrawals = closing and the dates do not overlap a confirmed statement.\n\nEnter lines manually or press \"Import file\"."
+    },
+    "fields": [
+      { "th": "บัญชีธนาคาร", "en": "Bank account", "req": true, "d": { "th": "บัญชีของ Statement", "en": "Account of the statement." } },
+      { "th": "ตั้งแต่", "en": "From", "req": true, "d": { "th": "วันแรกของ Statement", "en": "First date of the statement." } },
+      { "th": "ถึง", "en": "To", "req": true, "d": { "th": "วันสุดท้ายของ Statement", "en": "Last date of the statement." } },
+      { "th": "ยอดยกมา", "en": "Opening balance", "d": { "th": "ยอดยกมาตามธนาคาร ควรเท่ายอดปิดของ Statement ก่อนหน้า", "en": "Opening balance per bank; should equal the previous statement's closing." } },
+      { "th": "ฝาก", "en": "Deposit", "d": { "th": "ยอดเงินเข้าของบรรทัด", "en": "Money in on the line." } },
+      { "th": "ถอน", "en": "Withdrawal", "d": { "th": "ยอดเงินออกของบรรทัด", "en": "Money out on the line." } }
+    ],
+    "related": ["CmBankStatementImportScreen", "CmBankReconcileScreen"]
+  },
+  "CmBankStatementImportScreen": {
+    "overview": {
+      "th": "นำเข้า Bank Statement จากไฟล์ .csv .txt .xlsx ของธนาคาร\n- รูปแบบไฟล์จำแยกตามบัญชี: เลือกคอลัมน์ วันที่ คำอธิบาย เลขอ้างอิง ฝาก/ถอน (หรือยอด +/-) ยอดคงเหลือ แถวหัวที่ข้าม ตัวคั่น และปี พ.ศ.\n- ตรวจยอดคงเหลือต่อเนื่อง แถวซ้ำกับ Statement เดิม แถวไม่ถูกต้อง ยอดยกมาไม่ตรงงวดก่อน และช่วงวันที่ซ้อน\n- สร้าง Statement เป็นร่าง ข้ามแถวซ้ำ/ไม่ถูกต้อง",
+      "en": "Imports bank statements from the bank's .csv, .txt or .xlsx file.\n- The layout is remembered per account: choose the date, description, reference, deposit/withdrawal (or +/- amount) and balance columns, header rows to skip, delimiter and Buddhist year.\n- Checks running balances, duplicates of earlier statements, invalid rows, opening vs previous closing and overlapping dates.\n- Creates the statement as a draft, skipping duplicate/invalid rows."
+    },
+    "steps": {
+      "th": "1. เลือกบัญชีธนาคารและไฟล์\n2. ตั้งรูปแบบไฟล์ (ครั้งแรกของบัญชี) ดูตารางผลตรวจ\n3. แก้ปัญหาที่พบ (ถ้ามี) แล้วกด \"นำเข้า\"\n4. ตรวจ Statement ร่างที่หน้า Bank Statement แล้วยืนยัน",
+      "en": "1. Choose the bank account and file.\n2. Set the file layout (first time for the account) and check the result table.\n3. Resolve issues if any, then press \"Import\".\n4. Review the draft on the Bank Statement screen and confirm it."
+    },
+    "related": ["CmBankStatementScreen", "CmBankReconcileScreen"]
+  },
+  "CmBankReconcileScreen": {
+    "overview": {
+      "th": "กระทบยอดเงินฝาก: จับคู่บรรทัด Statement กับเอกสารรับ/จ่ายในระบบ (หนึ่งบรรทัดจับหลายเอกสารได้) รายการที่ยังไม่จับคู่จากงวดก่อนแสดงด้วยเสมอ\n- ระบบแนะนำคู่ตามยอด ทิศทาง และวันที่ (ช่วง 3/7/15 วัน)\n- จับคู่แล้วเอกสารเป็น เคลียร์แล้ว อัตโนมัติ\n- บรรทัดที่ไม่มีเอกสาร (ค่าธรรมเนียม ดอกเบี้ย): กด \"สร้างร่าง\" เป็นเอกสาร CM แล้ว Post\n- เมนูท้ายแถวเอกสาร: เคลียร์เอง / ยกเลิกการเคลียร์ / เช็คคืน (ต้องมีเหตุผล) เช็คคืนยกเลิกใบรับชำระ AR ต้นทาง ใบแจ้งหนี้กลับมามียอดค้าง\n- แท็บงบกระทบยอด: ยอดตาม Statement เทียบยอดในระบบ",
+      "en": "Bank reconciliation: match statement lines with receipts/payments in the system (one line to several documents). Unmatched items from earlier periods always show.\n- Suggestions by amount, direction and date (3/7/15-day window).\n- Matched documents become Cleared automatically.\n- Lines without a document (charges, interest): press \"Create draft\" to make a CM document, then Post it.\n- Row menu: clear manually / unclear / cheque bounced (reason required). A bounced cheque voids the source AR receipt so the invoice is open again.\n- The reconciliation tab compares the statement balance with the book balance."
+    },
+    "steps": {
+      "th": "1. เลือกบัญชีและวันที่กระทบยอด\n2. ติ๊กบรรทัด Statement และเอกสารที่ยอดตรงกัน แล้วกด \"จับคู่\" (หรือใช้คู่ที่แนะนำ)\n3. บรรทัดค่าธรรมเนียม/ดอกเบี้ยกด \"สร้างร่าง\" แล้ว Post ที่หน้าธุรกรรม CM\n4. ตรวจแท็บงบกระทบยอดให้ผลต่างเป็น 0",
+      "en": "1. Choose the account and reconciliation date.\n2. Tick a statement line and documents with the same total, then press \"Match\" (or use a suggestion).\n3. For charge/interest lines press \"Create draft\", then Post it on the CM transaction screen.\n4. Check the reconciliation tab until the difference is 0."
+    },
+    "related": ["CmBankStatementScreen", "CmTransactionScreen", "CmBankGlReconcileReportScreen"]
+  },
+  "CmBankFxRevaluationScreen": {
+    "overview": {
+      "th": "ปรับมูลค่าเงินฝากสกุลเงินต่างประเทศตามอัตราแลกเปลี่ยน ณ วันที่ปรับมูลค่า\n- ยกยอดต่อ: ปรับมูลค่าคงอยู่\n- กลับรายการ: กลับรายการอัตโนมัติ ณ วันที่กลับรายการ\n\nอัตราเริ่มต้นมาจากข้อมูลสกุลเงิน (แสดงอัตราครั้งก่อนเทียบ) กด \"คำนวณ\" บันทึกร่าง แล้วผ่านรายการ ถอยเป็นร่างแล้วโพสต์ใหม่ใช้เลขที่เดิม ถอย/ยกเลิกต้องมีเหตุผล",
+      "en": "Revalues foreign-currency bank accounts at the revaluation-date rate.\n- Carry forward: the adjustment stays.\n- Reversing: reverses automatically on the reversal date.\n\nDefault rates come from the currency data (the previous rate is shown). Press \"Calculate\", save the draft, then Post. Reverse to draft re-posts with the same number; reverse/void needs a reason."
+    },
+    "fields": [
+      { "th": "วันที่ปรับมูลค่า", "en": "Revaluation date", "req": true, "d": { "th": "วันที่ ณ สิ้นงวดที่ปรับมูลค่า", "en": "Period-end date of the revaluation." } },
+      { "th": "วิธี", "en": "Method", "d": { "th": "ยกยอดต่อ หรือ กลับรายการ", "en": "Carry forward or reversing." } },
+      { "th": "วันที่กลับรายการ", "en": "Reversal date", "req": true, "d": { "th": "วิธีกลับรายการ: วันที่ระบบกลับรายการ", "en": "Reversing method: date the entry reverses." } },
+      { "th": "บัญชีกำไรจากอัตราแลกเปลี่ยน", "en": "FX gain account", "req": true, "d": { "th": "บัญชีที่ลงกำไร", "en": "Account for the gain." } },
+      { "th": "บัญชีขาดทุนจากอัตราแลกเปลี่ยน", "en": "FX loss account", "req": true, "d": { "th": "บัญชีที่ลงขาดทุน", "en": "Account for the loss." } },
+      { "th": "ประเภทเอกสาร GL", "en": "GL document type", "req": true, "d": { "th": "ประเภทเอกสารของรายการบัญชีที่สร้าง", "en": "Document type of the GL entry created." } },
+      { "th": "อัตราใหม่", "en": "New rate", "d": { "th": "อัตรา ณ วันปรับมูลค่าของแต่ละบัญชี/สกุลเงิน", "en": "Rate at the revaluation date per account/currency." } }
+    ],
+    "gl": {
+      "th": "อัตราสูงขึ้น: Dr บัญชีธนาคาร / Cr กำไรจากอัตราแลกเปลี่ยน · อัตราลดลง: Dr ขาดทุนจากอัตราแลกเปลี่ยน / Cr บัญชีธนาคาร",
+      "en": "Rate up: Dr bank / Cr FX gain. Rate down: Dr FX loss / Cr bank."
+    },
+    "related": ["CmFxGainLossReportScreen", "CmBankAccountScreen"]
+  },
+  "CmPreCloseCheckScreen": {
+    "overview": {
+      "th": "ตรวจก่อนปิดงวด CM เลือกปีบัญชีและงวด (ค่าเริ่มต้น = งวด CM แรกที่ยังเปิด) และกลุ่มบัญชี (ทั้งหมด / ธนาคาร / เงินสดย่อย)\n- แท็บรายการตรวจ: แต่ละข้อมีปุ่มเปิดเมนูที่ต้องแก้\n- แท็บยอด CM เทียบ GL รายบัญชีภายในปีบัญชี (กดดูความเคลื่อนไหว)",
+      "en": "Checks before closing a CM period. Choose the fiscal year and period (default = first open CM period) and the account group (all / bank / petty cash).\n- Checks tab: each item has a button to open the screen to fix it.\n- CM vs GL per account within the fiscal year (click for movements)."
+    },
+    "related": ["CmYearEndScreen", "CmBankReconcileScreen", "CmBankGlReconcileReportScreen"]
+  },
+  "CmYearEndScreen": {
+    "overview": {
+      "th": "ปิดปี CM ตามปีบัญชีของ GL แสดงขั้นตอน ความพร้อม รายการตรวจ ณ วันสิ้นปี (ชุดเดียวกับตรวจก่อนปิดงวด) และยอดสิ้นปีของแต่ละบัญชี\n- ปิดปีไม่ได้เมื่อยังมีข้อผิดพลาด\n- การปิดปีไม่ได้ปิดงวด CM (ปิดงวดแยกที่งวดบัญชี)\n- เปิดปีอีกครั้งต้องมีเหตุผล เก็บประวัติไว้",
+      "en": "Closes the CM year by the GL fiscal year. Shows steps, readiness, year-end checks (same as the period pre-close check) and each account's year-end balance.\n- The year cannot be closed while errors remain.\n- Closing the year does not close CM periods (close them in the posting periods).\n- Reopening needs a reason; history is kept."
+    },
+    "related": ["CmPreCloseCheckScreen", "CmBankFxRevaluationScreen"]
+  },
+  "CmDashboardScreen": {
+    "overview": {
+      "th": "แดชบอร์ดเงินสด ณ วันที่ที่เลือก\n- ตัวเลขสรุป: เงินฝากสกุลหลัก เงินฝากสกุลต่างประเทศ (มูลค่าสกุลหลัก) เงินสดย่อยเทียบวงเงิน\n- ยอดเงินตามบัญชี (กดเพื่อดูรายการเคลื่อนไหว)\n- เงินสดย่อย: วงเงิน คงเหลือ รอเบิกชดเชย\n- เช็คครบกำหนดใน 7 วัน และธุรกรรมล่าสุดจาก AR/AP/CM",
+      "en": "Cash dashboard as of the chosen date.\n- Tiles: base-currency deposits, foreign-currency deposits (in base currency), petty cash vs limit.\n- Balance per account (click for movements).\n- Petty cash: limit, balance, awaiting reimbursement.\n- Cheques due in 7 days and the latest AR/AP/CM transactions."
+    },
+    "related": ["CmCashPositionReportScreen", "CmPostDatedCheckScreen"]
+  },
+  "CmBankGlReconcileReportScreen": {
+    "overview": {
+      "th": "กระทบยอด CM กับบัญชีแยกประเภท ณ วันที่ ต่อบัญชีเงิน: ยอดตาม CM เทียบยอดบัญชี GL ที่ผูกไว้ภายในปีบัญชีของวันที่ ตัวเลขสรุปบัญชีที่ตรวจ ตรงกัน ไม่ตรง เลือกแสดงเฉพาะบัญชีที่ยอดไม่ตรงได้ กดบัญชีเพื่อดูรายการเคลื่อนไหว",
+      "en": "Reconciles CM with the general ledger as of a date, per money account: CM balance vs its GL account within the fiscal year. Tiles for accounts checked, matched and unmatched; show only unmatched accounts if needed. Click an account for movements."
+    },
+    "related": ["CmBankOpeningBalanceScreen", "CmPreCloseCheckScreen"]
+  },
+  "CmBankTransactionReportScreen": {
+    "overview": {
+      "th": "รายงานธุรกรรมธนาคารตามช่วงวันที่และบัญชี กรองรับ/จ่าย สถานะเคลียร์ และที่มา (AR/AP/CM) ตัวเลขสรุปรับ จ่าย สุทธิ รอเคลียร์ ตารางจัดกลุ่มตามบัญชี: ยอดยกมา > รายการ > ยอดคงเหลือ",
+      "en": "Bank transaction report by date range and account; filter in/out, clearing status and source (AR/AP/CM). Tiles for in, out, net and pending; the table is grouped by account: opening > movements > closing."
+    },
+    "related": ["CmTransactionScreen", "CmCashPositionReportScreen"]
+  },
+  "CmCashFlowStatementScreen": {
+    "overview": {
+      "th": "งบกระแสเงินสดจาก CM ตามช่วงวันที่ (รวมเงินสดย่อย) แสดงสรุปรวมหรือแยกบัญชี ตัวเลขสรุปยอดยกมา รับ จ่าย โอนระหว่างบัญชี ปรับมูลค่า FX และยอดยกไป",
+      "en": "Cash flow from CM for a date range (petty cash included), as a summary or per account. Tiles for opening, receipts, payments, transfers between accounts, FX revaluation and closing."
+    },
+    "related": ["CmCashPositionReportScreen"]
+  },
+  "CmCashPositionReportScreen": {
+    "overview": {
+      "th": "สถานะเงินสด/เงินฝากต่อบัญชีตามช่วงวันที่: ยอดยกมา รับ จ่าย คงเหลือ ตัวเลขสรุปบัญชีที่ติดลบและธุรกรรมที่ยังเป็นร่าง ซ่อนบัญชีที่ไม่เคลื่อนไหวได้ กดบัญชีเพื่อดูรายการเคลื่อนไหว",
+      "en": "Cash/deposit position per account for a date range: opening, in, out, closing. Tiles flag negative accounts and draft transactions; inactive accounts can be hidden. Click an account for movements."
+    },
+    "related": ["CmDashboardScreen", "CmBankTransactionReportScreen"]
+  },
+  "CmCheckReportScreen": {
+    "overview": {
+      "th": "ทะเบียนเช็คตามช่วงวันที่และบัญชี กรองเช็ครับ/จ่าย หลายสถานะ และเฉพาะที่ถึงกำหนด ตัวเลขสรุปเช็คจ่าย เช็ครับ รอเคลียร์ และถึงกำหนดแต่ยังไม่เคลียร์",
+      "en": "Cheque register by date range and account; filter received/issued, several statuses and due only. Tiles for issued, received, pending and due but not cleared."
+    },
+    "related": ["CmPostDatedCheckScreen", "CmCheckPrintScreen", "CmCheckbookScreen"]
+  },
+  "CmFxGainLossReportScreen": {
+    "overview": {
+      "th": "กำไร/ขาดทุนจากการปรับมูลค่าเงินฝากสกุลเงินต่างประเทศที่ผ่านรายการ ตามช่วงวันที่ปรับมูลค่าและบัญชี ตัวเลขสรุปกำไร ขาดทุน สุทธิ แยกสกุลเงิน จัดกลุ่มตามเอกสารปรับมูลค่าหรือบัญชี",
+      "en": "Gains/losses from posted revaluations of foreign-currency bank accounts, by revaluation date range and account. Tiles for gain, loss and net per currency; grouped by revaluation document or account."
+    },
+    "related": ["CmBankFxRevaluationScreen"]
+  }
+}

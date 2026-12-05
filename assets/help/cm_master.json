@@ -1,0 +1,126 @@
+{
+  "CmBankScreen": {
+    "overview": {
+      "th": "ทะเบียนธนาคาร (รหัส ชื่อไทย/อังกฤษ SWIFT) และสาขาธนาคาร ใช้เลือกในบัญชีธนาคารของบริษัท บัญชีธนาคารของผู้ขาย/ลูกค้า และเช็ครับ ตัวกรอง \"บริษัทมีบัญชี\" แสดงเฉพาะธนาคารที่บริษัทเปิดบัญชีไว้ ส่วน \"บัญชีของบริษัท\" แสดงบัญชีที่ผูกกับธนาคารนี้",
+      "en": "Bank register (code, Thai/English name, SWIFT) and bank branches, used by company bank accounts, vendor/customer bank accounts and received cheques. The \"Company has accounts\" filter shows banks where the company holds accounts; the \"Company accounts\" section lists them."
+    },
+    "fields": [
+      { "th": "รหัสธนาคาร", "en": "Bank code", "req": true, "d": { "th": "รหัสไม่ซ้ำ ใช้ในไฟล์โอนเงินของธนาคาร", "en": "Unique; used in bank transfer files." } },
+      { "th": "ชื่อ (ไทย)", "en": "Name (TH)", "req": true, "d": { "th": "ชื่อธนาคารภาษาไทย", "en": "Thai bank name." } },
+      { "th": "ชื่อ (อังกฤษ)", "en": "Name (EN)", "req": true, "d": { "th": "ชื่อธนาคารภาษาอังกฤษ", "en": "English bank name." } },
+      { "th": "สาขาธนาคาร", "en": "Bank branches", "alt": ["ชื่อสาขา", "Branch name"], "d": { "th": "สาขาของธนาคาร (รหัสสาขา ชื่อ ที่อยู่) เลือกใช้ในบัญชีธนาคาร", "en": "Branches of the bank (code, name, address), chosen on bank accounts." } },
+      { "th": "ใช้งาน", "en": "Active", "d": { "th": "ปิดเพื่อไม่ให้เลือกในข้อมูลใหม่", "en": "Turn off to hide from new records." } }
+    ],
+    "related": ["CmBankAccountScreen"]
+  },
+  "CmBankAccountScreen": {
+    "overview": {
+      "th": "บัญชีเงินของบริษัท ทั้งบัญชีธนาคารและกองเงินสดย่อย กำหนดประเภท สกุลเงิน เลขที่บัญชี บัญชี GL และสาขาที่ลงรายการ\n\nด้านขวาแสดงยอดคงเหลือ ณ วันนี้ (ยอดยกมา + เงินเข้า − เงินออก) บัญชี GL ที่ใช้ต่อวิธีชำระ รายการล่าสุด และสมุดเช็คของบัญชี",
+      "en": "Company money accounts: bank accounts and petty cash funds, with type, currency, account number, GL account and posting branch.\n\nThe right side shows today's balance (opening + in − out), the GL account used per payment method, the latest movements and the account's chequebooks."
+    },
+    "fields": [
+      { "th": "รหัสบัญชี", "en": "Account code", "req": true, "d": { "th": "รหัสไม่ซ้ำของบัญชีเงิน", "en": "Unique code of the account." } },
+      { "th": "ประเภทหลัก", "en": "Main type", "req": true, "d": { "th": "ธนาคาร หรือ เงินสดย่อย เงินสดย่อยใช้กับเอกสารเติม/เบิกเงินสดย่อย", "en": "Bank or petty cash. Petty cash is used by petty cash replenishment/expense documents." } },
+      { "th": "ชื่อบัญชี (ไทย)", "en": "Account name (TH)", "req": true, "d": { "th": "ชื่อที่แสดงในเอกสารและรายงาน", "en": "Name shown on documents and reports." } },
+      { "th": "ชื่อบัญชี (อังกฤษ)", "en": "Account name (EN)", "d": { "th": "ชื่อเมื่อเลือกภาษาอังกฤษ", "en": "Name when English is selected." } },
+      { "th": "ประเภทบัญชี", "en": "Account type", "d": { "th": "กระแสรายวัน ออมทรัพย์ หรือฝากประจำ", "en": "Current, savings or fixed deposit." } },
+      { "th": "สกุลเงิน", "en": "Currency", "d": { "th": "สกุลเงินของบัญชี บัญชีสกุลต่างประเทศปรับมูลค่าได้ที่หน้าปรับมูลค่าเงินฝาก โอนระหว่างบัญชีต่างสกุลยังไม่รองรับ", "en": "Account currency. Foreign-currency accounts are revalued on the deposit FX revaluation screen. Transfers between different currencies are not supported yet." } },
+      { "th": "ธนาคาร", "en": "Bank", "d": { "th": "ธนาคารและสาขาของบัญชี", "en": "Bank and branch of the account." } },
+      { "th": "เลขที่บัญชี", "en": "Account number", "d": { "th": "เลขที่บัญชีธนาคาร ใช้ในไฟล์โอนเงินและงบกระทบยอด", "en": "Bank account number; used in transfer files and reconciliation." } },
+      { "th": "สาขาภาษี (5 หลัก)", "en": "Tax branch (5 digits)", "d": { "th": "สาขาตามทะเบียนภาษีของบริษัทที่ผูกกับบัญชี", "en": "Company tax branch linked to the account." } },
+      { "th": "รหัสบัญชี GL", "en": "GL account", "req": true, "d": { "th": "บัญชีในผังบัญชีที่ใช้ลงรายการเงินเข้า/ออกของบัญชีนี้ (ถ้าวิธีชำระไม่ได้กำหนดบัญชีเอง)", "en": "Chart-of-accounts account for money in/out of this account (when the payment method has no account of its own)." } },
+      { "th": "สาขา (ลงรายการบัญชี)", "en": "Branch (posting)", "alt": ["สาขา", "Branch"], "d": { "th": "สาขาที่ใช้ลงบัญชีของรายการในบัญชีนี้", "en": "Branch used when posting this account's movements." } },
+      { "th": "วงเงินกองเงินสดย่อย", "en": "Petty cash fund limit", "d": { "th": "เฉพาะเงินสดย่อย แสดงที่แดชบอร์ด CM เทียบกับยอดคงเหลือ", "en": "Petty cash only; shown on the CM dashboard against the balance." } },
+      { "th": "ใช้งาน", "en": "Active", "d": { "th": "ปิดเพื่อไม่ให้เลือกในเอกสารใหม่", "en": "Turn off to hide from new documents." } },
+      { "th": "หมายเหตุ", "en": "Note", "d": { "th": "บันทึกภายใน", "en": "Internal note." } }
+    ],
+    "related": ["CmBankScreen", "CmPaymentMethodScreen", "CmCheckbookScreen", "CmBankOpeningBalanceScreen", "CmTransactionScreen"]
+  },
+  "CmPaymentMethodScreen": {
+    "overview": {
+      "th": "ประเภทการชำระเงิน (เงินสด เช็ค โอนเงิน ตั๋วแลกเงิน บัตรเครดิต บัตรเดบิต) ใช้เลือกในเอกสารรับ/จ่ายเงินของ AR AP และ CM\n\nบัญชี GL หาตามลำดับ: ประเภทการชำระเงิน > บัญชีธนาคารในเอกสาร ส่วนด้านล่างแสดงผู้ขายที่ใช้ประเภทนี้เป็นวิธีจ่ายหลัก",
+      "en": "Payment methods (cash, cheque, transfer, bill of exchange, credit card, debit card), chosen on AR, AP and CM receipt/payment documents.\n\nGL account order: payment method > bank account on the document. The lower section lists vendors using it as their main payment method."
+    },
+    "fields": [
+      { "th": "รหัส", "en": "Code", "req": true, "d": { "th": "รหัสไม่ซ้ำ", "en": "Unique code." } },
+      { "th": "ประเภท", "en": "Type", "req": true, "d": { "th": "ชนิดการชำระ เช็คต้องใส่เลขที่และวันที่บนเช็ค โอนเงินใช้กับไฟล์ธนาคาร", "en": "Kind of payment. Cheques need a number and date; transfers are used by bank files." } },
+      { "th": "ชื่อ (ไทย)", "en": "Name (TH)", "req": true, "d": { "th": "ชื่อที่แสดงในเอกสาร", "en": "Name shown on documents." } },
+      { "th": "ชื่อ (อังกฤษ)", "en": "Name (EN)", "d": { "th": "ชื่อภาษาอังกฤษ", "en": "English name." } },
+      { "th": "บัญชี GL ที่จะใช้", "en": "GL account", "alt": ["บัญชี GL", "GL account to use"], "d": { "th": "บัญชีที่ลงรายการเมื่อใช้วิธีนี้ เช่น เช็ครับรอนำฝาก ว่าง = ใช้บัญชี GL ของบัญชีธนาคารในเอกสาร", "en": "Account posted when this method is used, e.g. cheques on hand. Empty = the GL account of the bank account on the document." } },
+      { "th": "ใช้งาน", "en": "Active", "d": { "th": "ปิดเพื่อไม่ให้เลือกในเอกสารใหม่", "en": "Turn off to hide from new documents." } }
+    ],
+    "related": ["CmBankAccountScreen", "CmTransactionScreen"]
+  },
+  "CmCheckbookScreen": {
+    "overview": {
+      "th": "สมุดเช็คของแต่ละบัญชีธนาคาร (ช่วงเลขที่เริ่ม-สุดท้าย เลขที่ถัดไป) ระบบออกเลขเช็คจากเล่มที่ใช้งานตอน Post ใบจ่าย ช่วงเลขห้ามซ้อนกัน\n\nด้านซ้ายแสดงบัญชีพร้อมเช็คคงเหลือ (กรอง เช็คใกล้หมด / ไม่มีเล่ม) ด้านขวาแสดงตารางสมุดเช็ค แถบการใช้ และเช็คที่ออกจากเล่มที่เลือก",
+      "en": "Chequebooks per bank account (first-last number range, next number). Cheque numbers are issued from the active book when a payment is posted; ranges cannot overlap.\n\nThe left side lists accounts with cheques left (filter running low / no book); the right side shows the books, usage bars and the cheques issued from the selected book."
+    },
+    "fields": [
+      { "th": "รหัสเล่ม", "en": "Book code", "req": true, "d": { "th": "รหัสของเล่มเช็ค", "en": "Code of the chequebook." } },
+      { "th": "วันที่รับ", "en": "Received date", "d": { "th": "วันที่รับเล่มจากธนาคาร", "en": "Date the book was received from the bank." } },
+      { "th": "เลขที่เริ่ม", "en": "First number", "req": true, "d": { "th": "เลขเช็คใบแรกของเล่ม", "en": "First cheque number of the book." } },
+      { "th": "เลขที่สุดท้าย", "en": "Last number", "req": true, "d": { "th": "เลขเช็คใบสุดท้ายของเล่ม", "en": "Last cheque number of the book." } },
+      { "th": "เลขที่ถัดไป", "en": "Next number", "d": { "th": "เลขเช็คที่จะออกใบถัดไป เมื่อเกินเลขสุดท้ายเล่มจะเป็น ใช้หมดแล้ว", "en": "Next cheque number to issue; past the last number the book is Used up." } },
+      { "th": "หมายเหตุ", "en": "Note", "d": { "th": "บันทึกภายใน", "en": "Internal note." } }
+    ],
+    "related": ["CmBankAccountScreen", "CmCheckPrintScreen", "CmCheckPrintConfigScreen", "CmCheckReportScreen"]
+  },
+  "CmCheckPrintConfigScreen": {
+    "overview": {
+      "th": "สร้างแบบพิมพ์เช็คต่อบัญชีธนาคาร กำหนดขนาดเช็ค ต้นขั้ว และตำแหน่งแต่ละช่อง (วันที่ ผู้รับเงิน จำนวนเงินตัวเลข/ตัวอักษร) เป็นมิลลิเมตร ภาพตัวอย่างอัปเดตทันที กด \"พิมพ์ทดสอบ\" เพื่อพิมพ์ลงกระดาษจริงก่อนใช้งาน ตัวกรอง \"ยังไม่มีแบบ\" แสดงบัญชีเช็คที่ยังไม่ได้สร้าง",
+      "en": "Cheque print layouts per bank account: cheque size, stub, and the position of each field (date, payee, amount in figures/words) in millimetres. The preview updates as you edit; press \"Test print\" to check on real paper first. The \"No layout\" filter shows cheque accounts without one."
+    },
+    "fields": [
+      { "th": "บัญชีธนาคาร", "en": "Bank account", "req": true, "d": { "th": "บัญชีที่ใช้แบบพิมพ์นี้", "en": "Account using this layout." } },
+      { "th": "ชื่อแบบพิมพ์", "en": "Layout name", "req": true, "d": { "th": "ชื่อของแบบ ตั้งแบบหลักได้ 1 แบบต่อบัญชี", "en": "Name of the layout; one default per account." } },
+      { "th": "กว้าง (มม.)", "en": "Width (mm)", "d": { "th": "ความกว้างของเช็ค", "en": "Cheque width." } },
+      { "th": "สูง (มม.)", "en": "Height (mm)", "d": { "th": "ความสูงของเช็ค", "en": "Cheque height." } },
+      { "th": "มีต้นขั้ว", "en": "Has stub", "d": { "th": "เช็คมีต้นขั้วด้านซ้าย ระบบเลื่อนตำแหน่งพิมพ์ให้", "en": "The cheque has a stub; print positions are shifted." } }
+    ],
+    "related": ["CmCheckPrintScreen", "CmCheckbookScreen"]
+  },
+  "CmBankFileFormatScreen": {
+    "overview": {
+      "th": "รูปแบบไฟล์โอนเงินของธนาคาร ใช้ในหน้าสร้างไฟล์โอนจ่ายและใบขออนุมัติจ่าย AP\n- ชนิดไฟล์: ความยาวคงที่ หรือคั่นด้วยตัวคั่น (, | ; tab)\n- คอลัมน์: ข้อมูลที่ใส่ ตำแหน่ง ความยาว ชิดซ้าย/ขวา ตัวเติม ทศนิยม หรือค่าคงที่\n- ส่วนตัวอย่างไฟล์สร้างจากข้อมูลจริงเพื่อตรวจก่อนส่งธนาคาร\n\nสำเนารูปแบบเดิมแล้วแก้ได้",
+      "en": "Bank transfer file formats used by the bank file export and AP payment runs.\n- File type: fixed width or delimited (, | ; tab).\n- Columns: data, position, length, left/right alignment, pad character, decimals or a constant.\n- The sample file is built from real data to check before sending to the bank.\n\nCopy an existing format and edit it."
+    },
+    "fields": [
+      { "th": "รหัส", "en": "Code", "req": true, "d": { "th": "รหัสไม่ซ้ำ", "en": "Unique code." } },
+      { "th": "ธนาคาร", "en": "Bank", "d": { "th": "ธนาคารที่ใช้รูปแบบนี้ หน้าสร้างไฟล์เลือกรูปแบบของธนาคารเดียวกันให้อัตโนมัติ", "en": "Bank using this format; the export screen picks the same bank's format automatically." } },
+      { "th": "ชื่อรูปแบบ", "en": "Format name", "req": true, "d": { "th": "ชื่อที่แสดงเมื่อเลือก", "en": "Name shown when choosing." } },
+      { "th": "นามสกุลไฟล์", "en": "File extension", "d": { "th": "เช่น txt csv", "en": "E.g. txt, csv." } },
+      { "th": "ตัวคั่น", "en": "Delimiter", "d": { "th": "ว่าง = ความยาวคงที่", "en": "Empty = fixed width." } },
+      { "th": "มีบรรทัดหัว", "en": "Header line", "d": { "th": "ใส่บรรทัดหัวคอลัมน์ในไฟล์", "en": "Adds a header line to the file." } },
+      { "th": "ความยาว", "en": "Length", "d": { "th": "จำนวนตัวอักษรของคอลัมน์ (ความยาวคงที่)", "en": "Characters of the column (fixed width)." } },
+      { "th": "ตัวเติม", "en": "Pad char", "d": { "th": "อักขระที่เติมให้ครบความยาว เช่น ช่องว่าง หรือ 0", "en": "Character used to fill the length, e.g. space or 0." } },
+      { "th": "ค่าคงที่", "en": "Constant value", "d": { "th": "ใส่ค่าเดิมทุกบรรทัดแทนข้อมูลจากเอกสาร", "en": "Same value on every line instead of document data." } }
+    ],
+    "related": ["CmBankFileExportScreen", "ApPaymentRunScreen"]
+  },
+  "CmBankOpeningBalanceScreen": {
+    "overview": {
+      "th": "ยอดยกมาของแต่ละบัญชีเงิน (ธนาคารและเงินสดย่อย) = ยอดคงเหลือ ณ สิ้นวันที่ระบุ (รวมรายการของวันนั้นแล้ว)\n- ตัวเลขสรุปเทียบยอดยกมากับยอด GL ณ วันเดียวกัน และแสดงรายการที่ลงก่อนวันยกมา (ควรไม่มี)\n- กรอง มียอดยกมา / ยังไม่มี / ไม่ตรง GL\n- แก้/ลบต้องมีเหตุผล เก็บประวัติทุกครั้ง\n\nหน้านี้ไม่สร้างรายการบัญชี ยอด GL ยกมาตั้งที่ GL",
+      "en": "Opening balance of each money account (bank and petty cash) = balance at the end of the given date (that day's movements included).\n- Tiles compare it with the GL balance on the same date and list movements dated before it (there should be none).\n- Filter: has opening / none yet / differs from GL.\n- Edits/deletes need a reason; every change is logged.\n\nNo GL entry is created; set the GL opening balance in GL."
+    },
+    "fields": [
+      { "th": "ณ วันที่", "en": "As of date", "req": true, "d": { "th": "วันที่ของยอดยกมา รายการ CM นับต่อจากวันถัดไป", "en": "Date of the opening balance; CM movements count from the next day." } },
+      { "th": "ยอด", "en": "Amount", "d": { "th": "ยอดคงเหลือในสกุลเงินของบัญชี", "en": "Balance in the account currency." } },
+      { "th": "หมายเหตุ", "en": "Note", "d": { "th": "บันทึกภายใน", "en": "Internal note." } }
+    ],
+    "related": ["CmBankAccountScreen", "CmBankGlReconcileReportScreen"]
+  },
+  "CmTransactionGlSetupScreen": {
+    "overview": {
+      "th": "ตั้งบัญชี GL ต่อประเภทเอกสาร CM แต่ละประเภทแสดงเฉพาะบัญชีที่การลงบัญชีใช้จริง พร้อมตัวอย่างรายการบัญชี\n- รายรับ/รายจ่าย: บัญชีรายได้/ค่าใช้จ่าย (ใช้เมื่อบรรทัดไม่ได้เลือกบัญชี) ภาษีขาย/ภาษีซื้อ ภาษีหัก ณ ที่จ่าย\n- เติม/เบิกเงินสดย่อย: บัญชีพักเงินสดย่อย (บัญชี GL ของกองเงินสดย่อยใช้ก่อน)\n- โอนระหว่างบัญชี: ใช้บัญชี GL ของแต่ละบัญชีธนาคาร ตั้งเฉพาะประเภทเอกสาร GL\n- ค่าธรรมเนียม/ดอกเบี้ย: บัญชีค่าใช้จ่าย/รายได้ และภาษี\n\nฝั่งเงินสด/ธนาคารใช้บัญชี GL ของวิธีชำระหรือบัญชีธนาคารในเอกสาร รายรับจาก AR / รายจ่ายจาก AP ลงบัญชีที่ AR/AP แล้ว ไม่ต้องตั้งที่นี่",
+      "en": "GL accounts per CM document type. Each type shows only the accounts its posting uses, with a sample journal.\n- Receipt/payment: revenue/expense account (when a line has none), output/input VAT, withholding tax.\n- Petty cash replenishment/expense: petty cash clearing account (the fund's own GL account is used first).\n- Inter-account transfer: uses each bank account's GL account; only the GL document type is set.\n- Bank charge/interest: expense/income accounts and taxes.\n\nThe cash/bank side uses the GL account of the payment method or bank account on the document. Receipts from AR / payments from AP are posted by AR/AP and need nothing here."
+    },
+    "related": ["CmTransactionScreen", "CmPaymentMethodScreen", "CmBankAccountScreen"]
+  },
+  "CmResetScreen": {
+    "overview": {
+      "th": "ล้างข้อมูลหลักและการตั้งค่าของ CM (บัญชีธนาคาร วิธีชำระ สมุดเช็ค รูปแบบไฟล์ ฯลฯ) สำหรับทดลองระบบหรือเริ่มใหม่ ระบบแสดงผลกระทบก่อนยืนยัน การลบย้อนกลับไม่ได้ ธุรกรรม (รวมยอดยกมาธนาคาร) ให้ล้างที่หน้าจอ \"ล้างธุรกรรมทุกโมดูล\"",
+      "en": "Clears CM master data and settings (bank accounts, payment methods, chequebooks, file formats, ...) for trials or a fresh start. The impact is shown before you confirm. Deletion cannot be undone. Clear transactions (including bank opening balances) on the \"Reset all transactions\" screen."
+    }
+  }
+}
