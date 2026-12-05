@@ -1,0 +1,150 @@
+{
+  "ApVendorScreen": {
+    "overview": {
+      "th": "ทะเบียนผู้ขาย (เจ้าหนี้) ใช้กำหนดรหัส ชื่อ เลขผู้เสียภาษี ประเภทผู้ขาย เครดิต สกุลเงิน ราคาซื้อ วิธีจ่าย ที่อยู่ ผู้ติดต่อ บัญชีธนาคารรับเงิน และบัญชีเจ้าหนี้ของผู้ขายแต่ละราย\n\nด้านซ้ายคือรายการผู้ขาย (ค้นหา กรองกลุ่ม/เกินกำหนด/มีมัดจำค้าง/ไม่มีบัญชีธนาคาร/หยุดใช้) ด้านขวาแบ่งส่วน ข้อมูลหลัก, ที่อยู่และผู้ติดต่อ, บัญชีธนาคาร, บัญชีเจ้าหนี้ และยอดค้าง\n\nตัวเลขสรุปด้านบนแสดงยอดค้างจ่าย เกินกำหนด เงินมัดจำคงเหลือ และการตั้งหนี้/จ่ายชำระล่าสุด",
+      "en": "The vendor (payables) register: code, names, tax ID, vendor type, credit, currency, purchase price list, payment method, addresses, contacts, receiving bank accounts and the payable account of each vendor.\n\nThe left panel lists vendors (search; filter by group, overdue, open deposit, no bank account, inactive); the right panel has sections Main, Addresses and contacts, Bank accounts, Payable account and Outstanding.\n\nThe tiles at the top show payable, overdue, deposit balance and the last bill/payment."
+    },
+    "fields": [
+      { "th": "รหัสผู้ขาย", "en": "Vendor code", "req": true,
+        "d": { "th": "รหัสไม่ซ้ำ ถ้ากลุ่มผู้ขายหรือบริษัทตั้งรหัสอัตโนมัติไว้ ระบบออกให้ตอนบันทึก (กด \"กรอกเอง\" เพื่อพิมพ์เอง) รหัสที่ออกอัตโนมัติจะถูกล็อก",
+               "en": "Unique. With auto-numbering (group or company), the code is issued on save (press \"Enter manually\" to type one). Auto-issued codes are locked." } },
+      { "th": "รหัสเดิม", "en": "Old vendor code",
+        "d": { "th": "รหัสจากระบบเดิม ใช้ค้นหาและจับคู่ตอนนำเข้ายอดยกมา", "en": "Code from the previous system; used for searching and for opening-balance imports." } },
+      { "th": "ชื่อผู้ขาย (ไทย)", "en": "Vendor name (TH)", "req": true,
+        "d": { "th": "ชื่อที่ใช้ในเอกสาร รายงานภาษีซื้อ และหนังสือรับรองการหักภาษี", "en": "Used on documents, the input VAT report and WHT certificates." } },
+      { "th": "ชื่อผู้ขาย (อังกฤษ)", "en": "Vendor name (EN)",
+        "d": { "th": "ชื่อที่ใช้เมื่อเลือกภาษาอังกฤษ ว่าง = ใช้ชื่อไทย", "en": "Used when English is selected; empty = Thai name." } },
+      { "th": "เลขผู้เสียภาษี", "en": "Tax ID",
+        "d": { "th": "เลข 13 หลัก ใช้ในรายงานภาษีซื้อและ ภ.ง.ด.3/53", "en": "13 digits; used in the input VAT report and PND 3/53." } },
+      { "th": "สาขา (5 หลัก)", "en": "Tax branch (5 digits)",
+        "d": { "th": "สาขาตามทะเบียนภาษีของผู้ขาย 00000 = สำนักงานใหญ่", "en": "The vendor's tax branch; 00000 = head office." } },
+      { "th": "ประเภทผู้ขาย", "en": "Vendor type",
+        "d": { "th": "บุคคลธรรมดา หรือ นิติบุคคล ใช้แยกแบบ ภ.ง.ด.3 (บุคคลธรรมดา) กับ ภ.ง.ด.53 (นิติบุคคล) ในรายงานภาษีหัก ณ ที่จ่าย ไม่ระบุ = นับเป็นนิติบุคคล",
+               "en": "Individual or juristic person. Splits PND 3 (individuals) from PND 53 (companies) in the WHT report; not specified = juristic person." } },
+      { "th": "ประเภทธุรกิจ", "en": "Business type",
+        "d": { "th": "ประเภทธุรกิจของผู้ขาย ใช้กรองรายงาน", "en": "The vendor's business type; used in report filters." } },
+      { "th": "กลุ่มผู้ขาย", "en": "Vendor group",
+        "d": { "th": "ใช้จัดกลุ่ม รูปแบบรหัสอัตโนมัติ ค่าตั้งต้นเครดิต/สกุลเงิน และเป็นลำดับที่ 2 ของการหาบัญชีเจ้าหนี้",
+               "en": "Groups vendors, gives auto-numbering, default credit/currency, and is level 2 of the payable-account lookup." } },
+      { "th": "เครดิต (เดือน)", "en": "Credit term (months)",
+        "d": { "th": "เครดิตแบบนับเดือน ใช้คำนวณวันครบกำหนดของใบตั้งหนี้", "en": "Credit in months; used for bill due dates." } },
+      { "th": "เครดิต (วัน)", "en": "Credit term (days)",
+        "d": { "th": "เครดิตแบบนับวัน เติมให้ในเอกสาร AP แก้ได้ในเอกสาร", "en": "Credit in days; filled into AP documents, editable there." } },
+      { "th": "วงเงินเครดิตที่ได้รับ", "en": "Credit limit granted",
+        "d": { "th": "วงเงินที่ผู้ขายให้เรา ใช้ในรายงานวงเงินเครดิต (เกินวงเงิน/ใกล้เต็ม) ไม่บล็อกการบันทึกเอกสาร 0 = ไม่ระบุ",
+               "en": "The limit the vendor grants us; shown in the credit limit report (over/near limit). It does not block documents. 0 = not specified." } },
+      { "th": "สกุลเงิน", "en": "Currency",
+        "d": { "th": "สกุลเงินตั้งต้นของเอกสาร AP ว่าง = สกุลเงินหลัก", "en": "Default AP document currency; empty = base currency." } },
+      { "th": "ตารางราคาซื้อ", "en": "Purchase price list",
+        "d": { "th": "ตารางราคาซื้อของผู้ขาย ใช้เติมราคาในใบสั่งซื้อ/รับสินค้า", "en": "The vendor's purchase price list; fills prices on POs and receipts." } },
+      { "th": "ประเภทการชำระหลัก", "en": "Main payment method",
+        "d": { "th": "วิธีจ่ายตั้งต้น (เช่น โอน เช็ค) ใช้ในใบขออนุมัติจ่ายและชุดจ่าย ถ้าจ่ายโดยโอนต้องมีบัญชีธนาคารของผู้ขาย",
+               "en": "Default payment method (e.g. transfer, cheque) for payment runs and batches. Transfers need a vendor bank account." } },
+      { "th": "ธนาคาร", "en": "Bank",
+        "d": { "th": "บัญชีธนาคารที่ผู้ขายรับเงิน ใช้ในไฟล์โอนเงินของธนาคาร บัญชีหลักใช้เป็นค่าตั้งต้น", "en": "The vendor's receiving bank account, used in bank transfer files; the primary account is the default." } },
+      { "th": "รหัสบัญชีเจ้าหนี้", "en": "Payable account", "alt": ["บัญชีเจ้าหนี้"],
+        "d": { "th": "บัญชีเจ้าหนี้เฉพาะผู้ขายรายนี้ ว่าง = ใช้ของกลุ่ม แล้วของประเภทเอกสาร ตารางด้านล่างแสดงว่าระดับไหนถูกใช้",
+               "en": "Payable account for this vendor; empty = group, then document type. The table below shows which level is used." } },
+      { "th": "ใช้งาน", "en": "Active",
+        "d": { "th": "ปิดเพื่อไม่ให้เลือกในเอกสารใหม่", "en": "Turn off to hide from new documents." } },
+      { "th": "หมายเหตุ", "en": "Remark",
+        "d": { "th": "บันทึกภายใน", "en": "Internal note." } }
+    ],
+    "steps": {
+      "th": "## เพิ่มผู้ขาย\n1. กด \"เพิ่มผู้ขาย\" เลือกกลุ่มผู้ขายก่อน (ได้รหัสอัตโนมัติและค่าตั้งต้น)\n2. กรอกชื่อ เลขผู้เสียภาษี สาขา และประเภทผู้ขาย (สำคัญกับ ภ.ง.ด.3/53)\n3. ตั้งเครดิต สกุลเงิน และประเภทการชำระหลัก\n4. เพิ่มที่อยู่ ผู้ติดต่อ และบัญชีธนาคาร (จำเป็นถ้าจ่ายโดยโอน)\n5. บันทึก\n\n## สำเนาผู้ขาย\nเลือกผู้ขายที่คล้ายกันแล้วกด \"สำเนาเป็นผู้ขายใหม่\" ระบบคัดลอกค่าตั้งต้นให้ แก้ชื่อและเลขผู้เสียภาษีแล้วบันทึก",
+      "en": "## Add a vendor\n1. Press \"Add vendor\" and choose the vendor group first (auto code and defaults).\n2. Fill in names, tax ID, tax branch and vendor type (matters for PND 3/53).\n3. Set credit, currency and the main payment method.\n4. Add addresses, contacts and bank accounts (needed for transfers).\n5. Save.\n\n## Copy a vendor\nSelect a similar vendor and press \"Copy as new\"; the settings are copied. Change the name and tax ID, then save."
+    },
+    "related": ["ApVendorGroupScreen", "ApVendorRunningScreen", "ApVendorImportScreen", "ApTransactionScreen", "ApAgingReportScreen"]
+  },
+  "ApVendorGroupScreen": {
+    "overview": {
+      "th": "กลุ่มผู้ขาย ใช้จัดกลุ่ม ตั้งรูปแบบรหัสผู้ขายอัตโนมัติต่อกลุ่ม และให้ค่าตั้งต้น (เครดิต สกุลเงิน บัญชีเจ้าหนี้) กับผู้ขายในกลุ่ม\n\nส่วน \"ผู้ขายในกลุ่ม\" แสดงยอดค้างจ่ายของแต่ละราย และป้าย \"ตั้งเอง\" เมื่อเครดิต/สกุลเงินของผู้ขายต่างจากกลุ่ม",
+      "en": "Vendor groups: they group vendors, can have their own auto-numbering pattern, and give defaults (credit, currency, payable account) to their vendors.\n\nThe \"Vendors in this group\" section shows each vendor's payable and an \"Own\" tag when its credit/currency differs from the group."
+    },
+    "fields": [
+      { "th": "รหัสกลุ่ม", "en": "Group code", "req": true, "d": { "th": "รหัสไม่ซ้ำ", "en": "Unique code." } },
+      { "th": "ชื่อกลุ่ม (ไทย)", "en": "Group name (TH)", "req": true, "d": { "th": "ชื่อภาษาไทย", "en": "Thai name." } },
+      { "th": "ชื่อกลุ่ม (อังกฤษ)", "en": "Group name (EN)", "d": { "th": "ชื่อภาษาอังกฤษ", "en": "English name." } },
+      { "th": "คำอธิบาย", "en": "Description", "d": { "th": "รายละเอียดเพิ่มเติมของกลุ่ม", "en": "More details about the group." } },
+      { "th": "เครดิต (เดือน)", "en": "Credit (months)", "d": { "th": "ค่าตั้งต้นให้ผู้ขายใหม่ในกลุ่ม", "en": "Default for new vendors in the group." } },
+      { "th": "เครดิต (วัน)", "en": "Credit (days)", "d": { "th": "ค่าตั้งต้นให้ผู้ขายใหม่ในกลุ่ม", "en": "Default for new vendors in the group." } },
+      { "th": "สกุลเงิน", "en": "Currency", "d": { "th": "สกุลเงินตั้งต้นให้ผู้ขายใหม่ในกลุ่ม", "en": "Default currency for new vendors in the group." } },
+      { "th": "บัญชีเจ้าหนี้", "en": "Payable account",
+        "d": { "th": "ใช้กับผู้ขายในกลุ่มที่ไม่ได้กำหนดบัญชีเอง (ลำดับ: ผู้ขาย > กลุ่ม > ประเภทเอกสาร)", "en": "Used by vendors in the group without their own account (order: vendor > group > document type)." } },
+      { "th": "ออกรหัสอัตโนมัติสำหรับกลุ่มนี้", "en": "Use auto code for this group", "alt": ["รหัสผู้ขายอัตโนมัติ", "Auto vendor code"],
+        "d": { "th": "เปิดเพื่อให้ผู้ขายใหม่ในกลุ่มได้รหัสตามรูปแบบของกลุ่ม แทนรูปแบบของบริษัท", "en": "Turn on so new vendors in the group get codes from the group pattern instead of the company pattern." } },
+      { "th": "อักษรนำหน้า", "en": "Prefix", "d": { "th": "ข้อความนำหน้ารหัส เช่น V-", "en": "Text before the number, e.g. V-." } },
+      { "th": "วันที่ในรหัส", "en": "Date in code", "d": { "th": "ใส่ปี/เดือน/วันในรหัส (YY, YYYY, YYMM, YYYYMM, YYMMDD) หรือไม่ใส่", "en": "Year/month/day in the code (YY, YYYY, YYMM, YYYYMM, YYMMDD) or none." } },
+      { "th": "ตัวคั่น", "en": "Separator", "d": { "th": "อักขระคั่นระหว่างส่วนของรหัส", "en": "Character between the code parts." } },
+      { "th": "จำนวนหลัก", "en": "Digits", "d": { "th": "ความยาวเลขรัน 1-10 หลัก (เติม 0 ข้างหน้า)", "en": "Running number length, 1-10 (zero-padded)." } },
+      { "th": "เลขถัดไป", "en": "Next number", "d": { "th": "เลขรันที่จะใช้กับผู้ขายใหม่รายถัดไป รหัสที่มีอยู่แล้วระบบข้ามให้", "en": "Running number for the next new vendor; existing codes are skipped." } },
+      { "th": "ใช้งาน", "en": "Active", "d": { "th": "ปิดเพื่อไม่ให้เลือกกลุ่มนี้กับผู้ขายใหม่", "en": "Turn off to hide the group from new vendors." } }
+    ],
+    "related": ["ApVendorScreen", "ApVendorRunningScreen"]
+  },
+  "ApVendorRunningScreen": {
+    "overview": {
+      "th": "รูปแบบรหัสผู้ขายอัตโนมัติของบริษัท (คำนำหน้า + ส่วนวันที่ + ตัวคั่น + เลขรัน) ใช้กับผู้ขายในกลุ่มที่ไม่ได้ตั้งรูปแบบของตัวเอง ตัวอย่างแสดงรหัสที่จะออกขณะแก้ และรายการ \"กลุ่มผู้ขายที่ออกรหัสเอง\" ด้านล่าง ปิดใช้งาน = ต้องพิมพ์รหัสผู้ขายเอง",
+      "en": "The company-wide vendor auto-code pattern (prefix + date part + separator + running number), used for vendors in groups without their own pattern. The sample updates as you edit; \"Vendor groups with their own numbering\" are listed below. Disabled = vendor codes are typed manually."
+    },
+    "fields": [
+      { "th": "ใช้รหัสผู้ขายอัตโนมัติ", "en": "Use auto vendor numbering", "d": { "th": "เปิด/ปิดการออกรหัสอัตโนมัติของบริษัท", "en": "Turns company auto-numbering on or off." } },
+      { "th": "คำนำหน้า (Prefix)", "en": "Prefix", "d": { "th": "ข้อความนำหน้ารหัส", "en": "Text before the number." } },
+      { "th": "ส่วนวันที่", "en": "Date part", "d": { "th": "ปี/เดือน/วันในรหัส หรือไม่ใช้วันที่", "en": "Year/month/day in the code, or no date." } },
+      { "th": "ตัวคั่น", "en": "Separator", "d": { "th": "อักขระคั่นระหว่างส่วนของรหัส", "en": "Character between the parts." } },
+      { "th": "ความยาวเลขรัน", "en": "Running number length", "d": { "th": "จำนวนหลักของเลขรัน", "en": "Digits of the running number." } },
+      { "th": "เลขรันถัดไป", "en": "Next running number", "req": true, "d": { "th": "เลขที่จะใช้กับผู้ขายรายถัดไป", "en": "Number for the next vendor." } }
+    ],
+    "related": ["ApVendorScreen", "ApVendorGroupScreen"]
+  },
+  "ApVendorImportScreen": {
+    "overview": {
+      "th": "นำเข้าผู้ขายจำนวนมากจาก Excel เทมเพลตมีหลาย sheet (ข้อมูลพื้นฐาน ที่อยู่ ผู้ติดต่อ บัญชีธนาคาร ฯลฯ) ระบบตรวจทุก sheet ก่อนนำเข้า\n- รหัสที่มีอยู่แล้วระบบข้าม ไม่เขียนทับ\n- ผู้ขายที่ไม่มีบัญชีธนาคารแสดงเตือน (จ่ายโอนไม่ได้)\n- ว่างรหัส = ออกรหัสอัตโนมัติ (ตามกลุ่มหรือบริษัท)\n- กดแถวเพื่อดูข้อมูลทุก sheet ของผู้ขายรายนั้น",
+      "en": "Imports many vendors from Excel. The template has several sheets (general, addresses, contacts, bank accounts, ...); every sheet is checked before import.\n- Existing codes are skipped, not overwritten.\n- Vendors without a bank account are flagged (cannot be paid by transfer).\n- Empty code = auto code (group or company).\n- Tap a row to see every sheet for that vendor."
+    },
+    "steps": {
+      "th": "1. ดาวน์โหลดเทมเพลต กรอกด้วยรหัสอ้างอิง (กลุ่ม ประเภทธุรกิจ สกุลเงิน บัญชีเจ้าหนี้ที่ลงรายการได้)\n2. เลือกไฟล์ ระบบตรวจทุก sheet\n3. แก้แถวในส่วน \"ข้อมูลผิด\" ในไฟล์ แล้วตรวจอีกครั้ง\n4. กด \"ยืนยันนำเข้า\" (ใช้ได้เมื่อทุกแถวถูกต้อง)",
+      "en": "1. Download the template; fill it with reference codes (group, business type, currency, postable payable account).\n2. Choose the file; every sheet is checked.\n3. Fix the \"Invalid rows\" in the file, then validate again.\n4. Press \"Confirm import\" (available when every row is valid)."
+    },
+    "related": ["ApVendorScreen", "ApVendorBalanceImportScreen"]
+  },
+  "ApVendorBalanceImportScreen": {
+    "overview": {
+      "th": "นำเข้ายอดเจ้าหนี้คงค้างยกมา (เอกสารค้างจ่ายรายใบ) จาก Excel\n- ลงเฉพาะทะเบียนเจ้าหนี้ ไม่สร้างรายการบัญชี (ยอดบัญชีเจ้าหนี้ยกมาตั้งที่หน้านำเข้ายอดบัญชียกมาของ GL)\n- ส่วนกระทบยอดเทียบ ยอดในทะเบียน + จากไฟล์ กับยอดใน GL ต่อบัญชีเจ้าหนี้ (แสดงผลต่าง)\n- เลขที่เอกสารที่มีอยู่แล้วระบบข้าม\n- จัดกลุ่มตามผู้ขาย แสดงยอดเกินกำหนดแล้ว",
+      "en": "Imports opening payables (open documents one by one) from Excel.\n- Updates the AP register only; no GL entry (set the opening payable balance with the GL opening-balance import).\n- The reconciliation compares register + file with the GL balance per payable account (difference shown).\n- Existing document numbers are skipped.\n- Grouped by vendor, with amounts already overdue."
+    },
+    "steps": {
+      "th": "1. ดาวน์โหลดเทมเพลต กรอกเอกสารค้างจ่ายทีละใบ (ประเภทเอกสาร เลขที่ วันที่ ครบกำหนด สาขา สกุลเงิน ยอด)\n2. เลือกไฟล์ แก้แถวที่ผิดในไฟล์แล้วตรวจอีกครั้ง\n3. ตรวจการกระทบยอดกับ GL แล้วกด \"ยืนยันนำเข้า\"",
+      "en": "1. Download the template; one open document per row (document type, number, date, due date, branch, currency, amount).\n2. Choose the file; fix invalid rows in the file and validate again.\n3. Check the GL reconciliation, then press \"Confirm import\"."
+    },
+    "related": ["ApVendorScreen", "ApAgingReportScreen"]
+  },
+  "ApGlAccountSetupScreen": {
+    "overview": {
+      "th": "ตั้งบัญชี GL ต่อประเภทเอกสาร AP (ใบตั้งหนี้ ลดหนี้ เพิ่มหนี้ จ่ายเงินมัดจำ รับคืนเงินมัดจำ ใบแจ้งชำระ จ่ายชำระ) แต่ละประเภทแสดงเฉพาะบัญชีที่การลงบัญชีใช้จริง พร้อมตัวอย่างรายการบัญชี\n\n- ประเภทเอกสาร GL: ต้องตั้ง ไม่งั้น Post ไม่ได้\n- บัญชีค่าใช้จ่าย: ใช้เมื่อบรรทัดเอกสารไม่ได้ระบุบัญชี\n- ภาษีซื้อ / ภาษีซื้อรอตัด (บรรทัดที่ติ๊ก VAT รอตัด)\n- ใบแจ้งชำระไม่ลงบัญชี\n\nบัญชีเจ้าหนี้หาตามลำดับ: ผู้ขาย > กลุ่มผู้ขาย > ประเภทเอกสาร (หน้านี้)",
+      "en": "GL accounts per AP document type (bill, credit note, debit note, deposit paid, deposit refund, remittance advice, payment). Each type shows only the accounts its posting uses, with a sample journal.\n\n- GL document type: required, otherwise Post fails.\n- Expense account: used when a line has no account.\n- Input VAT / deferred input VAT (lines with Deferred VAT).\n- The remittance advice does not post to GL.\n\nThe payable account is found in the order vendor > vendor group > document type (this screen)."
+    },
+    "related": ["ApTransactionScreen", "ApVendorScreen", "ApVendorGroupScreen"]
+  },
+  "ApYearEndSetupScreen": {
+    "overview": {
+      "th": "ตั้งค่าสิ้นปี AP: บัญชีและประเภทเอกสาร GL ที่ใช้ตอนปรับมูลค่าเจ้าหนี้สกุลเงินต่างประเทศ\n- แบบปรับยอดจริง (Realized): บัญชีกำไร/ขาดทุนจากอัตราแลกเปลี่ยน\n- แบบกลับรายการ (Reversing): บัญชีกำไร/ขาดทุนที่ยังไม่เกิดขึ้น\n- ประเภทเอกสาร GL ของรายการปรับมูลค่า\n\nเลือกได้เฉพาะบัญชีที่ลงรายการได้ ช่องที่ยังไม่ได้ตั้งขึ้นสีแดง แท็บอื่นแสดงเจ้าหนี้สกุลต่างประเทศคงค้างและประวัติการปรับมูลค่า 5 ครั้งล่าสุด",
+      "en": "AP year-end setup: accounts and the GL document type used to revalue foreign-currency payables.\n- Realized: FX gain/loss accounts.\n- Reversing: unrealized FX gain/loss accounts.\n- GL document type of the revaluation entry.\n\nOnly postable accounts can be chosen; fields not set are red. Other tabs show open foreign-currency payables and the latest 5 revaluations."
+    },
+    "fields": [
+      { "th": "บัญชีกำไรอัตราแลกเปลี่ยน", "en": "FX gain account", "d": { "th": "ใช้เมื่อปรับมูลค่าแบบ Realized", "en": "Used by realized revaluation." } },
+      { "th": "บัญชีขาดทุนอัตราแลกเปลี่ยน", "en": "FX loss account", "d": { "th": "ใช้เมื่อปรับมูลค่าแบบ Realized", "en": "Used by realized revaluation." } },
+      { "th": "บัญชีกำไรอัตราแลกเปลี่ยนที่ยังไม่เกิดขึ้น", "en": "Unrealized FX gain account", "d": { "th": "ใช้เมื่อปรับมูลค่าแบบกลับรายการ", "en": "Used by reversing revaluation." } },
+      { "th": "บัญชีขาดทุนอัตราแลกเปลี่ยนที่ยังไม่เกิดขึ้น", "en": "Unrealized FX loss account", "d": { "th": "ใช้เมื่อปรับมูลค่าแบบกลับรายการ", "en": "Used by reversing revaluation." } },
+      { "th": "ประเภทเอกสารปรับมูลค่าหนี้ FX", "en": "FX revaluation document type", "alt": ["ประเภทเอกสาร GL", "GL document type"],
+        "d": { "th": "ประเภทเอกสาร GL ที่ใช้สร้างรายการในบัญชีแยกประเภท", "en": "GL document type used to create the GL entry." } }
+    ],
+    "related": ["ApFxRevaluationScreen", "ApPreCloseCheckScreen"]
+  },
+  "ApResetScreen": {
+    "overview": {
+      "th": "ล้างข้อมูลหลักและการตั้งค่าของ AP (ผู้ขาย กลุ่มผู้ขาย การตั้งค่ารหัสอัตโนมัติ ฯลฯ) สำหรับทดลองระบบหรือเริ่มใหม่ ระบบแสดงจำนวนรายการและผลกระทบก่อนยืนยัน การลบย้อนกลับไม่ได้ ธุรกรรมให้ล้างที่หน้าจอ \"ล้างธุรกรรมทุกโมดูล\"",
+      "en": "Clears AP master data and settings (vendors, vendor groups, auto-numbering, ...) for trials or a fresh start. Row counts and the impact are shown before you confirm. Deletion cannot be undone. Clear transactions on the \"Reset all transactions\" screen."
+    }
+  }
+}
