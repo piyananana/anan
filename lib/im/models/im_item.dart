@@ -196,6 +196,9 @@ class ImItem {
   final bool isLotTracked;
   final bool isSerialTracked;
   final int? shelfLifeDays;
+  // ควบคุมวันหมดอายุ (ล็อตใหม่ต้องมีวันหมดอายุ) + อายุคงเหลือขั้นต่ำเมื่อส่งลูกค้า (lot/serial ขั้นที่ 1, 2026-12-05)
+  final bool isExpiryControlled;
+  final int? minRemainingShelfDays;
   final int? defaultWarehouseId;
   final String? defaultWarehouseCode;
   final String? defaultWarehouseNameTh;
@@ -256,6 +259,8 @@ class ImItem {
     this.isLotTracked = false,
     this.isSerialTracked = false,
     this.shelfLifeDays,
+    this.isExpiryControlled = false,
+    this.minRemainingShelfDays,
     this.defaultWarehouseId,
     this.defaultWarehouseCode,
     this.defaultWarehouseNameTh,
@@ -305,6 +310,8 @@ class ImItem {
         isLotTracked: json['is_lot_tracked'] ?? false,
         isSerialTracked: json['is_serial_tracked'] ?? false,
         shelfLifeDays: json['shelf_life_days'],
+        isExpiryControlled: json['is_expiry_controlled'] == true,
+        minRemainingShelfDays: json['min_remaining_shelf_days'],
         defaultWarehouseId: json['default_warehouse_id'],
         defaultWarehouseCode: json['default_warehouse_code'],
         defaultWarehouseNameTh: json['default_warehouse_name_th'],
@@ -359,6 +366,8 @@ class ImItem {
         'is_lot_tracked': isLotTracked,
         'is_serial_tracked': isSerialTracked,
         'shelf_life_days': shelfLifeDays,
+        'is_expiry_controlled': isExpiryControlled,
+        'min_remaining_shelf_days': minRemainingShelfDays,
         'default_warehouse_id': defaultWarehouseId,
         'min_stock_qty': minStockQty,
         'max_stock_qty': maxStockQty,

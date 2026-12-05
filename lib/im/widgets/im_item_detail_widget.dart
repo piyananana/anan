@@ -439,6 +439,8 @@ class ImItemDetailWidgetState extends State<ImItemDetailWidget> {
   late TextEditingController _maxStockCtrl;
   late TextEditingController _reorderCtrl;
   late TextEditingController _shelfLifeCtrl;
+  late TextEditingController _minRemainCtrl; // อายุคงเหลือขั้นต่ำเมื่อส่งลูกค้า (วัน)
+  bool _isExpiryControlled = false;
 
   bool _isActive = true;
   String _itemType = 'STOCK';
@@ -525,6 +527,7 @@ class ImItemDetailWidgetState extends State<ImItemDetailWidget> {
     _maxStockCtrl = TextEditingController(text: '0');
     _reorderCtrl = TextEditingController(text: '0');
     _shelfLifeCtrl = TextEditingController();
+    _minRemainCtrl = TextEditingController();
   }
 
   @override
@@ -571,7 +574,7 @@ class ImItemDetailWidgetState extends State<ImItemDetailWidget> {
   void dispose() {
     _codeCtrl.dispose(); _oldCodeCtrl.dispose(); _barcodeCtrl.dispose(); _nameThCtrl.dispose(); _nameEnCtrl.dispose();
     _descCtrl.dispose(); _standardCostCtrl.dispose(); _minStockCtrl.dispose();
-    _maxStockCtrl.dispose(); _reorderCtrl.dispose(); _shelfLifeCtrl.dispose();
+    _maxStockCtrl.dispose(); _reorderCtrl.dispose(); _shelfLifeCtrl.dispose(); _minRemainCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
   }
@@ -669,6 +672,8 @@ class ImItemDetailWidgetState extends State<ImItemDetailWidget> {
     _maxStockCtrl.text = _numText(item.maxStockQty);
     _reorderCtrl.text = _numText(item.reorderPoint);
     _shelfLifeCtrl.text = item.shelfLifeDays?.toString() ?? '';
+    _minRemainCtrl.text = item.minRemainingShelfDays?.toString() ?? '';
+    _isExpiryControlled = item.isExpiryControlled;
     _isActive = item.isActive;
     _itemType = item.itemType;
     _costingMethod = item.costingMethod;
@@ -732,6 +737,8 @@ class ImItemDetailWidgetState extends State<ImItemDetailWidget> {
     _codeCtrl.clear(); _oldCodeCtrl.clear(); _barcodeCtrl.clear(); _nameThCtrl.clear(); _nameEnCtrl.clear(); _descCtrl.clear();
     _standardCostCtrl.text = '0'; _minStockCtrl.text = '0'; _maxStockCtrl.text = '0'; _reorderCtrl.text = '0';
     _shelfLifeCtrl.clear();
+    _minRemainCtrl.clear();
+    _isExpiryControlled = false;
     _isActive = true; _itemType = 'STOCK'; _costingMethod = 'AVG';
     _defaultVatType = _vatRates.isNotEmpty ? _vatRates.first.vatCode : 'VAT7';
     _isPurchaseItem = true; _isSalesItem = true; _isManufactured = false;
@@ -842,6 +849,10 @@ class ImItemDetailWidgetState extends State<ImItemDetailWidget> {
         maxStockQty: double.tryParse(_maxStockCtrl.text) ?? 0,
         reorderPoint: double.tryParse(_reorderCtrl.text) ?? 0,
         shelfLifeDays: _shelfLifeCtrl.text.trim().isEmpty ? null : int.tryParse(_shelfLifeCtrl.text.trim()),
+        isExpiryControlled: _isLotTracked && _isExpiryControlled,
+        minRemainingShelfDays: _isLotTracked && _isExpiryControlled && _minRemainCtrl.text.trim().isNotEmpty
+            ? int.tryParse(_minRemainCtrl.text.trim())
+            : null,
         defaultVatType: _defaultVatType,
         inventoryAccountId: _inventoryAccountId,
         cogsAccountId: _cogsAccountId,
@@ -1506,7 +1517,15 @@ class ImItemDetailWidgetState extends State<ImItemDetailWidget> {
         if (stock) ...[
           _ck(isEnglish ? 'Manufactured' : 'ผลิตเอง', _isManufactured, ed ? (v) => setState(() => _isManufactured = v) : null,
               tooltip: isEnglish ? 'Produced via a Bill of Materials' : 'ผลิตจาก Bill of Materials'),
-          _ck(isEnglish ? 'Lot tracked' : 'ติดตามล็อต', _isLotTracked, ed ? (v) => setState(() => _isLotTracked = v) : null),
+          _ck(isEnglish ? 'Lot tracked' : 'ติดตามล็อต', _isLotTracked, ed ? (v) => setState(() => _isLotTracked = v) : null,
+              tooltip: isEnglish ? 'Can be changed only when on hand is 0 in every warehouse' : 'เปลี่ยนได้เมื่อยอดคงเหลือเป็น 0 ทุกคลัง'),
+          // ควบคุมวันหมดอายุ — ใช้กับสินค้าติดตามล็อตเท่านั้น
+          if (_isLotTracked)
+            _ck(isEnglish ? 'Expiry controlled' : 'ควบคุมวันหมดอายุ', _isExpiryControlled,
+                ed ? (v) => setState(() => _isExpiryControlled = v) : null,
+                tooltip: isEnglish
+                    ? 'New lots need an expiry date; expired or quarantined lots cannot be delivered to customers'
+                    : 'ล็อตใหม่ต้องมีวันหมดอายุ ล็อตที่หมดอายุหรือกักกันส่งให้ลูกค้าไม่ได้'),
           _ck(isEnglish ? 'Serial tracked' : 'ติดตามซีเรียล', _isSerialTracked,
               (ed && _costingMethod != 'SPECIFIC') ? (v) => setState(() => _isSerialTracked = v) : null,
               tooltip: _costingMethod == 'SPECIFIC'
@@ -1517,6 +1536,9 @@ class ImItemDetailWidgetState extends State<ImItemDetailWidget> {
       if (stock)
         _hRow([
           _txt(isEnglish ? 'Shelf Life (days)' : 'อายุสินค้า (วัน)', _shelfLifeCtrl, numeric: true, digitsOnly: true),
+          if (_isLotTracked && _isExpiryControlled)
+            _txt(isEnglish ? 'Min. remaining days for customers' : 'อายุคงเหลือขั้นต่ำเมื่อส่งลูกค้า (วัน)', _minRemainCtrl,
+                numeric: true, digitsOnly: true),
           _fk(
             label: isEnglish ? 'Default Warehouse' : 'คลังเริ่มต้น',
             hasValue: _defaultWarehouseId != null,

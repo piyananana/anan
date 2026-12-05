@@ -1,0 +1,159 @@
+{
+  "ImItemCategoryScreen": {
+    "overview": {
+      "th": "ผังหมวดหมู่สินค้าแบบต้นไม้ ใช้จัดกลุ่มสินค้า ตั้งรูปแบบรหัสสินค้าอัตโนมัติต่อหมวด และกำหนดบัญชี GL ตั้งต้นให้สินค้าในหมวด\n\nหมวดมี 2 แบบ:\n- หัวข้อ: ใช้จัดกลุ่มเท่านั้น ใส่สินค้าไม่ได้\n- หมวดปลายทาง: ใส่สินค้าได้\n\nการ์ดด้านขวาแสดงจำนวนสินค้า มูลค่าคงเหลือ (รวมหมวดย่อย) หมวดย่อย และตำแหน่งจัดเก็บที่กำหนดให้หมวดนี้",
+      "en": "A tree of item categories. Categories group items, can have their own auto item numbering, and give default GL accounts to their items.\n\nTwo kinds:\n- Header: for grouping only; cannot hold items.\n- Leaf category: holds items.\n\nThe tiles show item count, stock value (including sub-categories), sub-categories and the storage locations assigned to the category."
+    },
+    "fields": [
+      {"th": "รหัสหมวดหมู่", "en": "Category Code", "req": true, "d": {"th": "รหัสไม่ซ้ำ", "en": "Unique code."}},
+      {"th": "ประเภท", "en": "Type", "d": {"th": "หัวข้อ (จัดกลุ่ม ไม่มีสินค้า) หรือหมวดปลายทาง (มีสินค้าได้)", "en": "Header (grouping only) or leaf category (can hold items)."}},
+      {"th": "ชื่อหมวดหมู่ (ไทย)", "en": "Category Name (Thai)", "req": true, "d": {"th": "ชื่อที่แสดงภาษาไทย", "en": "Thai name."}},
+      {"th": "ชื่อหมวดหมู่ (อังกฤษ)", "en": "Category Name (English)", "d": {"th": "ชื่อที่แสดงเมื่อเลือกภาษาอังกฤษ", "en": "Shown when English is selected."}},
+      {"th": "อยู่ภายใต้", "en": "Parent", "d": {"th": "หมวดแม่ในผัง เลือก \"ระดับบนสุด\" ถ้าเป็นหมวดหลัก ลากวางในรายการซ้ายเพื่อย้ายได้", "en": "Parent in the tree; choose \"Top level\" for a root category. You can also drag it in the left list."}},
+      {"th": "รหัสสินค้าอัตโนมัติ", "en": "Auto Item Numbering", "alt": ["ออกรหัสสินค้าอัตโนมัติเมื่อเพิ่มสินค้าในหมวดนี้"], "d": {"th": "เปิดเพื่อให้สินค้าใหม่ในหมวดนี้ได้รหัสตามรูปแบบของหมวด (แทนรูปแบบกลางในหน้ารหัสสินค้าอัตโนมัติ)", "en": "Turn on so new items in this category get codes from this category's pattern instead of the company-wide pattern."}},
+      {"th": "คำนำหน้า", "en": "Prefix", "d": {"th": "ตัวอักษรหน้ารหัส เช่น MED", "en": "Leading text, e.g. MED."}},
+      {"th": "วันที่ในรหัส", "en": "Date in code", "d": {"th": "ใส่ปี/เดือน/วันที่สร้างไว้ในรหัส หรือไม่ใช้วันที่", "en": "Year/month/day of creation in the code, or no date."}},
+      {"th": "ตัวคั่น", "en": "Separator", "d": {"th": "ตัวคั่นระหว่างส่วนหน้ากับเลขลำดับ เช่น -", "en": "Between the leading part and the number, e.g. -."}},
+      {"th": "ความยาวตัวเลข", "en": "Number length", "d": {"th": "จำนวนหลักของเลขลำดับ (เติม 0 ข้างหน้า)", "en": "Digits of the running number (zero-padded)."}},
+      {"th": "เลขที่ถัดไป", "en": "Next number", "d": {"th": "เลขลำดับที่จะใช้กับสินค้าตัวถัดไป", "en": "Number the next item will get."}},
+      {"th": "โหมดบัญชีสินค้า", "en": "Accounting Mode", "d": {"th": "Perpetual หรือ Periodic สำหรับสินค้าในหมวด ถ้าเลือก \"ตามคลัง / ค่าเริ่มต้น\" จะใช้ค่าของคลังหรือค่าเริ่มต้นบริษัท สินค้าแต่ละตัวตั้งทับได้", "en": "Perpetual or Periodic for items in this category. \"Follow warehouse / default\" uses the warehouse or company setting. Each item can override it."}},
+      {"th": "ใช้งาน", "en": "Active", "d": {"th": "ปิดเพื่อไม่ให้เลือกหมวดนี้กับสินค้าใหม่", "en": "Turn off to stop using this category for new items."}}
+    ],
+    "steps": {
+      "th": "## สร้างผังหมวด\n1. กด \"เพิ่มหมวดหมู่หลัก\" สำหรับระดับบนสุด\n2. เลือกหมวดแล้วกด \"+ หมวดย่อย\" เพื่อเพิ่มระดับถัดไป\n3. ตั้งหมวดที่ใช้จัดกลุ่มเป็น \"หัวข้อ\" และหมวดที่ใส่สินค้าเป็นหมวดปลายทาง\n\n## บัญชี GL ตั้งต้น\nการ์ด \"บัญชี GL ตั้งต้น\" มี 7 บัญชี (สินค้าคงคลัง ต้นทุนขาย รายได้ ซื้อสินค้า ค่าใช้จ่าย งานระหว่างผลิต ผลต่างต้นทุน) ใช้กับสินค้าในหมวดที่ไม่ได้กำหนดบัญชีเอง ช่องที่ว่างไว้ใช้ลำดับถัดไป (ประเภทเอกสาร แล้วค่าเริ่มต้นบริษัท)",
+      "en": "## Build the tree\n1. Press \"Add Root Category\" for the top level.\n2. Select a category and press \"+ Sub-category\" for the next level.\n3. Make grouping categories \"Header\" and categories that hold items leaf categories.\n\n## Default GL accounts\nThe \"Default GL Accounts\" card has 7 accounts (inventory, cost of sales, revenue, purchases, expense, WIP, cost variance) used by items in the category that set none themselves. Empty fields use the next level (document type, then company default)."
+    },
+    "related": ["ImItemScreen", "ImItemRunningScreen", "ImLocationScreen", "ImGlAccountSetupScreen"]
+  },
+
+  "ImItemRunningScreen": {
+    "overview": {
+      "th": "ตั้งรูปแบบรหัสสินค้าอัตโนมัติของบริษัท ใช้กับสินค้าในหมวดที่ไม่ได้ตั้งรูปแบบของตัวเอง\n\nรหัส = คำนำหน้า + ส่วนวันที่ + ตัวคั่น + เลขรัน เช่น ITM2612-0001 ตัวอย่างด้านบนอัปเดตทันทีขณะแก้\n\nตารางด้านล่างแสดงหมวดที่ออกรหัสเอง (ตั้งในหน้าหมวดหมู่สินค้า) พร้อมรหัสถัดไปของแต่ละหมวด",
+      "en": "Sets the company-wide automatic item code pattern, used for items in categories without their own pattern.\n\nCode = prefix + date part + separator + running number, e.g. ITM2612-0001. The sample at the top updates as you edit.\n\nThe table below lists categories that issue their own codes (set on the Item Category screen) with each one's next code."
+    },
+    "fields": [
+      {"th": "ใช้รหัสสินค้าอัตโนมัติ", "en": "Use auto item numbering", "d": {"th": "ปิด = ผู้ใช้ต้องพิมพ์รหัสสินค้าเองทุกครั้ง (ยกเว้นหมวดที่ออกรหัสเอง)", "en": "Off = users type every item code themselves (except categories with their own numbering)."}},
+      {"th": "คำนำหน้า (Prefix)", "en": "Prefix", "d": {"th": "ตัวอักษรหน้ารหัส", "en": "Leading text."}},
+      {"th": "ส่วนวันที่", "en": "Date part", "d": {"th": "ไม่ใช้วันที่ / YY / YYYY / YYMM / YYYYMM / YYMMDD ของวันที่สร้างสินค้า", "en": "None / YY / YYYY / YYMM / YYYYMM / YYMMDD of the creation date."}},
+      {"th": "ตัวคั่น", "en": "Separator", "d": {"th": "ตัวคั่นก่อนเลขรัน", "en": "Character before the running number."}},
+      {"th": "ความยาวเลขรัน", "en": "Running number length", "d": {"th": "จำนวนหลักของเลขรัน", "en": "Digits of the running number."}},
+      {"th": "เลขรันถัดไป", "en": "Next running number", "req": true, "d": {"th": "เลขที่สินค้าตัวถัดไปจะได้ ตั้งให้มากกว่ารหัสล่าสุดที่ออกเพื่อไม่ให้ซ้ำ", "en": "Number the next item gets. Keep it above the last issued code to avoid duplicates."}}
+    ],
+    "steps": {
+      "th": "1. กด \"แก้ไข\"\n2. เปิด \"ใช้รหัสสินค้าอัตโนมัติ\"\n3. ตั้งคำนำหน้า ส่วนวันที่ ตัวคั่น ความยาวเลขรัน และเลขรันถัดไป ดูตัวอย่างรหัสด้านบน\n4. กด \"บันทึก\"",
+      "en": "1. Press \"Edit\".\n2. Turn on \"Use auto item numbering\".\n3. Set prefix, date part, separator, running length and next number; check the sample code.\n4. Press \"Save\"."
+    },
+    "related": ["ImItemScreen", "ImItemCategoryScreen"]
+  },
+
+  "ImUomScreen": {
+    "overview": {
+      "th": "ทะเบียนหน่วยนับ (ชิ้น กล่อง กิโลกรัม ฯลฯ) ที่ใช้เป็นหน่วยหลักหรือหน่วยรองของสินค้า\n\nการ์ดด้านขวาแสดงสินค้าที่ใช้หน่วยนี้ อัตราแปลงที่ใช้บ่อย และเอกสารล่าสุดที่ใช้",
+      "en": "The list of units of measure (piece, box, kilogram, ...) used as base or alternate units of items.\n\nThe tiles show items using the unit, common conversions and the last document that used it."
+    },
+    "fields": [
+      {"th": "รหัสหน่วยนับ", "en": "UOM Code", "req": true, "d": {"th": "รหัสไม่ซ้ำ", "en": "Unique code."}},
+      {"th": "ชื่อหน่วยนับ (ไทย)", "en": "UOM Name (Thai)", "req": true, "d": {"th": "ชื่อที่แสดงในเอกสาร", "en": "Name shown on documents."}},
+      {"th": "ชื่อหน่วยนับ (อังกฤษ)", "en": "UOM Name (English)", "d": {"th": "ชื่อที่แสดงเมื่อเลือกภาษาอังกฤษ", "en": "Shown when English is selected."}},
+      {"th": "ประเภทหน่วย", "en": "UOM Type", "d": {"th": "ชนิดการวัด เช่น จำนวน น้ำหนัก ปริมาตร", "en": "Kind of measure, e.g. count, weight, volume."}},
+      {"th": "ทศนิยม (ตำแหน่ง)", "en": "Decimal Places", "d": {"th": "จำนวนทศนิยมที่กรอกได้ในเอกสาร เช่น ชิ้น = 0, กิโลกรัม = 3", "en": "Decimals allowed on documents, e.g. piece = 0, kilogram = 3."}},
+      {"th": "ใช้งาน", "en": "Active", "d": {"th": "ปิดเพื่อไม่ให้เลือกหน่วยนี้กับสินค้าใหม่", "en": "Turn off to stop using this unit for new items."}}
+    ],
+    "steps": {
+      "th": "หน่วยนับที่นี่เป็นแค่รายชื่อ อัตราแปลงระหว่างหน่วยกำหนดที่สินค้าแต่ละตัว (หน้าจอสินค้า ส่วนหน่วยนับ) เพราะ 1 กล่องของสินค้าแต่ละตัวมีจำนวนต่างกัน",
+      "en": "This is only the list of units. Conversions are set per item (Item screen, Units section), because one box holds a different quantity for each item."
+    },
+    "related": ["ImItemScreen"]
+  },
+
+  "ImWarehouseScreen": {
+    "overview": {
+      "th": "ทะเบียนคลังสินค้า แต่ละคลังผูกกับสาขา ตั้งโหมดบัญชีและบัญชีสินค้าคงคลังของคลังเองได้\n\nคลังผู้รับฝากขาย คือคลังที่สินค้าอยู่ที่ร้านของผู้รับฝากขาย แต่ยังเป็นของเราจนกว่าจะขาย\n\nการ์ดด้านขวาแสดงตำแหน่งจัดเก็บ สินค้าในคลัง มูลค่าคงเหลือ และสินค้าที่ต่ำกว่าจุดสั่งซื้อ (กดเพื่อกรอง)",
+      "en": "The list of warehouses. Each belongs to a branch and can have its own accounting mode and inventory accounts.\n\nA consignee warehouse holds goods at a consignee's shop that still belong to us until sold.\n\nThe cards show storage locations, items in the warehouse, stock value and items below reorder point (tap to filter)."
+    },
+    "fields": [
+      {"th": "รหัสคลังสินค้า", "en": "Warehouse Code", "req": true, "d": {"th": "รหัสไม่ซ้ำ", "en": "Unique code."}},
+      {"th": "ชื่อคลังสินค้า (ไทย)", "en": "Warehouse Name (Thai)", "req": true, "d": {"th": "ชื่อภาษาไทย", "en": "Thai name."}},
+      {"th": "ชื่อคลังสินค้า (อังกฤษ)", "en": "Warehouse Name (English)", "d": {"th": "ชื่อภาษาอังกฤษ", "en": "English name."}},
+      {"th": "สาขา", "en": "Branch", "d": {"th": "สาขาเจ้าของคลัง เอกสารสินค้าของคลังนี้ลงบัญชีในสาขานี้", "en": "Branch that owns the warehouse; its stock documents post to this branch."}},
+      {"th": "ที่อยู่", "en": "Address", "d": {"th": "ที่ตั้งของคลัง", "en": "Where the warehouse is."}},
+      {"th": "โหมดบัญชีสินค้า", "en": "Accounting Mode", "d": {"th": "Perpetual / Periodic สำหรับสินค้าในคลังนี้ หรือตามค่าเริ่มต้นบริษัท (สินค้าและหมวดตั้งทับได้)", "en": "Perpetual / Periodic for this warehouse, or follow the company default (items and categories can override)."}},
+      {"th": "บัญชีสินค้าคงคลัง", "en": "Inventory Account", "d": {"th": "ถ้าตั้ง สินค้าทุกตัวในคลังนี้ใช้บัญชีนี้ก่อนบัญชีของสินค้า/หมวด", "en": "When set, every item in this warehouse uses this account before the item/category account."}},
+      {"th": "บัญชีซื้อสินค้า (Periodic)", "en": "Purchases Account (Periodic)", "d": {"th": "บัญชีซื้อเมื่อคลังนี้อยู่ในโหมด Periodic", "en": "Purchases account when this warehouse is periodic."}},
+      {"th": "คลังผู้รับฝากขาย", "en": "Consignee warehouse", "d": {"th": "ติ๊กถ้าคลังนี้อยู่ที่ผู้รับฝากขาย ใช้คู่กับหน้าชำระฝากขาย", "en": "Tick if this warehouse is at a consignee; used with consignment settlement."}},
+      {"th": "ใช้งาน", "en": "Active", "d": {"th": "ปิดเพื่อไม่ให้เลือกคลังนี้ในเอกสารใหม่", "en": "Turn off to hide it from new documents."}}
+    ],
+    "steps": {
+      "th": "1. กด \"เพิ่มคลังสินค้า\" กรอกรหัส ชื่อ และสาขา แล้วบันทึก\n2. กด \"จัดการตำแหน่ง\" เพื่อสร้างโซนและช่องเก็บของคลัง (ถ้าใช้ตำแหน่งจัดเก็บ)\n3. ตั้งขั้นต่ำ/จุดสั่งซื้อต่อคลังได้ที่หน้าจอสินค้า ส่วนคลังสินค้า",
+      "en": "1. Press \"Add Warehouse\", enter code, names and branch, then save.\n2. Press \"Manage locations\" to create zones and bins (if you use storage locations).\n3. Set per-warehouse min/reorder on the Item screen, Warehouses section."
+    },
+    "related": ["ImLocationScreen", "ImItemScreen", "ImStockBalanceByItemReportScreen", "ImConsignmentSettlementScreen"]
+  },
+
+  "ImLocationScreen": {
+    "overview": {
+      "th": "ผังตำแหน่งจัดเก็บในคลัง แบบต้นไม้ 2 ชนิด:\n- กลุ่ม (GROUP): โซน/แถว ใช้จัดผังเท่านั้น เก็บสินค้าไม่ได้\n- ช่องเก็บ (BIN): ที่เก็บสินค้าจริง กำหนดหมวดที่ให้เก็บได้\n\nเลือกคลังที่ด้านบนของรายการซ้าย การ์ดด้านขวาแสดงตำแหน่งย่อย สินค้าในตำแหน่ง (แยกล็อต) และมูลค่าคงเหลือ",
+      "en": "The storage layout inside a warehouse, as a tree of two kinds:\n- Group: zone/aisle, for layout only; cannot hold stock.\n- Bin: a real storage slot; can be assigned a category.\n\nChoose the warehouse at the top of the left list. The cards show sub-locations, items in the location (per lot) and stock value."
+    },
+    "fields": [
+      {"th": "รหัสตำแหน่ง", "en": "Location Code", "req": true, "d": {"th": "รหัสไม่ซ้ำภายในคลัง", "en": "Unique within the warehouse."}},
+      {"th": "ประเภท", "en": "Type", "d": {"th": "กลุ่ม (GROUP) หรือช่องเก็บ (BIN)", "en": "Group or Bin."}},
+      {"th": "ชื่อตำแหน่ง (ไทย)", "en": "Location Name (Thai)", "d": {"th": "ชื่อภาษาไทย", "en": "Thai name."}},
+      {"th": "ชื่อตำแหน่ง (อังกฤษ)", "en": "Location Name (English)", "d": {"th": "ชื่อภาษาอังกฤษ", "en": "English name."}},
+      {"th": "อยู่ภายใต้", "en": "Parent", "d": {"th": "ตำแหน่งแม่ (กลุ่ม) ในผัง", "en": "Parent group in the tree."}},
+      {"th": "หมวดหมู่ที่กำหนดให้เก็บ", "en": "Assigned Category", "d": {"th": "หมวดสินค้าที่ควรเก็บในช่องนี้ (เฉพาะช่องเก็บ)", "en": "Item category meant for this bin (bins only)."}},
+      {"th": "ลำดับการเดินตรวจนับ", "en": "Walk Sequence (for count sheets)", "d": {"th": "ลำดับที่ตำแหน่งนี้ปรากฏในใบตรวจนับ เรียงตามเส้นทางเดินจริงเพื่อนับเร็วขึ้น", "en": "Order of this location on count sheets; follow the real walking path to count faster."}},
+      {"th": "ตำแหน่งหลักของคลัง", "en": "Main location of the warehouse", "d": {"th": "ตำแหน่งเริ่มต้นของรายการในเอกสารสินค้าใหม่ มีได้ 1 ตำแหน่งต่อคลัง", "en": "Default location for lines on new stock documents; one per warehouse."}},
+      {"th": "ใช้งาน", "en": "Active", "d": {"th": "ปิดเพื่อไม่ให้เลือกตำแหน่งนี้ในเอกสารใหม่", "en": "Turn off to hide it from new documents."}}
+    ],
+    "steps": {
+      "th": "1. เลือกคลัง\n2. กด \"เพิ่มโซน\" สร้างกลุ่มระดับบน\n3. เลือกโซนแล้วกด \"+ ตำแหน่งย่อย\" สร้างแถวหรือช่องเก็บ\n4. ลากวางในรายการซ้ายเพื่อย้ายตำแหน่ง\n5. นำเข้าผังจำนวนมากได้ด้วยปุ่ม \"นำเข้าข้อมูล\"",
+      "en": "1. Choose the warehouse.\n2. Press \"Add zone\" for a top-level group.\n3. Select a zone and press \"+ Sub-location\" for aisles or bins.\n4. Drag in the left list to move a location.\n5. Use \"Import\" to load a large layout."
+    },
+    "related": ["ImWarehouseScreen", "ImLocationImportScreen", "ImItemCategoryScreen", "ImStockCountCreateScreen"]
+  },
+
+  "ImPriceListScreen": {
+    "overview": {
+      "th": "ตารางราคาซื้อและราคาขาย ระบบใช้หาราคาให้อัตโนมัติตอนเพิ่มสินค้าในใบสั่งซื้อ ใบสั่งขาย ใบเสนอราคา และใบรับ/ส่งสินค้าที่ตั้งหนี้\n\n## ลำดับการหาราคา\n1. ตารางราคาที่กำหนดให้ผู้ขาย/ลูกค้ารายนั้นโดยตรง (สกุลเงินต้องตรงกับเอกสาร)\n2. ตารางราคาค่าเริ่มต้นของประเภทนั้น (ซื้อ/ขาย)\n\nในตารางที่เลือก ระบบหาบรรทัดที่หน่วยตรงกัน จำนวนขั้นต่ำสูงสุดที่ไม่เกินจำนวนในเอกสาร และวันที่เอกสารอยู่ในช่วงมีผล ถ้าไม่พบ ผู้ใช้กรอกราคาเอง",
+      "en": "Purchase and sales price lists. Prices are filled in automatically when items are added to purchase orders, sales orders, quotations and the receipt/delivery documents that bill.\n\n## Price lookup order\n1. The price list assigned directly to that vendor/customer (currency must match the document).\n2. The default list of that type (purchase/sales).\n\nWithin the chosen list, the line must match the unit, have the highest minimum quantity not above the document quantity, and be effective on the document date. If nothing matches, the user types the price."
+    },
+    "fields": [
+      {"th": "รหัสตารางราคา", "en": "Price List Code", "req": true, "d": {"th": "รหัสไม่ซ้ำ", "en": "Unique code."}},
+      {"th": "ชื่อตารางราคา (ไทย)", "en": "Price List Name (Thai)", "req": true, "d": {"th": "ชื่อภาษาไทย", "en": "Thai name."}},
+      {"th": "ชื่อตารางราคา (อังกฤษ)", "en": "Price List Name (English)", "d": {"th": "ชื่อภาษาอังกฤษ", "en": "English name."}},
+      {"th": "ประเภทตารางราคา", "en": "List Type", "d": {"th": "ราคาซื้อ หรือราคาขาย", "en": "Purchase or sales prices."}},
+      {"th": "กลุ่มราคา", "en": "Price Group", "d": {"th": "ป้ายจัดกลุ่มตารางราคา (เช่น ค้าส่ง) ไม่มีผลต่อการหาราคา", "en": "Label for grouping price lists (e.g. wholesale); does not affect price lookup."}},
+      {"th": "ค่าเริ่มต้นของประเภทนี้", "en": "Default list for this type", "d": {"th": "ใช้เมื่อลูกค้า/ผู้ขายไม่มีตารางราคาเฉพาะของตัวเอง มีได้ 1 ตารางต่อประเภท", "en": "Used when the customer/vendor has no list of its own; one per type."}},
+      {"th": "สกุลเงิน", "en": "Currency", "d": {"th": "สกุลเงินของราคา ว่าง = สกุลเงินหลัก เอกสารต่างสกุลเงินจะข้ามไปใช้ตารางค่าเริ่มต้น", "en": "Currency of the prices; empty = base currency. Documents in another currency fall back to the default list."}},
+      {"th": "ราคารวม VAT แล้ว", "en": "Prices include VAT", "d": {"th": "ติ๊กถ้าราคาในตารางรวม VAT ระบบแปลงให้ตรงกับเอกสารที่คิดต่างกัน", "en": "Tick if prices include VAT; they are converted for documents that work the other way."}},
+      {"th": "ใช้งาน", "en": "Active", "d": {"th": "ปิดเพื่อหยุดใช้ตารางนี้", "en": "Turn off to stop using this list."}},
+      {"th": "สินค้า", "en": "Item", "d": {"th": "สินค้าในบรรทัดราคา", "en": "Item on the price line."}},
+      {"th": "หน่วย", "en": "Unit", "d": {"th": "หน่วยของราคา บรรทัดที่หน่วยตรงกับเอกสารถูกเลือกก่อน", "en": "Unit of the price; lines matching the document unit are preferred."}},
+      {"th": "ขั้นต่ำ", "en": "Min qty", "d": {"th": "จำนวนขั้นต่ำที่ได้ราคานี้ ใช้ทำราคาขั้นบันได", "en": "Minimum quantity for this price; use it for tiered prices."}},
+      {"th": "ราคา/หน่วย", "en": "Price / unit", "d": {"th": "ราคาต่อหน่วย", "en": "Unit price."}},
+      {"th": "ชนิดราคา", "en": "Price type", "d": {"th": "ปกติ หรือโปรโมชั่น (ป้ายแสดงในรายงาน ไม่เปลี่ยนวิธีหาราคา)", "en": "Standard or promotion (a label for reports; lookup is the same)."}},
+      {"th": "มีผลตั้งแต่ – ถึง", "en": "Effective from – to", "d": {"th": "ช่วงวันที่ราคานี้ใช้ได้ ว่างวันสิ้นสุด = ไม่มีกำหนด", "en": "Dates the price is valid; empty end = open-ended."}}
+    ],
+    "steps": {
+      "th": "## เพิ่มราคา\n1. เลือกตารางแล้วกด \"แก้ไข\"\n2. กด \"เพิ่มรายการ\" ทีละบรรทัด หรือ \"เพิ่มหลายสินค้า\" เลือกจากรายการ\n3. หรือ \"นำเข้าราคา\" จาก Excel (ดาวน์โหลดเทมเพลตก่อน)\n4. กด \"บันทึก\" ถ้ามีราคา 0 ระบบถามยืนยัน\n\n## เปลี่ยนราคาพร้อมกันหลายรายการ\nใช้หน้าจอ \"ใบเปลี่ยนราคา\" เพื่อมีผู้อนุมัติและประวัติ\n\nการ์ด \"สินค้าขาย/ซื้อที่ยังไม่มีราคา\" บอกสินค้าที่ยังไม่อยู่ในตารางนี้ กดเพื่อเพิ่ม",
+      "en": "## Add prices\n1. Select the list and press \"Edit\".\n2. Press \"Add line\", or \"Add multiple items\" to pick several.\n3. Or \"Import\" from Excel (download the template first).\n4. Press \"Save\"; zero prices ask for confirmation.\n\n## Change many prices at once\nUse the \"Price Change\" screen for approval and history.\n\nThe \"Sales/Purchase items without price\" tile lists items not yet on this list; tap to add them."
+    },
+    "related": ["ImPriceGroupScreen", "ImPriceChangeScreen", "ImPriceChangeReportScreen", "ImItemScreen"]
+  },
+
+  "ImPriceGroupScreen": {
+    "overview": {
+      "th": "ป้ายจัดกลุ่มตารางราคา เช่น ค้าส่ง ค้าปลีก ตัวแทน ใช้กรองและจัดรายงาน ไม่มีผลต่อการหาราคา ลูกค้า/ผู้ขายผูกกับตารางราคาโดยตรง (ไม่ผูกกับกลุ่ม)\n\nการ์ดด้านขวาแสดงตารางราคาที่ใช้กลุ่มนี้",
+      "en": "Labels that group price lists, e.g. wholesale, retail, dealer. Used for filtering and reports; they do not affect price lookup. Customers/vendors are linked to a price list directly, not to a group.\n\nThe card lists the price lists using this group."
+    },
+    "fields": [
+      {"th": "รหัสกลุ่มราคา", "en": "Price Group Code", "req": true, "d": {"th": "รหัสไม่ซ้ำ", "en": "Unique code."}},
+      {"th": "ชื่อกลุ่มราคา (ไทย)", "en": "Price Group Name (Thai)", "req": true, "d": {"th": "ชื่อภาษาไทย", "en": "Thai name."}},
+      {"th": "ชื่อกลุ่มราคา (อังกฤษ)", "en": "Price Group Name (English)", "d": {"th": "ชื่อภาษาอังกฤษ", "en": "English name."}},
+      {"th": "คำอธิบาย", "en": "Description", "d": {"th": "รายละเอียดเพิ่มเติม", "en": "More details."}},
+      {"th": "ใช้งาน", "en": "Active", "d": {"th": "ปิดเพื่อหยุดใช้กลุ่มนี้", "en": "Turn off to stop using the group."}}
+    ],
+    "related": ["ImPriceListScreen"]
+  }
+}

@@ -8,6 +8,7 @@ import '../services/sa_menu_service.dart';
 import '../services/sa_auth_service.dart';
 import '../services/sa_language_provider.dart';
 import '../utils/sa_menu_scope.dart';
+import '../help/sa_help_host.dart';
 import '../services/sa_inactivity_service.dart';
 import '../services/sa_password_policy_service.dart';
 import 'package:flutter/services.dart';
@@ -94,6 +95,7 @@ class HomeScreenState extends State<HomeScreen> {
       _onMenuSelected(m);
       return true;
     };
+    MenuOpener.menuByTarget = (t) => _findMenuByTargetPath(_allMenus, t);
   }
 
   @override
@@ -141,6 +143,7 @@ class HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     MenuOpener.openByTarget = null;
+    MenuOpener.menuByTarget = null;
     HardwareKeyboard.instance.removeHandler(_onKey);
     InactivityService().stop();
     _searchController.dispose();
@@ -265,7 +268,7 @@ class HomeScreenState extends State<HomeScreen> {
     setState(() {
       _cachedTabWidgets[id] = KeyedSubtree(
         key: ValueKey('${id}_pending_${item.module}_${item.id}'),
-        child: MenuScope(menu: menu, child: target),
+        child: MenuScope(menu: menu, child: MenuHelpHost(child: target)),
       );
       final existingIndex = _openTabs.indexWhere((tab) => tab.id == id);
       if (existingIndex != -1) {
@@ -712,7 +715,7 @@ class HomeScreenState extends State<HomeScreen> {
                           id,
                           () => KeyedSubtree(
                             key: ValueKey(id),
-                            child: MenuScope(menu: menu, child: menu.builder(context)),
+                            child: MenuScope(menu: menu, child: MenuHelpHost(child: menu.builder(context))),
                           ),
                         );
                       }).toList(),

@@ -2,6 +2,7 @@
 import 'package:provider/provider.dart';
 import '../models/sa_menu.dart';
 import '../services/sa_language_provider.dart';
+import '../help/sa_help_host.dart';
 
 /// Injects the active [Menu] into the widget tree so child screens can read
 /// their language-aware title without needing a constructor parameter.
@@ -22,6 +23,9 @@ class MenuScope extends InheritedWidget {
 class MenuOpener {
   static bool Function(String targetPath)? openByTarget;
 
+  /// เมนูของผู้ใช้ที่ชี้หน้าจอนั้น (null = ไม่มีสิทธิ์) — ใช้แสดงชื่อลิงก์ "หน้าจอที่เกี่ยวข้อง" ในคู่มือ
+  static Menu? Function(String targetPath)? menuByTarget;
+
   static bool open(String targetPath) => openByTarget?.call(targetPath) ?? false;
 }
 
@@ -41,7 +45,12 @@ class MenuTitle extends StatelessWidget {
         final name = lang.isEnglish && menu.menuNameEn.isNotEmpty
             ? menu.menuNameEn
             : menu.menuName;
-        return Text(name);
+        // ปุ่ม ? คู่มือหน้าจอ (แสดงเมื่ออยู่ในแท็บเมนู — MenuHelpHost) สีเดียวกับชื่อบน AppBar
+        return Row(mainAxisSize: MainAxisSize.min, children: [
+          Flexible(child: Text(name, overflow: TextOverflow.ellipsis)),
+          const SizedBox(width: 4),
+          MenuHelpButton(color: DefaultTextStyle.of(ctx).style.color),
+        ]);
       },
     );
   }

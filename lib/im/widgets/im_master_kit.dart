@@ -147,8 +147,11 @@ class ImListToggle extends InheritedWidget {
   }
 
   /// หน้าว่างของแผงขวา (ยังไม่เลือกรายการ) — มีปุ่มย่อ/ขยายรายการที่มุมซ้ายบน
-  static Widget placeholder(BuildContext context, IconData? icon, String text) {
-    final toggle = button(context, onHeader: false);
+  /// หาสถานะผ่าน Builder (ตำแหน่งที่วางจริงใต้ ImMasterShell) — ผู้เรียกส่ง context ของ State ที่สร้าง shell เองได้
+  static Widget placeholder(BuildContext context, IconData? icon, String text) =>
+      Builder(builder: (ctx) => _placeholderBody(button(ctx, onHeader: false), icon, text));
+
+  static Widget _placeholderBody(Widget? toggle, IconData? icon, String text) {
     return Container(
       color: ImKit.pageBg,
       child: Stack(children: [
@@ -537,8 +540,11 @@ mixin ImMasterKit<T extends StatefulWidget> on State<T> {
   }
 
   /// แถบหัว: รหัส + ชื่อ + ป้าย ชิดซ้าย (ชื่อยาวขึ้นบรรทัดใหม่) / ปุ่มชิดขวา
-  Widget kHeaderBar({String? code, required String title, List<Widget> badges = const [], required List<DocBarAction> acts, bool busy = false}) {
-    final toggle = ImListToggle.button(context, onHeader: true);
+  /// ปุ่มย่อ/ขยายหาจากตำแหน่งที่วางจริง (Builder) — หน้าจอที่สร้าง ImMasterShell กับแถบหัวใน State เดียวกันก็ได้ปุ่ม
+  Widget kHeaderBar({String? code, required String title, List<Widget> badges = const [], required List<DocBarAction> acts, bool busy = false}) =>
+      Builder(builder: (ctx) => _kHeaderBar(ImListToggle.button(ctx, onHeader: true), code, title, badges, acts, busy));
+
+  Widget _kHeaderBar(Widget? toggle, String? code, String title, List<Widget> badges, List<DocBarAction> acts, bool busy) {
     return Container(
       color: ScreenTheme.of(context).strip,
       padding: EdgeInsets.fromLTRB(toggle != null ? 4 : 14, 6, 14, 6),

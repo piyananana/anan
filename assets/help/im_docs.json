@@ -1,0 +1,327 @@
+{
+  "ImTransactionScreen": {
+    "overview": {
+      "th": "เอกสารเคลื่อนไหวสินค้าทุกประเภทในหน้าจอเดียว เลือกประเภทเอกสารตอนสร้าง ระบบแสดงช่องที่ประเภทนั้นต้องใช้\n\n## ประเภทเอกสาร\n- รับสินค้า: GRN รับสินค้า, GRB รับพร้อมใบแจ้งหนี้ (ตั้งหนี้ AP อัตโนมัติ), GRP รับสินค้ารอใบแจ้งหนี้, GRC รับฝากขาย, GCS ซื้อเงินสด\n- คืน/ปรับหนี้ฝั่งซื้อ: RTS คืนสินค้า, CNS ลดหนี้เจ้าหนี้, DNS เพิ่มหนี้เจ้าหนี้\n- ส่งสินค้า: DLN ส่งสินค้า, DLB ส่งพร้อมใบแจ้งหนี้ (ตั้งหนี้ AR อัตโนมัติ), DLP ส่งสินค้ารอใบแจ้งหนี้, DCS ส่งสินค้าขายสด\n- คืน/ปรับหนี้ฝั่งขาย: RTC รับคืนสินค้า, CNC ลดหนี้ลูกหนี้, DNC เพิ่มหนี้ลูกหนี้\n- ภายใน: ISS เบิกสินค้า, TRF โอนสินค้า, ตรวจนับ/ปรับยอด, PCH เปลี่ยนแปลงราคา, MOI/MOR เบิก/รับของผลิต\n\nรายการด้านซ้ายกรองตามประเภท สถานะ และช่วงวันที่ได้ กดเอกสารเพื่อเปิดรายละเอียด",
+      "en": "Every kind of stock movement document on one screen. Choose the document type when creating; the screen shows the fields that type needs.\n\n## Document types\n- Receipts: GRN goods receipt, GRB receipt with invoice (creates the AP bill), GRP receipt awaiting invoice, GRC consignment receipt, GCS cash purchase.\n- Purchase returns/adjustments: RTS return to vendor, CNS AP credit note, DNS AP debit note.\n- Deliveries: DLN delivery, DLB delivery with invoice (creates the AR invoice), DLP delivery awaiting invoice, DCS cash sale delivery.\n- Sales returns/adjustments: RTC customer return, CNC AR credit note, DNC AR debit note.\n- Internal: ISS issue, TRF transfer, stock count/adjustment, PCH price change, MOI/MOR production issue/receipt.\n\nFilter the left list by type, status and date range; select a document to open it."
+    },
+    "fields": [
+      {
+        "th": "ประเภทเอกสาร",
+        "en": "Document Type",
+        "req": true,
+        "d": {
+          "th": "กำหนดว่าเอกสารนี้ทำอะไรกับสต็อกและบัญชี เห็นเฉพาะประเภทที่ได้รับสิทธิ์ เปลี่ยนไม่ได้หลังบันทึก",
+          "en": "Decides what the document does to stock and accounts. Only types you have rights to are listed. Cannot change after saving."
+        }
+      },
+      {
+        "th": "วันที่เอกสาร",
+        "en": "Doc Date",
+        "req": true,
+        "d": {
+          "th": "วันที่ใช้ลงบัญชีและคิดต้นทุน ต้องอยู่ในงวดที่ยังไม่ปิด",
+          "en": "Date used for posting and costing; must be in an open period."
+        }
+      },
+      {
+        "th": "สาขา",
+        "en": "Branch",
+        "d": {
+          "th": "สาขาที่ลงบัญชี ต้องระบุเมื่อผังบัญชีบังคับสาขา",
+          "en": "Branch the entry posts to; required when the chart of accounts requires branches."
+        }
+      },
+      {
+        "th": "คลังสินค้า",
+        "en": "Warehouse",
+        "req": true,
+        "d": {
+          "th": "คลังที่รับเข้าหรือจ่ายออก สำหรับการโอนคือคลังต้นทาง",
+          "en": "Warehouse receiving or issuing; for transfers, the source warehouse."
+        }
+      },
+      {
+        "th": "คลังต้นทาง",
+        "en": "From Warehouse",
+        "req": true,
+        "d": {
+          "th": "คลังที่โอนออก (TRF)",
+          "en": "Warehouse transferring out (TRF)."
+        }
+      },
+      {
+        "th": "คลังปลายทาง",
+        "en": "To Warehouse",
+        "req": true,
+        "d": {
+          "th": "คลังที่รับโอน (TRF)",
+          "en": "Warehouse receiving the transfer (TRF)."
+        }
+      },
+      {
+        "th": "ผู้ขาย",
+        "en": "Vendor",
+        "req": true,
+        "d": {
+          "th": "สำหรับเอกสารฝั่งซื้อ ใช้หาราคาจากตารางราคาและตั้งหนี้ AP",
+          "en": "For purchase-side documents; used for price lookup and the AP bill."
+        }
+      },
+      {
+        "th": "ลูกค้า",
+        "en": "Customer",
+        "req": true,
+        "d": {
+          "th": "สำหรับเอกสารฝั่งขาย ใช้หาราคา ตรวจวงเงินเครดิต และตั้งหนี้ AR",
+          "en": "For sales-side documents; used for price lookup, credit-limit check and the AR invoice."
+        }
+      },
+      {
+        "th": "เอกสารต้นฉบับ",
+        "en": "Source Document",
+        "req": true,
+        "d": {
+          "th": "ใบสั่งซื้อ/ใบสั่งขาย หรือเอกสารที่คืน/ลดหนี้/เพิ่มหนี้อ้างถึง ระบบดึงรายการและจำนวนคงเหลือที่รับ/ส่งได้มาให้",
+          "en": "The PO/SO, or the document a return/credit/debit note refers to. Its lines and remaining quantities are pulled in."
+        }
+      },
+      {
+        "th": "เลขที่อ้างอิง",
+        "en": "Ref No.",
+        "d": {
+          "th": "เลขที่เอกสารภายนอก เช่น เลขใบส่งของของผู้ขาย",
+          "en": "External reference, e.g. the vendor's delivery note number."
+        }
+      },
+      {
+        "th": "เลขที่ PO ลูกค้า",
+        "en": "Customer PO No.",
+        "d": {
+          "th": "เลขที่ใบสั่งซื้อของลูกค้า พิมพ์ลงใบส่งของ/ใบกำกับ",
+          "en": "Customer's purchase order number; printed on delivery notes and invoices."
+        }
+      },
+      {
+        "th": "วันที่ PO ลูกค้า",
+        "en": "Customer PO Date",
+        "d": {
+          "th": "วันที่ใบสั่งซื้อของลูกค้า",
+          "en": "Date of the customer's purchase order."
+        }
+      },
+      {
+        "th": "สกุลเงิน",
+        "en": "Currency",
+        "d": {
+          "th": "สกุลเงินของเอกสาร (ฝั่งซื้อจากผู้ขายและฝั่งขาย) ระบบแปลงเป็นสกุลเงินหลักตอนลงบัญชี",
+          "en": "Document currency (vendor and customer documents); converted to base currency when posting."
+        }
+      },
+      {
+        "th": "อัตราแลกเปลี่ยน",
+        "en": "Exchange Rate",
+        "d": {
+          "th": "อัตราแปลงเป็นสกุลเงินหลัก เติมให้จากตารางอัตราแลกเปลี่ยน แก้ได้",
+          "en": "Rate to base currency; filled from the rate table, editable."
+        }
+      },
+      {
+        "th": "เครดิต (วัน)",
+        "en": "Credit (days)",
+        "d": {
+          "th": "จำนวนวันเครดิต ใช้คำนวณวันที่ครบกำหนดของหนี้ที่สร้าง",
+          "en": "Credit days; used for the due date of the bill/invoice created."
+        }
+      },
+      {
+        "th": "เครดิต (เดือน)",
+        "en": "Credit (months)",
+        "d": {
+          "th": "เครดิตแบบนับเดือน (ถ้าเงื่อนไขของลูกค้า/ผู้ขายเป็นแบบเดือน)",
+          "en": "Credit in months, when the party's terms are monthly."
+        }
+      },
+      {
+        "th": "วันที่ครบกำหนด",
+        "en": "Due Date",
+        "d": {
+          "th": "วันครบกำหนดชำระของหนี้ที่สร้าง",
+          "en": "Due date of the bill/invoice created."
+        }
+      },
+      {
+        "th": "พนักงานขาย",
+        "en": "Salespersons",
+        "d": {
+          "th": "พนักงานขายของเอกสาร (หลายคนได้) ส่งต่อไปที่ใบแจ้งหนี้ AR",
+          "en": "Salespersons on the document (several allowed); passed to the AR invoice."
+        }
+      },
+      {
+        "th": "ราคารวม VAT",
+        "en": "Prices include VAT",
+        "d": {
+          "th": "ติ๊กถ้าราคาที่กรอกรวม VAT แล้ว",
+          "en": "Tick if the prices entered include VAT."
+        }
+      },
+      {
+        "th": "ส่วนลดท้ายบิล %",
+        "en": "Bill discount %",
+        "alt": [
+          "ส่วนลดท้ายบิล",
+          "Bill discount"
+        ],
+        "d": {
+          "th": "ส่วนลดทั้งบิล ใส่เป็น % หรือขั้นบันได เช่น 10+5",
+          "en": "Discount on the whole bill, as % or stepped, e.g. 10+5."
+        }
+      },
+      {
+        "th": "ส่วนลดเงินสดท้ายบิล",
+        "en": "Cash discount",
+        "d": {
+          "th": "ส่วนลดเงินสด (ฝั่งขาย) หักหลังส่วนลดท้ายบิล",
+          "en": "Cash discount (sales) after the bill discount."
+        }
+      },
+      {
+        "th": "คำอธิบาย",
+        "en": "Description",
+        "d": {
+          "th": "หมายเหตุของเอกสาร",
+          "en": "Document note."
+        }
+      },
+      {
+        "th": "จำนวน",
+        "en": "Qty",
+        "alt": [
+          "Quantity",
+          "จำนวนที่รับ",
+          "Receive Qty",
+          "จำนวนที่ส่ง",
+          "Delivery Qty",
+          "จำนวนที่เบิก",
+          "Issue Qty",
+          "จำนวนที่โอน",
+          "Transfer Qty"
+        ],
+        "d": {
+          "th": "จำนวนในหน่วยของบรรทัด ระบบแปลงเป็นหน่วยหลักตอนบันทึก ถ้าอ้างอิงใบสั่งซื้อ/ขาย ต้องไม่เกินคงเหลือรับ/ส่งได้",
+          "en": "Quantity in the line's unit; converted to the base unit on save. With a PO/SO it cannot exceed the remaining quantity."
+        }
+      },
+      {
+        "th": "หน่วย",
+        "en": "Unit",
+        "d": {
+          "th": "หน่วยของบรรทัด เลือกได้เฉพาะหน่วยที่สินค้าเปิดให้ใช้กับงานนั้น (ซื้อ/ขาย)",
+          "en": "Line unit; only units the item allows for that work (buy/sell)."
+        }
+      },
+      {
+        "th": "ราคา/หน่วย",
+        "en": "Unit Price",
+        "alt": [
+          "ราคาขาย/หน่วย",
+          "ราคาซื้อ/หน่วย",
+          "Purchase Price"
+        ],
+        "d": {
+          "th": "เติมจากตารางราคาหรือเอกสารต้นฉบับ ฝั่งขายอาจถูกล็อกตามตารางราคา/ใบสั่งขาย เว้นแต่ผู้ดูแล",
+          "en": "Filled from the price list or source document. Sales prices may be locked to the price list/SO except for administrators."
+        }
+      },
+      {
+        "th": "ต้นทุน/หน่วย",
+        "en": "Unit Cost",
+        "d": {
+          "th": "ต้นทุนที่รับเข้า (เอกสารที่ไม่มีราคาซื้อ) จ่ายออกคิดต้นทุนให้ตอน Post",
+          "en": "Cost for receipts without a purchase price; issues are costed at Post."
+        }
+      },
+      {
+        "th": "ส่วนลด %",
+        "en": "Disc. %",
+        "d": {
+          "th": "ส่วนลดบรรทัด เป็น % หรือขั้นบันได เช่น 10+5",
+          "en": "Line discount, % or stepped, e.g. 10+5."
+        }
+      },
+      {
+        "th": "ล็อต",
+        "en": "Lot No.",
+        "d": {
+          "th": "เลขล็อต แสดงเฉพาะสินค้าที่ติดตามล็อต ต้องกรอกทุกบรรทัดที่ขยับสต็อก\n- รับเข้าล็อตใหม่: ระบบลงทะเบียนล็อตให้\n- ส่งลูกค้า/เบิกเข้าผลิต: ใช้ล็อตที่หมดอายุ กักกัน หรือระงับใช้ไม่ได้",
+          "en": "Lot number; shown only for lot-tracked items and required on every line that moves stock.\n- Receiving a new lot registers it.\n- Deliveries and production issues cannot use expired, quarantined or on-hold lots."
+        }
+      },
+      {
+        "th": "วันผลิต",
+        "en": "Mfg date",
+        "d": {
+          "th": "วันผลิตของล็อตที่รับเข้า (เอกสารรับเข้าและรับคืน) ถ้าไม่กรอกวันหมดอายุ ระบบใช้วันผลิต + อายุสินค้า",
+          "en": "Manufacturing date of the received lot (receipts and customer returns). Without an expiry date, expiry = mfg date + shelf life."
+        }
+      },
+      {
+        "th": "วันหมดอายุ",
+        "en": "Expiry date",
+        "d": {
+          "th": "วันหมดอายุของล็อตที่รับเข้า บังคับสำหรับล็อตใหม่ของสินค้าที่ควบคุมวันหมดอายุ ล็อตที่มีอยู่แล้วใช้วันที่ในทะเบียนล็อต (แก้ที่หน้าข้อมูลล็อต)",
+          "en": "Expiry date of the received lot; required for a new lot of an expiry-controlled item. Existing lots keep the date in the lot register (edit it on the Lots screen)."
+        }
+      },
+      {
+        "th": "Serial No.",
+        "en": "Serial No.",
+        "d": {
+          "th": "สินค้า SPECIFIC: พิมพ์ซีเรียล 1 ตัวต่อบรรทัด\nสินค้าติดตามซีเรียลแบบอื่น: กดช่อง (แสดง ระบุแล้ว/ต้องมี) เพื่อระบุซีเรียล\n- รับเข้า: พิมพ์หรือสแกนบรรทัดละ 1 ตัว\n- จ่ายออก: เลือกจากซีเรียลที่อยู่ในคลัง หรือสแกน (กด \"เลือก N ตัวแรก\" ได้)\n- ช่องเป็นสีเหลืองเมื่อจำนวนซีเรียลยังไม่เท่าจำนวนหน่วยหลัก",
+          "en": "Specific items: type one serial per line.\nOther serial-tracked items: click the cell (shows entered/required) to enter serials.\n- Receipts: type or scan one per line.\n- Issues: pick from serials in stock in the warehouse, or scan (\"Pick the first N\" is available).\n- The cell is yellow while the count does not match the base quantity."
+        }
+      },
+      {
+        "th": "ของแถม",
+        "en": "Free",
+        "d": {
+          "th": "บรรทัดของแถม ต้นทุน/ราคาเป็น 0",
+          "en": "Free-goods line; price and cost are 0."
+        }
+      },
+      {
+        "th": "หมายเหตุรายการ",
+        "en": "Line remark",
+        "d": {
+          "th": "หมายเหตุของบรรทัด",
+          "en": "Line note."
+        }
+      },
+      {
+        "th": "มิติ",
+        "en": "Dimensions",
+        "d": {
+          "th": "มิติบัญชี (โครงการ แผนก ฯลฯ) ของบรรทัด ช่องที่ผังบัญชีบังคับต้องกรอกก่อน Post",
+          "en": "GL dimensions (project, department, ...) of the line; those required by the chart must be filled before Post."
+        }
+      }
+    ],
+    "steps": {
+      "th": "## สร้างเอกสาร\n1. กด \"เพิ่ม\" เลือกประเภทเอกสาร\n2. กรอกหัวเอกสาร (วันที่ คลัง ผู้ขาย/ลูกค้า) หรือเลือกเอกสารต้นฉบับเพื่อดึงรายการ\n3. เพิ่มสินค้า: ค้นหา สแกนบาร์โค้ด หรือดึงจากต้นฉบับ\n4. กด \"บันทึก\" เอกสารอยู่ในสถานะร่าง แก้ได้\n\n## Post\nกด \"Post\" เพื่อขยับสต็อก คิดต้นทุน และลงบัญชี เอกสารที่ตั้งหนี้ (GRB, DLB, ขายสด ฯลฯ) สร้างใบแจ้งหนี้ AP/AR ให้อัตโนมัติ\n- ขายเกินวงเงินเครดิต ต้องขออนุมัติก่อน Post\n- ระบบเตือนถ้าบัญชี GL ยังตั้งไม่ครบ\n\n## หลัง Post\n- ถอยเป็นร่าง: ยกเลิกผลทางสต็อกและบัญชี ต้องระบุเหตุผล (บันทึกประวัติ)\n- ยกเลิกเอกสาร: ใช้เมื่อไม่ต้องการเอกสารนี้แล้ว\n- รายการบัญชี: ดูรายการ GL ที่สร้างจากเอกสาร\n\n## ล็อต\n- สินค้าติดตามล็อตต้องระบุล็อตทุกบรรทัด\n- จ่ายออก (ส่ง เบิก โอน คืนผู้ขาย): กดไอคอนเลือกล็อตท้ายช่องล็อต ระบบแสดงล็อตที่มีของเรียงตามวันหมดอายุ และเติมจำนวนให้ (หมดอายุก่อนใช้ก่อน) แก้ได้ ถ้าใช้หลายล็อต ระบบแยกเป็นหลายบรรทัดให้\n- ปุ่ม \"จัดล็อตอัตโนมัติ\" ที่หัวรายการ จัดล็อตให้ทุกบรรทัดที่ยังไม่มีล็อต\n- ล็อตที่หมดอายุ กักกัน หรือระงับใช้ แสดงในรายการแต่เลือกไม่ได้สำหรับการส่งลูกค้าและเบิกเข้าผลิต\n- ส่งลูกค้าล็อตที่เหลืออายุน้อยกว่าขั้นต่ำของสินค้า: ผู้มีสิทธิ์อนุมัติกดยืนยันแล้ว Post ต่อ ผู้ไม่มีสิทธิ์จะเห็นข้อความให้ผู้อนุมัติเป็นผู้ Post\n\n## ซีเรียล\n- จำนวนซีเรียลต้องเท่าจำนวนหน่วยหลักของบรรทัด (ตรวจตอนบันทึกและ Post)\n- รับเข้าซีเรียลที่อยู่ในคลังแล้ว หรือจ่ายซีเรียลที่ไม่อยู่ในคลังนี้ ระบบไม่ให้ Post\n- ถอยเป็นร่าง/ยกเลิกเอกสาร: สถานะซีเรียลกลับเป็นเหมือนก่อน Post (ถ้าซีเรียลถูกใช้ในเอกสารถัดไปแล้ว ต้องถอยเอกสารนั้นก่อน)\n- ใบปรับยอดจากตรวจนับ และเอกสารเบิก/รับผลิต ไม่บังคับซีเรียล",
+      "en": "## Create a document\n1. Press \"Add\" and choose the document type.\n2. Fill in the header (date, warehouse, vendor/customer), or choose a source document to pull its lines.\n3. Add items: search, scan a barcode, or pull from the source.\n4. Press \"Save\". The document is a draft and can be edited.\n\n## Post\nPress \"Post\" to move stock, cost it and post to GL. Billing types (GRB, DLB, cash sale, ...) create the AP/AR bill automatically.\n- Sales over the credit limit need approval before Post.\n- You are warned when GL accounts are not fully set.\n\n## After Post\n- Reverse to Draft: undoes stock and GL; a reason is required and logged.\n- Void: when the document is no longer needed.\n- GL Entries: shows the journal created by the document.\n\n## Lots\n- Lot-tracked items need a lot on every line.\n- Issues (delivery, issue, transfer, return to vendor): press the lot-picker icon after the lot field. Lots with stock are listed by expiry date and quantities are filled in (earliest expiry first); you can change them. Using several lots splits the line into several lines.\n- \"Assign lots (FEFO)\" in the lines header assigns lots to every line without one.\n- Expired, quarantined or on-hold lots are listed but cannot be chosen for customer deliveries or production issues.\n- Delivering a lot with fewer days left than the item minimum: a user with approve rights confirms and posts; others see a message asking an approver to post.\n\n## Serials\n- The serial count must equal the line's base quantity (checked on save and Post).\n- Receiving a serial already in stock, or issuing one not in this warehouse, cannot be posted.\n- Reverse to draft / void returns the serials to their state before Post (if a later document used them, reverse that one first).\n- Stock count adjustments and production issue/receipt documents do not require serials."
+    },
+    "gl": {
+      "th": "รายการบัญชีหลัก (โหมด Perpetual):\n- รับสินค้า: Dr สินค้าคงคลัง / Cr GR/IR หรือเจ้าหนี้ (ถ้าตั้งหนี้พร้อมกัน) + ภาษีซื้อ\n- ส่งสินค้า/ขาย: Dr ต้นทุนขาย / Cr สินค้าคงคลัง และถ้าตั้งหนี้ Dr ลูกหนี้ / Cr รายได้ + ภาษีขาย\n- คืนสินค้า/ลดหนี้: กลับด้านของรายการข้างต้น\n- เบิก: Dr บัญชีต้นทุนขาย/ค่าใช้จ่ายที่ตั้งให้ประเภทเบิก / Cr สินค้าคงคลัง\n- โอน: Dr สินค้าคงคลัง (คลังปลายทาง) / Cr สินค้าคงคลัง (คลังต้นทาง)\n\nโหมด Periodic: รับสินค้าลงบัญชีซื้อแทนสินค้าคงคลัง และไม่ลงต้นทุนขายจนปิดงวด\nบัญชีที่ใช้หาตามลำดับ คลัง → สินค้า → หมวด → ประเภทเอกสาร → ค่าเริ่มต้น (ตั้งที่หน้าตั้งค่าบัญชี GL ของ IM)",
+      "en": "Main entries (perpetual mode):\n- Receipt: Dr Inventory / Cr GR/IR or AP (when billed together) + input VAT.\n- Delivery/sale: Dr Cost of sales / Cr Inventory; when billed, Dr AR / Cr Revenue + output VAT.\n- Returns/credit notes: the reverse of the above.\n- Issue: Dr the cost account set for the issue type / Cr Inventory.\n- Transfer: Dr Inventory (destination) / Cr Inventory (source).\n\nPeriodic mode: receipts post to Purchases instead of Inventory and no cost of sales is posted until period close.\nAccounts are found in the order warehouse → item → category → document type → default (set on the IM GL account setup screen)."
+    },
+    "related": [
+      "ImItemScreen",
+      "ImGlAccountSetupScreen",
+      "ImTransactionReportScreen",
+      "ImStockMovementReportScreen",
+      "ImPeriodClosingScreen",
+      "ImLotScreen",
+      "ImSerialScreen"
+    ]
+  }
+}

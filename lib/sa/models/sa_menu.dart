@@ -146,6 +146,10 @@ import '../../im/screens/im_stock_movement_report_screen.dart';
 import '../../im/screens/im_stock_balance_by_item_report_screen.dart';
 import '../../im/screens/im_stock_aging_report_screen.dart';
 import '../../im/screens/im_consignment_settlement_screen.dart';
+import '../../im/screens/im_lot_screen.dart';
+import '../../im/screens/im_serial_screen.dart';
+import '../../im/screens/im_lot_expiry_report_screen.dart';
+import '../../im/screens/im_lot_trace_report_screen.dart';
 import '../../po/screens/po_transaction_screen.dart';
 import '../../so/screens/so_transaction_screen.dart';
 import '../../po/screens/po_replenishment_report_screen.dart';
@@ -403,6 +407,10 @@ class Menu {
     'ImStockBalanceByItemReportScreen': (context) => const ImStockBalanceByItemReportScreen(),
     'ImStockAgingReportScreen': (context) => const ImStockAgingReportScreen(),
     'ImConsignmentSettlementScreen': (context) => const ImConsignmentSettlementScreen(),
+    'ImLotScreen': (context) => const ImLotScreen(), // ข้อมูลล็อต (lot/serial ขั้นที่ 1)
+    'ImSerialScreen': (context) => const ImSerialScreen(), // ทะเบียนซีเรียล (lot/serial ขั้นที่ 3)
+    'ImLotExpiryReportScreen': (context) => const ImLotExpiryReportScreen(), // สินค้าใกล้หมดอายุ (lot/serial ขั้นที่ 4)
+    'ImLotTraceReportScreen': (context) => const ImLotTraceReportScreen(), // ติดตามล็อต/ซีเรียล (lot/serial ขั้นที่ 4)
     'PoTransactionScreen': (context) => const PoTransactionScreen(),
     'SoTransactionScreen': (context) => const SoTransactionScreen(),
     'PoReplenishmentReportScreen': (context) => const PoReplenishmentReportScreen(),

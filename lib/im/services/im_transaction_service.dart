@@ -163,12 +163,14 @@ class ImTransactionService {
     List<ImAdvance>? advances, // เงินมัดจำที่หักในใบตั้งหนี้/ใบแจ้งหนี้อัตโนมัติ — null = ไม่ส่ง
     List<ImCashPayment>? payments, // ขายเงินสด ('33') — null = ไม่ส่ง
     List<ImCashWht>? whts,
+    bool confirmNearExpiry = false, // ยืนยันส่งล็อตใกล้หมดอายุ (ต้องมีสิทธิ์อนุมัติ)
   }) async {
     final authHeaders = await authService.getAuthHeader();
     final body = jsonEncode({
       'header': header.toJson(),
       'details': details.map((e) => e.toJson()).toList(),
       'action': action,
+      if (confirmNearExpiry) 'confirm_near_expiry': true,
       if (salespersons != null) 'salespersons': salespersons.map((e) => e.toJson()).toList(),
       if (advances != null) 'advances': advances.map((e) => e.toJson()).toList(),
       if (payments != null) 'payments': payments.map((e) => e.toJson()).toList(),
@@ -185,8 +187,7 @@ class ImTransactionService {
       authService.logout();
       throw Exception('Unauthorized.');
     } else {
-      final err = json.decode(response.body);
-      throw Exception(err['message'] ?? 'บันทึกข้อมูลล้มเหลว');
+      _throwImError(response.body, 'บันทึกข้อมูลล้มเหลว');
     }
   }
 
@@ -241,11 +242,12 @@ class ImTransactionService {
     }
   }
 
-  Future<ImTransaction> postTransaction(int id) async {
+  Future<ImTransaction> postTransaction(int id, {bool confirmNearExpiry = false}) async {
     final headers = await authService.getAuthHeader();
     final response = await http.put(
       Uri.parse('$baseUrl/im_transaction/$id/post'),
       headers: headers,
+      body: confirmNearExpiry ? jsonEncode({'confirm_near_expiry': true}) : null,
     );
     if (response.statusCode == 200) {
       return ImTransaction.fromJson(json.decode(response.body));
@@ -253,8 +255,7 @@ class ImTransactionService {
       authService.logout();
       throw Exception('Unauthorized.');
     } else {
-      final err = json.decode(response.body);
-      throw Exception(err['message'] ?? 'Post ล้มเหลว');
+      _throwImError(response.body, 'Post ล้มเหลว');
     }
   }
 
@@ -437,4 +438,28 @@ class ImTransactionService {
     return {for (var i = 1; i <= 5; i++) i: j['dim${i}_id'] as int?};
   }
 
+}
+
+/// Post ล็อตใกล้หมดอายุที่ส่งให้ลูกค้า — ต้องยืนยัน (canConfirm = ผู้ใช้มีสิทธิ์อนุมัติในเมนูเอกสารสินค้า) lot/serial ขั้นที่ 1
+class ImLotNearExpiryException implements Exception {
+  final String message;
+  final bool canConfirm;
+  final List<Map<String, dynamic>> lots;
+  ImLotNearExpiryException(this.message, this.canConfirm, this.lots);
+  @override
+  String toString() => message;
+}
+
+Never _throwImError(String body, String fallback) {
+  dynamic err;
+  try {
+    err = json.decode(body);
+  } catch (_) {
+    throw Exception(fallback);
+  }
+  if (err is Map && err['code'] == 'LOT_NEAR_EXPIRY') {
+    throw ImLotNearExpiryException('${err['message'] ?? fallback}', err['can_confirm'] == true,
+        [for (final l in (err['lots'] as List? ?? const [])) Map<String, dynamic>.from(l as Map)]);
+  }
+  throw Exception(err is Map ? (err['message'] ?? fallback) : fallback);
 }

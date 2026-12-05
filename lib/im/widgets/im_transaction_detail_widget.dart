@@ -8,6 +8,7 @@ import '../models/im_transaction.dart';
 import '../models/im_item.dart';
 import '../models/im_gl_account_setup.dart';
 import '../services/im_transaction_service.dart';
+import '../services/im_lot_service.dart';
 import '../services/im_item_service.dart';
 import '../services/im_warehouse_service.dart';
 import '../services/im_location_service.dart';
@@ -131,6 +132,9 @@ class _CountLine {
   final TextEditingController discPctCtrl; // ส่วนลด % ของบรรทัดที่มีราคา (ฝั่งซื้อ = ส่วนลดรับ, ฝั่งขาย = ส่วนลดขาย)
   final TextEditingController lotNoCtrl;
   final TextEditingController serialNoCtrl;
+  DateTime? lotMfgDate, lotExpiryDate; // เอกสารรับเข้า: วันผลิต/วันหมดอายุของล็อต (ลงทะเบียนล็อตตอน Post)
+  List<String> serials = []; // สินค้าติดตามซีเรียล (ไม่ใช่ SPECIFIC): ซีเรียลของบรรทัด จำนวน = จำนวนหน่วยหลัก (ขั้นที่ 3)
+  bool get usesSerialList => item.isSerialTracked && item.costingMethod != 'SPECIFIC' && !isNonStock;
   // ส่วนลดเงินของรายการ (ต่อทั้งรายการ) — เอกสารขาย; ส่วนลด % ของเอกสารขายใช้ discPctCtrl เป็นขั้นบันได "10+5+2"
   final TextEditingController lineDiscAmtCtrl;
   // ราคาสุทธิ/หน่วย (ก่อนส่วนลดท้ายบิล) ที่ผู้ใช้กรอกเอง — เอกสารขาย; มีค่า = ส่วนลด (เงิน) คำนวณย้อนจากค่านี้เสมอ
@@ -174,6 +178,8 @@ class _CountLine {
     double discountPercent = 0,
     String lotNo = '',
     String serialNo = '',
+    this.lotMfgDate,
+    this.lotExpiryDate,
     String remark = '',
     String? discountText, // เอกสารขาย: ขั้นบันไดที่บันทึกไว้ (null = ใช้ discountPercent เป็นขั้นเดียว)
     double lineDiscountAmount = 0,
@@ -408,6 +414,8 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
   bool get _isGrnBillingMode => _selectedSysDocType == '11' || _isCashPurchaseMode; // GRN Billing — รับสินค้า+ตั้งหนี้อัตโนมัติ ('14' ทำเหมือน '11' แล้วสร้างใบจ่ายต่อ)
   // ซื้อเงินสด — รับของ ตั้งหนี้ และจ่ายเงินในครั้งเดียว ต้องอนุมัติจ่ายก่อน Post (ยอดที่ต้องจ่าย = _cashDueFc เหมือนขายเงินสด)
   bool get _isCashPurchaseMode => _selectedSysDocType == '14';
+  // เอกสารรับเข้าที่สร้างล็อตใหม่ได้ — แสดงวันผลิต/วันหมดอายุของล็อต (lot/serial ขั้นที่ 1)
+  bool get _showLotDates => _isReceiveMode || _isReturnFromCustomerMode;
   bool get _isCashMode => _isCashSaleMode || _isCashPurchaseMode;
   // เลขที่ใบกำกับผู้ขายบังคับ: '11' เสมอ, '14' เฉพาะใบกำกับภาษีเต็มรูป
   bool get _vendorRefRequired => !_isCashPurchaseMode || _cash.taxInvoiceKind == 'FULL';
@@ -943,6 +951,8 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
         isFree: d.isFree,
         lotNo: d.lotNo ?? '',
         serialNo: d.serialNo ?? '',
+        lotMfgDate: d.lotMfgDate,
+        lotExpiryDate: d.lotExpiryDate,
         remark: d.description ?? '',
         discountText: d.discountText,
         lineDiscountAmount: d.lineDiscountAmount,
@@ -952,6 +962,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
         ..uomLocked = d.refPoDetailId != null || d.refSoDetailId != null || d.refImTransactionDetailId != null ||
             d.refMoComponentDetailId != null || d.refMoOutputDetailId != null
         ..glAccountId = d.glAccountId
+        ..serials = List.of(d.serials)
         ..dims = {1: d.dim1Id, 2: d.dim2Id, 3: d.dim3Id, 4: d.dim4Id, 5: d.dim5Id});
     }
     _lines = lines;
@@ -1270,6 +1281,344 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
     final lastDay = DateTime(_docDate.year, _docDate.month + months + 1, 0).day;
     final day = _docDate.day > lastDay ? lastDay : _docDate.day;
     _dueDate = DateTime(_docDate.year, _docDate.month + months, day + days);
+  }
+
+  // ── เลือก/จัดล็อตตอนจ่ายออก (lot/serial ขั้นที่ 2, user 2026-12-05 ข้อ 3ก) ──────────────────────────
+  // บรรทัดจ่ายออก (ลดสต็อก) ของสินค้าติดตามล็อต — ส่ง เบิก โอน คืนผู้ขาย ฯลฯ
+  bool _isLotOutLine(_CountLine l) =>
+      l.item.isLotTracked && !l.isNonStock && l.isDeltaMode && !l.isIncreaseMode && l.refImTransactionDetailId == null;
+
+  final _lotSvc = ImLotService();
+
+  Future<List<Map<String, dynamic>>> _availableLots(_CountLine l) => _lotSvc.fetchAvailable(
+      itemId: l.item.id!, warehouseId: _warehouseId!, docDate: formatLocalDate(_docDate), sysDocType: _selectedSysDocType);
+
+  /// แบ่งจำนวน (หน่วยหลัก) ลงล็อตที่ใช้ได้ตามลำดับ FEFO — คืน [(แถวล็อต, จำนวนหน่วยหลัก)]
+  static List<(Map<String, dynamic>, double)> _fefo(List<Map<String, dynamic>> lots, double baseQty) {
+    final out = <(Map<String, dynamic>, double)>[];
+    var left = baseQty;
+    for (final r in lots) {
+      if (left <= 1e-9) break;
+      if (r['usable'] != true) continue;
+      final avail = (r['qty_on_hand'] as num).toDouble();
+      if (avail <= 0) continue;
+      final take = avail < left ? avail : left;
+      out.add((r, take));
+      left -= take;
+    }
+    return out;
+  }
+
+  /// ใส่ผลการจัดล็อตลงบรรทัด — ล็อตแรกใช้บรรทัดเดิม ล็อตถัดไปเพิ่มบรรทัดใหม่ต่อท้ายบรรทัดเดิม (สินค้า/หน่วย/ราคาเดียวกัน)
+  void _applyLotAllocation(_CountLine line, List<(Map<String, dynamic>, double)> alloc) {
+    if (alloc.isEmpty) return;
+    final f = line.factor <= 0 ? 1.0 : line.factor;
+    String q(double base) => _CountLine._fmtInput(((base / f) * 1e6).roundToDouble() / 1e6);
+    setState(() {
+      var at = _lines.indexOf(line);
+      for (var i = 0; i < alloc.length; i++) {
+        final (r, base) = alloc[i];
+        final target = i == 0 ? line : _cloneLine(line);
+        target.lotNoCtrl.text = '${r['lot_no']}';
+        target.locationId = r['location_id'] as int?;
+        target.locationCode = r['location_code'] as String?;
+        target.issueQtyCtrl.text = q(base);
+        if (i > 0) _lines.insert(++at, target);
+      }
+    });
+    for (var i = 0; i < alloc.length; i++) {
+      final idx = _lines.indexOf(line) + i;
+      if (idx < _lines.length) _refreshSystemQty(_lines[idx]);
+    }
+  }
+
+  _CountLine _cloneLine(_CountLine s) {
+    final c = _CountLine(
+      item: s.item, uomId: s.uomId, uomCode: s.uomCode, uomNameTh: s.uomNameTh, uomNameEn: s.uomNameEn,
+      toLocationId: s.toLocationId, toLocationCode: s.toLocationCode,
+      isIssueMode: s.isIssueMode, isTransferMode: s.isTransferMode, isReceiveMode: s.isReceiveMode, isDeliverMode: s.isDeliverMode,
+      isApReturnCnMode: s.isApReturnCnMode, isApDnMode: s.isApDnMode, isArReturnCnMode: s.isArReturnCnMode, isArDnMode: s.isArDnMode,
+      refPoDetailId: s.refPoDetailId, poUnitPrice: s.poUnitPrice, soUnitPrice: s.soUnitPrice, refSoDetailId: s.refSoDetailId,
+      vatType: s.vatType, vatRate: s.vatRate, isFree: s.isFree,
+      remark: s.remarkCtrl.text,
+    );
+    c.factor = s.factor;
+    c.uoms = s.uoms;
+    c.uomLocked = s.uomLocked;
+    c.priceSource = s.priceSource;
+    c.priceOverridden = s.priceOverridden;
+    c.glAccountId = s.glAccountId;
+    c.dims = Map.of(s.dims);
+    c.unitCostCtrl.text = s.unitCostCtrl.text;
+    c.unitPriceCtrl.text = s.unitPriceCtrl.text;
+    c.discPctCtrl.text = s.discPctCtrl.text;
+    c.netPriceCtrl.text = s.netPriceCtrl.text;
+    return c;
+  }
+
+  /// จัดล็อตให้ทุกบรรทัดจ่ายออกที่ยังไม่มีล็อต (FEFO) — บรรทัดที่ของไม่พอแจ้งเตือน
+  Future<void> _autoAssignLots() async {
+    final isEnglish = _isEnglish;
+    if (_warehouseId == null) return;
+    final todo = _lines.where((l) => _isLotOutLine(l) && l.lotNoCtrl.text.trim().isEmpty && l.baseDelta > 0).toList();
+    final short = <String>[];
+    // หลายบรรทัดสินค้าเดียวกัน: หักจำนวนที่จัดให้บรรทัดก่อนหน้าออกจากของที่มี
+    final used = <String, double>{};
+    for (final l in todo) {
+      try {
+        final lots = (await _availableLots(l)).map((r) {
+          final k = '${l.item.id}|${r['location_id']}|${r['lot_no']}';
+          return {...r, 'qty_on_hand': (r['qty_on_hand'] as num).toDouble() - (used[k] ?? 0)};
+        }).toList();
+        final alloc = _fefo(lots, l.baseDelta);
+        final got = alloc.fold<double>(0, (a, x) => a + x.$2);
+        for (final (r, q) in alloc) {
+          final k = '${l.item.id}|${r['location_id']}|${r['lot_no']}';
+          used[k] = (used[k] ?? 0) + q;
+        }
+        if (got < l.baseDelta - 1e-9) short.add('${l.item.itemCode} (${isEnglish ? 'short' : 'ขาด'} ${_CountLine._fmtInput(l.baseDelta - got)})');
+        if (mounted) _applyLotAllocation(l, alloc);
+      } catch (e) {
+        short.add('${l.item.itemCode}: $e');
+      }
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(short.isEmpty
+          ? (isEnglish ? 'Lots assigned (earliest expiry first)' : 'จัดล็อตแล้ว (ล็อตที่หมดอายุก่อนใช้ก่อน)')
+          : '${isEnglish ? 'Not enough usable stock' : 'ของในล็อตที่ใช้ได้ไม่พอ'}: ${short.join(', ')}'),
+      backgroundColor: short.isEmpty ? null : Colors.orange.shade800,
+    ));
+  }
+
+  /// เลือกล็อตของบรรทัด — ระบบเติมจำนวนตาม FEFO ผู้ใช้แก้ได้ ล็อตที่ใช้ไม่ได้แสดงเหตุผล
+  Future<void> _pickLots(_CountLine line) async {
+    final isEnglish = _isEnglish;
+    if (_warehouseId == null || line.item.id == null) return;
+    List<Map<String, dynamic>> lots;
+    try {
+      lots = await _availableLots(line);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      return;
+    }
+    if (!mounted) return;
+    final f = line.factor <= 0 ? 1.0 : line.factor;
+    final pre = {for (final (r, q) in _fefo(lots, line.baseDelta)) lots.indexOf(r): q};
+    final ctrls = [
+      for (var i = 0; i < lots.length; i++)
+        TextEditingController(text: pre[i] == null ? '' : _CountLine._fmtInput(((pre[i]! / f) * 1e6).roundToDouble() / 1e6)),
+    ];
+    final unit = line.uomCode ?? '';
+    String reasonText(Map<String, dynamic> r) => switch (r['reason']) {
+          'QUARANTINE' => isEnglish ? 'quarantine' : 'กักกัน',
+          'HOLD' => isEnglish ? 'on hold' : 'ระงับใช้',
+          'EXPIRED' => isEnglish ? 'expired' : 'หมดอายุ',
+          _ => '',
+        };
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDlg) {
+        double sum() => ctrls.fold<double>(0, (a, c) => a + _parseNum(c.text));
+        return AlertDialog(
+          title: Text('${isEnglish ? 'Choose lots' : 'เลือกล็อต'} — ${line.item.itemCode}'),
+          content: SizedBox(
+            width: 640,
+            child: lots.isEmpty
+                ? Text(isEnglish ? 'No lot has stock in this warehouse.' : 'ไม่มีล็อตที่มีของในคลังนี้')
+                : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Text(isEnglish ? 'Sorted by expiry date (earliest first). Quantities are filled in for you; change them if needed.'
+                        : 'เรียงตามวันหมดอายุ (หมดก่อนอยู่บน) ระบบเติมจำนวนให้แล้ว แก้ได้',
+                        style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                    const SizedBox(height: 8),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        child: Table(
+                          columnWidths: const {0: FlexColumnWidth(3), 1: FlexColumnWidth(2), 2: FlexColumnWidth(3), 3: FlexColumnWidth(2), 4: FlexColumnWidth(2)},
+                          defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                          children: [
+                            TableRow(children: [
+                              for (final h in [isEnglish ? 'Lot' : 'ล็อต', isEnglish ? 'Location' : 'ตำแหน่ง', isEnglish ? 'Expiry' : 'วันหมดอายุ',
+                                  '${isEnglish ? 'On hand' : 'คงเหลือ'} (${line.item.baseUomCode ?? ''})', '${isEnglish ? 'Issue' : 'จ่าย'} ($unit)'])
+                                Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text(h, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+                            ]),
+                            for (var i = 0; i < lots.length; i++)
+                              TableRow(
+                                decoration: BoxDecoration(color: lots[i]['usable'] != true ? Colors.grey.shade100 : (lots[i]['near'] == true ? const Color(0xFFFFF4DA) : null)),
+                                children: [
+                                  Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text('${lots[i]['lot_no']}', style: const TextStyle(fontSize: 13))),
+                                  Text('${lots[i]['location_code'] ?? '—'}', style: const TextStyle(fontSize: 13)),
+                                  Text([
+                                    lots[i]['expiry_date'] == null ? '—' : DateFormat('dd/MM/yyyy').format(parseLocalDate(lots[i]['expiry_date'])),
+                                    if (lots[i]['days_left'] != null) '(${lots[i]['days_left']} ${isEnglish ? 'd' : 'วัน'})',
+                                    if (lots[i]['usable'] != true) reasonText(lots[i]),
+                                    if (lots[i]['near'] == true) (isEnglish ? 'near expiry' : 'ใกล้หมดอายุ'),
+                                  ].join(' '), style: TextStyle(fontSize: 12.5, color: lots[i]['usable'] != true ? Colors.red.shade700 : (lots[i]['near'] == true ? Colors.orange.shade900 : null))),
+                                  Text(_CountLine._fmtInput((lots[i]['qty_on_hand'] as num).toDouble()), textAlign: TextAlign.right, style: const TextStyle(fontSize: 13)),
+                                  Padding(
+                                    padding: const EdgeInsets.only(left: 8, top: 2, bottom: 2),
+                                    child: TextField(
+                                      controller: ctrls[i],
+                                      enabled: lots[i]['usable'] == true,
+                                      textAlign: TextAlign.right,
+                                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                      onChanged: (_) => setDlg(() {}),
+                                      style: const TextStyle(fontSize: 13),
+                                      decoration: const InputDecoration(isDense: true, border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 8)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text('${isEnglish ? 'Total' : 'รวม'} ${_CountLine._fmtInput(sum())} $unit · ${isEnglish ? 'line qty' : 'จำนวนในบรรทัด'} ${line.issueQtyCtrl.text.trim().isEmpty ? '0' : line.issueQtyCtrl.text.trim()} $unit',
+                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                  ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(isEnglish ? 'Cancel' : 'ยกเลิก')),
+            if (lots.isNotEmpty) FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(isEnglish ? 'Use these lots' : 'ใช้ล็อตเหล่านี้')),
+          ],
+        );
+      }),
+    );
+    final alloc = <(Map<String, dynamic>, double)>[];
+    String? over;
+    for (var i = 0; i < lots.length; i++) {
+      final v = _parseNum(ctrls[i].text);
+      if (v <= 0 || lots[i]['usable'] != true) continue;
+      final base = v * f;
+      if (base > (lots[i]['qty_on_hand'] as num).toDouble() + 1e-9) over = '${lots[i]['lot_no']}';
+      alloc.add((lots[i], base));
+    }
+    for (final c in ctrls) {
+      c.dispose();
+    }
+    if (ok != true || !mounted) return;
+    if (over != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isEnglish ? 'Lot $over: more than on hand' : 'ล็อต $over: เกินยอดคงเหลือ')));
+      return;
+    }
+    _applyLotAllocation(line, alloc);
+  }
+
+  /// ซีเรียลของบรรทัด (ขั้นที่ 3) — รับเข้า: พิมพ์/สแกนทีละบรรทัด · จ่ายออก: เลือกจากซีเรียลที่อยู่ในคลัง (หรือสแกน)
+  Future<void> _editSerials(_CountLine line) async {
+    final isEnglish = _isEnglish;
+    final ro = _isReadOnly;
+    final need = line.isDeltaMode ? line.baseDelta.round() : line.variance.abs().round();
+    final outbound = line.isDeltaMode ? !line.isIncreaseMode : line.variance < 0;
+    List<Map<String, dynamic>> avail = [];
+    if (outbound && !ro && _warehouseId != null && line.item.id != null) {
+      try {
+        avail = await _lotSvc.fetchAvailableSerials(itemId: line.item.id!, warehouseId: _warehouseId!,
+            lotNo: line.item.isLotTracked ? line.lotNoCtrl.text.trim() : null);
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    final picked = <String>{...line.serials};
+    final text = TextEditingController(text: line.serials.join('\n'));
+    final scan = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDlg) {
+        List<String> current() => outbound
+            ? picked.toList()
+            : text.text.split(RegExp(r'[\n,;]')).map((s) => s.trim()).where((s) => s.isNotEmpty).toSet().toList();
+        final n = current().length;
+        return AlertDialog(
+          title: Text('${isEnglish ? 'Serial numbers' : 'ซีเรียล'} — ${line.item.itemCode}'),
+          content: SizedBox(
+            width: 460,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(isEnglish ? 'Required: $need · entered: $n' : 'ต้องระบุ $need ตัว · ระบุแล้ว $n ตัว',
+                  style: TextStyle(fontWeight: FontWeight.w600, color: n == need ? Colors.green.shade800 : Colors.orange.shade900)),
+              const SizedBox(height: 8),
+              if (!outbound)
+                TextField(
+                  controller: text,
+                  readOnly: ro,
+                  minLines: 6,
+                  maxLines: 14,
+                  onChanged: (_) => setDlg(() {}),
+                  decoration: InputDecoration(
+                    border: const OutlineInputBorder(),
+                    hintText: isEnglish ? 'One serial per line (a scanner adds a new line after each scan)' : 'ซีเรียลบรรทัดละ 1 ตัว (สแกนต่อกันได้ เครื่องสแกนขึ้นบรรทัดใหม่ให้)',
+                  ),
+                )
+              else ...[
+                if (!ro)
+                  TextField(
+                    controller: scan,
+                    autofocus: true,
+                    decoration: InputDecoration(
+                        isDense: true, border: const OutlineInputBorder(), prefixIcon: const Icon(Icons.qr_code_scanner, size: 18),
+                        hintText: isEnglish ? 'Scan or type a serial, then Enter' : 'สแกน/พิมพ์ซีเรียลแล้วกด Enter'),
+                    onSubmitted: (v) => setDlg(() {
+                      final sn = v.trim();
+                      if (sn.isNotEmpty) picked.add(sn);
+                      scan.clear();
+                    }),
+                  ),
+                const SizedBox(height: 6),
+                if (!ro && avail.isNotEmpty)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: () => setDlg(() {
+                        for (final a in avail) {
+                          if (picked.length >= need) break;
+                          picked.add('${a['serial_no']}');
+                        }
+                      }),
+                      child: Text(isEnglish ? 'Pick the first $need in stock' : 'เลือก $need ตัวแรกที่อยู่ในคลัง'),
+                    ),
+                  ),
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 320),
+                    child: ListView(shrinkWrap: true, children: [
+                      for (final sn in {...avail.map((a) => '${a['serial_no']}'), ...picked})
+                        CheckboxListTile(
+                          dense: true,
+                          value: picked.contains(sn),
+                          onChanged: ro ? null : (v) => setDlg(() => v == true ? picked.add(sn) : picked.remove(sn)),
+                          title: Text(sn, style: const TextStyle(fontSize: 13)),
+                          subtitle: () {
+                            final a = avail.where((x) => '${x['serial_no']}' == sn).firstOrNull;
+                            if (a == null) return Text(isEnglish ? 'not in this warehouse' : 'ไม่อยู่ในคลังนี้', style: TextStyle(fontSize: 11.5, color: Colors.red.shade700));
+                            final parts = [if (a['location_code'] != null) '${a['location_code']}', if (a['lot_no'] != null) '${isEnglish ? 'lot' : 'ล็อต'} ${a['lot_no']}'];
+                            return parts.isEmpty ? null : Text(parts.join(' · '), style: const TextStyle(fontSize: 11.5));
+                          }(),
+                        ),
+                    ]),
+                  ),
+                ),
+                if (avail.isEmpty && !ro)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(isEnglish ? 'No serial of this item is in stock in this warehouse.' : 'ไม่มีซีเรียลของสินค้านี้อยู่ในคลังนี้',
+                        style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                  ),
+              ],
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ro ? (isEnglish ? 'Close' : 'ปิด') : (isEnglish ? 'Cancel' : 'ยกเลิก'))),
+            if (!ro) FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(isEnglish ? 'OK' : 'ตกลง')),
+          ],
+        );
+      }),
+    );
+    final result = outbound
+        ? picked.toList()
+        : text.text.split(RegExp(r'[\n,;]')).map((s) => s.trim()).where((s) => s.isNotEmpty).toSet().toList();
+    text.dispose();
+    scan.dispose();
+    if (ok == true && mounted) setState(() => line.serials = result);
   }
 
   Future<void> _refreshSystemQty(_CountLine line) async {
@@ -2154,8 +2503,9 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
     return true;
   }
 
-  Future<void> _save(String action, {bool notify = true}) async {
+  Future<void> _save(String action, {bool notify = true, bool confirmNearExpiry = false}) async {
     final isEnglish = _isEnglish;
+    var retryNearExpiry = false;
     void warn(String msg) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 
     if (_docId == null) { warn(isEnglish ? 'Please select a document type' : 'กรุณาเลือกประเภทเอกสาร'); return; }
@@ -2328,6 +2678,9 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
             toLocationId: l.isTransferMode ? l.toLocationId : null,
             lotNo: l.lotNoCtrl.text.trim().isEmpty ? null : l.lotNoCtrl.text.trim(),
             serialNo: l.serialNoCtrl.text.trim().isEmpty ? null : l.serialNoCtrl.text.trim(),
+            lotMfgDate: _showLotDates && l.item.isLotTracked ? l.lotMfgDate : null,
+            lotExpiryDate: _showLotDates && l.item.isLotTracked ? l.lotExpiryDate : null,
+            serials: l.usesSerialList ? l.serials : const [],
             uomId: l.uomId,
             // จำนวนตามหน่วยของบรรทัด — backend แปลงเป็นหน่วยหลัก (counted_qty) และราคาต่อหน่วยหลักเอง
             uomQty: l.isDeltaMode ? _parseNum(l.issueQtyCtrl.text) : null,
@@ -2361,7 +2714,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
       if (_id == null) {
         final result = await _service.createTransaction(header: header, details: details, action: action,
             salespersons: _isArCustomerMode ? _salespersons : null, advances: _showAdvances ? _advancesForSave : null,
-            payments: payments, whts: whts);
+            payments: payments, whts: whts, confirmNearExpiry: confirmNearExpiry);
         _id = result.header.id;
       } else {
         if (_status == 'Draft') {
@@ -2370,7 +2723,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
               payments: payments, whts: whts);
         }
         if (action == 'Post') {
-          await _service.postTransaction(_id!);
+          await _service.postTransaction(_id!, confirmNearExpiry: confirmNearExpiry);
         }
       }
       _markClean();
@@ -2380,10 +2733,47 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
         widget.onSaveSuccess();
       }
     } catch (e) {
-      if (mounted) warn(isEnglish ? 'Save failed: $e' : 'บันทึกล้มเหลว: $e');
+      // ล็อตใกล้หมดอายุ: ผู้มีสิทธิ์อนุมัติยืนยันแล้ว Post ใหม่ / ผู้ไม่มีสิทธิ์เห็นข้อความให้ผู้อนุมัติเป็นผู้ Post
+      if (e is ImLotNearExpiryException && e.canConfirm && !confirmNearExpiry && mounted) {
+        retryNearExpiry = await _confirmNearExpiry(e);
+      } else if (mounted) {
+        warn(isEnglish ? 'Save failed: $e' : 'บันทึกล้มเหลว: $e');
+      }
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
+    if (retryNearExpiry && mounted) await _save(action, notify: notify, confirmNearExpiry: true);
+  }
+
+  Future<bool> _confirmNearExpiry(ImLotNearExpiryException e) async {
+    final isEnglish = _isEnglish;
+    final res = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(isEnglish ? 'Lots close to expiry' : 'ล็อตใกล้หมดอายุ'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(isEnglish
+              ? 'These lots have fewer days left than the customer minimum. Deliver them anyway?'
+              : 'ล็อตเหล่านี้เหลืออายุน้อยกว่าขั้นต่ำที่ลูกค้ารับได้ ต้องการส่งต่อหรือไม่'),
+          const SizedBox(height: 10),
+          for (final l in e.lots)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(isEnglish
+                  ? '- ${l['item_code']} lot ${l['lot_no']}: ${l['days_left']} days left (min ${l['min_days']}), expires ${l['expiry_date']}'
+                  : '- ${l['item_code']} ล็อต ${l['lot_no']}: เหลือ ${l['days_left']} วัน (ขั้นต่ำ ${l['min_days']}) หมดอายุ ${l['expiry_date']}'),
+            ),
+          const SizedBox(height: 6),
+          Text(isEnglish ? 'Your name is recorded as the person who confirmed.' : 'ระบบบันทึกชื่อคุณเป็นผู้ยืนยัน',
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(isEnglish ? 'Cancel' : 'ยกเลิก')),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text(isEnglish ? 'Confirm and post' : 'ยืนยันและ Post')),
+        ],
+      ),
+    );
+    return res == true;
   }
 
   // '12' สถานะ Received — บันทึกแค่เลขที่ใบกำกับ + billed cost รายบรรทัด ไม่แตะจำนวน/สินค้า/คลัง (รับของจริงไปแล้ว)
@@ -3577,6 +3967,14 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
           _chip(isEnglish ? 'Not enough stock: $shortage' : 'ยอดคงเหลือไม่พอ $shortage รายการ', const Color(0xFF9B1C14), const Color(0xFFFDE8E6)),
       ],
       actions: [
+        if (!_isReadOnly && _lines.any((l) => _isLotOutLine(l) && l.lotNoCtrl.text.trim().isEmpty))
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 10), foregroundColor: Colors.blueGrey.shade800),
+            icon: const Icon(Icons.playlist_add_check, size: 16),
+            label: Text(isEnglish ? 'Assign lots (FEFO)' : 'จัดล็อตอัตโนมัติ', style: const TextStyle(fontSize: 12)),
+            onPressed: _autoAssignLots,
+          ),
         if (_isVatMode)
           Row(mainAxisSize: MainAxisSize.min, children: [
             Checkbox(
@@ -3655,6 +4053,8 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
       if (anyStock) _LCol('loc', isEnglish ? 'Location' : 'ตำแหน่งจัดเก็บ', 100, 1),
       if (_isTransferMode) _LCol('toLoc', isEnglish ? 'To Location' : 'ตำแหน่งปลายทาง', 100, 1),
       if (anyLot) _LCol('lot', isEnglish ? 'Lot No.' : 'ล็อต', 96, 1),
+      if (anyLot && _showLotDates) _LCol('lotMfg', isEnglish ? 'Mfg date' : 'วันผลิต', 92, 1),
+      if (anyLot && _showLotDates) _LCol('lotExp', isEnglish ? 'Expiry date' : 'วันหมดอายุ', 92, 1),
       if (anySerial) const _LCol('serial', 'Serial No.', 110, 1),
       if (anyStock) _LCol('sys', isEnglish ? 'System Qty' : 'ยอดระบบ', 72, 2, right: true),
       _LCol('qty', qtyLabel, 80, 2, right: true, required: true),
@@ -3967,6 +4367,37 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
     return tip == null ? box : Tooltip(message: tip, child: box);
   }
 
+  // ช่องวันที่ในบรรทัด (กดเพื่อเลือก, ปุ่ม x ล้าง) — วันที่ล้วน ไม่แปลงเขตเวลา
+  Widget _cDate(DateTime? value, ValueChanged<DateTime?>? onChanged, {String? tip}) {
+    final box = InkWell(
+      onTap: onChanged == null
+          ? null
+          : () async {
+              final picked = await showDatePicker(context: context, initialDate: value ?? _docDate, firstDate: DateTime(2000), lastDate: DateTime(2100));
+              if (picked != null) onChanged(DateTime(picked.year, picked.month, picked.day));
+            },
+      child: Container(
+        height: 36,
+        padding: const EdgeInsets.only(left: 7, right: 2),
+        decoration: BoxDecoration(
+          color: onChanged == null ? _hRo : Colors.white,
+          border: Border.all(color: onChanged == null ? const Color(0xFFC3C9D0) : Colors.grey.shade500),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Row(children: [
+          Expanded(
+            child: Text(value == null ? '—' : DateFormat('dd/MM/yy').format(value),
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, color: value == null ? Colors.grey.shade500 : Colors.black87)),
+          ),
+          if (onChanged != null && value != null)
+            InkWell(onTap: () => onChanged(null), child: const Icon(Icons.close, size: 14, color: Colors.grey)),
+        ]),
+      ),
+    );
+    return tip == null ? box : Tooltip(message: tip, child: box);
+  }
+
   Widget _cPick(String? text, VoidCallback? onTap) => InkWell(
         onTap: onTap,
         child: Container(
@@ -4062,9 +4493,57 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
         );
       case 'lot':
         if (!line.item.isLotTracked || line.isNonStock) return empty;
-        return _cField(line.lotNoCtrl, ro: _isReadOnly, numeric: false, onChanged: (_) => _refreshSystemQty(line));
+        final lotField = _cField(line.lotNoCtrl, ro: _isReadOnly, numeric: false, onChanged: (_) => _refreshSystemQty(line));
+        if (_isReadOnly || !_isLotOutLine(line)) return lotField;
+        // จ่ายออก: เลือกล็อตจากของที่มี (จัดให้ตามวันหมดอายุก่อน แยกหลายล็อตได้) — lot/serial ขั้นที่ 2
+        return Row(children: [
+          Expanded(child: lotField),
+          InkWell(
+            onTap: () => _pickLots(line),
+            child: Tooltip(
+              message: _isEnglish ? 'Choose lots from stock' : 'เลือกล็อตจากของที่มี',
+              child: Padding(padding: const EdgeInsets.only(left: 2), child: Icon(Icons.playlist_add_check, size: 20, color: ScreenTheme.of(context).bar)),
+            ),
+          ),
+        ]);
+      case 'lotMfg':
+      case 'lotExp':
+        if (!line.item.isLotTracked || line.isNonStock) return empty;
+        final isExp = key == 'lotExp';
+        final v = isExp ? line.lotExpiryDate : line.lotMfgDate;
+        // สินค้าควบคุมวันหมดอายุ: ล็อตใหม่ต้องมีวันหมดอายุ (หรือวันผลิต ถ้าสินค้ากำหนดอายุสินค้า) — ระบบตรวจตอน Post
+        return _cDate(v, _isReadOnly ? null : (d) => setState(() => isExp ? line.lotExpiryDate = d : line.lotMfgDate = d),
+            tip: isExp && line.item.isExpiryControlled
+                ? (_isEnglish ? 'Required for a new lot of an expiry-controlled item (or the mfg date when the item has a shelf life)'
+                    : 'ล็อตใหม่ของสินค้าที่ควบคุมวันหมดอายุต้องระบุ (หรือใส่วันผลิตถ้าสินค้ากำหนดอายุสินค้า)')
+                : null);
       case 'serial':
         if (!(line.item.isSerialTracked || line.item.costingMethod == 'SPECIFIC') || line.isNonStock) return empty;
+        if (line.usesSerialList) {
+          // หลายซีเรียลต่อบรรทัด — แสดง จำนวนที่ระบุ / จำนวนที่ต้องมี กดเพื่อกรอก/สแกน/เลือก
+          final need = line.isDeltaMode ? line.baseDelta.round() : line.variance.abs().round();
+          final okCount = line.serials.length == need;
+          return Tooltip(
+            message: line.serials.isEmpty ? (_isEnglish ? 'Enter serial numbers' : 'ระบุซีเรียล') : line.serials.join(', '),
+            child: InkWell(
+              onTap: () => _editSerials(line),
+              child: Container(
+                height: 36,
+                padding: const EdgeInsets.symmetric(horizontal: 7),
+                decoration: BoxDecoration(
+                  color: okCount ? Colors.white : const Color(0xFFFFF4DA),
+                  border: Border.all(color: okCount ? Colors.grey.shade500 : const Color(0xFFE0A100)),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Row(children: [
+                  Icon(Icons.qr_code_2, size: 16, color: ScreenTheme.of(context).bar),
+                  const SizedBox(width: 4),
+                  Expanded(child: Text('${line.serials.length}/$need', style: const TextStyle(fontSize: 13))),
+                ]),
+              ),
+            ),
+          );
+        }
         return _cField(line.serialNoCtrl, ro: _isReadOnly, numeric: false, onChanged: (_) => _refreshSystemQty(line));
       case 'sys':
         if (line.isNonStock) return empty;
@@ -5630,6 +6109,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
             l.id, l.item.id, l.uomId, l.locationId, l.toLocationId, l.issueQtyCtrl.text.trim(), l.counted,
             l.unitCostCtrl.text.trim(), l.billedUnitCostCtrl.text.trim(), l.unitPriceCtrl.text.trim(),
             l.discPctCtrl.text.trim(), l.netPriceCtrl.text.trim(), l.lotNoCtrl.text.trim(), l.serialNoCtrl.text.trim(),
+            l.lotMfgDate, l.lotExpiryDate, l.serials.join(';'),
             l.remarkCtrl.text.trim(), l.isFree, l.vatType, l.glAccountId, l.dims.toString(),
           ].join(','),
       ].join('|');

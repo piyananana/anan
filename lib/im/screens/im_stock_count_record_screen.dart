@@ -771,7 +771,6 @@ class _State extends State<ImStockCountRecordScreen> with AutomaticKeepAliveClie
 
   Widget _detail(bool e) {
     final d = _d;
-    final toggle = ImListToggle.button(context, onHeader: true);
     if (d == null) {
       return ImListToggle.placeholder(context, Icons.edit_note, _loading ? (e ? 'Loading...' : 'กำลังโหลด...') : (e ? 'No count sheet in counting status' : 'ไม่มีใบตรวจนับที่กำลังนับ'));
     }
@@ -788,7 +787,10 @@ class _State extends State<ImStockCountRecordScreen> with AutomaticKeepAliveClie
             : '${e ? 'Location' : 'ตำแหน่ง'} ${locLines.firstOrNull?['location_code'] ?? ''}';
     const head = TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ImKit.ink2);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(
+      // Builder: หาปุ่มย่อ/ขยายจากตำแหน่งใต้ ImMasterShell (context ของ State อยู่เหนือ ImListToggle)
+      Builder(builder: (ctx) {
+        final toggle = ImListToggle.button(ctx, onHeader: true);
+        return Container(
         color: th.strip,
         padding: EdgeInsets.fromLTRB(toggle != null ? 4 : 14, 6, 14, 6),
         constraints: const BoxConstraints(minHeight: 48),
@@ -811,7 +813,8 @@ class _State extends State<ImStockCountRecordScreen> with AutomaticKeepAliveClie
                   fg: const Color(0xFF0B3A2A), bg: ImKit.gold, primary: true),
           ], busy: _busy, isEnglish: e),
         ]),
-      ),
+      );
+      }),
       Container(
         color: ImKit.pageBg,
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),

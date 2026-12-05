@@ -363,6 +363,11 @@ class ImTransactionDetail {
   final String? toLocationCode;
   final String? lotNo;
   final String? serialNo;
+  // วันผลิต/วันหมดอายุของล็อตที่รับเข้า (ลงทะเบียนล็อตตอน Post — lot/serial ขั้นที่ 1)
+  final DateTime? lotMfgDate;
+  final DateTime? lotExpiryDate;
+  // ซีเรียลของบรรทัด — สินค้าติดตามซีเรียลที่ต้นทุนไม่ใช่ SPECIFIC (หลายตัวต่อบรรทัด = จำนวนหน่วยหลัก) lot/serial ขั้นที่ 3
+  final List<String> serials;
   final int? uomId;
   final String? uomCode;
   final String? uomNameTh, uomNameEn;
@@ -416,6 +421,9 @@ class ImTransactionDetail {
     this.toLocationCode,
     this.lotNo,
     this.serialNo,
+    this.lotMfgDate,
+    this.lotExpiryDate,
+    this.serials = const [],
     this.uomId,
     this.uomCode,
     this.uomNameTh, this.uomNameEn,
@@ -473,6 +481,9 @@ class ImTransactionDetail {
       toLocationCode: json['to_location_code'],
       lotNo: json['lot_no'],
       serialNo: json['serial_no'],
+      lotMfgDate: parseLocalDateNullable(json['lot_mfg_date']),
+      lotExpiryDate: parseLocalDateNullable(json['lot_expiry_date']),
+      serials: [for (final s in (json['serials'] as List? ?? const [])) '$s'],
       uomId: json['uom_id'],
       uomCode: json['uom_code'],
       uomNameTh: json['uom_name_th']?.toString(),
@@ -528,6 +539,9 @@ class ImTransactionDetail {
         if (toLocationId != null) 'to_location_id': toLocationId,
         if (lotNo != null) 'lot_no': lotNo,
         if (serialNo != null) 'serial_no': serialNo,
+        if (lotMfgDate != null) 'lot_mfg_date': formatLocalDate(lotMfgDate!),
+        if (lotExpiryDate != null) 'lot_expiry_date': formatLocalDate(lotExpiryDate!),
+        if (serials.isNotEmpty) 'serials': serials,
         if (uomId != null) 'uom_id': uomId,
         if (uomQty != null) 'uom_qty': uomQty,
         'system_qty': systemQty,
