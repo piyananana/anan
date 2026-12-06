@@ -138,7 +138,7 @@ class GlRangeCard extends StatelessWidget {
           isExpanded: true,
           value: v?.id,
           decoration: dec(),
-          style: const TextStyle(fontSize: 12.5, color: Colors.black87),
+          style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 12.5, color: Colors.black87),
           items: [
             for (final p in r.periods)
               DropdownMenuItem(value: p.id, child: Text('${p.periodName} ${DateFormat('dd/MM').format(p.periodEndDate)}', overflow: TextOverflow.ellipsis)),
@@ -155,7 +155,7 @@ class GlRangeCard extends StatelessWidget {
         isExpanded: true,
         value: r.year?.id,
         decoration: dec(),
-        style: const TextStyle(fontSize: 12.5, color: Colors.black87),
+        style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 12.5, color: Colors.black87),
         items: [
           for (final y in r.years)
             DropdownMenuItem(

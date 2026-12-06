@@ -304,5 +304,74 @@
       "en": "Checks the API-to-menu permission map (developers only).\n- Mode of this database: log only or enforce.\n- Per module: write routes mapped, exempt, retired, unmapped and denials in the last 7 days.\n- Every checked route with the right required and its menu.\n- Recent denials.\n\nStart in log mode to see what would be denied, then switch to enforce."
     },
     "related": ["UserMenuScreen"]
+  },
+  "SaAccessReviewReportScreen": {
+    "overview": {
+      "th": "รายงานผู้ใช้และสิทธิ์การเข้าถึงสำหรับผู้ตรวจสอบระบบ เลือกหัวข้อทางซ้าย 8 แบบ: ทะเบียนผู้ใช้, สิทธิ์รายผู้ใช้, ผู้มีสิทธิ์ตามเมนู, สิทธิ์สูงและผู้อนุมัติ, การแบ่งแยกหน้าที่, สิทธิ์นอกบทบาทกลุ่ม, ประวัติการเปลี่ยนแปลงสิทธิ์ และชุด PDF สำหรับผู้ตรวจสอบที่รวมทุกหัวข้อพร้อมช่องลงนาม ผู้พัฒนาระบบเห็นผู้ใช้ทุกระดับ ผู้ดูแลระบบเห็นผู้ดูแลระบบและผู้ใช้ทั่วไป ประวัติการเปลี่ยนแปลงเริ่มเก็บตั้งแต่วันที่ติดตั้งรายงานนี้",
+      "en": "Users and access rights for the system auditor. Pick one of 8 sections on the left: user register, rights by user, who can use each menu, privileged access and approvers, segregation of duties, rights outside the role group, permission change history, and an auditor PDF pack with every section and a sign-off block. Developers see every user level; administrators see administrators and regular users. Change history is recorded from the day this report was installed."
+    },
+    "fields": [
+      {
+        "th": "หัวข้อรายงาน",
+        "en": "Report section",
+        "d": {
+          "th": "เลือกหัวข้อที่จะแสดง ตัวเลขสรุปด้านบนกดเพื่อไปหัวข้อที่เกี่ยวข้องได้",
+          "en": "Choose the section to show. The summary tiles jump to the related section."
+        }
+      },
+      {
+        "th": "ประเภทผู้ใช้",
+        "en": "User type",
+        "d": {
+          "th": "แสดงเฉพาะระดับที่ผู้ล็อกอินมองเห็นได้",
+          "en": "Only the levels the signed-in user may see are offered."
+        }
+      },
+      {
+        "th": "โมดูล (สิทธิ์เมนู)",
+        "en": "Module (menu rights)",
+        "d": {
+          "th": "จำกัดสิทธิ์เมนูที่แสดงในหัวข้อสิทธิ์รายผู้ใช้ ผู้มีสิทธิ์ตามเมนู และสิทธิ์นอกกลุ่ม",
+          "en": "Limits the menu rights shown in rights by user, who can use each menu and rights outside the group."
+        }
+      },
+      {
+        "th": "ไม่เข้าใช้เกิน (วัน)",
+        "en": "No login for more than (days)",
+        "d": {
+          "th": "ผู้ใช้ที่ไม่เข้าระบบนานกว่านี้หรือไม่เคยเข้าเลยถูกนับเป็นข้อสังเกต ค่าเริ่มต้น 90 วัน",
+          "en": "Users who have not logged in for longer, or never, are flagged. Default 90 days."
+        }
+      },
+      {
+        "th": "แสดงเฉพาะแถวที่มีข้อสังเกต",
+        "en": "Only rows with observations",
+        "d": {
+          "th": "ซ่อนแถวที่ไม่มีข้อสังเกต เช่น ผู้ใช้ปกติ หรือกฎที่ไม่มีผู้ขัด",
+          "en": "Hides rows without observations, such as normal users or rules nobody breaks."
+        }
+      },
+      {
+        "th": "จัดการกฎและการควบคุมชดเชย",
+        "en": "Manage SoD rules & compensating controls",
+        "d": {
+          "th": "อยู่ในหัวข้อการแบ่งแยกหน้าที่ กฎหนึ่งข้อคือหน้าจอและสิทธิ์ 2 งานที่ไม่ควรให้คนเดียวทำได้ทั้งคู่ ระบุการควบคุมชดเชยเมื่อจำเป็นต้องให้คนเดียวทำ กฎที่มีผู้ขัดแต่ยังไม่ระบุการควบคุมชดเชยแสดงสีแดง",
+          "en": "In the segregation of duties section. A rule is two screen-and-right duties one person should not hold together. Record a compensating control when one person must hold both; rules with conflicts and no control show in red."
+        }
+      },
+      {
+        "th": "ช่องลงนามท้าย PDF",
+        "en": "Sign-off block on PDF",
+        "d": {
+          "th": "ช่องลงนามผู้จัดทำ ผู้ตรวจทาน ผู้อนุมัติ ท้ายรายงาน (ชุดผู้ตรวจสอบอยู่หน้าสรุป)",
+          "en": "Prepared by / reviewed by / approved by lines at the end (on the summary page for the auditor pack)."
+        }
+      }
+    ],
+    "steps": {
+      "th": "1. เลือกหัวข้อ \"ชุดสำหรับผู้ตรวจสอบ (PDF)\" และช่วงวันที่ของประวัติการเปลี่ยนแปลง\n2. กดประมวลผล ดูตัวเลขสรุปและข้อสังเกตสีแดง\n3. ถ้ามีผู้ขัดหลักแบ่งแยกหน้าที่ ระบุการควบคุมชดเชยของกฎนั้นก่อน\n4. เปิดแท็บตัวอย่างพิมพ์ แล้วพิมพ์หรือบันทึก PDF ให้ผู้ตรวจสอบลงนาม",
+      "en": "1. Choose \"Auditor pack (PDF)\" and the change-history date range.\n2. Generate; review the summary tiles and red observations.\n3. If users break a segregation-of-duties rule, record that rule's compensating control first.\n4. Open the print preview tab and print or save the PDF for sign-off."
+    },
+    "related": ["UserMenuScreen", "GroupMenuManagementScreen", "SaModuleApproverScreen", "PasswordPolicyScreen", "SaUserAuditLogScreen"]
   }
 }

@@ -282,7 +282,7 @@ class _State extends State<PrPoStatusReportScreen> {
               DropdownButton<String?>(
                 value: _requester,
                 isDense: true,
-                style: const TextStyle(fontSize: 12.5, color: Colors.black87),
+                style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 12.5, color: Colors.black87),
                 items: [
                   DropdownMenuItem<String?>(value: null, child: Text(e ? 'All' : 'ทั้งหมด')),
                   for (final n in requesters) DropdownMenuItem<String?>(value: n, child: Text(n)),

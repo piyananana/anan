@@ -288,7 +288,7 @@ class ArFilterCard extends StatelessWidget {
           value: ArFilter.salespersons.any((s) => s.id == f.salesperson) ? f.salesperson : null,
           isExpanded: true,
           isDense: true,
-          style: const TextStyle(fontSize: 12.5, color: Colors.black87),
+          style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 12.5, color: Colors.black87),
           decoration: const InputDecoration(isDense: true, border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 9)),
           items: [
             DropdownMenuItem<int?>(value: null, child: Text(e ? 'All' : 'ทุกคน')),

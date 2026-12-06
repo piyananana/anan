@@ -189,6 +189,7 @@ import '../../ap/screens/ap_bulk_payment_screen.dart';
 import '../../cm/screens/cm_bank_file_format_screen.dart';
 import '../screens/sa_smtp_config_screen.dart';
 import '../screens/sa_user_audit_log_screen.dart';
+import '../screens/sa_access_review_report_screen.dart';
 import '../screens/sa_audit_log_reset_screen.dart';
 import '../screens/sa_system_reset_screen.dart';
 import '../screens/sa_perm_map_screen.dart';
@@ -451,6 +452,7 @@ class Menu {
     'CmBankFileFormatScreen': (context) => const CmBankFileFormatScreen(),
     'SaSmtpConfigScreen':        (context) => const SaSmtpConfigScreen(),
     'SaUserAuditLogScreen':      (context) => const SaUserAuditLogScreen(),
+    'SaAccessReviewReportScreen': (context) => const SaAccessReviewReportScreen(),
     'SaAuditLogResetScreen':     (context) => const SaAuditLogResetScreen(),
     'SaSystemResetScreen':       (context) => const SaSystemResetScreen(),
     'SaPermMapScreen':           (context) => const SaPermMapScreen(), // ตารางจับคู่สิทธิ์ API (developer, user 2026-12-04)

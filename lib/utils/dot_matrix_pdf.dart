@@ -150,7 +150,7 @@ class PrintTargetSelector extends StatelessWidget {
         DropdownButton<String>(
           value: value.paper.code,
           isDense: true,
-          style: const TextStyle(fontSize: 12, color: Colors.black87),
+          style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 12, color: Colors.black87),
           items: [
             for (final p in DotMatrixPaper.all) DropdownMenuItem(value: p.code, child: Text(p.label(isEnglish))),
           ],
