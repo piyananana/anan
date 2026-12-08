@@ -40,6 +40,8 @@ class ImGlSdt {
   static bool showConsign(String s) => s == '13' || s == '16'; // '16' คืนสินค้าฝากขาย: Dr เจ้าหนี้ฝากขาย
   static bool showVatIn(String s) => apLinked.contains(s) || s == '13'; // '13': ภาษีซื้อของใบตั้งหนี้ฝากขาย
   static bool showVatOut(String s) => arLinked.contains(s);
+  // บัญชีซื้อของบรรทัด Periodic — ประเภทที่ลงบัญชีฝั่งสินค้าของบรรทัด Periodic (resolveStockSideAccount) + ISS ('60')
+  static bool showPurchases(String s) => ['10', '11', '12', '13', '14', '15', '16', '20', '25', '60', '70', '90', '95'].contains(s);
 
   /// กลุ่มงานของการ์ดซ้าย
   static String group(String s) {
@@ -465,6 +467,9 @@ class _ImGlSetupFormState extends State<_ImGlSetupForm> with ImMasterKit {
   int? _consignmentPayableAccountId;
   String? _consignmentPayableAccountCode;
   String? _consignmentPayableAccountName;
+  int? _purchasesAccountId;
+  String? _purchasesAccountCode;
+  String? _purchasesAccountName;
   int? _glDocId;
   String? _glDocCode;
   String? _glDocName;
@@ -528,6 +533,9 @@ class _ImGlSetupFormState extends State<_ImGlSetupForm> with ImMasterKit {
     _consignmentPayableAccountId = s.consignmentPayableAccountId;
     _consignmentPayableAccountCode = s.consignmentPayableAccountCode;
     _consignmentPayableAccountName = s.consignmentPayableAccountName;
+    _purchasesAccountId = s.purchasesAccountId;
+    _purchasesAccountCode = s.purchasesAccountCode;
+    _purchasesAccountName = s.purchasesAccountName;
     _glDocId = s.glDocId;
     _glDocCode = s.glDocCode;
     _glDocName = s.glDocName;
@@ -804,6 +812,9 @@ class _ImGlSetupFormState extends State<_ImGlSetupForm> with ImMasterKit {
         consignmentPayableAccountId: shown(_showConsign, _consignmentPayableAccountId),
         consignmentPayableAccountCode: shown(_showConsign, _consignmentPayableAccountCode),
         consignmentPayableAccountName: shown(_showConsign, _consignmentPayableAccountName),
+        purchasesAccountId: shown(_showPurchases, _purchasesAccountId),
+        purchasesAccountCode: shown(_showPurchases, _purchasesAccountCode),
+        purchasesAccountName: shown(_showPurchases, _purchasesAccountName),
       );
       final ok = await widget.onSave(updated);
       if (ok && mounted) {
@@ -875,6 +886,7 @@ class _ImGlSetupFormState extends State<_ImGlSetupForm> with ImMasterKit {
   bool get _showConsign => ImGlSdt.showConsign(_sdt);
   bool get _showVatIn => ImGlSdt.showVatIn(_sdt);
   bool get _showVatOut => ImGlSdt.showVatOut(_sdt);
+  bool get _showPurchases => ImGlSdt.showPurchases(_sdt);
 
   // ว่าง → ข้อความแทน และจำไว้ใน _jMissing ให้ตารางตัวอย่างแสดงบรรทัดนั้นเป็นสีแดง
   String _acctLabel(int? id, String? code, String? name, bool isEnglish, String placeholder) {
@@ -910,8 +922,15 @@ class _ImGlSetupFormState extends State<_ImGlSetupForm> with ImMasterKit {
     final consignPayable = _acctLabel(_consignmentPayableAccountId, _consignmentPayableAccountCode, _consignmentPayableAccountName, isEnglish,
         isEnglish ? '(Consignment Payable — not set)' : '(บัญชีเจ้าหนี้ฝากขาย — ยังไม่ตั้งค่า)');
     final ap = isEnglish ? '(AP — posted in AP module)' : '(เจ้าหนี้ — บันทึกในโมดูล AP)';
-    final purchases =
-        isEnglish ? 'Purchases (warehouse → item → category → company default)' : 'บัญชีซื้อสินค้า (คลัง → สินค้า → หมวดสินค้า → ค่าเริ่มต้นของบริษัท)';
+    // บัญชีซื้อของประเภทเอกสารนี้ (ว่าง = ค่าเริ่มต้นบริษัท) — คลัง/สินค้า/หมวดที่ตั้งไว้ใช้ก่อน
+    final purAcct = _purchasesAccountId != null
+        ? '$_purchasesAccountCode  ${_acctName(_purchasesAccountId, _purchasesAccountName)}'
+        : _fb('purchases') != null
+            ? '${_fbAcct(_fb('purchases'))} ($companyNote)'
+            : (isEnglish ? 'company default' : 'ค่าเริ่มต้นบริษัท');
+    final purchases = isEnglish
+        ? 'Purchases $purAcct (unless set on the warehouse / item / category)'
+        : 'บัญชีซื้อสินค้า $purAcct (ถ้าคลัง/สินค้า/หมวดไม่ได้ตั้ง)';
 
     switch (_sdt) {
       case '90': // MOI — เบิกวัตถุดิบเข้าผลิต
@@ -964,8 +983,27 @@ class _ImGlSetupFormState extends State<_ImGlSetupForm> with ImMasterKit {
           ),
         ];
       case '60': // ISS — เบิกสินค้า
+        final issueAcct = _cogsAccountId != null
+            ? '$_cogsAccountCode  ${_acctName(_cogsAccountId, _cogsAccountName)}'
+            : (isEnglish ? 'Issue account' : 'บัญชีเบิกใช้');
         return [
-          _JournalSection(lines: [_JournalLine('Dr', cogs), _JournalLine('  Cr', inv)]),
+          _JournalSection(
+            title: isEnglish ? 'Perpetual lines' : 'บรรทัด Perpetual',
+            lines: [_JournalLine('Dr', cogs), _JournalLine('  Cr', inv)],
+          ),
+          // บรรทัด Periodic ลงบัญชีเมื่อพบบัญชีเบิกใช้ (บรรทัด → สินค้า → หมวด → ประเภทเอกสารนี้) — ไม่พบ = ไม่ลงบัญชี
+          // (user decision 2026-12-07, periodicIssueAccount ฝั่ง backend)
+          _JournalSection(
+            title: isEnglish ? 'Periodic lines' : 'บรรทัด Periodic',
+            lines: [
+              _JournalLine(
+                  'Dr',
+                  isEnglish
+                      ? '$issueAcct (line → item → category → this type; none found = no GL, record it manually)'
+                      : '$issueAcct (บรรทัด → สินค้า → หมวด → ประเภทนี้; ไม่พบ = ไม่ลงบัญชี ผู้ใช้บันทึกเอง)'),
+              _JournalLine('  Cr', purchases),
+            ],
+          ),
         ];
       case '70': // TRF — โอนสินค้า
         return [
@@ -1249,6 +1287,7 @@ class _ImGlSetupFormState extends State<_ImGlSetupForm> with ImMasterKit {
         _vatOutputAccountId,
         _vatInputAccountId,
         _consignmentPayableAccountId,
+        _purchasesAccountId,
         _glDocId,
         _targetDocId,
         _receiptDocId,
@@ -1558,6 +1597,11 @@ class _ImGlSetupFormState extends State<_ImGlSetupForm> with ImMasterKit {
       _consignmentPayableAccountCode = a?.accountCode;
       _consignmentPayableAccountName = a?.accountNameThai;
     }, none, '—');
+    add(_showPurchases, e ? 'Purchases (Periodic)' : 'ซื้อสินค้า (Periodic)', _purchasesAccountId, _purchasesAccountCode, _purchasesAccountName, (a) {
+      _purchasesAccountId = a?.id;
+      _purchasesAccountCode = a?.accountCode;
+      _purchasesAccountName = a?.accountNameThai;
+    }, company('purchases', e ? 'None — set it here or on the warehouse / item / category' : 'ไม่มี — ตั้งที่นี่หรือที่คลัง/สินค้า/หมวด'), whItemCat);
     add(_showVatIn, e ? 'Input VAT' : 'VAT ซื้อ', _vatInputAccountId, _vatInputAccountCode, _vatInputAccountName, (a) {
       _vatInputAccountId = a?.id;
       _vatInputAccountCode = a?.accountCode;

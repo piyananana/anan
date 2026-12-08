@@ -3,6 +3,7 @@
 // ช่องบัญชีต่อ sys_doc_type ตรงกับที่ cmTransactionController.postGlEntry ใช้จริง (pattern_gl_setup_fields_match_posting)
 // CM doc types: 10=รายรับ 20=รายจ่าย 30=เติมเงินสดย่อย 40=เบิกเงินสดย่อย 50=โอนระหว่างบัญชี 70=ค่าธรรมเนียม 90=ดอกเบี้ย
 // (15/25 สะท้อนรายการ AR/AP — ลงบัญชีที่ AR/AP แล้ว backend ไม่ส่งมาที่หน้านี้)
+// CHK = แถวพิเศษ CHECK_CLEAR: ประเภทเอกสาร GL ของรายการผ่านเช็ค / ยกเลิกผ่านเช็ค (utils/cmCheckClearGl.js, user 2026-12-07)
 import 'package:flutter/material.dart';
 import '../../config/app_config.dart';
 import '../../sa/widgets/sa_gl_setup_kit.dart';
@@ -30,6 +31,9 @@ final cmGlSetupSpec = GlSetupSpec(
     ('BANK', 'ธนาคาร', 'Bank'),
   ],
   banner: (s, e) => switch (s) {
+    'CHK' => e
+        ? "When a cheque clears (Bank Reconciliation, or matching a bank statement), the amount moves from the payment method's holding account (e.g. post-dated cheques) to the bank account's GL account. Unclearing posts the reverse entry. Documents that already posted straight to the bank account need no entry."
+        : 'เมื่อผ่านเช็ค (หน้ากระทบยอดธนาคาร หรือจับคู่ Bank Statement) ระบบย้ายยอดจากบัญชีพักของวิธีชำระ (เช่น เช็ครับ/จ่ายลงวันที่ล่วงหน้า) เข้าบัญชี GL ของบัญชีธนาคาร ยกเลิกผ่านเช็คลงรายการกลับ เอกสารที่ลงเข้าบัญชีธนาคารโดยตรงอยู่แล้วไม่ต้องลงบัญชี',
     '50' => e
         ? 'An inter-bank transfer posts to the GL accounts set on each bank account (CM > Bank Account) — only the GL document type is needed here.'
         : 'โอนเงินระหว่างบัญชีใช้บัญชี GL ที่ตั้งไว้ในแต่ละบัญชีธนาคาร (CM > บัญชีธนาคาร) — ตั้งเฉพาะประเภทเอกสาร GL ที่หน้านี้',
@@ -110,6 +114,19 @@ final cmGlSetupSpec = GlSetupSpec(
           GlJ('Dr', 'vat_input_account_id', 'ถ้ามี VAT', 'if VAT applies'),
           GlJ.text('  Cr', 'บัญชี GL ของบัญชีธนาคาร', 'GL account of the bank account'),
         ]),
+      ],
+    'CHK' => const [
+        GlJSection([
+          GlJ.text('Dr', 'บัญชี GL ของบัญชีธนาคาร', 'GL account of the bank account'),
+          GlJ.text('  Cr', 'บัญชีพักของวิธีชำระ (เช่น เช็ครับลงวันที่ล่วงหน้า)', 'Holding account of the payment method (e.g. post-dated cheques received)'),
+        ], th: 'ผ่านเช็ครับ', en: 'Received cheque clears'),
+        GlJSection([
+          GlJ.text('Dr', 'บัญชีพักของวิธีชำระ (เช่น เช็คจ่ายลงวันที่ล่วงหน้า)', 'Holding account of the payment method (e.g. post-dated cheques issued)'),
+          GlJ.text('  Cr', 'บัญชี GL ของบัญชีธนาคาร', 'GL account of the bank account'),
+        ], th: 'ผ่านเช็คจ่าย', en: 'Issued cheque clears'),
+        GlJSection([
+          GlJ.text('', 'กลับรายการผ่านเช็คเดิม ณ วันที่ยกเลิก', 'Reverses the clearing entry on the unclearing date'),
+        ], th: 'ยกเลิกผ่านเช็ค', en: 'Unclearing'),
       ],
     '90' => const [
         GlJSection([

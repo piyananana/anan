@@ -98,6 +98,11 @@ class _CmBankGlReconcileReportScreenState extends State<CmBankGlReconcileReportS
               })),
           Text(e ? 'GL = posted entries in the fiscal year of the date (incl. the opening period).' : 'ยอด GL = รายการที่ผ่านแล้วในปีบัญชีของวันที่ (รวมงวดยกยอด)',
               style: const TextStyle(fontSize: 11.5, color: ImKit.ink3)),
+          Text(
+              e
+                  ? 'Uncleared cheques = cheques still in a holding account (e.g. post-dated cheques); they move to the bank GL account when cleared. Difference = CM - uncleared cheques - GL.'
+                  : 'เช็ครอผ่าน = เช็คที่ยังอยู่ในบัญชีพัก (เช่น เช็ครับ/จ่ายลงวันที่ล่วงหน้า) ย้ายเข้าบัญชี GL ธนาคารตอนผ่านเช็ค ผลต่าง = ยอด CM - เช็ครอผ่าน - ยอด GL',
+              style: const TextStyle(fontSize: 11.5, color: ImKit.ink3)),
         ]),
         ReportFilterCard(no: 4, title: e ? 'Saved conditions' : 'เงื่อนไขที่บันทึกไว้', color: ImKit.gMore, children: [
           ReportPresetBar(reportKey: 'cm_gl_rec', current: _presetNow, onApply: _applyPreset),
@@ -140,13 +145,14 @@ class _CmBankGlReconcileReportScreenState extends State<CmBankGlReconcileReportS
           '${r['gl_account_code'] ?? ''}  ${glName(r)}',
           '${r['currency_code'] ?? ''}',
           arNum(r['cm_balance']),
+          arNum(r['checks_in_transit']),
           arNum(r['gl_balance']),
           arNum(r['difference']),
           r['is_matched'] == true ? (e ? 'Matched' : 'ตรงกัน') : (e ? 'Not matched' : 'ไม่ตรง'),
         ], customerCode: '${r['bank_account_code']}', customerName: name(r), color: r['is_matched'] == true ? null : ImKit.red),
     ];
     double s(String k) => list.fold(0.0, (a, r) => a + arNum(r[k]));
-    rows.add(ArRow(ArRowKind.total, [e ? 'Total (${list.length})' : 'รวม (${list.length} บัญชี)', '', '', s('cm_balance'), s('gl_balance'), s('difference'), '']));
+    rows.add(ArRow(ArRowKind.total, [e ? 'Total (${list.length})' : 'รวม (${list.length} บัญชี)', '', '', s('cm_balance'), s('checks_in_transit'), s('gl_balance'), s('difference'), '']));
     final bad = _rows.where((r) => r['is_matched'] != true).toList();
     final kpis = [
       ImKpi(e ? 'Accounts checked' : 'บัญชีที่ตรวจ', '${_rows.length}', e ? 'with a GL account' : 'ที่ผูกบัญชี GL'),
@@ -166,6 +172,7 @@ class _CmBankGlReconcileReportScreenState extends State<CmBankGlReconcileReportS
         ArCol(e ? 'GL account' : 'บัญชี GL', 8),
         ArCol(e ? 'Cur.' : 'สกุล', 2),
         ArCol(e ? 'CM balance' : 'ยอด CM', 4.4, fmt: ArFmt.money, blankZero: false),
+        ArCol(e ? 'Uncleared cheques' : 'เช็ครอผ่าน', 4, fmt: ArFmt.money),
         ArCol(e ? 'GL balance' : 'ยอด GL', 4.4, fmt: ArFmt.money, blankZero: false),
         ArCol(e ? 'Difference' : 'ผลต่าง', 4, fmt: ArFmt.money),
         ArCol(e ? 'Status' : 'สถานะ', 3),

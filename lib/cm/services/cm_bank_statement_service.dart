@@ -187,10 +187,13 @@ class CmBankStatementService {
   // ย้ายมาจากหน้ารายการรับ/จ่ายเงินเดิมที่ลบแล้ว (user 2026-12-04)
   String _docPath(String type, int id) => '$_base/${type == 'RECEIPT' ? 'cm_receipt' : 'cm_payment'}/$id';
 
-  Future<void> clearDoc(String type, int id, {required String clearingDate, String? note}) async {
+  /// คืนเลขที่รายการบัญชีผ่านเช็ค (null = ไม่ต้องลงบัญชี เอกสารต้นทางลงเข้าธนาคารโดยตรงแล้ว)
+  Future<String?> clearDoc(String type, int id, {required String clearingDate, String? note}) async {
     final resp = await http.put(Uri.parse('${_docPath(type, id)}/clear'),
         headers: await _h(), body: json.encode({'clearing_date': clearingDate, 'clearing_note': note}));
     if (resp.statusCode != 200) throw Exception(_err(resp.body));
+    final no = (json.decode(resp.body) as Map)['clear_gl_doc_no'];
+    return no == null || '$no'.isEmpty ? null : '$no';
   }
 
   Future<void> unclearDoc(String type, int id, String reason) async {

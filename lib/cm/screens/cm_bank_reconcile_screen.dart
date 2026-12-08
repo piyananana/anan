@@ -305,11 +305,12 @@ class _State extends State<CmBankReconcileScreen> with AutomaticKeepAliveClientM
   String _docLabel(CmReconcileDoc x, bool e) =>
       '${x.docNo ?? ''}${(x.checkNo ?? '').isNotEmpty ? ' ${e ? 'chq' : 'เช็ค'} ${x.checkNo}' : ''}  ${arMoney.format(x.amount)}';
 
-  Future<void> _runDoc(Future<void> Function() fn, String okMsg) async {
+  // okMsg: ข้อความ หรือฟังก์ชันที่สร้างข้อความหลังทำเสร็จ (เช่น เลขที่รายการบัญชีผ่านเช็ค)
+  Future<void> _runDoc(Future<void> Function() fn, Object okMsg) async {
     setState(() => _busy = true);
     try {
       await fn();
-      _ok(okMsg);
+      _ok(okMsg is String Function() ? okMsg() : '$okMsg');
       await _generate(keepSelection: true);
     } catch (ex) {
       _err('$ex');
@@ -333,8 +334,8 @@ class _State extends State<CmBankReconcileScreen> with AutomaticKeepAliveClientM
               const SizedBox(height: 4),
               Text(
                   e
-                      ? 'Use when the money has passed through the bank but no statement is imported. Status only; no accounting entry.'
-                      : 'ใช้เมื่อเงินผ่านธนาคารแล้วแต่ไม่ได้นำเข้า Statement เปลี่ยนสถานะอย่างเดียว ไม่ลงบัญชี',
+                      ? 'Use when the money has passed through the bank but no statement is imported. If the source document posted to a holding account (e.g. post-dated cheques), the amount moves to the bank GL account on the clearing date.'
+                      : 'ใช้เมื่อเงินผ่านธนาคารแล้วแต่ไม่ได้นำเข้า Statement ถ้าเอกสารต้นทางลงบัญชีพักไว้ (เช่น เช็คลงวันที่ล่วงหน้า) ระบบลงบัญชีย้ายเข้าบัญชี GL ธนาคาร ณ วันที่เคลียร์',
                   style: const TextStyle(fontSize: 12, color: ImKit.ink2)),
               const SizedBox(height: 12),
               ArDateField(e ? 'Clearing date' : 'วันที่เคลียร์', date, (d) => set(() => date = d ?? date)),
@@ -355,8 +356,9 @@ class _State extends State<CmBankReconcileScreen> with AutomaticKeepAliveClientM
     final note = noteCtrl.text.trim();
     noteCtrl.dispose();
     if (ok != true) return;
-    await _runDoc(() => _svc.clearDoc(x.type, x.id, clearingDate: arYmd.format(date), note: note.isEmpty ? null : note),
-        e ? 'Cleared' : 'เคลียร์แล้ว');
+    String? glNo;
+    await _runDoc(() async => glNo = await _svc.clearDoc(x.type, x.id, clearingDate: arYmd.format(date), note: note.isEmpty ? null : note),
+        () => glNo == null ? (e ? 'Cleared' : 'เคลียร์แล้ว') : (e ? 'Cleared, posted $glNo' : 'เคลียร์แล้ว ลงบัญชี $glNo'));
   }
 
   Future<void> _unclearDoc(CmReconcileDoc x) async {
@@ -364,7 +366,9 @@ class _State extends State<CmBankReconcileScreen> with AutomaticKeepAliveClientM
     final reason = await showDocReasonDialog(context,
         isEnglish: e,
         title: e ? 'Unclear' : 'ยกเลิกการเคลียร์',
-        message: e ? '${_docLabel(x, e)}\nThe item goes back to pending.' : '${_docLabel(x, e)}\nรายการจะกลับเป็นรอเคลียร์',
+        message: e
+            ? '${_docLabel(x, e)}\nThe item goes back to pending. A clearing entry, if any, is reversed today.'
+            : '${_docLabel(x, e)}\nรายการจะกลับเป็นรอเคลียร์ ถ้ามีรายการบัญชีผ่านเช็คจะลงรายการกลับวันนี้',
         confirmLabel: e ? 'Unclear' : 'ยกเลิกการเคลียร์',
         confirmColor: Colors.orange.shade800);
     if (reason == null) return;

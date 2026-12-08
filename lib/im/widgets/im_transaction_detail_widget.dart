@@ -5127,7 +5127,11 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
   Widget _skippedPeriodicNote(int count, bool isEnglish) => Padding(
         padding: const EdgeInsets.only(top: 6),
         child: Text(
-          isEnglish
+          _isIssueMode
+              ? (isEnglish
+                  ? '$count Periodic line(s) have no issue account (line / item / category / document type) — they post no GL; record the entry manually.'
+                  : 'บรรทัด Periodic $count รายการไม่พบบัญชีเบิกใช้ (บรรทัด/สินค้า/หมวด/ประเภทเอกสาร) — ไม่ลงบัญชี ให้บันทึกบัญชีเอง')
+              : isEnglish
               ? '$count Periodic line(s) post no GL at Post — their cost is calculated at period closing.'
               : 'บรรทัด Periodic $count รายการไม่ลงบัญชีตอน Post — ต้นทุนคำนวณตอนปิดงวด',
           style: TextStyle(fontSize: 12, color: Colors.grey.shade700, fontStyle: FontStyle.italic),
@@ -5152,7 +5156,11 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
 
   Widget _periodicNoGlCard(bool isEnglish) => _card(collapseKey: 'gl', glPreview: true, title: isEnglish ? 'GL Preview' : 'ตัวอย่างรายการบัญชี', children: [
         Text(
-          isEnglish
+          _isIssueMode
+              ? (isEnglish
+                  ? 'All lines are Periodic with no issue account (line / item / category / document type) — this document posts no GL entry; record the entry manually.'
+                  : 'ทุกบรรทัดเป็น Periodic และไม่พบบัญชีเบิกใช้ (บรรทัด/สินค้า/หมวด/ประเภทเอกสาร) — เอกสารนี้ไม่ลงบัญชี ให้บันทึกบัญชีเอง')
+              : isEnglish
               ? 'All lines are Periodic — this document posts no GL entry at Post; inventory and cost of sales are calculated at period closing.'
               : 'ทุกบรรทัดเป็น Periodic — เอกสารนี้ไม่ลงบัญชีตอน Post สินค้าคงคลังและต้นทุนขายคำนวณรวมตอนปิดงวด',
           style: TextStyle(color: Colors.grey.shade700, fontStyle: FontStyle.italic),
@@ -5476,8 +5484,11 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
     // บรรทัด Periodic ของ ปรับยอด/เบิก/ส่ง/รับคืนจากลูกค้า ไม่ลงบัญชีตอน Post (lineNeedsImGl ฝั่ง backend) — '90'/'95'
     // ลงทุกบรรทัด โดยบรรทัด Periodic ใช้บัญชีซื้อแทนบัญชีสต็อก
     final alwaysPost = ['90', '95'].contains(_selectedSysDocType);
-    final skippedPeriodic = alwaysPost ? 0 : _lines.where((l) => l.variance != 0 && _linePeriodic(l)).length;
-    if (skippedPeriodic > 0 && !_lines.any((l) => l.variance != 0 && !_linePeriodic(l))) return _periodicNoGlCard(isEnglish);
+    // เบิกสินค้า ('60') บรรทัด Periodic ลงบัญชีเมื่อพบบัญชีเบิกใช้ (บรรทัด → สินค้า → หมวด → ประเภทเอกสาร) — periodicIssueAccount ฝั่ง backend
+    bool periodicIssuePosts(_CountLine l) => _isIssueMode && (l.glAccountId != null || _glAccts?.items[l.item.id]?.periodicIssue != null);
+    bool skipLine(_CountLine l) => !alwaysPost && _linePeriodic(l) && !periodicIssuePosts(l);
+    final skippedPeriodic = _lines.where((l) => l.variance != 0 && skipLine(l)).length;
+    if (skippedPeriodic > 0 && !_lines.any((l) => l.variance != 0 && !skipLine(l))) return _periodicNoGlCard(isEnglish);
 
     // บัญชีคู่บัญชี (counterpart ของคลัง) ต้องตรงกับที่ postGlEntry ใช้จริง — ISS/DLN/RTC/CNC/DNC ใช้ต้นทุนของแต่ละสินค้า
     // (สินค้า → หมวดสินค้า → ประเภทเอกสาร), MOI/MOR ใช้ WIP, AJS ใช้ผลต่าง — ตัดสินจาก sys_doc_type ไม่ใช่ doc_code
@@ -5489,7 +5500,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
     for (final l in _lines) {
       final v = l.variance;
       if (v == 0) continue;
-      if (!alwaysPost && _linePeriodic(l)) continue;
+      if (skipLine(l)) continue;
       // ต้นทุนมาตรฐานเป็นต่อหน่วยหลัก × จำนวนหน่วยหลัก, ต้นทุนที่กรอกเป็นต่อหน่วยของบรรทัด × จำนวนตามหน่วยของบรรทัด
       final isStd = l.item.costingMethod == 'STANDARD';
       final cost = isStd ? l.item.standardCost : (v > 0 ? _parseNum(l.unitCostCtrl.text) : null);
@@ -5501,6 +5512,8 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
       final lineAcc = _isIssueMode ? findAccount(_accounts, l.glAccountId) : null;
       final _Acct counter = lineAcc != null
           ? (code: lineAcc.accountCode, name: isEnglish && lineAcc.accountNameEng.isNotEmpty ? lineAcc.accountNameEng : lineAcc.accountNameThai)
+          : _isIssueMode && _linePeriodic(l)
+          ? _lineAcct(l, (a) => a.periodicIssue, _docSetup!.cogsAccountCode, _setupAcctName(_docSetup!.cogsAccountCode, _docSetup!.cogsAccountName), isEnglish)
           : isCogsCounter
           ? _lineAcct(l, (a) => a.cogs, _docSetup!.cogsAccountCode, _setupAcctName(_docSetup!.cogsAccountCode, _docSetup!.cogsAccountName), isEnglish)
           : isWipCounter
@@ -5512,7 +5525,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
       ..._groupedGlLines(invEntries),
       ..._groupedGlLines(counterEntries),
       if (skippedPeriodic > 0) _skippedPeriodicNote(skippedPeriodic, isEnglish),
-      if (alwaysPost && _lines.any((l) => l.variance != 0 && _linePeriodic(l))) _modeSideNote(isEnglish),
+      if (_lines.any((l) => l.variance != 0 && _linePeriodic(l) && !skipLine(l))) _modeSideNote(isEnglish),
       if (undetermined > 0)
         Padding(
           padding: const EdgeInsets.only(top: 6),

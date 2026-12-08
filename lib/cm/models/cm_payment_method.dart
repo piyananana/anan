@@ -99,6 +99,8 @@ const Map<String, String> cmMethodTypeOptions = {
   'QR_CODE':         'QR Code / พร้อมเพย์ (PromptPay)',
   'MOBILE_BANKING':  'Mobile Banking / อินเทอร์เน็ตแบงกิ้ง',
   'BILL_OF_EXCHANGE':'ตั๋วแลกเงิน (Bill of Exchange)',
+  // หักกลบลบหนี้: ไม่ผูกบัญชีธนาคาร ลงบัญชีของวิธีชำระ (เช่น เจ้าหนี้ / ลูกหนี้อื่น) ไม่สร้างรายการธนาคาร (user 2026-12-08)
+  'OFFSET':          'หักกลบลบหนี้ (Offset)',
   'OTHER':           'อื่นๆ (Other)',
 };
 
@@ -111,6 +113,7 @@ const Map<String, String> cmMethodTypeOptionsEng = {
   'QR_CODE':         'QR Code / PromptPay',
   'MOBILE_BANKING':  'Mobile Banking / Internet Banking',
   'BILL_OF_EXCHANGE':'Bill of Exchange',
+  'OFFSET':          'Offset',
   'OTHER':           'Other',
 };
 
@@ -141,5 +144,6 @@ const Map<String, String> cmMethodTypeIcons = {
   'QR_CODE':         '📱',
   'MOBILE_BANKING':  '📱',
   'BILL_OF_EXCHANGE':'📋',
+  'OFFSET':          '🔁',
   'OTHER':           '💰',
 };

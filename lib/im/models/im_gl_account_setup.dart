@@ -57,6 +57,10 @@ class ImGlAccountSetup {
   final int? consignmentPayableAccountId;
   final String? consignmentPayableAccountCode;
   final String? consignmentPayableAccountName;
+  // บัญชีซื้อสินค้าของบรรทัด Periodic (คลัง → สินค้า → หมวด → ประเภทเอกสารนี้ → ค่าเริ่มต้นบริษัท)
+  final int? purchasesAccountId;
+  final String? purchasesAccountCode;
+  final String? purchasesAccountName;
 
   const ImGlAccountSetup({
     this.id,
@@ -96,6 +100,7 @@ class ImGlAccountSetup {
     this.vatOutputAccountId, this.vatOutputAccountCode, this.vatOutputAccountName,
     this.vatInputAccountId, this.vatInputAccountCode, this.vatInputAccountName,
     this.consignmentPayableAccountId, this.consignmentPayableAccountCode, this.consignmentPayableAccountName,
+    this.purchasesAccountId, this.purchasesAccountCode, this.purchasesAccountName,
   });
 
   bool get isConfigured => inventoryAccountId != null || cogsAccountId != null || varianceAccountId != null || wipAccountId != null || grirAccountId != null;
@@ -154,6 +159,9 @@ class ImGlAccountSetup {
         consignmentPayableAccountId: json['consignment_payable_account_id'],
         consignmentPayableAccountCode: json['consignment_payable_account_code'],
         consignmentPayableAccountName: json['consignment_payable_account_name'],
+        purchasesAccountId: json['purchases_account_id'],
+        purchasesAccountCode: json['purchases_account_code'],
+        purchasesAccountName: json['purchases_account_name'],
       );
 
   Map<String, dynamic> toJson() => {
@@ -165,6 +173,7 @@ class ImGlAccountSetup {
         'vat_output_account_id': vatOutputAccountId,
         'vat_input_account_id': vatInputAccountId,
         'consignment_payable_account_id': consignmentPayableAccountId,
+        'purchases_account_id': purchasesAccountId,
         'gl_doc_id': glDocId,
         'target_doc_id': targetDocId,
         'receipt_target_doc_id': receiptTargetDocId,
@@ -205,7 +214,10 @@ class ImItemGlAccts {
   final ImGlAcct? toPurchases;
   final ImGlAcct? cogs;
   final ImGlAcct? revenue;
-  const ImItemGlAccts({required this.mode, this.toMode, this.inventory, this.toInventory, this.purchases, this.toPurchases, this.cogs, this.revenue});
+  // เบิกสินค้า ('60') บรรทัด Periodic: บัญชีเบิกใช้ (สินค้า → หมวด → ประเภทเอกสาร) — null และบรรทัดไม่ได้เลือกบัญชี = ไม่ลงบัญชี
+  final ImGlAcct? periodicIssue;
+  const ImItemGlAccts(
+      {required this.mode, this.toMode, this.inventory, this.toInventory, this.purchases, this.toPurchases, this.cogs, this.revenue, this.periodicIssue});
 
   bool get isPeriodic => mode == 'PERIODIC';
   bool get isToPeriodic => toMode == 'PERIODIC';
@@ -219,6 +231,7 @@ class ImItemGlAccts {
         toPurchases: ImGlAcct.fromJson(j['to_purchases']),
         cogs: ImGlAcct.fromJson(j['cogs']),
         revenue: ImGlAcct.fromJson(j['revenue']),
+        periodicIssue: ImGlAcct.fromJson(j['periodic_issue']),
       );
 }
 

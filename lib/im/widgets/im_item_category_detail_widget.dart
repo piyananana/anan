@@ -395,6 +395,11 @@ class ImItemCategoryDetailWidgetState extends State<ImItemCategoryDetailWidget> 
           return d.docType ? (e ? 'By AR document type' : 'ตามประเภทเอกสาร AR') : (e ? 'Not set' : 'ยังไม่ได้ตั้ง');
         case 'purchases':
           if (d == null) return '';
+          if (d.docType) {
+            return e
+                ? 'By IM document type${d.companyCode != null ? ' (else company ${d.companyCode})' : ''}'
+                : 'ตามประเภทเอกสาร IM${d.companyCode != null ? ' (ถ้าไม่ได้ตั้ง ใช้ ${d.companyCode})' : ''}';
+          }
           return d.companyCode != null ? (e ? 'Company default ${d.companyCode}' : 'ค่าเริ่มต้นบริษัท ${d.companyCode}') : (e ? 'Not set' : 'ยังไม่ได้ตั้ง');
         default:
           return '';
