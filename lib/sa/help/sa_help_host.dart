@@ -14,7 +14,10 @@ import 'sa_help_note_service.dart';
 
 class MenuHelpHost extends StatefulWidget {
   final Widget child;
-  const MenuHelpHost({super.key, required this.child});
+
+  /// เปิด/ปิดแผงจากนอกแท็บ (เช่น ปุ่ม ? ท้ายคำว่า "หน้าแรก" บนแถบบน) — null = ใช้ปุ่ม ? ใน MenuTitle
+  final ValueNotifier<bool>? controller;
+  const MenuHelpHost({super.key, required this.child, this.controller});
 
   /// สถานะแผงคู่มือของแท็บนี้ (null = ไม่ได้อยู่ในแท็บเมนู เช่น หน้าที่ push ซ้อน)
   static MenuHelpScope? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<MenuHelpScope>();
@@ -36,8 +39,32 @@ class _MenuHelpHostState extends State<MenuHelpHost> {
   bool _open = false;
   final _focusLabel = ValueNotifier<String?>(null);
 
+  @override
+  void initState() {
+    super.initState();
+    widget.controller?.addListener(_onController);
+    if (widget.controller?.value == true) {
+      _open = true;
+      FocusManager.instance.addListener(_onFocus);
+    }
+  }
+
+  void _onController() {
+    final v = widget.controller!.value;
+    if (v != _open) _setOpen(v);
+  }
+
   void _toggle() {
-    setState(() => _open = !_open);
+    final c = widget.controller;
+    if (c != null) {
+      c.value = !_open; // _onController เปิด/ปิดให้
+    } else {
+      _setOpen(!_open);
+    }
+  }
+
+  void _setOpen(bool v) {
+    setState(() => _open = v);
     if (_open) {
       // เปิดแผงที่แท็บภาพรวมเสมอ (user 2026-12-05) — ช่องที่ focus ค้างอยู่ก่อนเปิดไม่ดึงไปแท็บฟิลด์
       // เลื่อนไปที่ฟิลด์เฉพาะเมื่อผู้ใช้คลิกช่องหลังเปิดแผงแล้ว
@@ -76,6 +103,7 @@ class _MenuHelpHostState extends State<MenuHelpHost> {
 
   @override
   void dispose() {
+    widget.controller?.removeListener(_onController);
     FocusManager.instance.removeListener(_onFocus);
     _focusLabel.dispose();
     super.dispose();

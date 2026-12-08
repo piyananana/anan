@@ -18,6 +18,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../im/widgets/im_master_kit.dart';
 import '../services/sa_auth_service.dart';
+import 'sa_kpi_fold.dart';
 import '../services/sa_language_provider.dart';
 import '../utils/sa_menu_theme.dart';
 
@@ -312,11 +313,16 @@ class ReportKpiRow extends StatelessWidget {
             ]),
           ),
         );
-    return LayoutBuilder(builder: (c, cons) {
-      final per = cons.maxWidth >= 1000 ? tiles.length : (cons.maxWidth >= 600 ? 3 : 2);
-      final w = (cons.maxWidth - 8 * (per - 1)) / per;
-      return Wrap(spacing: 8, runSpacing: 8, children: [for (final t in tiles) SizedBox(width: w, child: tile(t))]);
-    });
+    if (tiles.isEmpty) return const SizedBox.shrink();
+    // ย่อ/ขยายได้ จำต่อหน้าจอ (KpiFold)
+    return KpiFold(
+      tiles: tiles,
+      expanded: LayoutBuilder(builder: (c, cons) {
+        final per = cons.maxWidth >= 1000 ? tiles.length : (cons.maxWidth >= 600 ? 3 : 2);
+        final w = (cons.maxWidth - 8 * (per - 1)) / per;
+        return Wrap(spacing: 8, runSpacing: 8, children: [for (final t in tiles) SizedBox(width: w, child: tile(t))]);
+      }),
+    );
   }
 }
 

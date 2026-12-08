@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import '../../sa/utils/sa_menu_scope.dart';
 import '../../sa/utils/sa_menu_theme.dart';
 import '../../sa/widgets/sa_doc_appbar_actions.dart';
+import '../../sa/widgets/sa_kpi_fold.dart';
 
 class ImKit {
   static const bar = Color(0xFF0F6E6E);
@@ -936,10 +937,14 @@ mixin ImMasterKit<T extends StatefulWidget> on State<T> {
             ]),
           ),
         );
-    return LayoutBuilder(builder: (c, cons) {
-      final cols = cons.maxWidth >= 760 ? tiles.length.clamp(1, 4) : 2;
-      final w = (cons.maxWidth - 8 * (cols - 1)) / cols;
-      return Wrap(spacing: 8, runSpacing: 8, children: [for (final t in tiles) SizedBox(width: w, child: tile(t))]);
-    });
+    // ย่อ/ขยายได้ จำต่อหน้าจอ (KpiFold)
+    return KpiFold(
+      tiles: tiles,
+      expanded: LayoutBuilder(builder: (c, cons) {
+        final cols = cons.maxWidth >= 760 ? tiles.length.clamp(1, 4) : 2;
+        final w = (cons.maxWidth - 8 * (cols - 1)) / cols;
+        return Wrap(spacing: 8, runSpacing: 8, children: [for (final t in tiles) SizedBox(width: w, child: tile(t))]);
+      }),
+    );
   }
 }

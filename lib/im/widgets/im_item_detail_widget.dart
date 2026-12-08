@@ -18,7 +18,8 @@ import '../models/im_location.dart';
 import '../models/im_price_list.dart';
 import '../services/im_item_running_service.dart';
 import '../services/im_item_service.dart';
-import 'im_master_kit.dart' show ImHScroll;
+import 'im_master_kit.dart' show ImHScroll, ImKpi;
+import '../../sa/widgets/sa_kpi_fold.dart';
 import '../services/im_item_category_service.dart';
 import '../services/im_location_service.dart';
 import '../services/im_price_list_service.dart';
@@ -1362,22 +1363,22 @@ class ImItemDetailWidgetState extends State<ImItemDetailWidget> {
     final isEnglish = _isEnglish;
     final s = _summary;
     final uom = _baseUomName ?? _baseUomCode ?? '';
-    Widget tile(String label, String value, String sub, {bool warn = false}) => Container(
+    Widget tile(ImKpi k) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: warn ? const Color(0xFFFFF8F7) : _imSoft,
-            border: Border.all(color: warn ? const Color(0xFFF3C0BB) : Colors.transparent),
+            color: k.warn ? const Color(0xFFFFF8F7) : _imSoft,
+            border: Border.all(color: k.warn ? const Color(0xFFF3C0BB) : Colors.transparent),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: const TextStyle(fontSize: 11.5, color: _ink2), maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(k.label, style: const TextStyle(fontSize: 11.5, color: _ink2), maxLines: 1, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 2),
-            Text(value,
+            Text(k.value,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: warn ? _red : null,
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: k.warn ? _red : null,
                     fontFeatures: const [FontFeature.tabularFigures()])),
-            Text(sub, style: const TextStyle(fontSize: 11.5, color: _ink2), maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(k.sub, style: const TextStyle(fontSize: 11.5, color: _ink2), maxLines: 1, overflow: TextOverflow.ellipsis),
           ]),
         );
     if (s == null) {
@@ -1403,24 +1404,28 @@ class ImItemDetailWidgetState extends State<ImItemDetailWidget> {
     }
 
     final tiles = [
-      tile(isEnglish ? 'On hand (all warehouses)' : 'คงเหลือทุกคลัง', '${_qtyFmt.format(s.totalQty)} $uom',
+      ImKpi(isEnglish ? 'On hand (all warehouses)' : 'คงเหลือทุกคลัง', '${_qtyFmt.format(s.totalQty)} $uom',
           isEnglish ? '${s.warehouseCount} warehouse(s)' : '${s.warehouseCount} คลัง'),
-      tile(isEnglish ? 'Stock value' : 'มูลค่าคงเหลือ', _amtFmt.format(s.totalValue),
+      ImKpi(isEnglish ? 'Stock value' : 'มูลค่าคงเหลือ', _amtFmt.format(s.totalValue),
           isEnglish ? 'Avg cost ${_amtFmt.format(s.avgCost)} / $uom' : 'ต้นทุนเฉลี่ย ${_amtFmt.format(s.avgCost)} / $uom'),
-      tile(isEnglish ? 'Below reorder point' : 'ต่ำกว่าจุดสั่งซื้อ',
+      ImKpi(isEnglish ? 'Below reorder point' : 'ต่ำกว่าจุดสั่งซื้อ',
           isEnglish ? '${s.belowCount}' : '${s.belowCount}${s.belowWarehouses.isNotEmpty ? ' คลัง' : ''}', belowSub(),
           warn: s.belowCount > 0),
-      tile(isEnglish ? 'Last movement' : 'เคลื่อนไหวล่าสุด',
+      ImKpi(isEnglish ? 'Last movement' : 'เคลื่อนไหวล่าสุด',
           s.lastMovementDate == null ? '—' : _dateFmt.format(s.lastMovementDate!),
           s.lastMovementDocNo == null
               ? (isEnglish ? 'No movement yet' : 'ยังไม่มีความเคลื่อนไหว')
               : '${s.lastMovementDocCode ?? ''} ${s.lastMovementDocNo} · ${_qtyFmt.format(s.lastMovementQty ?? 0)}'),
     ];
-    return LayoutBuilder(builder: (c, cons) {
-      final cols = cons.maxWidth >= 760 ? 4 : 2;
-      final w = (cons.maxWidth - 8 * (cols - 1)) / cols;
-      return Wrap(spacing: 8, runSpacing: 8, children: [for (final t in tiles) SizedBox(width: w, child: t)]);
-    });
+    // ย่อ/ขยายได้ จำต่อหน้าจอ (KpiFold)
+    return KpiFold(
+      tiles: tiles,
+      expanded: LayoutBuilder(builder: (c, cons) {
+        final cols = cons.maxWidth >= 760 ? 4 : 2;
+        final w = (cons.maxWidth - 8 * (cols - 1)) / cols;
+        return Wrap(spacing: 8, runSpacing: 8, children: [for (final t in tiles) SizedBox(width: w, child: tile(t))]);
+      }),
+    );
   }
 
   static double _num(dynamic v) => double.tryParse('${v ?? ''}') ?? 0;

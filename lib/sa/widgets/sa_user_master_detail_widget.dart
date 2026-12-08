@@ -81,6 +81,7 @@ class UserMasterDetailWidgetState extends State<UserMasterDetailWidget> with ImM
   String _status = 'active';
   String _type = 'user';
   bool _isSaving = false;
+  bool _showPw = false;
   String _snapshot = '';
 
   List<UserBranch> _branches = [];
@@ -128,6 +129,7 @@ class UserMasterDetailWidgetState extends State<UserMasterDetailWidget> with ImM
     _last.text = copy ? '' : (d?.lastName ?? '');
     _email.text = copy ? '' : (d?.email ?? '');
     _password.clear();
+    _showPw = false;
     _status = copy ? 'active' : (d?.status ?? 'active');
     final t = d?.userType ?? 'user';
     _type = _types.contains(t) ? t : (_types.contains('user') ? 'user' : _types.last);
@@ -356,23 +358,33 @@ class UserMasterDetailWidgetState extends State<UserMasterDetailWidget> with ImM
             kDd<String>(e ? 'Status' : 'สถานะ', _status,
                 [DropdownMenuItem(value: 'active', child: Text(e ? 'Active' : 'ใช้งาน')), DropdownMenuItem(value: 'inactive', child: Text(e ? 'Inactive' : 'หยุดใช้'))],
                 ro ? null : (v) => setState(() => _status = v ?? 'active'), auto: false),
-            if (isAdd)
+            if (!ro)
+              // เพิ่มผู้ใช้ = บังคับ / แก้ไข = เว้นว่างคือใช้รหัสเดิม (ผู้ดูแลรีเซ็ตให้ผู้ใช้ที่ลืมรหัสผ่าน)
               TextField(
                 controller: _password,
-                obscureText: true,
+                obscureText: !_showPw,
                 style: const TextStyle(fontSize: ImKit.font),
-                decoration: kDec(e ? 'Password *' : 'รหัสผ่าน *'),
+                decoration: kDec(isAdd ? (e ? 'Password *' : 'รหัสผ่าน *') : (e ? 'New password' : 'รหัสผ่านใหม่'),
+                    suffixIcon: IconButton(
+                      icon: Icon(_showPw ? Icons.visibility_off : Icons.visibility, size: 18),
+                      tooltip: _showPw ? (e ? 'Hide' : 'ซ่อน') : (e ? 'Show' : 'แสดง'),
+                      onPressed: () => setState(() => _showPw = !_showPw),
+                    )),
                 onChanged: (_) => setState(() {}),
               )
             else
               InputDecorator(
                 decoration: kDec(e ? 'Password last changed' : 'เปลี่ยนรหัสผ่านล่าสุด', editable: false),
-                child: Text(changed == null ? '—' : saDate(changed), style: const TextStyle(fontSize: ImKit.font)),
+                child: Text(changed == null ? '-' : saDate(changed), style: const TextStyle(fontSize: ImKit.font)),
               ),
           ]),
           kNote(isAdd
               ? (e ? 'The password must meet the password security policy' : 'รหัสผ่านต้องผ่านนโยบายความปลอดภัยรหัสผ่าน')
-              : (e ? 'Use "Set new password" in the header to change the password' : 'เปลี่ยนรหัสผ่านได้จากปุ่ม "ตั้งรหัสผ่านใหม่" ที่แถบหัว')),
+              : !ro
+                  ? (e
+                      ? 'Leave blank to keep the current password. A new password must meet the password security policy${changed == null ? '' : ' (last changed ${saDate(changed)})'}'
+                      : 'เว้นว่างไว้เพื่อใช้รหัสผ่านเดิม รหัสผ่านใหม่ต้องผ่านนโยบายความปลอดภัยรหัสผ่าน${changed == null ? '' : ' (เปลี่ยนล่าสุด ${saDate(changed)})'}')
+                  : (e ? 'To reset a forgotten password, press Edit or "Set new password" in the header' : 'รีเซ็ตรหัสผ่านที่ผู้ใช้ลืมได้จากปุ่ม "แก้ไข" หรือ "ตั้งรหัสผ่านใหม่" ที่แถบหัว')),
           if (_isCopy)
             kNote(e
                 ? 'Branches, menu and document permissions and groups are copied from ${widget.copyFrom!.userName} on save'

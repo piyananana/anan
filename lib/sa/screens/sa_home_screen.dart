@@ -56,6 +56,9 @@ class HomeScreenState extends State<HomeScreen> {
   final Map<int, Widget> _cachedTabWidgets = {}; // cache widget ของแต่ละ tab
   int _currentIndex = 0; // Index ของ Tab ที่กำลัง Active
   bool _showHome = true; // แท็บ "หน้าแรก" — แท็บอื่นยังเปิดค้าง (คงสถานะ) อยู่ด้านหลัง
+  // คู่มือหน้าแรก: ปุ่ม ? ท้ายคำว่า "หน้าแรก" บนแถบบน เปิดแผงคู่มือ (assets/help/home.json key HomeScreen)
+  final _homeHelp = ValueNotifier<bool>(false);
+  static final Menu _homeMenu = Menu(id: -1, menuName: 'หน้าแรก', menuNameEn: 'Home', menuType: 'widget', targetPath: 'HomeScreen', sortOrder: 0, builder: (_) => const SizedBox.shrink());
 
   List<Menu> _allMenus = [];
   HomeMenuIndex? _menuIndex; // โครงสร้างเมนู (ลูก/เส้นทาง/โมดูล) สำหรับแถบซ้ายและเส้นทางบนแถบบน
@@ -142,6 +145,7 @@ class HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _homeHelp.dispose();
     MenuOpener.openByTarget = null;
     MenuOpener.menuByTarget = null;
     HardwareKeyboard.instance.removeHandler(_onKey);
@@ -723,7 +727,7 @@ class HomeScreenState extends State<HomeScreen> {
                   ),
                 if (_showHome || _openTabs.isEmpty)
                   Positioned.fill(
-                    child: HomePage(
+                    child: MenuScope(menu: _homeMenu, child: MenuHelpHost(controller: _homeHelp, child: HomePage(
                       isEnglish: isEnglish,
                       firstName: _currentUser?.firstName ?? '',
                       approvals: _pendingItems,
@@ -738,7 +742,7 @@ class HomeScreenState extends State<HomeScreen> {
                         if (m != null) _onMenuSelected(m);
                       },
                       canOpenTarget: (t) => _findMenuByTargetPath(_allMenus, t) != null,
-                    ),
+                    ))),
                   ),
               ]),
             ),
@@ -872,11 +876,29 @@ class HomeScreenState extends State<HomeScreen> {
         Expanded(
           child: Text.rich(
             TextSpan(children: [
-              if (path.isEmpty)
+              if (path.isEmpty) ...[
                 TextSpan(
                     text: isEnglish ? 'Home' : 'หน้าแรก',
-                    style: const TextStyle(color: HomeColors.ink, fontWeight: FontWeight.w600))
-              else ...[
+                    style: const TextStyle(color: HomeColors.ink, fontWeight: FontWeight.w600)),
+                // ปุ่มคู่มือหน้าแรก (user 2026-12-08)
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: _homeHelp,
+                    builder: (context, open, _) => IconButton(
+                      icon: Icon(open ? Icons.help : Icons.help_outline, size: 18, color: HomeColors.ink2),
+                      tooltip: open ? (isEnglish ? 'Close help' : 'ปิดคู่มือ') : (isEnglish ? 'Help for the main screen' : 'คู่มือหน้าจอหลัก'),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                      onPressed: () {
+                        if (!_showHome && _openTabs.isNotEmpty) setState(() => _showHome = true);
+                        _homeHelp.value = !open;
+                      },
+                    ),
+                  ),
+                ),
+              ] else ...[
                 for (final m in path.take(path.length - 1))
                   TextSpan(text: '${m.localName(isEnglish)}  ›  ', style: const TextStyle(color: HomeColors.ink3)),
                 TextSpan(

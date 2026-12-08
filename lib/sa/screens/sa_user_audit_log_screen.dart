@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../utils/sa_menu_scope.dart';
 import '../utils/sa_menu_theme.dart';
 import '../../im/widgets/im_master_kit.dart';
+import '../widgets/sa_report_kit.dart' show ReportKpiRow;
 import 'package:excel/excel.dart' hide Border;
 import '../../utils/file_download.dart';
 import 'package:pdf/pdf.dart';
@@ -454,30 +455,10 @@ class _SaUserAuditLogScreenState extends State<SaUserAuditLogScreen> {
   @override
   Widget build(BuildContext context) {
     final e = context.watch<LanguageProvider>().isEnglish;
-    final ink = ScreenTheme.of(context).ink;
     final canExport = MenuScope.of(context)?.canExport ?? true;
     final canPrint = MenuScope.of(context)?.canPrint ?? true;
     final totalPages = _total == 0 ? 1 : (_total / _limit).ceil();
     int st(String k) => (_stats[k] as num?)?.toInt() ?? 0;
-    Widget kpi(String label, String value, String sub, {bool warn = false, VoidCallback? onTap}) => Expanded(
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(8),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: warn ? const Color(0xFFFFF8F7) : ScreenTheme.of(context).soft,
-                border: Border.all(color: warn ? const Color(0xFFF3C0BB) : Colors.transparent),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(label, style: const TextStyle(fontSize: 12, color: ImKit.ink2)),
-                Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: warn ? ImKit.red : ink)),
-                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: ImKit.ink3)),
-              ]),
-            ),
-          ),
-        );
     Widget chip(String label, bool on, VoidCallback tap) => Padding(
           padding: const EdgeInsets.only(right: 6, bottom: 6),
           child: ImMasterFilterChip(label: label, on: on, onTap: tap),
@@ -511,17 +492,14 @@ class _SaUserAuditLogScreenState extends State<SaUserAuditLogScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-            child: Row(children: [
-              kpi(e ? 'Online now' : 'ออนไลน์ตอนนี้', '${st('online')}', e ? 'not logged out yet' : 'ยังไม่ได้ Logout', onTap: () {
+            child: ReportKpiRow([
+              ImKpi(e ? 'Online now' : 'ออนไลน์ตอนนี้', '${st('online')}', e ? 'not logged out yet' : 'ยังไม่ได้ Logout', onTap: () {
                 _logoutType = 'active';
                 _setRange('all');
               }),
-              const SizedBox(width: 8),
-              kpi(e ? 'Logins today' : 'เข้าใช้วันนี้', '${st('today')}', e ? '${st('today_users')} user(s)' : 'ผู้ใช้ ${st('today_users')} คน', onTap: () => _setRange('today')),
-              const SizedBox(width: 8),
-              kpi(e ? 'Timeout / kicked (30 days)' : 'หมดเวลา / ถูกให้ออก 30 วัน', '${st('timeout_30d')} / ${st('forced_30d')}', e ? 'kicked = logged in on another device' : 'ถูกให้ออก = login เครื่องอื่น'),
-              const SizedBox(width: 8),
-              kpi(e ? 'No login for 30 days' : 'ผู้ใช้ไม่ได้เข้า 30 วัน', '${st('idle_users')}', e ? 'of ${st('active_users')} active users' : 'จากผู้ใช้ใช้งาน ${st('active_users')} คน', warn: st('idle_users') > 0),
+              ImKpi(e ? 'Logins today' : 'เข้าใช้วันนี้', '${st('today')}', e ? '${st('today_users')} user(s)' : 'ผู้ใช้ ${st('today_users')} คน', onTap: () => _setRange('today')),
+              ImKpi(e ? 'Timeout / kicked (30 days)' : 'หมดเวลา / ถูกให้ออก 30 วัน', '${st('timeout_30d')} / ${st('forced_30d')}', e ? 'kicked = logged in on another device' : 'ถูกให้ออก = login เครื่องอื่น'),
+              ImKpi(e ? 'No login for 30 days' : 'ผู้ใช้ไม่ได้เข้า 30 วัน', '${st('idle_users')}', e ? 'of ${st('active_users')} active users' : 'จากผู้ใช้ใช้งาน ${st('active_users')} คน', warn: st('idle_users') > 0),
             ]),
           ),
           Expanded(
