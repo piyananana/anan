@@ -1,282 +1,282 @@
 {
-  "ImItemScreen": {
-    "overview": {
-      "th": "ทะเบียนสินค้าและบริการทั้งหมดของบริษัท ใช้กำหนดรหัส ชื่อ หน่วยนับ วิธีคิดต้นทุน การติดตามล็อต/ซีเรียล และบัญชี GL ของสินค้าแต่ละตัว\n\nด้านซ้ายคือรายการสินค้า (ค้นหาและกรองได้) ด้านขวาคือรายละเอียดของสินค้าที่เลือก แบ่งเป็น 5 ส่วน: ข้อมูลหลัก, หน่วยนับ, คลังสินค้า (เฉพาะสินค้าคงคลัง), ราคา และบัญชี GL\n\nตัวเลขสรุปด้านบน (คงเหลือทุกคลัง, มูลค่าคงเหลือ, ต่ำกว่าจุดสั่งซื้อ, เคลื่อนไหวล่าสุด) แสดงเฉพาะสินค้าคงคลังที่บันทึกแล้ว",
-      "en": "The register of every item and service the company buys, sells or produces. Here you set each item's code, names, units, costing method, lot/serial tracking and GL accounts.\n\nThe left panel lists items (search and filter); the right panel shows the selected item in 5 sections: Main, Units, Warehouses (stock items only), Prices and GL Accounts.\n\nThe summary tiles at the top (on hand in all warehouses, stock value, below reorder point, last movement) appear only for saved stock items."
-    },
-    "fields": [
-      {
-        "th": "รหัสสินค้า",
-        "en": "Item Code",
-        "req": true,
-        "d": {
-          "th": "รหัสไม่ซ้ำกันทั้งบริษัท ถ้าหมวดหมู่ที่เลือกตั้งรหัสอัตโนมัติไว้ ระบบออกรหัสให้ตอนบันทึก (กด \"ป้อนเอง\" เพื่อพิมพ์เอง)\n- รหัสที่ออกอัตโนมัติจะล็อก ย้ายไปหมวดอื่นไม่ได้\n- รหัสที่ป้อนเองย้ายไปหมวดที่ตั้งรหัสอัตโนมัติไม่ได้",
-          "en": "Unique across the company. If the chosen category has auto-numbering, the code is issued on save (press \"Enter\" to type your own).\n- An auto-issued code is locked and the item cannot move to another category.\n- A manually entered code cannot move into a category that uses auto-numbering."
-        }
-      },
-      {
-        "th": "รหัสสินค้าเก่า",
-        "en": "Old Item Code",
-        "d": {
-          "th": "รหัสจากระบบเดิม ใช้ค้นหาและจับคู่ตอนนำเข้ายอดยกมา",
-          "en": "Code from the previous system. Used for searching and for matching in opening-balance imports."
-        }
-      },
-      {
-        "th": "ชื่อสินค้า (ไทย)",
-        "en": "Item Name (Thai)",
-        "req": true,
-        "d": {
-          "th": "ชื่อที่แสดงในเอกสารและรายงานภาษาไทย",
-          "en": "Name shown on Thai documents and reports."
-        }
-      },
-      {
-        "th": "ชื่อสินค้า (อังกฤษ)",
-        "en": "Item Name (English)",
-        "d": {
-          "th": "ชื่อที่แสดงเมื่อเลือกภาษาอังกฤษ ถ้าว่างจะใช้ชื่อไทย",
-          "en": "Shown when English is selected. Falls back to the Thai name when empty."
-        }
-      },
-      {
-        "th": "หมวดหมู่",
-        "en": "Category",
-        "d": {
-          "th": "ใช้จัดกลุ่มสินค้า กำหนดรูปแบบรหัสอัตโนมัติ และเป็นแหล่งบัญชี GL ลำดับถัดไปเมื่อสินค้าไม่ได้กำหนดบัญชีเอง",
-          "en": "Groups items, sets the auto-numbering pattern, and is the next source of GL accounts when the item has none of its own."
-        }
-      },
-      {
-        "th": "บาร์โค้ด",
-        "en": "Barcode",
-        "d": {
-          "th": "บาร์โค้ดของหน่วยหลัก ใช้สแกนในเอกสารและตอนตรวจนับ หน่วยอื่นตั้งบาร์โค้ดของตัวเองได้ในส่วนหน่วยนับ",
-          "en": "Barcode of the base unit, used for scanning on documents and stock counts. Other units can have their own barcodes in the Units section."
-        }
-      },
-      {
-        "th": "ประเภทสินค้า",
-        "en": "Item Type",
-        "d": {
-          "th": "- สินค้าคงคลัง: นับสต็อก มีต้นทุนและยอดคงเหลือ\n- บริการ: ไม่นับสต็อก\n- สินค้าไม่นับสต็อก: ซื้อ/ขายได้แต่ไม่ตัดสต็อก",
-          "en": "- Stock item: tracked in stock, with cost and on-hand balance.\n- Service: no stock.\n- Non-stock item: bought/sold without stock movement."
-        }
-      },
-      {
-        "th": "หน่วยนับหลัก",
-        "en": "Base Unit",
-        "d": {
-          "th": "หน่วยที่ใช้เก็บสต็อกและต้นทุน เอกสารทุกใบแปลงเป็นหน่วยนี้ตอนบันทึก เปลี่ยนไม่ได้เมื่อสินค้าถูกใช้งานแล้ว",
-          "en": "The unit stock and cost are kept in. Every document converts to this unit on save. It cannot change once the item has been used."
-        }
-      },
-      {
-        "th": "ซื้อ",
-        "en": "Purchase",
-        "d": {
-          "th": "ติ๊กเพื่อให้เลือกสินค้านี้ในเอกสารฝั่งซื้อได้",
-          "en": "Tick to allow this item on purchase documents."
-        }
-      },
-      {
-        "th": "ขาย",
-        "en": "Sales",
-        "d": {
-          "th": "ติ๊กเพื่อให้เลือกสินค้านี้ในเอกสารฝั่งขายได้",
-          "en": "Tick to allow this item on sales documents."
-        }
-      },
-      {
-        "th": "ผลิตเอง",
-        "en": "Manufactured",
-        "d": {
-          "th": "สินค้าที่ผลิตจากสูตรการผลิต (Bill of Materials)",
-          "en": "Produced from a Bill of Materials."
-        }
-      },
-      {
-        "th": "ติดตามล็อต",
-        "en": "Lot tracked",
-        "d": {
-          "th": "ยอดคงเหลือแยกตามเลขล็อต ทุกบรรทัดที่ขยับสต็อกต้องระบุล็อต (ระบบตรวจตอนบันทึกและตอน Post) ล็อตถูกลงทะเบียนอัตโนมัติตอนรับเข้าครั้งแรก ดูและแก้ได้ที่หน้าข้อมูลล็อต\n- เปิด/ปิดได้เฉพาะเมื่อยอดคงเหลือเป็น 0 ทุกคลัง",
-          "en": "Stock is kept per lot number. Every line that moves stock must name the lot (checked on save and on Post). Lots are registered automatically on their first receipt; view and edit them on the Lots screen.\n- Can be switched on/off only when on hand is 0 in every warehouse."
-        }
-      },
-      {
-        "th": "ติดตามซีเรียล",
-        "en": "Serial tracked",
-        "d": {
-          "th": "ทุกชิ้นมีหมายเลขซีเรียล ถ้าวิธีคิดต้นทุนเป็นเฉพาะเจาะจง (SPECIFIC) ระบบบังคับเปิดให้ (1 บรรทัด = 1 ซีเรียล)\n- ต้นทุนแบบอื่น: 1 บรรทัดใส่ได้หลายซีเรียล จำนวนซีเรียลต้องเท่าจำนวนหน่วยหลัก ระบบตรวจซีเรียลซ้ำ และตรวจว่าซีเรียลที่จ่ายออกอยู่ในคลังจริง\n- ดูสถานะและประวัติของแต่ละซีเรียลที่หน้าทะเบียนซีเรียล\n- เปิด/ปิดได้เฉพาะเมื่อยอดคงเหลือเป็น 0 ทุกคลัง",
-          "en": "Each unit has a serial number. Forced on when the costing method is Specific (one serial per line).\n- Other costing methods: one line can hold several serials; their count must equal the base quantity. Duplicates are rejected and issued serials must really be in stock.\n- See each serial's status and history on the Serial Numbers screen.\n- Can be switched on/off only when on hand is 0 in every warehouse."
-        }
-      },
-      {
-        "th": "ควบคุมวันหมดอายุ",
-        "en": "Expiry controlled",
-        "d": {
-          "th": "ใช้กับสินค้าติดตามล็อต ล็อตใหม่ต้องมีวันหมดอายุ (กรอกในบรรทัดรับเข้า หรือใส่วันผลิตแล้วระบบคำนวณจากอายุสินค้า)\n- ล็อตที่หมดอายุหรือกักกัน ส่งให้ลูกค้าและเบิกเข้าผลิตไม่ได้ (ตัดทำลาย ปรับลด คืนผู้ขาย โอน ทำได้)",
-          "en": "For lot-tracked items. New lots need an expiry date (entered on the receipt line, or a mfg date with the item shelf life).\n- Expired or quarantined lots cannot be delivered to customers or issued to production (write-off, adjustment, return to vendor and transfer are allowed)."
-        }
-      },
-      {
-        "th": "อายุสินค้า (วัน)",
-        "en": "Shelf Life (days)",
-        "d": {
-          "th": "อายุของสินค้านับจากวันผลิต ถ้ากรอกวันผลิตของล็อตโดยไม่กรอกวันหมดอายุ ระบบใช้วันผลิต + อายุสินค้าเป็นวันหมดอายุ",
-          "en": "Product life in days from the manufacturing date. When a lot has a mfg date but no expiry date, expiry = mfg date + shelf life."
-        }
-      },
-      {
-        "th": "อายุคงเหลือขั้นต่ำเมื่อส่งลูกค้า (วัน)",
-        "en": "Min. remaining days for customers",
-        "d": {
-          "th": "ส่งล็อตที่เหลืออายุน้อยกว่านี้ให้ลูกค้า ระบบเตือน และต้องให้ผู้มีสิทธิ์อนุมัติในเมนูเอกสารสินค้าเป็นผู้ยืนยันตอน Post (บันทึกชื่อผู้ยืนยัน)",
-          "en": "Delivering a lot with fewer days left warns and needs confirmation at Post by a user with approve rights on the stock document menu (their name is recorded)."
-        }
-      },
-      {
-        "th": "คลังเริ่มต้น",
-        "en": "Default Warehouse",
-        "d": {
-          "th": "คลังที่เติมให้อัตโนมัติเมื่อเพิ่มสินค้านี้ในเอกสาร",
-          "en": "Warehouse filled in automatically when the item is added to a document."
-        }
-      },
-      {
-        "th": "วิธีคิดต้นทุน",
-        "en": "Costing Method",
-        "d": {
-          "th": "- FIFO: เข้าก่อนออกก่อน ตัดต้นทุนจากชั้นที่รับเข้าก่อน\n- ถัวเฉลี่ยเคลื่อนที่: ต้นทุนเฉลี่ยใหม่ทุกครั้งที่รับเข้า\n- STANDARD: ใช้ต้นทุนมาตรฐานคงที่\n- SPECIFIC: ต้นทุนเฉพาะตัวตามซีเรียล (บังคับติดตามซีเรียล)",
-          "en": "- FIFO: first in, first out — cost comes from the oldest receipt layer.\n- Moving average: new average on every receipt.\n- Standard: fixed standard cost.\n- Specific: cost per serial number (serial tracking required)."
-        }
-      },
-      {
-        "th": "ต้นทุนมาตรฐาน",
-        "en": "Standard Cost",
-        "d": {
-          "th": "ใช้เมื่อวิธีคิดต้นทุนเป็น STANDARD",
-          "en": "Used when the costing method is Standard."
-        }
-      },
-      {
-        "th": "ประเภท VAT ตั้งต้น",
-        "en": "Default VAT",
-        "d": {
-          "th": "อัตรา VAT ที่เติมให้ในบรรทัดเอกสาร แก้ได้ในเอกสาร",
-          "en": "VAT rate filled into document lines; can be changed on the document."
-        }
-      },
-      {
-        "th": "โหมดบัญชีสินค้า",
-        "en": "Accounting Mode",
-        "d": {
-          "th": "- ตามหมวด / คลัง / ค่าเริ่มต้น: ใช้ค่าจากลำดับถัดไป\n- Perpetual: ลงบัญชีสินค้าทุกครั้งที่ Post เอกสาร\n- Periodic: ไม่ลงบัญชีสินค้าระหว่างงวด ปรับยอดตอนปิดงวด",
-          "en": "- Follow category / warehouse / default: use the next level.\n- Perpetual: inventory is posted to GL on every document.\n- Periodic: no inventory posting during the period; adjusted at period close."
-        }
-      },
-      {
-        "th": "สต็อกขั้นต่ำ",
-        "en": "Min Stock",
-        "d": {
-          "th": "ระดับต่ำสุดรวมทุกคลัง ตั้งแยกต่อคลังได้ในส่วนคลังสินค้า",
-          "en": "Minimum level for all warehouses. Can be set per warehouse in the Warehouses section."
-        }
-      },
-      {
-        "th": "สต็อกสูงสุด",
-        "en": "Max Stock",
-        "d": {
-          "th": "ระดับสูงสุดรวมทุกคลัง",
-          "en": "Maximum level for all warehouses."
-        }
-      },
-      {
-        "th": "จุดสั่งซื้อ",
-        "en": "Reorder Point",
-        "d": {
-          "th": "เมื่อยอดคงเหลือต่ำกว่าค่านี้ ตัวเลขสรุป \"ต่ำกว่าจุดสั่งซื้อ\" จะนับคลังนั้น",
-          "en": "When on hand falls below this, the \"Below reorder point\" tile counts that warehouse."
-        }
-      },
-      {
-        "th": "คำอธิบาย",
-        "en": "Description",
-        "d": {
-          "th": "รายละเอียดเพิ่มเติมของสินค้า",
-          "en": "Additional details."
-        }
-      },
-      {
-        "th": "ใช้งาน",
-        "en": "Active",
-        "d": {
-          "th": "ปิดเพื่อไม่ให้เลือกในเอกสารใหม่ ข้อมูลเดิมยังอยู่",
-          "en": "Turn off to hide the item from new documents. History is kept."
-        }
-      },
-      {
-        "th": "หน่วยนับ",
-        "en": "Unit",
-        "alt": [
-          "Unit *",
-          "หน่วยนับ *"
-        ],
-        "d": {
-          "th": "หน่วยเพิ่มเติม (เช่น กล่อง, แพ็ค) พร้อมอัตราแปลงเป็นหน่วยหลัก และงานที่ใช้หน่วยนี้ได้ (ซื้อ/ขาย/ผลิต)",
-          "en": "Extra units (e.g. box, pack) with a conversion factor to the base unit and the work they can be used for (buy/sell/make)."
-        }
-      },
-      {
-        "th": "อัตรา",
-        "en": "Factor",
-        "d": {
-          "th": "1 หน่วยนี้ = กี่หน่วยหลัก เช่น 1 กล่อง = 12 ชิ้น ใส่ 12",
-          "en": "How many base units one of this unit holds, e.g. 1 box = 12 pieces → 12."
-        }
-      },
-      {
-        "th": "บาร์โค้ดของหน่วยนี้",
-        "en": "Barcode of this unit",
-        "d": {
-          "th": "สแกนแล้วได้สินค้าพร้อมหน่วยนี้ทันที",
-          "en": "Scanning it selects the item with this unit."
-        }
-      },
-      {
-        "th": "คลังสินค้า",
-        "en": "Warehouse",
-        "d": {
-          "th": "ตั้งขั้นต่ำ/สูงสุด/จุดสั่งซื้อ และตำแหน่งจัดเก็บเริ่มต้นแยกต่อคลัง",
-          "en": "Set min/max/reorder and the default storage location per warehouse."
-        }
-      },
-      {
-        "th": "ตำแหน่งจัดเก็บเริ่มต้น",
-        "en": "Default Location",
-        "d": {
-          "th": "ตำแหน่งในคลังที่เติมให้อัตโนมัติในเอกสาร",
-          "en": "Location filled in automatically on documents."
-        }
-      }
+ "ImItemScreen": {
+  "overview": {
+   "th": "ทะเบียนสินค้าและบริการทั้งหมดของบริษัท ใช้กำหนดรหัส ชื่อ หน่วยนับ วิธีคิดต้นทุน การติดตามล็อต/ซีเรียล และบัญชี GL ของสินค้าแต่ละตัว\n\nด้านซ้ายคือรายการสินค้า (ค้นหาและกรองได้) ด้านขวาคือรายละเอียดของสินค้าที่เลือก แบ่งเป็น 5 ส่วน: ข้อมูลหลัก, หน่วยนับ, คลังสินค้า (เฉพาะสินค้าคงคลัง), ราคา และบัญชี GL\n\nตัวเลขสรุปด้านบน (คงเหลือทุกคลัง, มูลค่าคงเหลือ, ต่ำกว่าจุดสั่งซื้อ, เคลื่อนไหวล่าสุด) แสดงเฉพาะสินค้าคงคลังที่บันทึกแล้ว\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อเมนูและปุ่ม ? (คู่มือนี้), ปุ่ม \"เพิ่มสินค้า\", ปุ่มรีเฟรชรายการ\n2. แผงรายการด้านซ้าย: ปุ่มย่อ/ขยายรายการ (หน้าชื่อหน้าจอ), ช่องค้นหา (รหัส ชื่อ บาร์โค้ด), ปุ่มกรอง (ประเภท หมวดหมู่ สถานะ ต่ำกว่าจุดสั่งซื้อ) และจำนวนรายการที่แสดง\n3. การ์ดแต่ละรายการ: รหัส ชื่อ หน่วยหลัก คงเหลือ และป้ายสถานะ/ล็อต/ซีเรียล กดการ์ดเพื่อเปิดรายละเอียดด้านขวา\n4. เส้นแบ่งระหว่างแผง: ลากเพื่อปรับความกว้างของรายการ\n5. แผงรายละเอียดด้านขวา: แถบหัวสีเข้มแสดงชื่อและป้ายสถานะ พร้อมปุ่ม แก้ไข / ลบ / ปิด (ระหว่างแก้ไขเป็น บันทึก / ยกเลิก), การ์ดตัวเลขสรุป (คงเหลือทุกคลัง, มูลค่าคงเหลือ, ต่ำกว่าจุดสั่งซื้อ, เคลื่อนไหวล่าสุด) ย่อเหลือบรรทัดเดียวได้ด้วยปุ่มที่มุมขวา, ลิงก์ไปยังแต่ละส่วน และส่วนข้อมูล: ข้อมูลหลัก, หน่วยนับ, คลังสินค้า, ราคา, บัญชี GL\n\n## สีของช่องกรอก\n- ช่องสีขาว: กรอกหรือแก้ได้\n- ช่องสีเทา: อ่านอย่างเดียว (เช่น รหัสหลังบันทึกแล้ว หรือค่าที่ระบบคำนวณ)\n- เครื่องหมาย * สีแดง: ต้องกรอก",
+   "en": "The register of every item and service the company buys, sells or produces. Here you set each item's code, names, units, costing method, lot/serial tracking and GL accounts.\n\nThe left panel lists items (search and filter); the right panel shows the selected item in 5 sections: Main, Units, Warehouses (stock items only), Prices and GL Accounts.\n\nThe summary tiles at the top (on hand in all warehouses, stock value, below reorder point, last movement) appear only for saved stock items.\n\n## Parts of the screen\n1. Top bar: menu name and the ? button (this help), the \"Add item\" button, refresh button\n2. Left list panel: collapse/expand list button (before the screen title), search box (code, name, barcode), filter buttons (type, category, status, below reorder point) and the number of rows shown\n3. Each list card: code, name, base unit, on hand and status/lot/serial badges. Click a card to open its details on the right\n4. Divider between the panels: drag to resize the list\n5. Right detail panel: dark header with the name and status badges plus Edit / Delete / Close buttons (Save / Cancel while editing), summary cards (on hand all warehouses, stock value, below reorder point, latest movement) that collapse to one line with the button at the right, links to each section and the sections: Main, Units, Warehouses, Prices, GL accounts\n\n## Field colours\n- White: you can type or edit\n- Grey: read-only (e.g. the code after saving, or values the system calculates)\n- Red *: required"
+  },
+  "fields": [
+   {
+    "th": "รหัสสินค้า",
+    "en": "Item Code",
+    "req": true,
+    "d": {
+     "th": "รหัสไม่ซ้ำกันทั้งบริษัท ถ้าหมวดหมู่ที่เลือกตั้งรหัสอัตโนมัติไว้ ระบบออกรหัสให้ตอนบันทึก (กด \"ป้อนเอง\" เพื่อพิมพ์เอง)\n- รหัสที่ออกอัตโนมัติจะล็อก ย้ายไปหมวดอื่นไม่ได้\n- รหัสที่ป้อนเองย้ายไปหมวดที่ตั้งรหัสอัตโนมัติไม่ได้",
+     "en": "Unique across the company. If the chosen category has auto-numbering, the code is issued on save (press \"Enter\" to type your own).\n- An auto-issued code is locked and the item cannot move to another category.\n- A manually entered code cannot move into a category that uses auto-numbering."
+    }
+   },
+   {
+    "th": "รหัสสินค้าเก่า",
+    "en": "Old Item Code",
+    "d": {
+     "th": "รหัสจากระบบเดิม ใช้ค้นหาและจับคู่ตอนนำเข้ายอดยกมา",
+     "en": "Code from the previous system. Used for searching and for matching in opening-balance imports."
+    }
+   },
+   {
+    "th": "ชื่อสินค้า (ไทย)",
+    "en": "Item Name (Thai)",
+    "req": true,
+    "d": {
+     "th": "ชื่อที่แสดงในเอกสารและรายงานภาษาไทย",
+     "en": "Name shown on Thai documents and reports."
+    }
+   },
+   {
+    "th": "ชื่อสินค้า (อังกฤษ)",
+    "en": "Item Name (English)",
+    "d": {
+     "th": "ชื่อที่แสดงเมื่อเลือกภาษาอังกฤษ ถ้าว่างจะใช้ชื่อไทย",
+     "en": "Shown when English is selected. Falls back to the Thai name when empty."
+    }
+   },
+   {
+    "th": "หมวดหมู่",
+    "en": "Category",
+    "d": {
+     "th": "ใช้จัดกลุ่มสินค้า กำหนดรูปแบบรหัสอัตโนมัติ และเป็นแหล่งบัญชี GL ลำดับถัดไปเมื่อสินค้าไม่ได้กำหนดบัญชีเอง",
+     "en": "Groups items, sets the auto-numbering pattern, and is the next source of GL accounts when the item has none of its own."
+    }
+   },
+   {
+    "th": "บาร์โค้ด",
+    "en": "Barcode",
+    "d": {
+     "th": "บาร์โค้ดของหน่วยหลัก ใช้สแกนในเอกสารและตอนตรวจนับ หน่วยอื่นตั้งบาร์โค้ดของตัวเองได้ในส่วนหน่วยนับ",
+     "en": "Barcode of the base unit, used for scanning on documents and stock counts. Other units can have their own barcodes in the Units section."
+    }
+   },
+   {
+    "th": "ประเภทสินค้า",
+    "en": "Item Type",
+    "d": {
+     "th": "- สินค้าคงคลัง: นับสต็อก มีต้นทุนและยอดคงเหลือ\n- บริการ: ไม่นับสต็อก\n- สินค้าไม่นับสต็อก: ซื้อ/ขายได้แต่ไม่ตัดสต็อก",
+     "en": "- Stock item: tracked in stock, with cost and on-hand balance.\n- Service: no stock.\n- Non-stock item: bought/sold without stock movement."
+    }
+   },
+   {
+    "th": "หน่วยนับหลัก",
+    "en": "Base Unit",
+    "d": {
+     "th": "หน่วยที่ใช้เก็บสต็อกและต้นทุน เอกสารทุกใบแปลงเป็นหน่วยนี้ตอนบันทึก เปลี่ยนไม่ได้เมื่อสินค้าถูกใช้งานแล้ว",
+     "en": "The unit stock and cost are kept in. Every document converts to this unit on save. It cannot change once the item has been used."
+    }
+   },
+   {
+    "th": "ซื้อ",
+    "en": "Purchase",
+    "d": {
+     "th": "ติ๊กเพื่อให้เลือกสินค้านี้ในเอกสารฝั่งซื้อได้",
+     "en": "Tick to allow this item on purchase documents."
+    }
+   },
+   {
+    "th": "ขาย",
+    "en": "Sales",
+    "d": {
+     "th": "ติ๊กเพื่อให้เลือกสินค้านี้ในเอกสารฝั่งขายได้",
+     "en": "Tick to allow this item on sales documents."
+    }
+   },
+   {
+    "th": "ผลิตเอง",
+    "en": "Manufactured",
+    "d": {
+     "th": "สินค้าที่ผลิตจากสูตรการผลิต (Bill of Materials)",
+     "en": "Produced from a Bill of Materials."
+    }
+   },
+   {
+    "th": "ติดตามล็อต",
+    "en": "Lot tracked",
+    "d": {
+     "th": "ยอดคงเหลือแยกตามเลขล็อต ทุกบรรทัดที่ขยับสต็อกต้องระบุล็อต (ระบบตรวจตอนบันทึกและตอน Post) ล็อตถูกลงทะเบียนอัตโนมัติตอนรับเข้าครั้งแรก ดูและแก้ได้ที่หน้าข้อมูลล็อต\n- เปิด/ปิดได้เฉพาะเมื่อยอดคงเหลือเป็น 0 ทุกคลัง",
+     "en": "Stock is kept per lot number. Every line that moves stock must name the lot (checked on save and on Post). Lots are registered automatically on their first receipt; view and edit them on the Lots screen.\n- Can be switched on/off only when on hand is 0 in every warehouse."
+    }
+   },
+   {
+    "th": "ติดตามซีเรียล",
+    "en": "Serial tracked",
+    "d": {
+     "th": "ทุกชิ้นมีหมายเลขซีเรียล ถ้าวิธีคิดต้นทุนเป็นเฉพาะเจาะจง (SPECIFIC) ระบบบังคับเปิดให้ (1 บรรทัด = 1 ซีเรียล)\n- ต้นทุนแบบอื่น: 1 บรรทัดใส่ได้หลายซีเรียล จำนวนซีเรียลต้องเท่าจำนวนหน่วยหลัก ระบบตรวจซีเรียลซ้ำ และตรวจว่าซีเรียลที่จ่ายออกอยู่ในคลังจริง\n- ดูสถานะและประวัติของแต่ละซีเรียลที่หน้าทะเบียนซีเรียล\n- เปิด/ปิดได้เฉพาะเมื่อยอดคงเหลือเป็น 0 ทุกคลัง",
+     "en": "Each unit has a serial number. Forced on when the costing method is Specific (one serial per line).\n- Other costing methods: one line can hold several serials; their count must equal the base quantity. Duplicates are rejected and issued serials must really be in stock.\n- See each serial's status and history on the Serial Numbers screen.\n- Can be switched on/off only when on hand is 0 in every warehouse."
+    }
+   },
+   {
+    "th": "ควบคุมวันหมดอายุ",
+    "en": "Expiry controlled",
+    "d": {
+     "th": "ใช้กับสินค้าติดตามล็อต ล็อตใหม่ต้องมีวันหมดอายุ (กรอกในบรรทัดรับเข้า หรือใส่วันผลิตแล้วระบบคำนวณจากอายุสินค้า)\n- ล็อตที่หมดอายุหรือกักกัน ส่งให้ลูกค้าและเบิกเข้าผลิตไม่ได้ (ตัดทำลาย ปรับลด คืนผู้ขาย โอน ทำได้)",
+     "en": "For lot-tracked items. New lots need an expiry date (entered on the receipt line, or a mfg date with the item shelf life).\n- Expired or quarantined lots cannot be delivered to customers or issued to production (write-off, adjustment, return to vendor and transfer are allowed)."
+    }
+   },
+   {
+    "th": "อายุสินค้า (วัน)",
+    "en": "Shelf Life (days)",
+    "d": {
+     "th": "อายุของสินค้านับจากวันผลิต ถ้ากรอกวันผลิตของล็อตโดยไม่กรอกวันหมดอายุ ระบบใช้วันผลิต + อายุสินค้าเป็นวันหมดอายุ",
+     "en": "Product life in days from the manufacturing date. When a lot has a mfg date but no expiry date, expiry = mfg date + shelf life."
+    }
+   },
+   {
+    "th": "อายุคงเหลือขั้นต่ำเมื่อส่งลูกค้า (วัน)",
+    "en": "Min. remaining days for customers",
+    "d": {
+     "th": "ส่งล็อตที่เหลืออายุน้อยกว่านี้ให้ลูกค้า ระบบเตือน และต้องให้ผู้มีสิทธิ์อนุมัติในเมนูเอกสารสินค้าเป็นผู้ยืนยันตอน Post (บันทึกชื่อผู้ยืนยัน)",
+     "en": "Delivering a lot with fewer days left warns and needs confirmation at Post by a user with approve rights on the stock document menu (their name is recorded)."
+    }
+   },
+   {
+    "th": "คลังเริ่มต้น",
+    "en": "Default Warehouse",
+    "d": {
+     "th": "คลังที่เติมให้อัตโนมัติเมื่อเพิ่มสินค้านี้ในเอกสาร",
+     "en": "Warehouse filled in automatically when the item is added to a document."
+    }
+   },
+   {
+    "th": "วิธีคิดต้นทุน",
+    "en": "Costing Method",
+    "d": {
+     "th": "- FIFO: เข้าก่อนออกก่อน ตัดต้นทุนจากชั้นที่รับเข้าก่อน\n- ถัวเฉลี่ยเคลื่อนที่: ต้นทุนเฉลี่ยใหม่ทุกครั้งที่รับเข้า\n- STANDARD: ใช้ต้นทุนมาตรฐานคงที่\n- SPECIFIC: ต้นทุนเฉพาะตัวตามซีเรียล (บังคับติดตามซีเรียล)",
+     "en": "- FIFO: first in, first out — cost comes from the oldest receipt layer.\n- Moving average: new average on every receipt.\n- Standard: fixed standard cost.\n- Specific: cost per serial number (serial tracking required)."
+    }
+   },
+   {
+    "th": "ต้นทุนมาตรฐาน",
+    "en": "Standard Cost",
+    "d": {
+     "th": "ใช้เมื่อวิธีคิดต้นทุนเป็น STANDARD",
+     "en": "Used when the costing method is Standard."
+    }
+   },
+   {
+    "th": "ประเภท VAT ตั้งต้น",
+    "en": "Default VAT",
+    "d": {
+     "th": "อัตรา VAT ที่เติมให้ในบรรทัดเอกสาร แก้ได้ในเอกสาร",
+     "en": "VAT rate filled into document lines; can be changed on the document."
+    }
+   },
+   {
+    "th": "โหมดบัญชีสินค้า",
+    "en": "Accounting Mode",
+    "d": {
+     "th": "- ตามหมวด / คลัง / ค่าเริ่มต้น: ใช้ค่าจากลำดับถัดไป\n- Perpetual: ลงบัญชีสินค้าทุกครั้งที่ Post เอกสาร\n- Periodic: ไม่ลงบัญชีสินค้าระหว่างงวด ปรับยอดตอนปิดงวด",
+     "en": "- Follow category / warehouse / default: use the next level.\n- Perpetual: inventory is posted to GL on every document.\n- Periodic: no inventory posting during the period; adjusted at period close."
+    }
+   },
+   {
+    "th": "สต็อกขั้นต่ำ",
+    "en": "Min Stock",
+    "d": {
+     "th": "ระดับต่ำสุดรวมทุกคลัง ตั้งแยกต่อคลังได้ในส่วนคลังสินค้า",
+     "en": "Minimum level for all warehouses. Can be set per warehouse in the Warehouses section."
+    }
+   },
+   {
+    "th": "สต็อกสูงสุด",
+    "en": "Max Stock",
+    "d": {
+     "th": "ระดับสูงสุดรวมทุกคลัง",
+     "en": "Maximum level for all warehouses."
+    }
+   },
+   {
+    "th": "จุดสั่งซื้อ",
+    "en": "Reorder Point",
+    "d": {
+     "th": "เมื่อยอดคงเหลือต่ำกว่าค่านี้ ตัวเลขสรุป \"ต่ำกว่าจุดสั่งซื้อ\" จะนับคลังนั้น",
+     "en": "When on hand falls below this, the \"Below reorder point\" tile counts that warehouse."
+    }
+   },
+   {
+    "th": "คำอธิบาย",
+    "en": "Description",
+    "d": {
+     "th": "รายละเอียดเพิ่มเติมของสินค้า",
+     "en": "Additional details."
+    }
+   },
+   {
+    "th": "ใช้งาน",
+    "en": "Active",
+    "d": {
+     "th": "ปิดเพื่อไม่ให้เลือกในเอกสารใหม่ ข้อมูลเดิมยังอยู่",
+     "en": "Turn off to hide the item from new documents. History is kept."
+    }
+   },
+   {
+    "th": "หน่วยนับ",
+    "en": "Unit",
+    "alt": [
+     "Unit *",
+     "หน่วยนับ *"
     ],
-    "steps": {
-      "th": "## เพิ่มสินค้าใหม่\n1. กด \"เพิ่มสินค้า\" บน AppBar\n2. เลือกหมวดหมู่ก่อน (ระบบออกรหัสให้ถ้าหมวดตั้งรหัสอัตโนมัติ)\n3. กรอกชื่อไทย ประเภทสินค้า หน่วยนับหลัก และวิธีคิดต้นทุน\n4. กด \"บันทึก\"\n5. เพิ่มหน่วยอื่น ตั้งค่าต่อคลัง และบัญชี GL ได้หลังบันทึก\n\n## สำเนาสินค้า\nเลือกสินค้าที่คล้ายกัน แล้วกด \"สำเนาเป็นสินค้าใหม่\" ระบบคัดลอกข้อมูลไว้ให้แก้\n\n## บัญชี GL\nสินค้าใช้บัญชีตามลำดับ: คลัง (ถ้าคลังตั้งไว้) → สินค้านี้ → หมวดหมู่ → ประเภทเอกสาร → ค่าเริ่มต้นบริษัท คอลัมน์ \"มาจาก\" บอกว่าบัญชีที่ใช้จริงมาจากลำดับไหน ช่องที่ว่างไว้จะใช้ลำดับถัดไป",
-      "en": "## Add an item\n1. Press \"Add item\" on the AppBar.\n2. Choose the category first (the code is issued for you if the category uses auto-numbering).\n3. Fill in the Thai name, item type, base unit and costing method.\n4. Press \"Save\".\n5. After saving, add other units, per-warehouse settings and GL accounts.\n\n## Copy an item\nSelect a similar item and press \"Copy as new item\". The data is copied for you to adjust.\n\n## GL accounts\nItems take accounts in this order: warehouse (when set) → this item → category → document type → company default. The \"Source\" column shows where each account in use comes from. Leave a field empty to use the next level."
-    },
-    "gl": {
-      "th": "หน้าจอนี้ไม่ลงบัญชีเอง แต่บัญชีที่ตั้งในส่วน \"บัญชี GL\" ถูกใช้ตอน Post เอกสารสินค้า:\n- สินค้าคงคลัง: รับเข้า/จ่ายออก\n- ต้นทุนขาย: ตอนส่งสินค้า/ขาย\n- รายได้: ตอนขาย\n- ซื้อสินค้า (Periodic): ตอนรับสินค้าในโหมด Periodic",
-      "en": "This screen does not post. Accounts set in \"GL Accounts\" are used when stock documents are posted:\n- Inventory: receipts and issues\n- Cost of sales: deliveries and sales\n- Revenue: sales\n- Purchases (Periodic): receipts in periodic mode"
-    },
-    "related": [
-      "ImItemCategoryScreen",
-      "ImUomScreen",
-      "ImWarehouseScreen",
-      "ImPriceListScreen",
-      "ImItemRunningScreen",
-      "ImItemImportScreen",
-      "ImLotScreen",
-      "ImSerialScreen"
-    ]
-  }
+    "d": {
+     "th": "หน่วยเพิ่มเติม (เช่น กล่อง, แพ็ค) พร้อมอัตราแปลงเป็นหน่วยหลัก และงานที่ใช้หน่วยนี้ได้ (ซื้อ/ขาย/ผลิต)",
+     "en": "Extra units (e.g. box, pack) with a conversion factor to the base unit and the work they can be used for (buy/sell/make)."
+    }
+   },
+   {
+    "th": "อัตรา",
+    "en": "Factor",
+    "d": {
+     "th": "1 หน่วยนี้ = กี่หน่วยหลัก เช่น 1 กล่อง = 12 ชิ้น ใส่ 12",
+     "en": "How many base units one of this unit holds, e.g. 1 box = 12 pieces → 12."
+    }
+   },
+   {
+    "th": "บาร์โค้ดของหน่วยนี้",
+    "en": "Barcode of this unit",
+    "d": {
+     "th": "สแกนแล้วได้สินค้าพร้อมหน่วยนี้ทันที",
+     "en": "Scanning it selects the item with this unit."
+    }
+   },
+   {
+    "th": "คลังสินค้า",
+    "en": "Warehouse",
+    "d": {
+     "th": "ตั้งขั้นต่ำ/สูงสุด/จุดสั่งซื้อ และตำแหน่งจัดเก็บเริ่มต้นแยกต่อคลัง",
+     "en": "Set min/max/reorder and the default storage location per warehouse."
+    }
+   },
+   {
+    "th": "ตำแหน่งจัดเก็บเริ่มต้น",
+    "en": "Default Location",
+    "d": {
+     "th": "ตำแหน่งในคลังที่เติมให้อัตโนมัติในเอกสาร",
+     "en": "Location filled in automatically on documents."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## เพิ่มสินค้าใหม่\n1. กด \"เพิ่มสินค้า\" บน AppBar\n2. เลือกหมวดหมู่ก่อน (ระบบออกรหัสให้ถ้าหมวดตั้งรหัสอัตโนมัติ)\n3. กรอกชื่อไทย ประเภทสินค้า หน่วยนับหลัก และวิธีคิดต้นทุน\n4. กด \"บันทึก\"\n5. เพิ่มหน่วยอื่น ตั้งค่าต่อคลัง และบัญชี GL ได้หลังบันทึก\n\n## สำเนาสินค้า\nเลือกสินค้าที่คล้ายกัน แล้วกด \"สำเนาเป็นสินค้าใหม่\" ระบบคัดลอกข้อมูลไว้ให้แก้\n\n## บัญชี GL\nสินค้าใช้บัญชีตามลำดับ: คลัง (ถ้าคลังตั้งไว้) → สินค้านี้ → หมวดหมู่ → ประเภทเอกสาร → ค่าเริ่มต้นบริษัท คอลัมน์ \"มาจาก\" บอกว่าบัญชีที่ใช้จริงมาจากลำดับไหน ช่องที่ว่างไว้จะใช้ลำดับถัดไป\n\n## ปัญหาที่พบบ่อย\n- เปลี่ยนหน่วยหลักหรือวิธีคิดต้นทุนไม่ได้: สินค้ามีเคลื่อนไหวแล้ว\n- สินค้าไม่ขึ้นในเอกสารขาย/ซื้อ: ยังไม่ได้ติ๊ก ขายได้/ซื้อได้ หรือหยุดใช้\n- ลบสินค้าไม่ได้: มีเอกสารอ้างอิงแล้ว ให้หยุดใช้แทน\n- บันทึกไม่ได้เพราะรหัสซ้ำ: รหัสนี้มีอยู่แล้ว (อาจหยุดใช้อยู่)",
+   "en": "## Add an item\n1. Press \"Add item\" on the AppBar.\n2. Choose the category first (the code is issued for you if the category uses auto-numbering).\n3. Fill in the Thai name, item type, base unit and costing method.\n4. Press \"Save\".\n5. After saving, add other units, per-warehouse settings and GL accounts.\n\n## Copy an item\nSelect a similar item and press \"Copy as new item\". The data is copied for you to adjust.\n\n## GL accounts\nItems take accounts in this order: warehouse (when set) → this item → category → document type → company default. The \"Source\" column shows where each account in use comes from. Leave a field empty to use the next level.\n\n## Common problems\n- Base unit or costing method cannot change: the item has movements\n- The item is missing on sales/purchase documents: Sellable/Purchasable not ticked, or inactive\n- Cannot delete: documents refer to it; deactivate instead\n- Duplicate code on save: the code exists (maybe inactive)"
+  },
+  "gl": {
+   "th": "หน้าจอนี้ไม่ลงบัญชีเอง แต่บัญชีที่ตั้งในส่วน \"บัญชี GL\" ถูกใช้ตอน Post เอกสารสินค้า:\n- สินค้าคงคลัง: รับเข้า/จ่ายออก\n- ต้นทุนขาย: ตอนส่งสินค้า/ขาย\n- รายได้: ตอนขาย\n- ซื้อสินค้า (Periodic): ตอนรับสินค้าในโหมด Periodic",
+   "en": "This screen does not post. Accounts set in \"GL Accounts\" are used when stock documents are posted:\n- Inventory: receipts and issues\n- Cost of sales: deliveries and sales\n- Revenue: sales\n- Purchases (Periodic): receipts in periodic mode"
+  },
+  "related": [
+   "ImItemCategoryScreen",
+   "ImUomScreen",
+   "ImWarehouseScreen",
+   "ImPriceListScreen",
+   "ImItemRunningScreen",
+   "ImItemImportScreen",
+   "ImLotScreen",
+   "ImSerialScreen"
+  ]
+ }
 }

@@ -1,93 +1,272 @@
 {
-  "ImStockCountRunningScreen": {
-    "overview": {
-      "th": "ตั้งรูปแบบเลขที่ใบตรวจนับ: คำนำหน้า + ส่วนวันที่ + ตัวคั่น + ลำดับ ปิดใช้งาน = ผู้สร้างใบพิมพ์เลขที่เอง ระบบข้ามเลขที่ใช้แล้วให้",
-      "en": "Sets the count sheet number format: prefix + date part + separator + running number. When disabled, users type the number. Used numbers are skipped automatically."
-    },
-    "fields": [
-      {"th": "คำนำหน้า", "en": "Prefix", "d": {"th": "ตัวอักษรหน้าเลขที่ เช่น PSC", "en": "Leading text, e.g. PSC."}},
-      {"th": "ส่วนวันที่", "en": "Date part", "d": {"th": "ไม่ใช้วันที่ / YY / YYYY / YYMM / YYYYMM / YYMMDD ของวันที่ตรวจนับ", "en": "None / YY / YYYY / YYMM / YYYYMM / YYMMDD of the count date."}},
-      {"th": "ตัวคั่น", "en": "Separator", "d": {"th": "ตัวคั่นก่อนลำดับ", "en": "Before the running number."}},
-      {"th": "จำนวนหลักลำดับ", "en": "Number of digits", "d": {"th": "จำนวนหลักของลำดับ", "en": "Digits of the running number."}},
-      {"th": "ลำดับถัดไป", "en": "Next number", "req": true, "d": {"th": "ลำดับที่ใบถัดไปจะได้", "en": "Number the next sheet gets."}}
-    ],
-    "related": ["ImStockCountCreateScreen"]
+ "ImStockCountRunningScreen": {
+  "overview": {
+   "th": "ตั้งรูปแบบเลขที่ใบตรวจนับ: คำนำหน้า + ส่วนวันที่ + ตัวคั่น + ลำดับ ปิดใช้งาน = ผู้สร้างใบพิมพ์เลขที่เอง ระบบข้ามเลขที่ใช้แล้วให้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบหัว: ปุ่ม แก้ไข\n2. การ์ดตัวเลข: เลขที่ถัดไป, ใบล่าสุด, ใบตรวจนับทั้งหมด\n3. ส่วน การใช้งาน (เปิด/ปิด ออกเลขที่ใบตรวจนับอัตโนมัติ) ส่วนหน้า ลำดับ และตัวอย่างรูปแบบ",
+   "en": "Sets the count sheet number format: prefix + date part + separator + running number. When disabled, users type the number. Used numbers are skipped automatically.\n\n## Parts of the screen\n1. Header: Edit\n2. Summary cards: next number, latest sheet, total sheets\n3. Usage (turn automatic count-sheet numbers on/off), prefix, sequence and a format preview"
   },
-
-  "ImStockCountCreateScreen": {
-    "overview": {
-      "th": "ขั้นที่ 1 ของการตรวจนับ: สร้างใบตรวจนับ กำหนดคลัง วันที่ และขอบเขต แล้วบันทึกใบเพื่อเริ่มนับ\n\n## ขั้นตอนการตรวจนับทั้งหมด\n1. สร้างใบตรวจนับ (หน้านี้)\n2. พิมพ์ใบตรวจนับ\n3. บันทึกผลการนับ\n4. สรุปผลและอนุมัติ แล้วบันทึกปรับยอด\n\nตัวเลขด้านบนแสดงจำนวนรายการ นับแล้ว ตำแหน่งที่นับครบ และเอกสารที่ลงหลังวันตรวจนับ",
-      "en": "Step 1 of a stock count: create the count sheet, choose warehouse, date and scope, then post the sheet to start counting.\n\n## The whole count process\n1. Create the count sheet (this screen).\n2. Print the count sheet.\n3. Record the counts.\n4. Review results and approve, then post the adjustment.\n\nThe tiles show lines, counted lines, locations fully counted and documents dated after the count date."
-    },
-    "fields": [
-      {"th": "วันที่ตรวจนับ", "en": "Count date", "req": true, "d": {"th": "ยอดระบบคิด ณ วันนี้ เอกสารที่ลงหลังวันนี้จะแสดงเตือนไว้ เพราะทำให้ยอดนับกับยอดระบบเทียบกันไม่ตรง", "en": "System quantities are as of this date. Documents dated after it are listed as a warning because they make counted and system quantities differ."}},
-      {"th": "คลัง", "en": "Warehouse", "req": true, "d": {"th": "คลังที่ตรวจนับ ใบเดียวนับได้คลังเดียว", "en": "Warehouse to count; one warehouse per sheet."}},
-      {"th": "ประเภท", "en": "Type", "d": {"th": "นับทั้งคลัง หรือนับบางส่วน (cycle count) ตามตำแหน่ง/กลุ่มสินค้า/ช่วงรหัส", "en": "Full count or partial (cycle count) by location, category or code range."}},
-      {"th": "ตำแหน่ง (รวมตำแหน่งย่อย)", "en": "Location (sub-locations included)", "d": {"th": "นับเฉพาะตำแหน่งนี้และตำแหน่งย่อยทั้งหมด", "en": "Count only this location and all its sub-locations."}},
-      {"th": "กลุ่มสินค้า", "en": "Categories", "d": {"th": "นับเฉพาะหมวดสินค้าที่เลือก", "en": "Count only the chosen categories."}},
-      {"th": "รหัสสินค้าจาก", "en": "Item code from", "d": {"th": "ช่วงรหัสสินค้าที่นับ", "en": "Item code range to count."}},
-      {"th": "รวมยอดติดลบ", "en": "Include negative balances", "d": {"th": "รวมสินค้าที่ยอดระบบติดลบไว้ในใบด้วย", "en": "Include items whose system balance is negative."}},
-      {"th": "คำอธิบาย", "en": "Description", "d": {"th": "หมายเหตุของใบ", "en": "Sheet note."}}
-    ],
-    "steps": {
-      "th": "1. กด \"เพิ่มใบตรวจนับ\" เลือกคลัง วันที่ และขอบเขต\n2. กด \"บันทึก\" ใบอยู่ในสถานะร่าง ระบบสร้างรายการตามขอบเขต (ทุกสินค้า/ตำแหน่ง/ล็อต/Serial ที่มียอด)\n3. ตรวจผังตำแหน่งและรายการ ถ้าเปลี่ยนขอบเขตกด \"โหลดผังใหม่\"\n4. กด \"บันทึกใบตรวจนับ\" เพื่อเริ่มนับ\n- ใบที่ขอบเขตทับซ้อนกับใบอื่นที่ยังเปิดอยู่ บันทึกไม่ได้\n- ใบที่กำลังนับ ถอยเป็นร่างหรือยกเลิกได้ ต้องระบุเหตุผล",
-      "en": "1. Press \"Add count sheet\" and choose warehouse, date and scope.\n2. Press \"Save\". The sheet is a draft and gets lines for the scope (every item/location/lot/serial with stock).\n3. Check the location tree and lines; press \"Reload lines\" after changing the scope.\n4. Press \"Post count sheet\" to start counting.\n- A sheet whose scope overlaps another open sheet cannot be posted.\n- A sheet being counted can be reversed to draft or voided with a reason."
-    },
-    "related": ["ImStockCountPrintScreen", "ImStockCountRecordScreen", "ImStockCountSummaryScreen", "ImLocationScreen", "ImStockCountRunningScreen"]
-  },
-
-  "ImStockCountPrintScreen": {
-    "overview": {
-      "th": "ขั้นที่ 2: พิมพ์ใบตรวจนับให้ผู้นับ เรียงตามลำดับการเดินของตำแหน่ง ขึ้นหน้าใหม่ทุกตำแหน่งได้\n\nทุกครั้งที่พิมพ์ถูกบันทึกเป็นประวัติ (ครั้งที่ ผู้พิมพ์ เวลา) การพิมพ์ซ้ำต้องระบุเหตุผล",
-      "en": "Step 2: print count sheets for the counters, in the locations' walk order, optionally a new page per location.\n\nEvery print is logged (copy number, user, time). A reprint needs a reason."
-    },
-    "fields": [
-      {"th": "ใบตรวจนับ", "en": "Count sheet", "d": {"th": "ใบที่อยู่ในสถานะกำลังนับ", "en": "A sheet that is being counted."}},
-      {"th": "ตำแหน่ง", "en": "Location", "d": {"th": "พิมพ์เฉพาะตำแหน่งที่เลือก (รวมตำแหน่งย่อย) หรือทุกตำแหน่ง", "en": "Print one location (with sub-locations) or all."}},
-      {"th": "เรียงตาม", "en": "Sort by", "d": {"th": "ตำแหน่ง > รหัสสินค้า หรือ ตำแหน่ง > ชื่อสินค้า", "en": "Location > code or Location > name."}},
-      {"th": "ขึ้นหน้าใหม่ทุกตำแหน่ง", "en": "New page for each location", "d": {"th": "แยกหน้าต่อตำแหน่ง เพื่อแจกผู้นับแต่ละจุด", "en": "One page per location, to hand out per counter."}},
-      {"th": "เหตุผล", "en": "Reason", "d": {"th": "ต้องระบุเมื่อพิมพ์ซ้ำ", "en": "Required for a reprint."}}
-    ],
-    "related": ["ImStockCountCreateScreen", "ImStockCountRecordScreen"]
-  },
-
-  "ImStockCountRecordScreen": {
-    "overview": {
-      "th": "ขั้นที่ 3: บันทึกยอดที่นับได้ทีละตำแหน่ง รายการด้านซ้ายคือตำแหน่งพร้อมความคืบหน้า ด้านขวาคือรายการของตำแหน่งที่เลือก\n\nสแกนบาร์โค้ด หรือพิมพ์รหัสสินค้า/Serial ในช่องสแกนเพื่อไปที่บรรทัดนั้นทันที",
-      "en": "Step 3: enter counted quantities location by location. The left list shows locations with progress; the right side shows the selected location's lines.\n\nScan a barcode or type an item code/serial in the scan box to jump to that line."
-    },
-    "fields": [
-      {"th": "ยอดนับได้", "en": "Counted Qty", "d": {"th": "จำนวนที่นับได้จริง ว่าง = ยังไม่นับ ใส่ 0 ถ้านับแล้วไม่พบ", "en": "Quantity actually counted. Empty = not counted; enter 0 if counted and none found."}},
-      {"th": "ล็อต / Serial", "en": "Lot / Serial", "d": {"th": "ล็อตหรือซีเรียลของบรรทัด สินค้าที่ติดตามจะแยกบรรทัดตามล็อต/ซีเรียล", "en": "Lot or serial of the line; tracked items have one line per lot/serial."}}
-    ],
-    "steps": {
-      "th": "1. เลือกตำแหน่งทางซ้าย\n2. กรอกยอดนับทีละบรรทัด หรือสแกนบาร์โค้ด\n3. ของที่พบแต่ไม่อยู่ในใบ: กด \"+ สินค้าที่พบเพิ่ม\"\n4. นับครบแล้วแต่บางบรรทัดไม่พบของ: กด \"ใส่ 0 ให้ที่เหลือ\"\n5. กด \"บันทึก\" (บันทึกได้หลายครั้งระหว่างนับ)",
-      "en": "1. Choose a location on the left.\n2. Enter counts line by line, or scan barcodes.\n3. Found something not on the sheet: press \"+ Found item\".\n4. Finished but some lines had nothing: press \"Fill 0 for the rest\".\n5. Press \"Save\" (save as often as you like while counting)."
-    },
-    "related": ["ImStockCountPrintScreen", "ImStockCountSummaryScreen"]
-  },
-
-  "ImStockCountVarianceReportScreen": {
-    "overview": {
-      "th": "รายงานผลต่างระหว่างยอดนับกับยอดระบบ แยกตามใบ ตำแหน่ง กลุ่มสินค้า ทั้งจำนวนและมูลค่า ส่งออก PDF/Excel ได้",
-      "en": "Report of differences between counted and system quantities, by sheet, location and category, in quantity and value. Export to PDF/Excel."
-    },
-    "related": ["ImStockCountSummaryScreen"]
-  },
-
-  "ImStockCountSummaryScreen": {
-    "overview": {
-      "th": "ขั้นที่ 4: สรุปผลการนับ ส่งขออนุมัติ และบันทึกปรับยอด\n\nแสดงผลต่างแยกเกิน/ขาด ผลต่างตามกลุ่มสินค้า รายการที่ต้องตรวจก่อนส่ง (ตำแหน่งที่ยังไม่นับ เอกสารหลังวันตรวจนับ ใบทับซ้อน) และรายการบัญชีของใบปรับยอดที่จะเกิด",
-      "en": "Step 4: review the count, submit for approval and post the adjustment.\n\nShows over/short variances, variance by category, checks before submitting (uncounted locations, documents after the count date, overlapping sheets) and the journal the adjustment will create."
-    },
-    "steps": {
-      "th": "1. ตรวจผลต่าง เลือกรายการที่ผิดปกติ (\"เลือกผลต่างสูง\") แล้ว \"ส่งนับซ้ำ\" ได้\n2. กด \"ส่งขออนุมัติ\" ใบเข้าคิวผู้อนุมัติของเมนูนี้\n3. ผู้อนุมัติอนุมัติแล้ว กด \"บันทึกปรับยอด\" ระบบสร้างใบปรับยอด ปรับสต็อกให้เท่ายอดนับ และลงบัญชี\n- ถอนคำขอ / ถอยการอนุมัติ / ถอยการปรับยอด ทำได้โดยระบุเหตุผล",
-      "en": "1. Review variances; tick unusual lines (\"Tick high\") and \"Send for recount\" if needed.\n2. Press \"Submit for approval\"; the sheet goes to this menu's approver queue.\n3. After approval press \"Post adjustment\": an adjustment document sets stock to the counted quantities and posts to GL.\n- Withdraw request / reverse approval / reverse adjustment are possible with a reason."
-    },
-    "gl": {
-      "th": "ใบปรับยอดลงบัญชี:\n- นับได้เกิน: Dr สินค้าคงคลัง / Cr บัญชีผลต่างต้นทุน\n- นับได้ขาด: Dr บัญชีผลต่างต้นทุน / Cr สินค้าคงคลัง\nมูลค่าคิดจากต้นทุนตามวิธีคิดต้นทุนของสินค้า",
-      "en": "The adjustment posts:\n- Over: Dr Inventory / Cr cost variance account.\n- Short: Dr cost variance account / Cr Inventory.\nValued at cost using each item's costing method."
-    },
-    "related": ["ImStockCountRecordScreen", "ImStockCountVarianceReportScreen", "ImStockCountCreateScreen"]
+  "fields": [
+   {
+    "th": "ออกเลขที่ใบตรวจนับอัตโนมัติ",
+    "en": "Automatic count sheet number",
+    "d": {
+     "th": "ปิด = พิมพ์เลขที่เอง",
+     "en": "Off = type the number."
+    }
+   },
+   {
+    "th": "คำนำหน้า / ส่วนวันที่ / ตัวคั่น",
+    "en": "Prefix / date part / separator",
+    "d": {
+     "th": "ส่วนหน้าของเลขที่",
+     "en": "The leading part of the number."
+    }
+   },
+   {
+    "th": "ความยาว / เลขถัดไป",
+    "en": "Length / next number",
+    "d": {
+     "th": "เลขลำดับ",
+     "en": "Running number."
+    }
+   }
+  ],
+  "related": [
+   "ImStockCountCreateScreen"
+  ],
+  "steps": {
+   "th": "## ตั้งรูปแบบ\n1. กด แก้ไข เปิดการออกเลขอัตโนมัติ\n2. ใส่ส่วนหน้าและเลขลำดับ ดูตัวอย่าง แล้วบันทึก",
+   "en": "## Set the format\n1. Press Edit and turn automatic numbers on\n2. Enter the prefix and sequence, check the preview and save"
   }
+ },
+ "ImStockCountCreateScreen": {
+  "overview": {
+   "th": "ขั้นที่ 1 ของการตรวจนับ: สร้างใบตรวจนับ กำหนดคลัง วันที่ และขอบเขต แล้วบันทึกใบเพื่อเริ่มนับ\n\n## ขั้นตอนการตรวจนับทั้งหมด\n1. สร้างใบตรวจนับ (หน้านี้)\n2. พิมพ์ใบตรวจนับ\n3. บันทึกผลการนับ\n4. สรุปผลและอนุมัติ แล้วบันทึกปรับยอด\n\nตัวเลขด้านบนแสดงจำนวนรายการ นับแล้ว ตำแหน่งที่นับครบ และเอกสารที่ลงหลังวันตรวจนับ\n\n## ส่วนประกอบ: หน้ารายการ\n1. แถบบน: ชื่อเมนู ปุ่ม ? และปุ่ม \"เพิ่มใบตรวจนับ\"\n2. การ์ดเงื่อนไขการค้นหา: ค้นหาเลขที่ คลัง คำอธิบาย และสถานะ ย่อเป็นแถบสรุปได้ มีปุ่ม ล้างเงื่อนไข สถานะไม่เลือก = ทุกสถานะยกเว้นลบแล้ว (เลือกได้หลายสถานะ)\n3. การ์ดรายการเอกสาร: เลขที่ วันที่ตรวจนับ คลัง ขอบเขต สถานะ พร้อมจำนวนเอกสาร กดแถวเพื่อเปิดเอกสาร\n\n## ส่วนประกอบ: หน้ารายละเอียด\n4. แถบบน: ลูกศรย้อนกลับ (ถ้ามีการแก้ไขที่ยังไม่บันทึก ระบบถามก่อน) ชื่อ \"เมนู > รายละเอียด\" และปุ่มคำสั่งของเอกสาร (บันทึกใบตรวจนับ, โหลดผังใหม่, แก้ไข, ถอยเป็นร่าง, ยกเลิก, ลบ, สรุปผลและอนุมัติ) จอแคบปุ่มรองอยู่ในเมนู ⋮\n5. การ์ดหัวเอกสาร: คลังและวันที่, ขอบเขตการนับ (ช่วงรหัสสินค้า หมวด ตำแหน่ง รวมยอดติดลบ) แต่ละกลุ่มย่อเป็นแถบสรุปได้\n6. ตารางบรรทัด: ผังตรวจนับและรายการ: สินค้า ตำแหน่ง ล็อต/Serial หน่วย ยอดระบบ ยอดนับ ผลต่าง และส่วน เอกสารหลังวันตรวจนับ / ใบทับซ้อน",
+   "en": "Step 1 of a stock count: create the count sheet, choose warehouse, date and scope, then post the sheet to start counting.\n\n## The whole count process\n1. Create the count sheet (this screen).\n2. Print the count sheet.\n3. Record the counts.\n4. Review results and approve, then post the adjustment.\n\nThe tiles show lines, counted lines, locations fully counted and documents dated after the count date.\n\n## Parts: list page\n1. Top bar: menu name, ? button and \"Add count sheet\"\n2. Search criteria card: search number, warehouse, description and status; collapses to a summary bar; Clear filters. No status selected = every status except deleted (several allowed)\n3. Document list card: number, count date, warehouse, scope, status with the count; click a row to open it\n\n## Parts: detail page\n4. Top bar: back arrow (asks first if there are unsaved changes), \"menu > details\" and the document buttons (Save sheet, Reload layout, Edit, Reverse to draft, Void, Delete, Summarise and approve); on narrow screens secondary buttons move to the ⋮ menu\n5. Header cards: warehouse and date, count scope (item code range, category, location, include negatives); each group collapses to a summary line\n6. Lines table: count layout and lines: item, location, lot/serial, unit, system qty, counted qty, difference, plus Documents after the count date / Overlapping sheets"
+  },
+  "fields": [
+   {
+    "th": "วันที่ตรวจนับ",
+    "en": "Count date",
+    "req": true,
+    "d": {
+     "th": "ยอดระบบคิด ณ วันนี้ เอกสารที่ลงหลังวันนี้จะแสดงเตือนไว้ เพราะทำให้ยอดนับกับยอดระบบเทียบกันไม่ตรง",
+     "en": "System quantities are as of this date. Documents dated after it are listed as a warning because they make counted and system quantities differ."
+    }
+   },
+   {
+    "th": "คลัง",
+    "en": "Warehouse",
+    "req": true,
+    "d": {
+     "th": "คลังที่ตรวจนับ ใบเดียวนับได้คลังเดียว",
+     "en": "Warehouse to count; one warehouse per sheet."
+    }
+   },
+   {
+    "th": "ประเภท",
+    "en": "Type",
+    "d": {
+     "th": "นับทั้งคลัง หรือนับบางส่วน (cycle count) ตามตำแหน่ง/กลุ่มสินค้า/ช่วงรหัส",
+     "en": "Full count or partial (cycle count) by location, category or code range."
+    }
+   },
+   {
+    "th": "ตำแหน่ง (รวมตำแหน่งย่อย)",
+    "en": "Location (sub-locations included)",
+    "d": {
+     "th": "นับเฉพาะตำแหน่งนี้และตำแหน่งย่อยทั้งหมด",
+     "en": "Count only this location and all its sub-locations."
+    }
+   },
+   {
+    "th": "กลุ่มสินค้า",
+    "en": "Categories",
+    "d": {
+     "th": "นับเฉพาะหมวดสินค้าที่เลือก",
+     "en": "Count only the chosen categories."
+    }
+   },
+   {
+    "th": "รหัสสินค้าจาก",
+    "en": "Item code from",
+    "d": {
+     "th": "ช่วงรหัสสินค้าที่นับ",
+     "en": "Item code range to count."
+    }
+   },
+   {
+    "th": "รวมยอดติดลบ",
+    "en": "Include negative balances",
+    "d": {
+     "th": "รวมสินค้าที่ยอดระบบติดลบไว้ในใบด้วย",
+     "en": "Include items whose system balance is negative."
+    }
+   },
+   {
+    "th": "คำอธิบาย",
+    "en": "Description",
+    "d": {
+     "th": "หมายเหตุของใบ",
+     "en": "Sheet note."
+    }
+   }
+  ],
+  "steps": {
+   "th": "1. กด \"เพิ่มใบตรวจนับ\" เลือกคลัง วันที่ และขอบเขต\n2. กด \"บันทึก\" ใบอยู่ในสถานะร่าง ระบบสร้างรายการตามขอบเขต (ทุกสินค้า/ตำแหน่ง/ล็อต/Serial ที่มียอด)\n3. ตรวจผังตำแหน่งและรายการ ถ้าเปลี่ยนขอบเขตกด \"โหลดผังใหม่\"\n4. กด \"บันทึกใบตรวจนับ\" เพื่อเริ่มนับ\n- ใบที่ขอบเขตทับซ้อนกับใบอื่นที่ยังเปิดอยู่ บันทึกไม่ได้\n- ใบที่กำลังนับ ถอยเป็นร่างหรือยกเลิกได้ ต้องระบุเหตุผล\n\n## ปัญหาที่พบบ่อย\n- มีเอกสารหลังวันตรวจนับ: ยอดระบบอาจเปลี่ยน ตรวจรายการในส่วนนั้นก่อนสรุป\n- ใบทับซ้อน: มีใบตรวจนับอื่นของสินค้า/ตำแหน่งเดียวกันที่ยังไม่ปิด",
+   "en": "1. Press \"Add count sheet\" and choose warehouse, date and scope.\n2. Press \"Save\". The sheet is a draft and gets lines for the scope (every item/location/lot/serial with stock).\n3. Check the location tree and lines; press \"Reload lines\" after changing the scope.\n4. Press \"Post count sheet\" to start counting.\n- A sheet whose scope overlaps another open sheet cannot be posted.\n- A sheet being counted can be reversed to draft or voided with a reason.\n\n## Common problems\n- Documents after the count date: system quantities may change; review them before summarising\n- Overlapping sheets: another open sheet covers the same items/locations"
+  },
+  "related": [
+   "ImStockCountPrintScreen",
+   "ImStockCountRecordScreen",
+   "ImStockCountSummaryScreen",
+   "ImLocationScreen",
+   "ImStockCountRunningScreen"
+  ]
+ },
+ "ImStockCountPrintScreen": {
+  "overview": {
+   "th": "ขั้นที่ 2: พิมพ์ใบตรวจนับให้ผู้นับ เรียงตามลำดับการเดินของตำแหน่ง ขึ้นหน้าใหม่ทุกตำแหน่งได้\n\nทุกครั้งที่พิมพ์ถูกบันทึกเป็นประวัติ (ครั้งที่ ผู้พิมพ์ เวลา) การพิมพ์ซ้ำต้องระบุเหตุผล\n\n## ส่วนประกอบของหน้าจอ\n1. แผงเงื่อนไข: เลือกใบตรวจนับ รูปแบบใบนับ (ซ่อน/แสดงยอดระบบ เรียงตามลำดับเดินตรวจนับ ขึ้นหน้าใหม่ตามตำแหน่ง)\n2. ตัวอย่างพิมพ์ใบนับ พร้อมช่องให้ผู้นับเขียนจำนวน",
+   "en": "Step 2: print count sheets for the counters, in the locations' walk order, optionally a new page per location.\n\nEvery print is logged (copy number, user, time). A reprint needs a reason.\n\n## Parts of the screen\n1. Conditions: choose the count sheet and layout (hide/show system qty, sort by walk order, page per location)\n2. Print preview of the count sheet with boxes to write counted quantities"
+  },
+  "fields": [
+   {
+    "th": "ใบตรวจนับ",
+    "en": "Count sheet",
+    "d": {
+     "th": "ใบที่อยู่ในสถานะกำลังนับ",
+     "en": "A sheet that is being counted."
+    }
+   },
+   {
+    "th": "ตำแหน่ง",
+    "en": "Location",
+    "d": {
+     "th": "พิมพ์เฉพาะตำแหน่งที่เลือก (รวมตำแหน่งย่อย) หรือทุกตำแหน่ง",
+     "en": "Print one location (with sub-locations) or all."
+    }
+   },
+   {
+    "th": "เรียงตาม",
+    "en": "Sort by",
+    "d": {
+     "th": "ตำแหน่ง > รหัสสินค้า หรือ ตำแหน่ง > ชื่อสินค้า",
+     "en": "Location > code or Location > name."
+    }
+   },
+   {
+    "th": "ขึ้นหน้าใหม่ทุกตำแหน่ง",
+    "en": "New page for each location",
+    "d": {
+     "th": "แยกหน้าต่อตำแหน่ง เพื่อแจกผู้นับแต่ละจุด",
+     "en": "One page per location, to hand out per counter."
+    }
+   },
+   {
+    "th": "เหตุผล",
+    "en": "Reason",
+    "d": {
+     "th": "ต้องระบุเมื่อพิมพ์ซ้ำ",
+     "en": "Required for a reprint."
+    }
+   }
+  ],
+  "related": [
+   "ImStockCountCreateScreen",
+   "ImStockCountRecordScreen"
+  ],
+  "steps": {
+   "th": "## พิมพ์ใบนับ\n1. เลือกใบตรวจนับที่บันทึกแล้ว\n2. เลือกรูปแบบ (แนะนำซ่อนยอดระบบเพื่อนับแบบไม่เห็นยอด)\n3. กด ประมวลผล แล้วพิมพ์แจกผู้นับ\n4. นำยอดที่นับได้ไปบันทึกที่หน้าบันทึกผลตรวจนับ",
+   "en": "## Print count sheets\n1. Choose a saved count sheet\n2. Choose the layout (hiding system qty is recommended for blind counts)\n3. Press Generate and print for the counters\n4. Enter the counts on the count entry screen"
+  }
+ },
+ "ImStockCountRecordScreen": {
+  "overview": {
+   "th": "ขั้นที่ 3: บันทึกยอดที่นับได้ทีละตำแหน่ง รายการด้านซ้ายคือตำแหน่งพร้อมความคืบหน้า ด้านขวาคือรายการของตำแหน่งที่เลือก\n\nสแกนบาร์โค้ด หรือพิมพ์รหัสสินค้า/Serial ในช่องสแกนเพื่อไปที่บรรทัดนั้นทันที\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ส่งออก Excel / นำเข้า Excel\n2. แผงรายการซ้าย: ใบตรวจนับ กรอง ยังไม่ครบ / ครบแล้ว\n3. รายการนับ: กรอง ทั้งหมด / ยังไม่นับ / นับแล้ว ใส่ยอดนับต่อบรรทัด ปุ่ม \"+ สินค้าที่พบเพิ่ม\" และ \"ใส่ 0 ให้ที่เหลือ\"",
+   "en": "Step 3: enter counted quantities location by location. The left list shows locations with progress; the right side shows the selected location's lines.\n\nScan a barcode or type an item code/serial in the scan box to jump to that line.\n\n## Parts of the screen\n1. Top bar: Export Excel / Import Excel\n2. Left list: count sheets, filter Incomplete / Complete\n3. Count lines: filter All / Not counted / Counted; enter counts per line; \"+ Item found\" and \"Fill 0 for the rest\""
+  },
+  "fields": [
+   {
+    "th": "ยอดนับได้",
+    "en": "Counted Qty",
+    "d": {
+     "th": "จำนวนที่นับได้จริง ว่าง = ยังไม่นับ ใส่ 0 ถ้านับแล้วไม่พบ",
+     "en": "Quantity actually counted. Empty = not counted; enter 0 if counted and none found."
+    }
+   },
+   {
+    "th": "ล็อต / Serial",
+    "en": "Lot / Serial",
+    "d": {
+     "th": "ล็อตหรือซีเรียลของบรรทัด สินค้าที่ติดตามจะแยกบรรทัดตามล็อต/ซีเรียล",
+     "en": "Lot or serial of the line; tracked items have one line per lot/serial."
+    }
+   }
+  ],
+  "steps": {
+   "th": "1. เลือกตำแหน่งทางซ้าย\n2. กรอกยอดนับทีละบรรทัด หรือสแกนบาร์โค้ด\n3. ของที่พบแต่ไม่อยู่ในใบ: กด \"+ สินค้าที่พบเพิ่ม\"\n4. นับครบแล้วแต่บางบรรทัดไม่พบของ: กด \"ใส่ 0 ให้ที่เหลือ\"\n5. กด \"บันทึก\" (บันทึกได้หลายครั้งระหว่างนับ)\n\n## ปัญหาที่พบบ่อย\n- นำเข้า Excel ไม่ได้: ใช้ไฟล์ที่ส่งออกจากหน้านี้ และห้ามเปลี่ยนคอลัมน์รหัส\n- พบสินค้าที่ไม่อยู่ในใบ: กด \"+ สินค้าที่พบเพิ่ม\"",
+   "en": "1. Choose a location on the left.\n2. Enter counts line by line, or scan barcodes.\n3. Found something not on the sheet: press \"+ Found item\".\n4. Finished but some lines had nothing: press \"Fill 0 for the rest\".\n5. Press \"Save\" (save as often as you like while counting).\n\n## Common problems\n- Excel import fails: use the file exported here and keep the key columns\n- An item not on the sheet: press \"+ Item found\""
+  },
+  "related": [
+   "ImStockCountPrintScreen",
+   "ImStockCountSummaryScreen"
+  ]
+ },
+ "ImStockCountVarianceReportScreen": {
+  "overview": {
+   "th": "รายงานผลต่างระหว่างยอดนับกับยอดระบบ แยกตามใบ ตำแหน่ง กลุ่มสินค้า ทั้งจำนวนและมูลค่า ส่งออก PDF/Excel ได้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ใบตรวจนับ คลัง ช่วงวันที่ เฉพาะผลต่าง ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: รายการที่นับ, ความแม่นยำ, เกิน, ขาด, ผลต่างสุทธิ (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: สินค้า ตำแหน่ง ล็อต ยอดระบบ ยอดนับ ผลต่าง มูลค่า เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Report of differences between counted and system quantities, by sheet, location and category, in quantity and value. Export to PDF/Excel.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: count sheet, warehouse, date range, differences only. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: lines counted, accuracy, over, short, net difference (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: item, location, lot, system, counted, difference, value; scrolls both ways"
+  },
+  "related": [
+   "ImStockCountSummaryScreen"
+  ],
+  "fields": [
+   {
+    "th": "รหัสสินค้า ตั้งแต่ - ถึง",
+    "en": "Item code from - to",
+    "d": {
+     "th": "ช่วงรหัสสินค้า ว่าง = ทั้งหมด",
+     "en": "Item code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มสินค้า (รวมกลุ่มย่อย)",
+    "en": "Categories (incl. sub-categories)",
+    "d": {
+     "th": "เลือกหมวดหมู่ รวมหมวดย่อย",
+     "en": "Categories including sub-categories."
+    }
+   },
+   {
+    "th": "คลัง / สาขา",
+    "en": "Warehouse / branch",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  }
+ },
+ "ImStockCountSummaryScreen": {
+  "overview": {
+   "th": "ขั้นที่ 4: สรุปผลการนับ ส่งขออนุมัติ และบันทึกปรับยอด\n\nแสดงผลต่างแยกเกิน/ขาด ผลต่างตามกลุ่มสินค้า รายการที่ต้องตรวจก่อนส่ง (ตำแหน่งที่ยังไม่นับ เอกสารหลังวันตรวจนับ ใบทับซ้อน) และรายการบัญชีของใบปรับยอดที่จะเกิด\n\n## ส่วนประกอบของหน้าจอ\n1. แผงรายการซ้าย: ใบตรวจนับ ค้นหาเลขที่/คลัง\n2. แถบหัว: ส่งนับซ้ำ (N), ส่งขออนุมัติ, ถอนคำขอ, ถอย, บันทึกปรับยอด, ถอยการปรับยอด, ยกเลิก\n3. การ์ดตัวเลข: รายการ, ตรงระบบ, เกิน, ขาด, ผลต่างสุทธิ\n4. ส่วน: ตรวจก่อนส่ง, ตามกลุ่มสินค้า, รายการบัญชี, รายการผลต่าง (กรอง ผลต่างสูง / เลือกผลต่างสูงเพื่อส่งนับซ้ำ), การอนุมัติ, เอกสารหลังวันนับ",
+   "en": "Step 4: review the count, submit for approval and post the adjustment.\n\nShows over/short variances, variance by category, checks before submitting (uncounted locations, documents after the count date, overlapping sheets) and the journal the adjustment will create.\n\n## Parts of the screen\n1. Left list: count sheets, search number/warehouse\n2. Header: Send recount (N), Submit, Withdraw, Step back, Post adjustment, Reverse adjustment, Void\n3. Summary cards: lines, matching, over, short, net difference\n4. Sections: Pre-submit checks, By category, GL entries, Differences (filter high variances / select them for recount), Approval, Documents after the count date"
+  },
+  "steps": {
+   "th": "1. ตรวจผลต่าง เลือกรายการที่ผิดปกติ (\"เลือกผลต่างสูง\") แล้ว \"ส่งนับซ้ำ\" ได้\n2. กด \"ส่งขออนุมัติ\" ใบเข้าคิวผู้อนุมัติของเมนูนี้\n3. ผู้อนุมัติอนุมัติแล้ว กด \"บันทึกปรับยอด\" ระบบสร้างใบปรับยอด ปรับสต็อกให้เท่ายอดนับ และลงบัญชี\n- ถอนคำขอ / ถอยการอนุมัติ / ถอยการปรับยอด ทำได้โดยระบุเหตุผล\n\n## ปัญหาที่พบบ่อย\n- บันทึกปรับยอดไม่ได้: ยังไม่ได้รับอนุมัติ หรือยังมีรายการที่ยังไม่นับ\n- ผลต่างสูงผิดปกติ: เลือกผลต่างสูงแล้วส่งนับซ้ำ",
+   "en": "1. Review variances; tick unusual lines (\"Tick high\") and \"Send for recount\" if needed.\n2. Press \"Submit for approval\"; the sheet goes to this menu's approver queue.\n3. After approval press \"Post adjustment\": an adjustment document sets stock to the counted quantities and posts to GL.\n- Withdraw request / reverse approval / reverse adjustment are possible with a reason.\n\n## Common problems\n- Cannot post the adjustment: not approved yet, or lines are still uncounted\n- Unusually large differences: select them and send for recount"
+  },
+  "gl": {
+   "th": "ใบปรับยอดลงบัญชี:\n- นับได้เกิน: Dr สินค้าคงคลัง / Cr บัญชีผลต่างต้นทุน\n- นับได้ขาด: Dr บัญชีผลต่างต้นทุน / Cr สินค้าคงคลัง\nมูลค่าคิดจากต้นทุนตามวิธีคิดต้นทุนของสินค้า",
+   "en": "The adjustment posts:\n- Over: Dr Inventory / Cr cost variance account.\n- Short: Dr cost variance account / Cr Inventory.\nValued at cost using each item's costing method."
+  },
+  "related": [
+   "ImStockCountRecordScreen",
+   "ImStockCountVarianceReportScreen",
+   "ImStockCountCreateScreen"
+  ]
+ }
 }

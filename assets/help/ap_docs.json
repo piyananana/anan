@@ -1,211 +1,978 @@
 {
-  "ApTransactionScreen": {
-    "overview": {
-      "th": "เอกสารเจ้าหนี้ทุกประเภทในหน้าจอเดียว เลือกประเภทเอกสารตอนสร้าง ระบบแสดงช่องที่ประเภทนั้นใช้\n\n## ประเภทเอกสาร\n- ใบตั้งหนี้: ตั้งหนี้ผู้ขายจากค่าสินค้า/บริการ หักเงินมัดจำได้\n- ลดหนี้ / เพิ่มหนี้: ผู้ขายลดหรือเพิ่มยอดหนี้\n- จ่ายเงินมัดจำ / รับคืนเงินมัดจำ\n- ใบแจ้งชำระ: รวมใบตั้งหนี้ที่จะจ่ายเพื่อขออนุมัติ (ไม่ลงบัญชี ต้องอนุมัติก่อน Post เสมอ)\n- จ่ายชำระ: จ่ายเงินและจับคู่กับใบตั้งหนี้ค้าง หักมัดจำ หักภาษี ณ ที่จ่าย\n\n## การอนุมัติจ่าย\nใบจ่ายชำระต้องขออนุมัติก่อน Post ยกเว้นเมื่อเลขที่อ้างอิงเป็นใบแจ้งชำระที่ Post แล้วของผู้ขายรายเดียวกัน หรือเป็นใบขออนุมัติจ่ายที่อนุมัติแล้ว ผู้อนุมัติต้องมีวงเงินอนุมัติจ่ายพอกับยอด\n\nเอกสารที่ตั้งหนี้จากการรับสินค้า (หน้าเอกสารสินค้า) จะมาแสดงที่นี่ด้วย",
-      "en": "All payable documents on one screen. Choose the document type when creating; only the fields that type uses are shown.\n\n## Document types\n- Bill: records a payable for goods/services; can deduct deposits.\n- Credit note / Debit note: the vendor reduces or adds to the payable.\n- Deposit paid / Deposit refund.\n- Remittance advice: groups bills to be paid for approval (no GL; always needs approval before Post).\n- Payment: pays and matches open bills, deducts deposits and withholding tax.\n\n## Payment approval\nA payment needs approval before Post unless its reference number is a posted remittance advice of the same vendor or an approved payment run. The approver's payment limit must cover the amount.\n\nBills created from goods receipts (inventory documents) also appear here."
-    },
-    "fields": [
-      { "th": "ประเภทเอกสาร", "en": "Document Type", "d": { "th": "กำหนดผลทางบัญชีและช่องที่ต้องกรอก เห็นเฉพาะประเภทที่ได้รับสิทธิ์", "en": "Sets the accounting and the fields required. Only types you have rights to are listed." } },
-      { "th": "เลขที่เอกสาร", "en": "Doc No.", "d": { "th": "ออกอัตโนมัติตามรูปแบบเลขที่ของประเภทเอกสารและสาขา", "en": "Issued automatically from the document type and branch numbering." } },
-      { "th": "วันที่เอกสาร", "en": "Doc Date", "d": { "th": "วันที่ลงบัญชี ต้องอยู่ในงวดที่เปิด", "en": "Posting date; must be in an open period." } },
-      { "th": "อ้างอิงใบสั่งซื้อ", "en": "Purchase Order", "d": { "th": "ดึงรายการจากใบสั่งซื้อ", "en": "Pulls lines from a purchase order." } },
-      { "th": "เลขที่อ้างอิง", "en": "Reference No.", "alt": ["เลขที่อ้างอิง (ใบแจ้งชำระ)", "Reference No. (remittance advice)"],
-        "d": { "th": "เลขที่เอกสารภายนอก ใบจ่ายชำระ: ใส่เลขที่ใบแจ้งชำระหรือใบขออนุมัติจ่ายที่อนุมัติแล้วเพื่อ Post ได้ทันที กด \"ดึงข้อมูลจากใบแจ้งชำระ\" เพื่อเติมใบตั้งหนี้ที่จะจ่าย",
-               "en": "External document number. Payment: enter an approved remittance advice or payment run number to post without a new approval; press \"Fetch from remittance advice\" to fill the bills to pay." } },
-      { "th": "เจ้าหนี้", "en": "Vendor", "d": { "th": "เลือกผู้ขาย ระบบเติมเครดิตและสกุลเงิน", "en": "Choose the vendor; credit and currency are filled in." } },
-      { "th": "เลขที่ใบกำกับภาษี (ผู้ขาย)", "en": "Vendor Tax Invoice No.", "d": { "th": "เลขที่ใบกำกับภาษีที่ผู้ขายออก แสดงในรายงานภาษีซื้อ เอกสารที่มี VAT ต้องกรอก", "en": "The vendor's tax invoice number, shown in the input VAT report. Required when the document has VAT." } },
-      { "th": "วันที่ใบกำกับภาษี", "en": "Tax Invoice Date", "d": { "th": "วันที่บนใบกำกับภาษีของผู้ขาย ว่าง = ใช้วันที่เอกสาร", "en": "Date on the vendor's tax invoice; empty = document date." } },
-      { "th": "เครดิต (วัน)", "en": "Credit (days)", "d": { "th": "ใช้คำนวณวันครบกำหนด ค่าเริ่มต้นจากผู้ขาย", "en": "Used for the due date; defaults from the vendor." } },
-      { "th": "วันครบกำหนด", "en": "Due Date", "d": { "th": "วันครบกำหนดจ่าย ใช้ในรายงานอายุเจ้าหนี้ ประมาณการจ่าย และการเลือกใบตั้งหนี้มาจ่าย", "en": "Payment due date; used by the aging and due reports and when picking bills to pay." } },
-      { "th": "สกุลเงิน", "en": "Currency", "d": { "th": "สกุลเงินเอกสาร แปลงเป็นสกุลเงินหลักตอนลงบัญชี", "en": "Document currency, converted to base currency on posting." } },
-      { "th": "อัตราแลกเปลี่ยน", "en": "Exchange Rate", "d": { "th": "อัตราแปลงเป็นสกุลเงินหลัก ตอนจ่ายชำระส่วนต่างกับอัตราตั้งหนี้เป็นกำไร/ขาดทุนจากอัตราแลกเปลี่ยน", "en": "Rate to base currency. On payment, the difference from the bill rate is an FX gain/loss." } },
-      { "th": "สาขา", "en": "Branch", "d": { "th": "สาขาที่ลงบัญชี", "en": "Branch the entry is posted to." } },
-      { "th": "ชื่อสินค้า/บริการ", "en": "Item / Service Name", "d": { "th": "รายการที่ซื้อ", "en": "What was bought." } },
-      { "th": "ราคา/หน่วย", "en": "Unit Price", "d": { "th": "ราคาต่อหน่วย (รวม VAT ถ้าติ๊ก \"ราคารวม VAT\")", "en": "Price per unit (VAT-inclusive when \"Prices include VAT\" is ticked)." } },
-      { "th": "ส่วนลด %", "en": "Disc %", "d": { "th": "ส่วนลดบรรทัด ลงบัญชีส่วนลดรับถ้าตั้งไว้", "en": "Line discount; posted to the discount account if set." } },
-      { "th": "VAT รอตัด", "en": "Deferred VAT", "d": { "th": "ติ๊กสำหรับค่าบริการ: ภาษีซื้อใช้สิทธิ์ได้เมื่อจ่ายเงิน ระบบลงภาษีซื้อรอตัดก่อน แล้วโอนเป็นภาษีซื้อตอนจ่ายชำระตามสัดส่วนที่จ่าย", "en": "Tick for services: input VAT is claimable on payment. It is posted to deferred input VAT, then moved to input VAT on payment in proportion to the amount paid." } },
-      { "th": "บัญชี", "en": "Account", "d": { "th": "บัญชีค่าใช้จ่าย/สินทรัพย์ของบรรทัด ว่าง = ใช้บัญชีค่าใช้จ่ายของประเภทเอกสาร", "en": "Expense/asset account of the line; empty = the document type's expense account." } },
-      { "th": "มิติ", "en": "Dimensions", "d": { "th": "มิติของบรรทัด (แผนก โครงการ ฯลฯ) ว่าง = ใช้ของหัวเอกสาร บัญชีที่บังคับมิติต้องระบุ", "en": "Line dimensions (department, project, ...); empty = header. Accounts with required dimensions must have them." } },
-      { "th": "หักเงินมัดจำ", "en": "Deposit Deduction", "d": { "th": "เลือกใบจ่ายมัดจำของผู้ขายที่ยังมีคงเหลือ เพื่อหักจากใบตั้งหนี้หรือใบจ่ายชำระ", "en": "Choose the vendor's open deposits to deduct from this bill or payment." } },
-      { "th": "จ่ายครั้งนี้", "en": "Pay this time", "d": { "th": "ใบจ่ายชำระ: จำนวนที่ตัดหนี้ของใบตั้งหนี้แต่ละใบ (จ่ายบางส่วนได้)", "en": "Payment: amount applied to each bill (partial payment allowed)." } },
-      { "th": "ประเภทภาษี", "en": "WHT Type", "alt": ["ภาษีหัก ณ ที่จ่าย", "Withholding Tax"],
-        "d": { "th": "ภาษีหัก ณ ที่จ่ายที่เราหักผู้ขาย ระบุประเภทเงินได้ อัตรา และฐานภาษี ใช้ใน ภ.ง.ด.3/53 และหนังสือรับรอง", "en": "Withholding tax we deduct from the vendor: income type, rate and base. Used for PND 3/53 and certificates." } },
-      { "th": "วิธีจ่ายชำระ", "en": "Payment Methods", "alt": ["วิธีรับคืนเงิน", "Refund Received By"],
-        "d": { "th": "เงินสด โอน เช็ค ฯลฯ ใส่ได้หลายวิธี รวมต้องเท่ายอดที่ต้องจ่าย (ส่วนต่าง = 0)", "en": "Cash, transfer, cheque, ...; several allowed. The total must equal the amount to pay (difference = 0)." } },
-      { "th": "เลขที่เช็ค", "en": "Check No.", "alt": ["สมุดเช็ค", "Checkbook"],
-        "d": { "th": "เลือกสมุดเช็คเพื่อให้ระบบออกเลขที่เช็คตอน Post หรือพิมพ์เลขเช็คเอง", "en": "Choose a checkbook to number the cheque on Post, or type the cheque number." } },
-      { "th": "วันที่บนเช็ค", "en": "Check Date", "d": { "th": "วันที่ลงบนเช็ค", "en": "Date written on the cheque." } }
+ "ApTransactionScreen": {
+  "overview": {
+   "th": "เอกสารเจ้าหนี้ทุกประเภทในหน้าจอเดียว เลือกประเภทเอกสารตอนสร้าง ระบบแสดงช่องที่ประเภทนั้นใช้\n\n## ประเภทเอกสาร\n- ใบตั้งหนี้: ตั้งหนี้ผู้ขายจากค่าสินค้า/บริการ หักเงินมัดจำได้\n- ลดหนี้ / เพิ่มหนี้: ผู้ขายลดหรือเพิ่มยอดหนี้\n- จ่ายเงินมัดจำ / รับคืนเงินมัดจำ\n- ใบแจ้งชำระ: รวมใบตั้งหนี้ที่จะจ่ายเพื่อขออนุมัติ (ไม่ลงบัญชี ต้องอนุมัติก่อน Post เสมอ)\n- จ่ายชำระ: จ่ายเงินและจับคู่กับใบตั้งหนี้ค้าง หักมัดจำ หักภาษี ณ ที่จ่าย\n\n## การอนุมัติจ่าย\nใบจ่ายชำระต้องขออนุมัติก่อน Post ยกเว้นเมื่อเลขที่อ้างอิงเป็นใบแจ้งชำระที่ Post แล้วของผู้ขายรายเดียวกัน หรือเป็นใบขออนุมัติจ่ายที่อนุมัติแล้ว ผู้อนุมัติต้องมีวงเงินอนุมัติจ่ายพอกับยอด\n\nเอกสารที่ตั้งหนี้จากการรับสินค้า (หน้าเอกสารสินค้า) จะมาแสดงที่นี่ด้วย\n\n## ส่วนประกอบ: หน้ารายการ\n1. แถบบน: ชื่อเมนู ปุ่ม ? และปุ่ม \"เพิ่มเอกสาร\"\n2. การ์ดเงื่อนไขการค้นหา: ช่วงวันที่ ประเภทเอกสาร ผู้ขาย สถานะ สาขา และคำค้น ย่อเป็นแถบสรุปได้ มีปุ่ม ล้างเงื่อนไข สถานะไม่เลือก = ทุกสถานะยกเว้นลบแล้ว (เลือกได้หลายสถานะ)\n3. การ์ดรายการเอกสาร: เลขที่ ประเภท วันที่ ผู้ขาย เลขที่ใบกำกับผู้ขาย ครบกำหนด ยอดรวม คงค้าง สถานะ พร้อมจำนวนเอกสาร กดแถวเพื่อเปิดเอกสาร\n\n## ส่วนประกอบ: หน้ารายละเอียด\n4. แถบบน: ลูกศรย้อนกลับ (ถ้ามีการแก้ไขที่ยังไม่บันทึก ระบบถามก่อน) ชื่อ \"เมนู > รายละเอียด\" และปุ่มคำสั่งของเอกสาร (บันทึกร่าง, Post, ส่งขออนุมัติ, พิมพ์, ถอยเป็นร่าง, ยกเลิก, ลบ, ไฟล์แนบ, ตัวอย่าง GL Entry ตามสถานะ) จอแคบปุ่มรองอยู่ในเมนู ⋮\n5. การ์ดหัวเอกสาร: เอกสาร (ประเภท เลขที่ วันที่ สาขา), ผู้ขาย (ใบกำกับภาษีผู้ขาย เครดิต ครบกำหนด), สกุลเงินและอ้างอิง และการ์ดยอดรวม แต่ละกลุ่มย่อเป็นแถบสรุปได้\n6. ตารางบรรทัด: รายการ บัญชีค่าใช้จ่าย ราคา ส่วนลด VAT มิติ (ใบจ่ายชำระ: ใบตั้งหนี้ที่จับคู่ หักลดหนี้ ภาษีหัก ณ ที่จ่าย วิธีจ่าย)\n\n## สถานะเอกสาร\n- ร่าง: แก้ไขได้\n- รออนุมัติ: เมนูตั้งให้ต้องอนุมัติ (ใบจ่ายชำระตรวจวงเงินอนุมัติจ่าย)\n- ผ่านรายการ: ลงบัญชีและยอดเจ้าหนี้แล้ว\n- ยกเลิก: กลับรายการแล้ว",
+   "en": "All payable documents on one screen. Choose the document type when creating; only the fields that type uses are shown.\n\n## Document types\n- Bill: records a payable for goods/services; can deduct deposits.\n- Credit note / Debit note: the vendor reduces or adds to the payable.\n- Deposit paid / Deposit refund.\n- Remittance advice: groups bills to be paid for approval (no GL; always needs approval before Post).\n- Payment: pays and matches open bills, deducts deposits and withholding tax.\n\n## Payment approval\nA payment needs approval before Post unless its reference number is a posted remittance advice of the same vendor or an approved payment run. The approver's payment limit must cover the amount.\n\nBills created from goods receipts (inventory documents) also appear here.\n\n## Parts: list page\n1. Top bar: menu name, ? button and \"Add Document\"\n2. Search criteria card: date range, document type, vendor, status, branch and search; collapses to a summary bar; Clear filters. No status selected = every status except deleted (several allowed)\n3. Document list card: number, type, date, vendor, vendor invoice no., due, total, outstanding, status with the count; click a row to open it\n\n## Parts: detail page\n4. Top bar: back arrow (asks first if there are unsaved changes), \"menu > details\" and the document buttons (Save draft, Post, Submit for approval, Print, Reverse to draft, Void, Delete, Attachments, GL entry preview depending on status); on narrow screens secondary buttons move to the ⋮ menu\n5. Header cards: document (type, number, date, branch), vendor (vendor tax invoice, credit, due), currency and references, and the totals card; each group collapses to a summary line\n6. Lines table: lines with expense account, price, discount, VAT, dimensions (payments: matched bills, credit notes, WHT, payment methods)\n\n## Document status\n- Draft: editable\n- Awaiting approval: the menu requires approval (payments check payment limits)\n- Posted: in the GL and AP balances\n- Void: reversed"
+  },
+  "fields": [
+   {
+    "th": "ประเภทเอกสาร",
+    "en": "Document Type",
+    "d": {
+     "th": "กำหนดผลทางบัญชีและช่องที่ต้องกรอก เห็นเฉพาะประเภทที่ได้รับสิทธิ์",
+     "en": "Sets the accounting and the fields required. Only types you have rights to are listed."
+    }
+   },
+   {
+    "th": "เลขที่เอกสาร",
+    "en": "Doc No.",
+    "d": {
+     "th": "ออกอัตโนมัติตามรูปแบบเลขที่ของประเภทเอกสารและสาขา",
+     "en": "Issued automatically from the document type and branch numbering."
+    }
+   },
+   {
+    "th": "วันที่เอกสาร",
+    "en": "Doc Date",
+    "d": {
+     "th": "วันที่ลงบัญชี ต้องอยู่ในงวดที่เปิด",
+     "en": "Posting date; must be in an open period."
+    }
+   },
+   {
+    "th": "อ้างอิงใบสั่งซื้อ",
+    "en": "Purchase Order",
+    "d": {
+     "th": "ดึงรายการจากใบสั่งซื้อ",
+     "en": "Pulls lines from a purchase order."
+    }
+   },
+   {
+    "th": "เลขที่อ้างอิง",
+    "en": "Reference No.",
+    "alt": [
+     "เลขที่อ้างอิง (ใบแจ้งชำระ)",
+     "Reference No. (remittance advice)"
     ],
-    "steps": {
-      "th": "## ใบตั้งหนี้\n1. กด \"เพิ่ม\" เลือกประเภท ใบตั้งหนี้\n2. เลือกเจ้าหนี้ (หรือดึงจากใบสั่งซื้อ) กรอกเลขที่/วันที่ใบกำกับภาษีของผู้ขาย\n3. เพิ่มรายการ ราคา ส่วนลด VAT บัญชี และมิติ\n4. หักมัดจำ (ถ้ามี)\n5. ดูรายการบัญชีตัวอย่าง แล้วกด Post\n\n## จ่ายชำระ\n1. เลือกประเภท จ่ายชำระ และเจ้าหนี้ ใส่เลขที่อ้างอิงเป็นใบแจ้งชำระ/ใบขออนุมัติจ่าย (หรือกด \"ดึงข้อมูลจากใบแจ้งชำระ\")\n2. ใส่ยอด \"จ่ายครั้งนี้\" ของใบตั้งหนี้แต่ละใบ หักมัดจำ (ถ้ามี)\n3. ใส่ภาษีหัก ณ ที่จ่าย และวิธีจ่ายชำระ จนส่วนต่างเป็น 0\n4. Post (ถ้าไม่มีเอกสารอนุมัติอ้างอิง ให้กด \"ขออนุมัติ\" ก่อน)\n\n## หลัง Post\nถอยเป็นร่าง (ต้องระบุเหตุผล) หรือยกเลิกเอกสาร ใบตั้งหนี้ที่ถูกจ่ายแล้วต้องถอยใบจ่ายชำระก่อน ใบที่จ่ายแบบกลุ่มต้องถอยที่หน้าจ่ายแบบกลุ่ม",
-      "en": "## Bill\n1. Press \"Add\" and choose Bill.\n2. Choose the vendor (or pull from a PO); enter the vendor's tax invoice number/date.\n3. Add lines: price, discount, VAT, account and dimensions.\n4. Deduct deposits if any.\n5. Check the sample journal, then Post.\n\n## Payment\n1. Choose Payment and the vendor; enter the remittance advice/payment run as reference (or press \"Fetch from remittance advice\").\n2. Enter \"Pay this time\" per bill; deduct deposits if any.\n3. Enter withholding tax and payment methods until the difference is 0.\n4. Post (without an approved reference, press \"Request Approval\" first).\n\n## After Post\nReverse to draft (reason required) or void. A paid bill needs its payment reversed first; bills paid in a bulk payment are reversed on the bulk payment screen."
-    },
-    "gl": {
-      "th": "- ใบตั้งหนี้/เพิ่มหนี้: Dr ค่าใช้จ่าย (บัญชีของบรรทัด) + Dr ภาษีซื้อ (บรรทัด VAT รอตัด: Dr ภาษีซื้อรอตัด) / Cr เจ้าหนี้ มีส่วนลด: Dr ค่าใช้จ่ายเต็ม / Cr ส่วนลด\n- หักมัดจำในใบตั้งหนี้: เจ้าหนี้ลดลงเท่ายอดที่หัก + Cr เงินมัดจำจ่าย (และกลับรายการภาษีซื้อของมัดจำ)\n- ลดหนี้: กลับด้านของใบตั้งหนี้\n- จ่ายมัดจำ: Dr เงินมัดจำจ่าย + Dr ภาษีซื้อ / Cr เงินสด/ธนาคาร · รับคืนมัดจำ: กลับด้าน\n- ใบแจ้งชำระ: ไม่ลงบัญชี\n- จ่ายชำระ: Dr เจ้าหนี้ (ตามอัตราของใบตั้งหนี้) / Cr เงินสด/ธนาคาร + Cr ภาษีหัก ณ ที่จ่ายค้างจ่าย ถ้ามี VAT รอตัด: Dr ภาษีซื้อ / Cr ภาษีซื้อรอตัด · สกุลเงินต่างประเทศ: กำไร/ขาดทุนจากอัตราแลกเปลี่ยน\n\nบัญชีเจ้าหนี้: ผู้ขาย > กลุ่มผู้ขาย > ประเภทเอกสาร ใบจ่ายชำระล้างเข้าบัญชีเจ้าหนี้ที่ใบตั้งหนี้แต่ละใบใช้ บัญชีอื่นตั้งที่หน้าตั้งค่าบัญชี GL ของ AP",
-      "en": "- Bill/Debit note: Dr expense (line account) + Dr input VAT (Deferred VAT lines: Dr deferred input VAT) / Cr payable. With a discount: Dr full expense / Cr discount.\n- Deposit deducted on a bill: the payable is reduced by the deduction + Cr deposit paid (and the deposit's input VAT is reversed).\n- Credit note: the reverse of a bill.\n- Deposit paid: Dr deposit paid + Dr input VAT / Cr cash/bank. Deposit refund: the reverse.\n- Remittance advice: no GL.\n- Payment: Dr payable (at the bill rate) / Cr cash/bank + Cr WHT payable. With deferred VAT: Dr input VAT / Cr deferred input VAT. Foreign currency: FX gain/loss.\n\nPayable account: vendor > vendor group > document type. A payment clears the payable account each bill used. Other accounts are set on the AP GL setup screen."
-    },
-    "related": ["ApVendorScreen", "ApGlAccountSetupScreen", "ApPaymentRunScreen", "ApBulkPaymentScreen", "ApAgingReportScreen", "ApTransactionReportScreen"]
-  },
-  "ApPaymentRunScreen": {
-    "overview": {
-      "th": "ใบขออนุมัติจ่าย (Payment Run): รวมใบตั้งหนี้ที่ถึงกำหนดของหลายผู้ขายเพื่อขออนุมัติ แล้วสร้างใบจ่ายชำระให้อัตโนมัติ\n\nสถานะ: ร่าง > รออนุมัติ > อนุมัติแล้ว > จ่ายแล้ว\n- ส่งชำระ: สร้างใบจ่ายชำระ 1 ใบต่อผู้ขาย (บันทึกร่างหรือบันทึกและ Post) อ้างอิงเลขที่ใบนี้ จึงไม่ต้องขออนุมัติซ้ำ\n- พิมพ์ใบขออนุมัติจ่าย และสร้างไฟล์ธนาคาร (โอนเงิน) ได้\n- ใบตั้งหนี้ที่อยู่ในใบขออนุมัติจ่ายหรือชุดจ่ายอื่นที่ยังไม่จ่ายเลือกซ้ำไม่ได้\n- ถอยการส่งชำระได้เมื่อใบจ่ายชำระที่สร้างไว้ถูกยกเลิก/ลบหมดแล้ว",
-      "en": "Payment run: groups due bills of many vendors for approval, then creates the payments automatically.\n\nStatus: Draft > Awaiting approval > Approved > Paid.\n- Send for payment: creates one payment per vendor (draft or posted) referencing this run, so no second approval is needed.\n- Print the payment approval and create the bank transfer file.\n- Bills already in another unpaid run or batch cannot be selected again.\n- Sending can be reversed once the payments it created are voided/deleted."
-    },
-    "fields": [
-      { "th": "วันที่ทำจ่าย", "en": "Process date", "d": { "th": "วันที่ของใบขออนุมัติจ่าย", "en": "Date of the payment run." } },
-      { "th": "วันที่จ่าย", "en": "Payment date", "d": { "th": "วันที่จะจ่าย/โอนเงิน ใช้เป็นวันที่ของใบจ่ายชำระ", "en": "Date the money is paid; used as the payment document date." } },
-      { "th": "ครบกำหนดชำระไม่เกิน", "en": "Due on/before", "d": { "th": "เลือกเฉพาะใบตั้งหนี้ที่ครบกำหนดถึงวันนี้", "en": "Only bills due on or before this date are offered." } },
-      { "th": "ประเภทการชำระ", "en": "Payment method", "d": { "th": "โอน หรือ เช็ค ฯลฯ ผู้ขายที่ไม่มีบัญชีธนาคารโอนไม่ได้ (มีป้ายเตือน)", "en": "Transfer, cheque, ... Vendors without a bank account cannot be paid by transfer (flagged)." } },
-      { "th": "รูปแบบไฟล์ธนาคาร", "en": "Bank file format", "d": { "th": "รูปแบบไฟล์โอนเงินของธนาคาร ใช้เมื่อจ่ายโดยโอน", "en": "The bank's transfer file format, for transfers." } },
-      { "th": "รูปแบบเช็ค", "en": "Cheque format", "d": { "th": "รูปแบบพิมพ์เช็ค ใช้เมื่อจ่ายด้วยเช็ค", "en": "Cheque print format, for cheques." } },
-      { "th": "คำอธิบาย", "en": "Description", "d": { "th": "หมายเหตุของใบขออนุมัติจ่าย", "en": "Note for the run." } },
-      { "th": "ยอดจ่าย", "en": "Amount to pay", "d": { "th": "ยอดที่จะจ่ายของใบตั้งหนี้แต่ละใบ แก้ได้ตอนเป็นร่าง (จ่ายบางส่วนได้)", "en": "Amount to pay per bill; editable while draft (partial allowed)." } }
+    "d": {
+     "th": "เลขที่เอกสารภายนอก ใบจ่ายชำระ: ใส่เลขที่ใบแจ้งชำระหรือใบขออนุมัติจ่ายที่อนุมัติแล้วเพื่อ Post ได้ทันที กด \"ดึงข้อมูลจากใบแจ้งชำระ\" เพื่อเติมใบตั้งหนี้ที่จะจ่าย",
+     "en": "External document number. Payment: enter an approved remittance advice or payment run number to post without a new approval; press \"Fetch from remittance advice\" to fill the bills to pay."
+    }
+   },
+   {
+    "th": "เจ้าหนี้",
+    "en": "Vendor",
+    "d": {
+     "th": "เลือกผู้ขาย ระบบเติมเครดิตและสกุลเงิน",
+     "en": "Choose the vendor; credit and currency are filled in."
+    }
+   },
+   {
+    "th": "เลขที่ใบกำกับภาษี (ผู้ขาย)",
+    "en": "Vendor Tax Invoice No.",
+    "d": {
+     "th": "เลขที่ใบกำกับภาษีที่ผู้ขายออก แสดงในรายงานภาษีซื้อ เอกสารที่มี VAT ต้องกรอก",
+     "en": "The vendor's tax invoice number, shown in the input VAT report. Required when the document has VAT."
+    }
+   },
+   {
+    "th": "วันที่ใบกำกับภาษี",
+    "en": "Tax Invoice Date",
+    "d": {
+     "th": "วันที่บนใบกำกับภาษีของผู้ขาย ว่าง = ใช้วันที่เอกสาร",
+     "en": "Date on the vendor's tax invoice; empty = document date."
+    }
+   },
+   {
+    "th": "เครดิต (วัน)",
+    "en": "Credit (days)",
+    "d": {
+     "th": "ใช้คำนวณวันครบกำหนด ค่าเริ่มต้นจากผู้ขาย",
+     "en": "Used for the due date; defaults from the vendor."
+    }
+   },
+   {
+    "th": "วันครบกำหนด",
+    "en": "Due Date",
+    "d": {
+     "th": "วันครบกำหนดจ่าย ใช้ในรายงานอายุเจ้าหนี้ ประมาณการจ่าย และการเลือกใบตั้งหนี้มาจ่าย",
+     "en": "Payment due date; used by the aging and due reports and when picking bills to pay."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "สกุลเงินเอกสาร แปลงเป็นสกุลเงินหลักตอนลงบัญชี",
+     "en": "Document currency, converted to base currency on posting."
+    }
+   },
+   {
+    "th": "อัตราแลกเปลี่ยน",
+    "en": "Exchange Rate",
+    "d": {
+     "th": "อัตราแปลงเป็นสกุลเงินหลัก ตอนจ่ายชำระส่วนต่างกับอัตราตั้งหนี้เป็นกำไร/ขาดทุนจากอัตราแลกเปลี่ยน",
+     "en": "Rate to base currency. On payment, the difference from the bill rate is an FX gain/loss."
+    }
+   },
+   {
+    "th": "สาขา",
+    "en": "Branch",
+    "d": {
+     "th": "สาขาที่ลงบัญชี",
+     "en": "Branch the entry is posted to."
+    }
+   },
+   {
+    "th": "ชื่อสินค้า/บริการ",
+    "en": "Item / Service Name",
+    "d": {
+     "th": "รายการที่ซื้อ",
+     "en": "What was bought."
+    }
+   },
+   {
+    "th": "ราคา/หน่วย",
+    "en": "Unit Price",
+    "d": {
+     "th": "ราคาต่อหน่วย (รวม VAT ถ้าติ๊ก \"ราคารวม VAT\")",
+     "en": "Price per unit (VAT-inclusive when \"Prices include VAT\" is ticked)."
+    }
+   },
+   {
+    "th": "ส่วนลด %",
+    "en": "Disc %",
+    "d": {
+     "th": "ส่วนลดบรรทัด ลงบัญชีส่วนลดรับถ้าตั้งไว้",
+     "en": "Line discount; posted to the discount account if set."
+    }
+   },
+   {
+    "th": "VAT รอตัด",
+    "en": "Deferred VAT",
+    "d": {
+     "th": "ติ๊กสำหรับค่าบริการ: ภาษีซื้อใช้สิทธิ์ได้เมื่อจ่ายเงิน ระบบลงภาษีซื้อรอตัดก่อน แล้วโอนเป็นภาษีซื้อตอนจ่ายชำระตามสัดส่วนที่จ่าย",
+     "en": "Tick for services: input VAT is claimable on payment. It is posted to deferred input VAT, then moved to input VAT on payment in proportion to the amount paid."
+    }
+   },
+   {
+    "th": "บัญชี",
+    "en": "Account",
+    "d": {
+     "th": "บัญชีค่าใช้จ่าย/สินทรัพย์ของบรรทัด ว่าง = ใช้บัญชีค่าใช้จ่ายของประเภทเอกสาร",
+     "en": "Expense/asset account of the line; empty = the document type's expense account."
+    }
+   },
+   {
+    "th": "มิติ",
+    "en": "Dimensions",
+    "d": {
+     "th": "มิติของบรรทัด (แผนก โครงการ ฯลฯ) ว่าง = ใช้ของหัวเอกสาร บัญชีที่บังคับมิติต้องระบุ",
+     "en": "Line dimensions (department, project, ...); empty = header. Accounts with required dimensions must have them."
+    }
+   },
+   {
+    "th": "หักเงินมัดจำ",
+    "en": "Deposit Deduction",
+    "d": {
+     "th": "เลือกใบจ่ายมัดจำของผู้ขายที่ยังมีคงเหลือ เพื่อหักจากใบตั้งหนี้หรือใบจ่ายชำระ",
+     "en": "Choose the vendor's open deposits to deduct from this bill or payment."
+    }
+   },
+   {
+    "th": "จ่ายครั้งนี้",
+    "en": "Pay this time",
+    "d": {
+     "th": "ใบจ่ายชำระ: จำนวนที่ตัดหนี้ของใบตั้งหนี้แต่ละใบ (จ่ายบางส่วนได้)",
+     "en": "Payment: amount applied to each bill (partial payment allowed)."
+    }
+   },
+   {
+    "th": "ประเภทภาษี",
+    "en": "WHT Type",
+    "alt": [
+     "ภาษีหัก ณ ที่จ่าย",
+     "Withholding Tax"
     ],
-    "steps": {
-      "th": "1. กด \"สร้างใหม่\" ใส่วันที่จ่าย ครบกำหนดไม่เกิน และประเภทการชำระ\n2. กด \"เลือกใบตั้งหนี้\" ติ๊กใบที่จะจ่าย แก้ยอดจ่ายถ้าจ่ายบางส่วน\n3. บันทึก แล้ว \"ส่งอนุมัติ\"\n4. เมื่ออนุมัติแล้ว สร้างไฟล์ธนาคาร/พิมพ์ใบขออนุมัติจ่าย\n5. กด \"ส่งชำระ\" เลือกประเภทเอกสารจ่ายชำระ แล้วบันทึกร่างหรือบันทึกและ Post",
-      "en": "1. Press \"New\"; enter the payment date, due-on/before date and payment method.\n2. Press \"Select bills\", tick the bills, edit amounts for partial payments.\n3. Save, then \"Submit for approval\".\n4. Once approved, create the bank file / print the run.\n5. Press \"Send for payment\", choose the payment document type, then save as draft or save & post."
-    },
-    "gl": {
-      "th": "ใบขออนุมัติจ่ายไม่ลงบัญชี รายการบัญชีเกิดที่ใบจ่ายชำระที่สร้างตอนส่งชำระ: Dr เจ้าหนี้ / Cr เงินสด/ธนาคารตามประเภทการชำระ",
-      "en": "The run itself does not post. The payments created by \"Send for payment\" post Dr payable / Cr cash/bank of the payment method."
-    },
-    "related": ["ApPaymentRunRunningScreen", "ApTransactionScreen", "ApBulkPaymentScreen", "ApDueReportScreen", "ApRemittanceAdviceScreen"]
-  },
-  "ApBulkPaymentScreen": {
-    "overview": {
-      "th": "จ่ายแบบกลุ่ม: จ่ายใบตั้งหนี้หลายใบของหลายผู้ขายจากบัญชีธนาคารเดียว ลงรายการบัญชีใบเดียวทั้งชุด\n\nสถานะ: ร่าง > รออนุมัติ > อนุมัติแล้ว (พร้อมจ่าย) > จ่ายแล้ว\n- ต้องได้รับอนุมัติก่อนจ่าย ผู้อนุมัติต้องมีวงเงินอนุมัติจ่ายพอกับยอดรวมของชุด\n- ใบตั้งหนี้ที่อยู่ในใบขออนุมัติจ่าย/ชุดอื่นที่ยังไม่จ่ายเลือกซ้ำไม่ได้\n- ดูรายการบัญชีตัวอย่างได้ก่อนจ่าย",
-      "en": "Bulk payment: pays many bills of many vendors from one bank account with a single journal entry for the whole batch.\n\nStatus: Draft > Awaiting approval > Approved (ready to pay) > Paid.\n- Approval is required before paying; the approver's payment limit must cover the batch total.\n- Bills in another unpaid run or batch cannot be selected again.\n- The journal can be previewed before paying."
-    },
-    "fields": [
-      { "th": "วันที่จ่าย", "en": "Payment date", "req": true, "d": { "th": "วันที่ลงบัญชีการจ่าย ต้องอยู่ในงวดที่เปิด", "en": "Posting date of the payment; must be in an open period." } },
-      { "th": "บัญชีธนาคาร", "en": "Bank account", "req": true, "d": { "th": "บัญชีธนาคารของบริษัทที่จ่ายเงิน", "en": "Company bank account paying the batch." } },
-      { "th": "วิธีจ่าย", "en": "Method", "d": { "th": "โอนเงิน เช็ค หรือเงินสด จ่ายโอนต้องมีบัญชีธนาคารของผู้ขาย", "en": "Transfer, cheque or cash. Transfers need the vendor's bank account." } },
-      { "th": "ครบกำหนดไม่เกิน", "en": "Due on/before", "d": { "th": "ค้นหาใบตั้งหนี้ที่ครบกำหนดถึงวันนี้", "en": "Finds bills due on or before this date." } },
-      { "th": "ยอดจ่าย", "en": "Amount to pay", "d": { "th": "ยอดจ่ายของแต่ละใบ ต้องมากกว่า 0 และไม่เกินยอดคงค้าง", "en": "Amount per bill; above 0 and not over the outstanding." } }
+    "d": {
+     "th": "ภาษีหัก ณ ที่จ่ายที่เราหักผู้ขาย ระบุประเภทเงินได้ อัตรา และฐานภาษี ใช้ใน ภ.ง.ด.3/53 และหนังสือรับรอง",
+     "en": "Withholding tax we deduct from the vendor: income type, rate and base. Used for PND 3/53 and certificates."
+    }
+   },
+   {
+    "th": "วิธีจ่ายชำระ",
+    "en": "Payment Methods",
+    "alt": [
+     "วิธีรับคืนเงิน",
+     "Refund Received By"
     ],
-    "steps": {
-      "th": "1. กด \"สร้างชุดจ่าย\" ใส่วันที่จ่าย บัญชีธนาคาร วิธีจ่าย\n2. กด \"ค้นหาใบตั้งหนี้\" ติ๊กใบที่จะจ่าย แก้ยอดถ้าจ่ายบางส่วน\n3. กด \"สร้างชุดจ่ายและส่งขออนุมัติ\"\n4. เมื่ออนุมัติแล้ว กด \"จ่าย\"",
-      "en": "1. Press \"New batch\"; enter the payment date, bank account and method.\n2. Press \"Find bills\", tick the bills, edit amounts for partial payments.\n3. Press \"Create and submit for approval\".\n4. Once approved, press \"Pay\"."
-    },
-    "gl": {
-      "th": "รายการบัญชีใบเดียว: Dr เจ้าหนี้ทีละใบตั้งหนี้ / Cr ธนาคาร (แยกยอดตามสาขาของใบตั้งหนี้ให้แต่ละสาขาสมดุล) ใบที่มี VAT รอตัด: Dr ภาษีซื้อ / Cr ภาษีซื้อรอตัด",
-      "en": "One journal: Dr payable per bill / Cr bank (split by each bill's branch so every branch balances). Bills with deferred VAT: Dr input VAT / Cr deferred input VAT."
-    },
-    "related": ["ApPaymentRunScreen", "ApTransactionScreen", "ApPaymentReportScreen"]
-  },
-  "ApRemittanceAdviceScreen": {
-    "overview": {
-      "th": "พิมพ์ใบแจ้งการชำระเงิน (Remittance Advice) ส่งให้ผู้ขาย จากรายการจ่ายในช่วงวันที่ กรองวิธีจ่าย บัญชีธนาคารที่จ่าย และสถานะ (เคลียร์แล้ว/รอเคลียร์) ติ๊กเลือกหลายรายการแล้วดูตัวอย่างพิมพ์ ใบแจ้งแสดงใบตั้งหนี้ที่จ่ายและยอดชำระครั้งนี้",
-      "en": "Prints remittance advices for vendors from the payments in a date range; filter by method, paying bank account and status (cleared/pending). Tick several payments and preview the print; each advice lists the bills paid and this payment."
-    },
-    "steps": {
-      "th": "1. เลือกช่วงวันที่จ่ายและตัวกรอง\n2. ติ๊กรายการจ่ายที่ต้องการ\n3. เปิดแท็บตัวอย่างพิมพ์ แล้วพิมพ์",
-      "en": "1. Choose the payment date range and filters.\n2. Tick the payments.\n3. Open the print preview tab and print."
-    },
-    "related": ["ApTransactionScreen", "ApPaymentReportScreen"]
-  },
-  "ApPaymentRunRunningScreen": {
-    "overview": {
-      "th": "รูปแบบเลขที่ใบขออนุมัติจ่ายอัตโนมัติ (คำนำหน้า + ส่วนวันที่ + ตัวคั่น + เลขรัน) ตัวอย่างแสดงเลขที่ที่จะออกจริง (ข้ามเลขที่มีอยู่แล้ว) พร้อมสรุปใบเดือนนี้ ใบที่ยังไม่จ่าย และ 5 ใบล่าสุด ปิดใช้งาน = ใช้รูปแบบเดิม PR-YYYYMMDD-NNN",
-      "en": "Auto-numbering for payment runs (prefix + date part + separator + running number). The sample shows the numbers that will really be issued (existing ones skipped), with this month's runs, unpaid runs and the latest 5. Disabled = the old PR-YYYYMMDD-NNN format."
-    },
-    "fields": [
-      { "th": "ใช้เลขที่อัตโนมัติ", "en": "Use auto numbering", "d": { "th": "เปิด/ปิดรูปแบบเลขที่ที่ตั้งไว้", "en": "Turns this numbering on or off." } },
-      { "th": "คำนำหน้า (Prefix)", "en": "Prefix", "d": { "th": "ข้อความนำหน้าเลขที่", "en": "Text before the number." } },
-      { "th": "ส่วนวันที่", "en": "Date part", "d": { "th": "ปี/เดือน/วันในเลขที่ หรือไม่ใช้วันที่", "en": "Year/month/day in the number, or no date." } },
-      { "th": "ความยาวเลขรัน", "en": "Running number length", "d": { "th": "จำนวนหลักของเลขรัน", "en": "Digits of the running number." } },
-      { "th": "เลขรันถัดไป", "en": "Next running number", "req": true, "d": { "th": "เลขที่จะใช้กับใบถัดไป", "en": "Number for the next run." } }
+    "d": {
+     "th": "เงินสด โอน เช็ค ฯลฯ ใส่ได้หลายวิธี รวมต้องเท่ายอดที่ต้องจ่าย (ส่วนต่าง = 0)",
+     "en": "Cash, transfer, cheque, ...; several allowed. The total must equal the amount to pay (difference = 0)."
+    }
+   },
+   {
+    "th": "เลขที่เช็ค",
+    "en": "Check No.",
+    "alt": [
+     "สมุดเช็ค",
+     "Checkbook"
     ],
-    "related": ["ApPaymentRunScreen"]
+    "d": {
+     "th": "เลือกสมุดเช็คเพื่อให้ระบบออกเลขที่เช็คตอน Post หรือพิมพ์เลขเช็คเอง",
+     "en": "Choose a checkbook to number the cheque on Post, or type the cheque number."
+    }
+   },
+   {
+    "th": "วันที่บนเช็ค",
+    "en": "Check Date",
+    "d": {
+     "th": "วันที่ลงบนเช็ค",
+     "en": "Date written on the cheque."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ใบตั้งหนี้\n1. กด \"เพิ่ม\" เลือกประเภท ใบตั้งหนี้\n2. เลือกเจ้าหนี้ (หรือดึงจากใบสั่งซื้อ) กรอกเลขที่/วันที่ใบกำกับภาษีของผู้ขาย\n3. เพิ่มรายการ ราคา ส่วนลด VAT บัญชี และมิติ\n4. หักมัดจำ (ถ้ามี)\n5. ดูรายการบัญชีตัวอย่าง แล้วกด Post\n\n## จ่ายชำระ\n1. เลือกประเภท จ่ายชำระ และเจ้าหนี้ ใส่เลขที่อ้างอิงเป็นใบแจ้งชำระ/ใบขออนุมัติจ่าย (หรือกด \"ดึงข้อมูลจากใบแจ้งชำระ\")\n2. ใส่ยอด \"จ่ายครั้งนี้\" ของใบตั้งหนี้แต่ละใบ หักมัดจำ (ถ้ามี)\n3. ใส่ภาษีหัก ณ ที่จ่าย และวิธีจ่ายชำระ จนส่วนต่างเป็น 0\n4. Post (ถ้าไม่มีเอกสารอนุมัติอ้างอิง ให้กด \"ขออนุมัติ\" ก่อน)\n\n## หลัง Post\nถอยเป็นร่าง (ต้องระบุเหตุผล) หรือยกเลิกเอกสาร ใบตั้งหนี้ที่ถูกจ่ายแล้วต้องถอยใบจ่ายชำระก่อน ใบที่จ่ายแบบกลุ่มต้องถอยที่หน้าจ่ายแบบกลุ่ม\n\n## ปัญหาที่พบบ่อย\n- ไม่เห็นประเภทเอกสาร: ยังไม่ได้รับสิทธิ์ประเภทเอกสาร\n- Post ไม่ได้เพราะวันที่: งวด AP ถูกล็อก/ปิด\n- จ่ายชำระ ส่วนต่างไม่เป็น 0: วิธีจ่าย + ภาษีหัก ณ ที่จ่าย + ส่วนลด ต้องเท่ายอดชำระครั้งนี้\n- ส่งขออนุมัติจ่ายไม่ได้: ไม่มีผู้อนุมัติที่วงเงินพอ\n- ถอยใบตั้งหนี้ไม่ได้: ถูกจ่ายแล้วหรืออยู่ในชุดจ่าย ต้องถอยใบจ่ายก่อน",
+   "en": "## Bill\n1. Press \"Add\" and choose Bill.\n2. Choose the vendor (or pull from a PO); enter the vendor's tax invoice number/date.\n3. Add lines: price, discount, VAT, account and dimensions.\n4. Deduct deposits if any.\n5. Check the sample journal, then Post.\n\n## Payment\n1. Choose Payment and the vendor; enter the remittance advice/payment run as reference (or press \"Fetch from remittance advice\").\n2. Enter \"Pay this time\" per bill; deduct deposits if any.\n3. Enter withholding tax and payment methods until the difference is 0.\n4. Post (without an approved reference, press \"Request Approval\" first).\n\n## After Post\nReverse to draft (reason required) or void. A paid bill needs its payment reversed first; bills paid in a bulk payment are reversed on the bulk payment screen.\n\n## Common problems\n- A document type is missing: not granted\n- Cannot post because of the date: AP period locked/closed\n- Payment difference not 0: methods + WHT + discount must equal the amount paid\n- Cannot submit a payment: no approver with enough payment limit\n- A bill cannot be reversed: it is paid or in a batch; reverse the payment first"
   },
-  "ApFxRevaluationScreen": {
-    "overview": {
-      "th": "ปรับมูลค่าเจ้าหนี้สกุลเงินต่างประเทศตามอัตราแลกเปลี่ยน ณ วันสิ้นงวด\n- กลับรายการ: ลงกำไร/ขาดทุนที่ยังไม่เกิดขึ้น แล้วกลับรายการตามวันกลับรายการ\n- ปรับยอดจริง: ปรับมูลค่าคงอยู่\n\nตารางอัตราแยกสกุลเงิน แสดงอัตราเฉลี่ยเดิมและผลต่างโดยประมาณ ใส่อัตราใหม่แล้วกด \"คำนวณ\" บันทึกร่าง แล้วผ่านรายการ ถอยเป็นร่าง/ยกเลิกต้องมีเหตุผล",
-      "en": "Revalues foreign-currency payables at the period-end exchange rate.\n- Reversing: posts unrealized gain/loss and reverses it on the reversal date.\n- Realised: the adjustment stays.\n\nThe rate table per currency shows the old average rate and the estimated difference. Enter new rates, press \"Calculate\", save the draft, then Post. Reverse to draft/void needs a reason."
-    },
-    "fields": [
-      { "th": "วันที่ปรับมูลค่า", "en": "Revaluation date", "req": true, "d": { "th": "วันที่ ณ สิ้นงวดที่ปรับมูลค่า ต้องอยู่ในงวดที่เปิด", "en": "Period-end date of the revaluation; must be in an open period." } },
-      { "th": "วิธีปรับมูลค่า", "en": "Method", "d": { "th": "กลับรายการ หรือ ปรับยอดจริง (บัญชีตั้งที่หน้าตั้งค่าสิ้นปี AP)", "en": "Reversing or realised (accounts are set on the AP year-end setup)." } },
-      { "th": "วันกลับรายการ", "en": "Reversal date", "d": { "th": "วันที่ระบบกลับรายการ (แบบกลับรายการ) ปกติคือวันแรกของงวดถัดไป", "en": "Date the entry reverses (reversing method), usually the first day of the next period." } },
-      { "th": "อัตราใหม่", "en": "New rate", "req": true, "d": { "th": "อัตราแลกเปลี่ยน ณ วันปรับมูลค่าของแต่ละสกุลเงิน", "en": "Exchange rate of each currency at the revaluation date." } }
-    ],
-    "gl": {
-      "th": "อัตราสูงขึ้น (หนี้เพิ่ม): Dr ขาดทุนจากอัตราแลกเปลี่ยน / Cr เจ้าหนี้ · อัตราลดลง: Dr เจ้าหนี้ / Cr กำไรจากอัตราแลกเปลี่ยน",
-      "en": "Rate up (payable grows): Dr FX loss / Cr payable. Rate down: Dr payable / Cr FX gain."
-    },
-    "related": ["ApYearEndSetupScreen", "ApFxGainLossReportScreen", "ApPreCloseCheckScreen"]
+  "gl": {
+   "th": "- ใบตั้งหนี้/เพิ่มหนี้: Dr ค่าใช้จ่าย (บัญชีของบรรทัด) + Dr ภาษีซื้อ (บรรทัด VAT รอตัด: Dr ภาษีซื้อรอตัด) / Cr เจ้าหนี้ มีส่วนลด: Dr ค่าใช้จ่ายเต็ม / Cr ส่วนลด\n- หักมัดจำในใบตั้งหนี้: เจ้าหนี้ลดลงเท่ายอดที่หัก + Cr เงินมัดจำจ่าย (และกลับรายการภาษีซื้อของมัดจำ)\n- ลดหนี้: กลับด้านของใบตั้งหนี้\n- จ่ายมัดจำ: Dr เงินมัดจำจ่าย + Dr ภาษีซื้อ / Cr เงินสด/ธนาคาร · รับคืนมัดจำ: กลับด้าน\n- ใบแจ้งชำระ: ไม่ลงบัญชี\n- จ่ายชำระ: Dr เจ้าหนี้ (ตามอัตราของใบตั้งหนี้) / Cr เงินสด/ธนาคาร + Cr ภาษีหัก ณ ที่จ่ายค้างจ่าย ถ้ามี VAT รอตัด: Dr ภาษีซื้อ / Cr ภาษีซื้อรอตัด · สกุลเงินต่างประเทศ: กำไร/ขาดทุนจากอัตราแลกเปลี่ยน\n\nบัญชีเจ้าหนี้: ผู้ขาย > กลุ่มผู้ขาย > ประเภทเอกสาร ใบจ่ายชำระล้างเข้าบัญชีเจ้าหนี้ที่ใบตั้งหนี้แต่ละใบใช้ บัญชีอื่นตั้งที่หน้าตั้งค่าบัญชี GL ของ AP",
+   "en": "- Bill/Debit note: Dr expense (line account) + Dr input VAT (Deferred VAT lines: Dr deferred input VAT) / Cr payable. With a discount: Dr full expense / Cr discount.\n- Deposit deducted on a bill: the payable is reduced by the deduction + Cr deposit paid (and the deposit's input VAT is reversed).\n- Credit note: the reverse of a bill.\n- Deposit paid: Dr deposit paid + Dr input VAT / Cr cash/bank. Deposit refund: the reverse.\n- Remittance advice: no GL.\n- Payment: Dr payable (at the bill rate) / Cr cash/bank + Cr WHT payable. With deferred VAT: Dr input VAT / Cr deferred input VAT. Foreign currency: FX gain/loss.\n\nPayable account: vendor > vendor group > document type. A payment clears the payable account each bill used. Other accounts are set on the AP GL setup screen."
   },
-  "ApPreCloseCheckScreen": {
-    "overview": {
-      "th": "ตรวจเจ้าหนี้ก่อนปิดสิ้นปี เลือกปีบัญชีแล้วกด \"ตรวจสอบ\" ดูความพร้อม (พร้อม / พร้อม มีคำเตือน / ยังไม่พร้อม) ยอดเจ้าหนี้ AP เทียบ GL ณ สิ้นปี และผลต่าง\n- รายการตรวจ: เอกสารร่าง (ต้องแก้) ใบขออนุมัติจ่าย/ชุดจ่ายที่ยังไม่จ่าย เงินมัดจำจ่ายคงเหลือ ใบลดหนี้ที่ยังไม่ตัด ปรับมูลค่า FX สิ้นปี งวด AP ที่ยังเปิด\n- กระทบยอดรายบัญชีเจ้าหนี้ ณ สิ้นปี (เฉพาะบัญชีที่เอกสาร AP ใช้)",
-      "en": "Checks payables before year-end close. Choose the fiscal year and press \"Check\" to see readiness (Ready / Ready with warnings / Not ready), AP vs GL at year end and the difference.\n- Checklist: drafts (must fix), unpaid payment runs/batches, open deposits, unapplied credit notes, year-end FX revaluation, open AP periods.\n- Reconciliation per payable account at year end (only accounts AP documents use)."
-    },
-    "fields": [
-      { "th": "ปีบัญชีที่จะปิด", "en": "Fiscal year to close", "alt": ["ปีบัญชี", "Fiscal year"], "d": { "th": "ปีบัญชีที่ตรวจ ช่วงวันที่ตามปีบัญชี", "en": "Fiscal year to check; uses its date range." } }
-    ],
-    "related": ["ApYearEndSetupScreen", "ApFxRevaluationScreen", "ApAgingReportScreen"]
+  "related": [
+   "ApVendorScreen",
+   "ApGlAccountSetupScreen",
+   "ApPaymentRunScreen",
+   "ApBulkPaymentScreen",
+   "ApAgingReportScreen",
+   "ApTransactionReportScreen"
+  ]
+ },
+ "ApPaymentRunScreen": {
+  "overview": {
+   "th": "ใบขออนุมัติจ่าย (Payment Run): รวมใบตั้งหนี้ที่ถึงกำหนดของหลายผู้ขายเพื่อขออนุมัติ แล้วสร้างใบจ่ายชำระให้อัตโนมัติ\n\nสถานะ: ร่าง > รออนุมัติ > อนุมัติแล้ว > จ่ายแล้ว\n- ส่งชำระ: สร้างใบจ่ายชำระ 1 ใบต่อผู้ขาย (บันทึกร่างหรือบันทึกและ Post) อ้างอิงเลขที่ใบนี้ จึงไม่ต้องขออนุมัติซ้ำ\n- พิมพ์ใบขออนุมัติจ่าย และสร้างไฟล์ธนาคาร (โอนเงิน) ได้\n- ใบตั้งหนี้ที่อยู่ในใบขออนุมัติจ่ายหรือชุดจ่ายอื่นที่ยังไม่จ่ายเลือกซ้ำไม่ได้\n- ถอยการส่งชำระได้เมื่อใบจ่ายชำระที่สร้างไว้ถูกยกเลิก/ลบหมดแล้ว\n\n## ส่วนประกอบ: หน้ารายการ\n1. แถบบน: ชื่อเมนู ปุ่ม ? และปุ่ม \"สร้างใหม่\"\n2. การ์ดเงื่อนไขการค้นหา: ช่วงวันที่ สถานะ และค้นหา ย่อเป็นแถบสรุปได้ มีปุ่ม ล้างเงื่อนไข สถานะไม่เลือก = ทุกสถานะยกเว้นลบแล้ว (เลือกได้หลายสถานะ)\n3. การ์ดรายการเอกสาร: เลขที่ วันที่ วันที่จ่าย จำนวนผู้ขาย ยอดรวม สถานะ พร้อมจำนวนเอกสาร กดแถวเพื่อเปิดเอกสาร\n\n## ส่วนประกอบ: หน้ารายละเอียด\n4. แถบบน: ลูกศรย้อนกลับ (ถ้ามีการแก้ไขที่ยังไม่บันทึก ระบบถามก่อน) ชื่อ \"เมนู > รายละเอียด\" และปุ่มคำสั่งของเอกสาร (บันทึก, ส่งอนุมัติ, อนุมัติ, สร้างไฟล์ธนาคาร, พิมพ์, ส่งชำระ, ถอยการส่งชำระ) จอแคบปุ่มรองอยู่ในเมนู ⋮\n5. การ์ดหัวเอกสาร: ข้อมูลใบขออนุมัติจ่าย (วันที่ วันที่จ่าย ครบกำหนดไม่เกิน ประเภทการชำระ รูปแบบไฟล์ธนาคาร/เช็ค คำอธิบาย) แต่ละกลุ่มย่อเป็นแถบสรุปได้\n6. ตารางบรรทัด: ใบตั้งหนี้ที่เลือก จัดตามผู้ขาย ยอดคงค้าง ยอดจ่าย และป้ายผู้ขายที่ไม่มีบัญชีธนาคาร",
+   "en": "Payment run: groups due bills of many vendors for approval, then creates the payments automatically.\n\nStatus: Draft > Awaiting approval > Approved > Paid.\n- Send for payment: creates one payment per vendor (draft or posted) referencing this run, so no second approval is needed.\n- Print the payment approval and create the bank transfer file.\n- Bills already in another unpaid run or batch cannot be selected again.\n- Sending can be reversed once the payments it created are voided/deleted.\n\n## Parts: list page\n1. Top bar: menu name, ? button and \"New\"\n2. Search criteria card: date range, status, search; collapses to a summary bar; Clear filters. No status selected = every status except deleted (several allowed)\n3. Document list card: number, date, payment date, vendors, total, status with the count; click a row to open it\n\n## Parts: detail page\n4. Top bar: back arrow (asks first if there are unsaved changes), \"menu > details\" and the document buttons (Save, Submit, Approve, Bank file, Print, Send for payment, Undo sending); on narrow screens secondary buttons move to the ⋮ menu\n5. Header cards: run data (date, payment date, due on/before, payment method, bank file/cheque format, description); each group collapses to a summary line\n6. Lines table: selected bills grouped by vendor, outstanding, amount to pay and a badge for vendors without a bank account"
   },
-  "ApAgingReportScreen": {
-    "overview": {
-      "th": "อายุเจ้าหนี้ ณ วันที่ แบ่งช่วงอายุ (วัน/สัปดาห์/เดือน กำหนดจำนวนช่วงและนับจากวันครบกำหนดหรือวันที่เอกสารได้) แสดงรายผู้ขายหรือรายใบ ตัวเลขสรุปต่อช่วงกดเพื่อกรองผู้ขายที่มียอดในช่วงนั้น กดผู้ขายเพื่อดูรายการเคลื่อนไหว\n\nตั้งเงื่อนไขในแผงซ้าย (บันทึกเงื่อนไขไว้ใช้ซ้ำได้) กด \"ประมวลผล\" แล้วส่งออก PDF/Excel ได้",
-      "en": "Payables aging as of a date, in bands (days/weeks/months; number of bands; from due date or document date), by vendor or by document. Band tiles filter vendors with amounts in that band; click a vendor for its movements.\n\nSet the filters on the left (they can be saved), press \"Process\", then export to PDF/Excel."
-    },
-    "related": ["ApDueReportScreen", "ApMovementReportScreen", "ApVendorScreen"]
+  "fields": [
+   {
+    "th": "วันที่ทำจ่าย",
+    "en": "Process date",
+    "d": {
+     "th": "วันที่ของใบขออนุมัติจ่าย",
+     "en": "Date of the payment run."
+    }
+   },
+   {
+    "th": "วันที่จ่าย",
+    "en": "Payment date",
+    "d": {
+     "th": "วันที่จะจ่าย/โอนเงิน ใช้เป็นวันที่ของใบจ่ายชำระ",
+     "en": "Date the money is paid; used as the payment document date."
+    }
+   },
+   {
+    "th": "ครบกำหนดชำระไม่เกิน",
+    "en": "Due on/before",
+    "d": {
+     "th": "เลือกเฉพาะใบตั้งหนี้ที่ครบกำหนดถึงวันนี้",
+     "en": "Only bills due on or before this date are offered."
+    }
+   },
+   {
+    "th": "ประเภทการชำระ",
+    "en": "Payment method",
+    "d": {
+     "th": "โอน หรือ เช็ค ฯลฯ ผู้ขายที่ไม่มีบัญชีธนาคารโอนไม่ได้ (มีป้ายเตือน)",
+     "en": "Transfer, cheque, ... Vendors without a bank account cannot be paid by transfer (flagged)."
+    }
+   },
+   {
+    "th": "รูปแบบไฟล์ธนาคาร",
+    "en": "Bank file format",
+    "d": {
+     "th": "รูปแบบไฟล์โอนเงินของธนาคาร ใช้เมื่อจ่ายโดยโอน",
+     "en": "The bank's transfer file format, for transfers."
+    }
+   },
+   {
+    "th": "รูปแบบเช็ค",
+    "en": "Cheque format",
+    "d": {
+     "th": "รูปแบบพิมพ์เช็ค ใช้เมื่อจ่ายด้วยเช็ค",
+     "en": "Cheque print format, for cheques."
+    }
+   },
+   {
+    "th": "คำอธิบาย",
+    "en": "Description",
+    "d": {
+     "th": "หมายเหตุของใบขออนุมัติจ่าย",
+     "en": "Note for the run."
+    }
+   },
+   {
+    "th": "ยอดจ่าย",
+    "en": "Amount to pay",
+    "d": {
+     "th": "ยอดที่จะจ่ายของใบตั้งหนี้แต่ละใบ แก้ได้ตอนเป็นร่าง (จ่ายบางส่วนได้)",
+     "en": "Amount to pay per bill; editable while draft (partial allowed)."
+    }
+   }
+  ],
+  "steps": {
+   "th": "1. กด \"สร้างใหม่\" ใส่วันที่จ่าย ครบกำหนดไม่เกิน และประเภทการชำระ\n2. กด \"เลือกใบตั้งหนี้\" ติ๊กใบที่จะจ่าย แก้ยอดจ่ายถ้าจ่ายบางส่วน\n3. บันทึก แล้ว \"ส่งอนุมัติ\"\n4. เมื่ออนุมัติแล้ว สร้างไฟล์ธนาคาร/พิมพ์ใบขออนุมัติจ่าย\n5. กด \"ส่งชำระ\" เลือกประเภทเอกสารจ่ายชำระ แล้วบันทึกร่างหรือบันทึกและ Post",
+   "en": "1. Press \"New\"; enter the payment date, due-on/before date and payment method.\n2. Press \"Select bills\", tick the bills, edit amounts for partial payments.\n3. Save, then \"Submit for approval\".\n4. Once approved, create the bank file / print the run.\n5. Press \"Send for payment\", choose the payment document type, then save as draft or save & post."
   },
-  "ApDueReportScreen": {
-    "overview": {
-      "th": "ประมาณการจ่ายเงิน: ยอดค้างจ่ายแบ่งตามช่วงเวลาข้างหน้าจาก ณ วันที่ (วัน/สัปดาห์/เดือน) พร้อมคอลัมน์ \"เกินกำหนดแล้ว\" และ \"หลังจากนั้น\" นับตามวันครบกำหนด\n\nป้าย \"ขออนุมัติจ่ายแล้ว\" = อยู่ในใบขออนุมัติจ่ายที่ยังไม่จ่าย เลือกไม่รวมเอกสารเหล่านี้ได้เพื่อดูเฉพาะที่ยังต้องวางแผนจ่าย",
-      "en": "Payment forecast: payables in future periods from the as-of date (days/weeks/months), plus \"Already overdue\" and \"Later\" columns, by due date.\n\nThe \"In a payment run\" tag marks bills in an unpaid run; they can be excluded to see only what still needs planning."
-    },
-    "related": ["ApAgingReportScreen", "ApPaymentRunScreen"]
+  "gl": {
+   "th": "ใบขออนุมัติจ่ายไม่ลงบัญชี รายการบัญชีเกิดที่ใบจ่ายชำระที่สร้างตอนส่งชำระ: Dr เจ้าหนี้ / Cr เงินสด/ธนาคารตามประเภทการชำระ",
+   "en": "The run itself does not post. The payments created by \"Send for payment\" post Dr payable / Cr cash/bank of the payment method."
   },
-  "ApMovementReportScreen": {
-    "overview": {
-      "th": "รายการเคลื่อนไหวเจ้าหนี้ต่อผู้ขาย: ยอดยกมา > เอกสารในช่วง (เพิ่มหนี้/ลดหนี้/คงเหลือสะสม) > ยอดคงเหลือ ย่อ/ขยายทีละผู้ขาย แสดงการจับคู่เอกสาร (จ่ายชำระ > ใบตั้งหนี้, หักมัดจำ) ซ่อนผู้ขายที่ไม่เคลื่อนไหว และค้นหาเลขที่/อ้างอิงในผลได้",
-      "en": "Payable movements per vendor: opening > documents in the range (increase/decrease/running balance) > closing. Collapse per vendor, show document matching (payment > bill, deposit deduction), hide inactive vendors, and search numbers/references in the result."
-    },
-    "related": ["ApAgingReportScreen", "ApTransactionReportScreen"]
+  "related": [
+   "ApPaymentRunRunningScreen",
+   "ApTransactionScreen",
+   "ApBulkPaymentScreen",
+   "ApDueReportScreen",
+   "ApRemittanceAdviceScreen"
+  ]
+ },
+ "ApBulkPaymentScreen": {
+  "overview": {
+   "th": "จ่ายแบบกลุ่ม: จ่ายใบตั้งหนี้หลายใบของหลายผู้ขายจากบัญชีธนาคารเดียว ลงรายการบัญชีใบเดียวทั้งชุด\n\nสถานะ: ร่าง > รออนุมัติ > อนุมัติแล้ว (พร้อมจ่าย) > จ่ายแล้ว\n- ต้องได้รับอนุมัติก่อนจ่าย ผู้อนุมัติต้องมีวงเงินอนุมัติจ่ายพอกับยอดรวมของชุด\n- ใบตั้งหนี้ที่อยู่ในใบขออนุมัติจ่าย/ชุดอื่นที่ยังไม่จ่ายเลือกซ้ำไม่ได้\n- ดูรายการบัญชีตัวอย่างได้ก่อนจ่าย\n\n## ส่วนประกอบ: หน้ารายการ\n1. แถบบน: ชื่อเมนู ปุ่ม ? และปุ่ม \"สร้างชุดจ่าย\"\n2. การ์ดเงื่อนไขการค้นหา: ช่วงวันที่ สถานะ และค้นหา ย่อเป็นแถบสรุปได้ มีปุ่ม ล้างเงื่อนไข สถานะไม่เลือก = ทุกสถานะยกเว้นลบแล้ว (เลือกได้หลายสถานะ)\n3. การ์ดรายการเอกสาร: เลขที่ วันที่จ่าย บัญชีธนาคาร จำนวนใบ ยอดรวม สถานะ พร้อมจำนวนเอกสาร กดแถวเพื่อเปิดเอกสาร\n\n## ส่วนประกอบ: หน้ารายละเอียด\n4. แถบบน: ลูกศรย้อนกลับ (ถ้ามีการแก้ไขที่ยังไม่บันทึก ระบบถามก่อน) ชื่อ \"เมนู > รายละเอียด\" และปุ่มคำสั่งของเอกสาร (ค้นหาใบตั้งหนี้, สร้างชุดจ่ายและส่งขออนุมัติ, อนุมัติ, จ่าย, ตัวอย่างรายการบัญชี) จอแคบปุ่มรองอยู่ในเมนู ⋮\n5. การ์ดหัวเอกสาร: ข้อมูลชุดจ่าย (วันที่จ่าย บัญชีธนาคาร วิธีจ่าย ครบกำหนดไม่เกิน) แต่ละกลุ่มย่อเป็นแถบสรุปได้\n6. ตารางบรรทัด: ใบตั้งหนี้ของหลายผู้ขาย ยอดคงค้าง ยอดจ่าย",
+   "en": "Bulk payment: pays many bills of many vendors from one bank account with a single journal entry for the whole batch.\n\nStatus: Draft > Awaiting approval > Approved (ready to pay) > Paid.\n- Approval is required before paying; the approver's payment limit must cover the batch total.\n- Bills in another unpaid run or batch cannot be selected again.\n- The journal can be previewed before paying.\n\n## Parts: list page\n1. Top bar: menu name, ? button and \"New batch\"\n2. Search criteria card: date range, status, search; collapses to a summary bar; Clear filters. No status selected = every status except deleted (several allowed)\n3. Document list card: number, payment date, bank account, bills, total, status with the count; click a row to open it\n\n## Parts: detail page\n4. Top bar: back arrow (asks first if there are unsaved changes), \"menu > details\" and the document buttons (Find bills, Create and submit, Approve, Pay, GL preview); on narrow screens secondary buttons move to the ⋮ menu\n5. Header cards: batch data (payment date, bank account, method, due on/before); each group collapses to a summary line\n6. Lines table: bills of many vendors, outstanding, amount to pay"
   },
-  "ApTransactionReportScreen": {
-    "overview": {
-      "th": "รายงานเอกสาร AP ตามช่วงวันที่ ผู้ขาย ประเภทเอกสาร สถานะ (ผ่านรายการ/ร่าง/ยกเลิก) จัดกลุ่มตามประเภท/ผู้ขาย/วันที่ได้ ตัวเลขสรุปต่อประเภทและภาษีซื้อ ตารางมียอดก่อนภาษี ภาษี รวม และยอดสกุลเงินเอกสาร",
-      "en": "AP document report by date range, vendor, document type and status (posted/draft/void); group by type, vendor or date. Tiles per type and input VAT; the table has net, VAT, total and document-currency amounts."
-    },
-    "related": ["ApTransactionScreen", "ApMovementReportScreen"]
+  "fields": [
+   {
+    "th": "วันที่จ่าย",
+    "en": "Payment date",
+    "req": true,
+    "d": {
+     "th": "วันที่ลงบัญชีการจ่าย ต้องอยู่ในงวดที่เปิด",
+     "en": "Posting date of the payment; must be in an open period."
+    }
+   },
+   {
+    "th": "บัญชีธนาคาร",
+    "en": "Bank account",
+    "req": true,
+    "d": {
+     "th": "บัญชีธนาคารของบริษัทที่จ่ายเงิน",
+     "en": "Company bank account paying the batch."
+    }
+   },
+   {
+    "th": "วิธีจ่าย",
+    "en": "Method",
+    "d": {
+     "th": "โอนเงิน เช็ค หรือเงินสด จ่ายโอนต้องมีบัญชีธนาคารของผู้ขาย",
+     "en": "Transfer, cheque or cash. Transfers need the vendor's bank account."
+    }
+   },
+   {
+    "th": "ครบกำหนดไม่เกิน",
+    "en": "Due on/before",
+    "d": {
+     "th": "ค้นหาใบตั้งหนี้ที่ครบกำหนดถึงวันนี้",
+     "en": "Finds bills due on or before this date."
+    }
+   },
+   {
+    "th": "ยอดจ่าย",
+    "en": "Amount to pay",
+    "d": {
+     "th": "ยอดจ่ายของแต่ละใบ ต้องมากกว่า 0 และไม่เกินยอดคงค้าง",
+     "en": "Amount per bill; above 0 and not over the outstanding."
+    }
+   }
+  ],
+  "steps": {
+   "th": "1. กด \"สร้างชุดจ่าย\" ใส่วันที่จ่าย บัญชีธนาคาร วิธีจ่าย\n2. กด \"ค้นหาใบตั้งหนี้\" ติ๊กใบที่จะจ่าย แก้ยอดถ้าจ่ายบางส่วน\n3. กด \"สร้างชุดจ่ายและส่งขออนุมัติ\"\n4. เมื่ออนุมัติแล้ว กด \"จ่าย\"\n\n## ปัญหาที่พบบ่อย\n- ใบตั้งหนี้ไม่ขึ้นให้เลือก: ยังไม่ครบกำหนดตามวันที่ที่ใส่ หรืออยู่ในชุดจ่าย/ใบขออนุมัติจ่ายอื่นแล้ว\n- จ่ายไม่ได้: ชุดยังไม่ได้รับอนุมัติ หรือผู้อนุมัติวงเงินไม่พอ",
+   "en": "1. Press \"New batch\"; enter the payment date, bank account and method.\n2. Press \"Find bills\", tick the bills, edit amounts for partial payments.\n3. Press \"Create and submit for approval\".\n4. Once approved, press \"Pay\".\n\n## Common problems\n- Bills are not offered: not due by the date given, or already in another batch/run\n- Cannot pay: not approved yet, or approver limits are too low"
   },
-  "ApPaymentReportScreen": {
-    "overview": {
-      "th": "รายงานจ่ายชำระตามช่วงวันที่จ่าย ผู้ขาย วิธีจ่าย และบัญชีธนาคารที่จ่าย ตัวเลขสรุปตามวิธีจ่าย แยกภาษีหัก ณ ที่จ่ายและส่วนลดจากยอดจ่าย แสดงใบตั้งหนี้ที่จ่ายได้",
-      "en": "Payment report by payment date, vendor, payment method and paying bank account. Tiles per method, with withholding tax and discount separated from the amount paid; the bills paid can be shown."
-    },
-    "related": ["ApTransactionScreen", "ApWhtReportScreen", "ApRemittanceAdviceScreen"]
+  "gl": {
+   "th": "รายการบัญชีใบเดียว: Dr เจ้าหนี้ทีละใบตั้งหนี้ / Cr ธนาคาร (แยกยอดตามสาขาของใบตั้งหนี้ให้แต่ละสาขาสมดุล) ใบที่มี VAT รอตัด: Dr ภาษีซื้อ / Cr ภาษีซื้อรอตัด",
+   "en": "One journal: Dr payable per bill / Cr bank (split by each bill's branch so every branch balances). Bills with deferred VAT: Dr input VAT / Cr deferred input VAT."
   },
-  "ApCreditLimitReportScreen": {
-    "overview": {
-      "th": "สถานะวงเงินเครดิตที่ผู้ขายให้: เกินวงเงิน / ใกล้เต็ม (ใช้ไป ≥ x% ตั้งได้) / ปกติ / ไม่ระบุวงเงิน ยอดใช้ไป = หนี้คงค้าง (ใบตั้งหนี้ + เพิ่มหนี้ที่ผ่านรายการ) กดผู้ขายเพื่อดูรายการเคลื่อนไหว AP ไม่มีการอนุมัติวงเงินแบบ AR",
-      "en": "Status of the credit limits vendors grant us: over limit / near limit (used ≥ x%, adjustable) / normal / no limit. Used = open payables (posted bills + debit notes). Click a vendor for its movements. AP has no limit approval like AR."
-    },
-    "related": ["ApVendorScreen", "ApAgingReportScreen"]
+  "related": [
+   "ApPaymentRunScreen",
+   "ApTransactionScreen",
+   "ApPaymentReportScreen"
+  ]
+ },
+ "ApRemittanceAdviceScreen": {
+  "overview": {
+   "th": "พิมพ์ใบแจ้งการชำระเงิน (Remittance Advice) ส่งให้ผู้ขาย จากรายการจ่ายในช่วงวันที่ กรองวิธีจ่าย บัญชีธนาคารที่จ่าย และสถานะ (เคลียร์แล้ว/รอเคลียร์) ติ๊กเลือกหลายรายการแล้วดูตัวอย่างพิมพ์ ใบแจ้งแสดงใบตั้งหนี้ที่จ่ายและยอดชำระครั้งนี้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่มพิมพ์ที่เลือก N ใบ (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่จ่าย ผู้ขาย กลุ่ม ประเภทผู้ขาย วิธีจ่าย บัญชีธนาคารที่จ่าย สถานะ (เคลียร์แล้ว/รอเคลียร์) ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n6. ตารางผลลัพธ์: แท็บ รายการจ่าย (ติ๊กเลือก) และแท็บ ตัวอย่างพิมพ์ (ที่เลือก) ใบแจ้งแสดงผู้รับเงิน บัญชีรับเงิน ใบตั้งหนี้ที่จ่าย และยอดชำระครั้งนี้ เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Prints remittance advices for vendors from the payments in a date range; filter by method, paying bank account and status (cleared/pending). Tick several payments and preview the print; each advice lists the bills paid and this payment.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, Print selected N (after processing)\n2. Left condition panel: payment date range, vendor, group, vendor type, method, paying bank account, status (cleared/uncleared). Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n6. Result table: Payments tab (tick rows) and Print preview (selected); each advice shows the payee, receiving account, bills paid and amount paid; scrolls both ways"
   },
-  "ApVendorReportScreen": {
-    "overview": {
-      "th": "รายงานข้อมูลผู้ขาย กรองตามช่วงรหัส กลุ่ม ประเภท สกุลเงิน และสถานะ เลือกหมวดรายละเอียดที่จะแสดง (ที่อยู่ ผู้ติดต่อ บัญชีธนาคาร ฯลฯ) กดผู้ขายเพื่อดูรายการเคลื่อนไหว",
-      "en": "Vendor master report filtered by code range, group, type, currency and status. Choose the detail sections to show (addresses, contacts, bank accounts, ...). Click a vendor for its movements."
-    },
-    "related": ["ApVendorScreen"]
+  "steps": {
+   "th": "1. เลือกช่วงวันที่จ่ายและตัวกรอง\n2. ติ๊กรายการจ่ายที่ต้องการ\n3. เปิดแท็บตัวอย่างพิมพ์ แล้วพิมพ์\n\n## ปัญหาที่พบบ่อย\n- \"กรุณาเลือกรายการก่อน\": ติ๊กรายการจ่ายในแท็บรายการจ่ายก่อนเปิดตัวอย่างพิมพ์",
+   "en": "1. Choose the payment date range and filters.\n2. Tick the payments.\n3. Open the print preview tab and print.\n\n## Common problems\n- \"Please select rows first\": tick payments in the Payments tab before the preview"
   },
-  "ApFxGainLossReportScreen": {
-    "overview": {
-      "th": "กำไร/ขาดทุนจากอัตราแลกเปลี่ยนที่เกิดจริงตอนจ่ายชำระ = ยอดเงินตราต่างประเทศ × (อัตราตั้งหนี้ − อัตราจ่ายชำระ) ต่อผู้ขายและสกุลเงิน แสดงรายคู่เอกสารได้ ไม่รวมการปรับมูลค่าสิ้นงวด (ดูที่หน้าปรับมูลค่าหนี้ตามอัตราแลกเปลี่ยน)",
-      "en": "Realised FX gain/loss on payments = foreign amount × (bill rate − payment rate), per vendor and currency, optionally per document pair. Period-end revaluation is not included (see the FX revaluation screen)."
-    },
-    "related": ["ApFxRevaluationScreen"]
+  "related": [
+   "ApTransactionScreen",
+   "ApPaymentReportScreen"
+  ]
+ },
+ "ApPaymentRunRunningScreen": {
+  "overview": {
+   "th": "รูปแบบเลขที่ใบขออนุมัติจ่ายอัตโนมัติ (คำนำหน้า + ส่วนวันที่ + ตัวคั่น + เลขรัน) ตัวอย่างแสดงเลขที่ที่จะออกจริง (ข้ามเลขที่มีอยู่แล้ว) พร้อมสรุปใบเดือนนี้ ใบที่ยังไม่จ่าย และ 5 ใบล่าสุด ปิดใช้งาน = ใช้รูปแบบเดิม PR-YYYYMMDD-NNN",
+   "en": "Auto-numbering for payment runs (prefix + date part + separator + running number). The sample shows the numbers that will really be issued (existing ones skipped), with this month's runs, unpaid runs and the latest 5. Disabled = the old PR-YYYYMMDD-NNN format."
   },
-  "ApWhtReportScreen": {
-    "overview": {
-      "th": "รายงานภาษีหัก ณ ที่จ่าย ตามเดือนภาษีและแบบ ภ.ง.ด.53 (นิติบุคคล) หรือ ภ.ง.ด.3 (บุคคลธรรมดา) แยกตามประเภทผู้ขาย (ไม่ระบุ = นิติบุคคล) รวมรายจ่าย CM ได้ ตัวเลขสรุปภาษีรวม ฐานภาษี และต่ออัตรา ส่งออก PDF ใบแนบ หรือ Excel",
-      "en": "Withholding tax report by tax month and form: PND 53 (juristic persons) or PND 3 (individuals), split by vendor type (not specified = juristic). CM payments can be included. Tiles for total tax, base and per rate; export the PDF attachment or Excel."
-    },
-    "related": ["ApPaymentReportScreen", "ApVendorScreen"]
+  "fields": [
+   {
+    "th": "ใช้เลขที่อัตโนมัติ",
+    "en": "Use auto numbering",
+    "d": {
+     "th": "เปิด/ปิดรูปแบบเลขที่ที่ตั้งไว้",
+     "en": "Turns this numbering on or off."
+    }
+   },
+   {
+    "th": "คำนำหน้า (Prefix)",
+    "en": "Prefix",
+    "d": {
+     "th": "ข้อความนำหน้าเลขที่",
+     "en": "Text before the number."
+    }
+   },
+   {
+    "th": "ส่วนวันที่",
+    "en": "Date part",
+    "d": {
+     "th": "ปี/เดือน/วันในเลขที่ หรือไม่ใช้วันที่",
+     "en": "Year/month/day in the number, or no date."
+    }
+   },
+   {
+    "th": "ความยาวเลขรัน",
+    "en": "Running number length",
+    "d": {
+     "th": "จำนวนหลักของเลขรัน",
+     "en": "Digits of the running number."
+    }
+   },
+   {
+    "th": "เลขรันถัดไป",
+    "en": "Next running number",
+    "req": true,
+    "d": {
+     "th": "เลขที่จะใช้กับใบถัดไป",
+     "en": "Number for the next run."
+    }
+   }
+  ],
+  "related": [
+   "ApPaymentRunScreen"
+  ],
+  "steps": {
+   "th": "## ตั้งรูปแบบเลขที่\n1. กด แก้ไข ใส่คำนำหน้า ส่วนวันที่ ตัวคั่น ความยาว และเลขถัดไป\n2. ดูตัวอย่างเลขที่ที่จะออกจริง (ข้ามเลขที่มีอยู่แล้ว) แล้วบันทึก",
+   "en": "## Set the number format\n1. Press Edit and enter prefix, date part, separator, length and next number\n2. Check the preview (used numbers skipped) and save"
   }
+ },
+ "ApFxRevaluationScreen": {
+  "overview": {
+   "th": "ปรับมูลค่าเจ้าหนี้สกุลเงินต่างประเทศตามอัตราแลกเปลี่ยน ณ วันสิ้นงวด\n- กลับรายการ: ลงกำไร/ขาดทุนที่ยังไม่เกิดขึ้น แล้วกลับรายการตามวันกลับรายการ\n- ปรับยอดจริง: ปรับมูลค่าคงอยู่\n\nตารางอัตราแยกสกุลเงิน แสดงอัตราเฉลี่ยเดิมและผลต่างโดยประมาณ ใส่อัตราใหม่แล้วกด \"คำนวณ\" บันทึกร่าง แล้วผ่านรายการ ถอยเป็นร่าง/ยกเลิกต้องมีเหตุผล\n\n## ส่วนประกอบ: หน้ารายการ\n1. แถบบน: ชื่อเมนู ปุ่ม ? และปุ่ม \"สร้างใหม่\"\n2. การ์ดเงื่อนไขการค้นหา: ช่วงวันที่ สถานะ และค้นหา ย่อเป็นแถบสรุปได้ มีปุ่ม ล้างเงื่อนไข สถานะไม่เลือก = ทุกสถานะยกเว้นลบแล้ว (เลือกได้หลายสถานะ)\n3. การ์ดรายการเอกสาร: เลขที่ วันที่ วิธี กำไร/ขาดทุนสุทธิ สถานะ พร้อมจำนวนเอกสาร กดแถวเพื่อเปิดเอกสาร\n\n## ส่วนประกอบ: หน้ารายละเอียด\n4. แถบบน: ลูกศรย้อนกลับ (ถ้ามีการแก้ไขที่ยังไม่บันทึก ระบบถามก่อน) ชื่อ \"เมนู > รายละเอียด\" และปุ่มคำสั่งของเอกสาร จอแคบปุ่มรองอยู่ในเมนู ⋮\n5. การ์ดหัวเอกสาร: ข้อมูลเอกสาร (วันที่ วิธี วันกลับรายการ สาขา) และอัตราใหม่ต่อสกุลเงิน (ค่าตั้งต้น = อัตราปัจจุบันในระบบ) แต่ละกลุ่มย่อเป็นแถบสรุปได้\n6. ตารางบรรทัด: กด คำนวณ: ผู้ขาย เอกสาร ยอดเงินตรา ก่อนปรับ หลังปรับ กำไร/ขาดทุน",
+   "en": "Revalues foreign-currency payables at the period-end exchange rate.\n- Reversing: posts unrealized gain/loss and reverses it on the reversal date.\n- Realised: the adjustment stays.\n\nThe rate table per currency shows the old average rate and the estimated difference. Enter new rates, press \"Calculate\", save the draft, then Post. Reverse to draft/void needs a reason.\n\n## Parts: list page\n1. Top bar: menu name, ? button and \"New\"\n2. Search criteria card: date range, status, search; collapses to a summary bar; Clear filters. No status selected = every status except deleted (several allowed)\n3. Document list card: number, date, method, net gain/loss, status with the count; click a row to open it\n\n## Parts: detail page\n4. Top bar: back arrow (asks first if there are unsaved changes), \"menu > details\" and the document buttons; on narrow screens secondary buttons move to the ⋮ menu\n5. Header cards: document data (date, method, reversal date, branch) and the new rate per currency (defaults to the current system rate); each group collapses to a summary line\n6. Lines table: press Calculate: vendor, document, foreign amount, before, after, gain/loss"
+  },
+  "fields": [
+   {
+    "th": "วันที่ปรับมูลค่า",
+    "en": "Revaluation date",
+    "req": true,
+    "d": {
+     "th": "วันที่ ณ สิ้นงวดที่ปรับมูลค่า ต้องอยู่ในงวดที่เปิด",
+     "en": "Period-end date of the revaluation; must be in an open period."
+    }
+   },
+   {
+    "th": "วิธีปรับมูลค่า",
+    "en": "Method",
+    "d": {
+     "th": "กลับรายการ หรือ ปรับยอดจริง (บัญชีตั้งที่หน้าตั้งค่าสิ้นปี AP)",
+     "en": "Reversing or realised (accounts are set on the AP year-end setup)."
+    }
+   },
+   {
+    "th": "วันกลับรายการ",
+    "en": "Reversal date",
+    "d": {
+     "th": "วันที่ระบบกลับรายการ (แบบกลับรายการ) ปกติคือวันแรกของงวดถัดไป",
+     "en": "Date the entry reverses (reversing method), usually the first day of the next period."
+    }
+   },
+   {
+    "th": "อัตราใหม่",
+    "en": "New rate",
+    "req": true,
+    "d": {
+     "th": "อัตราแลกเปลี่ยน ณ วันปรับมูลค่าของแต่ละสกุลเงิน",
+     "en": "Exchange rate of each currency at the revaluation date."
+    }
+   }
+  ],
+  "gl": {
+   "th": "อัตราสูงขึ้น (หนี้เพิ่ม): Dr ขาดทุนจากอัตราแลกเปลี่ยน / Cr เจ้าหนี้ · อัตราลดลง: Dr เจ้าหนี้ / Cr กำไรจากอัตราแลกเปลี่ยน",
+   "en": "Rate up (payable grows): Dr FX loss / Cr payable. Rate down: Dr payable / Cr FX gain."
+  },
+  "related": [
+   "ApYearEndSetupScreen",
+   "ApFxGainLossReportScreen",
+   "ApPreCloseCheckScreen"
+  ],
+  "steps": {
+   "th": "## ปรับมูลค่าสิ้นงวด\n1. กด สร้างใหม่ เลือกวันที่และวิธี\n2. ใส่อัตราใหม่ของแต่ละสกุลเงิน\n3. กด คำนวณ ตรวจผล\n4. บันทึกร่าง แล้ว Post\n\n## ปัญหาที่พบบ่อย\n- บัญชีกำไร/ขาดทุนยังไม่ได้ตั้ง: ไปหน้าตั้งค่าสิ้นปี AP",
+   "en": "## Period-end revaluation\n1. Press New, choose the date and method\n2. Enter each currency's new rate\n3. Press Calculate and review\n4. Save draft, then Post\n\n## Common problems\n- Gain/loss accounts not set: see AP year-end settings"
+  }
+ },
+ "ApPreCloseCheckScreen": {
+  "overview": {
+   "th": "ตรวจเจ้าหนี้ก่อนปิดสิ้นปี เลือกปีบัญชีแล้วกด \"ตรวจสอบ\" ดูความพร้อม (พร้อม / พร้อม มีคำเตือน / ยังไม่พร้อม) ยอดเจ้าหนี้ AP เทียบ GL ณ สิ้นปี และผลต่าง\n- รายการตรวจ: เอกสารร่าง (ต้องแก้) ใบขออนุมัติจ่าย/ชุดจ่ายที่ยังไม่จ่าย เงินมัดจำจ่ายคงเหลือ ใบลดหนี้ที่ยังไม่ตัด ปรับมูลค่า FX สิ้นปี งวด AP ที่ยังเปิด\n- กระทบยอดรายบัญชีเจ้าหนี้ ณ สิ้นปี (เฉพาะบัญชีที่เอกสาร AP ใช้)\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ปีบัญชี รหัสผู้ขาย กลุ่ม สาขา ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ความพร้อม, ยอด AP ณ สิ้นปี, ยอด GL, ผลต่าง (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: รายการตรวจ (กดเพื่อดูเอกสารหรือไปหน้าที่ต้องแก้) และกระทบยอดรายบัญชีเจ้าหนี้ เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Checks payables before year-end close. Choose the fiscal year and press \"Check\" to see readiness (Ready / Ready with warnings / Not ready), AP vs GL at year end and the difference.\n- Checklist: drafts (must fix), unpaid payment runs/batches, open deposits, unapplied credit notes, year-end FX revaluation, open AP periods.\n- Reconciliation per payable account at year end (only accounts AP documents use).\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: fiscal year, vendor code, group, branch. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: readiness, AP at year-end, GL, difference (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: checks (click to see documents or open the screen to fix) and reconciliation per payable account; scrolls both ways"
+  },
+  "fields": [
+   {
+    "th": "ปีบัญชีที่จะปิด",
+    "en": "Fiscal year to close",
+    "alt": [
+     "ปีบัญชี",
+     "Fiscal year"
+    ],
+    "d": {
+     "th": "ปีบัญชีที่ตรวจ ช่วงวันที่ตามปีบัญชี",
+     "en": "Fiscal year to check; uses its date range."
+    }
+   }
+  ],
+  "related": [
+   "ApYearEndSetupScreen",
+   "ApFxRevaluationScreen",
+   "ApAgingReportScreen"
+  ],
+  "steps": {
+   "th": "## ตรวจก่อนปิดปี\n1. เลือกปีบัญชี กด ตรวจสอบ\n2. แก้ข้อที่ขวางการปิด (เอกสารร่าง) แล้วดูคำเตือน\n3. ตรวจกระทบยอด AP กับ GL\n4. ปิดงวด AP แล้วปิดบัญชีสิ้นปีที่ GL",
+   "en": "## Check before closing the year\n1. Choose the fiscal year and press Check\n2. Fix blocking items (drafts), then read the warnings\n3. Check the AP vs GL reconciliation\n4. Close the AP periods, then year-end close in GL"
+  }
+ },
+ "ApAgingReportScreen": {
+  "overview": {
+   "th": "อายุเจ้าหนี้ ณ วันที่ แบ่งช่วงอายุ (วัน/สัปดาห์/เดือน กำหนดจำนวนช่วงและนับจากวันครบกำหนดหรือวันที่เอกสารได้) แสดงรายผู้ขายหรือรายใบ ตัวเลขสรุปต่อช่วงกดเพื่อกรองผู้ขายที่มียอดในช่วงนั้น กดผู้ขายเพื่อดูรายการเคลื่อนไหว\n\nตั้งเงื่อนไขในแผงซ้าย (บันทึกเงื่อนไขไว้ใช้ซ้ำได้) กด \"ประมวลผล\" แล้วส่งออก PDF/Excel ได้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ณ วันที่ ช่วงอายุ (วัน/สัปดาห์/เดือน) นับจากวันครบกำหนดหรือวันที่เอกสาร รายผู้ขาย/รายใบ ผู้ขาย กลุ่ม สาขา สกุลเงิน ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ยอดต่อช่วงอายุ (กดเพื่อกรอง) ยอดรวม (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: ผู้ขาย/เอกสาร ยังไม่ครบกำหนด และแต่ละช่วงอายุ เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Payables aging as of a date, in bands (days/weeks/months; number of bands; from due date or document date), by vendor or by document. Band tiles filter vendors with amounts in that band; click a vendor for its movements.\n\nSet the filters on the left (they can be saved), press \"Process\", then export to PDF/Excel.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: as-of date, buckets (days/weeks/months) from due or document date, per vendor/document, vendor, group, branch, currency. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: amount per bucket (click to filter), total (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: vendor/document, not yet due and each bucket; scrolls both ways"
+  },
+  "fields": [
+   {
+    "th": "รหัสผู้ขาย ตั้งแต่ - ถึง",
+    "en": "Vendor code from - to",
+    "d": {
+     "th": "ช่วงรหัสผู้ขาย ว่าง = ทั้งหมด",
+     "en": "Vendor code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มผู้ขาย",
+    "en": "Vendor group",
+    "d": {
+     "th": "กรองเฉพาะกลุ่มที่เลือก",
+     "en": "Only the chosen groups."
+    }
+   },
+   {
+    "th": "สาขา (เฉพาะที่มีสิทธิ์)",
+    "en": "Branch (your branches)",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่ผู้ใช้มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "กรองตามสกุลเงินเอกสาร",
+     "en": "Filter by document currency."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  },
+  "related": [
+   "ApDueReportScreen",
+   "ApMovementReportScreen",
+   "ApVendorScreen"
+  ]
+ },
+ "ApDueReportScreen": {
+  "overview": {
+   "th": "ประมาณการจ่ายเงิน: ยอดค้างจ่ายแบ่งตามช่วงเวลาข้างหน้าจาก ณ วันที่ (วัน/สัปดาห์/เดือน) พร้อมคอลัมน์ \"เกินกำหนดแล้ว\" และ \"หลังจากนั้น\" นับตามวันครบกำหนด\n\nป้าย \"ขออนุมัติจ่ายแล้ว\" = อยู่ในใบขออนุมัติจ่ายที่ยังไม่จ่าย เลือกไม่รวมเอกสารเหล่านี้ได้เพื่อดูเฉพาะที่ยังต้องวางแผนจ่าย\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ณ วันที่ ช่วงเวลาข้างหน้า (วัน/สัปดาห์/เดือน) ผู้ขาย กลุ่ม สาขา สกุลเงิน ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: เกินกำหนดแล้ว ยอดแต่ละช่วง และหลังจากนั้น (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: ผู้ขาย/เอกสาร และยอดตามช่วง ใช้วางแผนเงินสดจ่าย เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Payment forecast: payables in future periods from the as-of date (days/weeks/months), plus \"Already overdue\" and \"Later\" columns, by due date.\n\nThe \"In a payment run\" tag marks bills in an unpaid run; they can be excluded to see only what still needs planning.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: as-of date, future buckets (days/weeks/months), vendor, group, branch, currency. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: overdue, each bucket and later (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: vendor/document and amounts by bucket, for cash planning; scrolls both ways"
+  },
+  "fields": [
+   {
+    "th": "รหัสผู้ขาย ตั้งแต่ - ถึง",
+    "en": "Vendor code from - to",
+    "d": {
+     "th": "ช่วงรหัสผู้ขาย ว่าง = ทั้งหมด",
+     "en": "Vendor code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มผู้ขาย",
+    "en": "Vendor group",
+    "d": {
+     "th": "กรองเฉพาะกลุ่มที่เลือก",
+     "en": "Only the chosen groups."
+    }
+   },
+   {
+    "th": "สาขา (เฉพาะที่มีสิทธิ์)",
+    "en": "Branch (your branches)",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่ผู้ใช้มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "กรองตามสกุลเงินเอกสาร",
+     "en": "Filter by document currency."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  },
+  "related": [
+   "ApAgingReportScreen",
+   "ApPaymentRunScreen"
+  ]
+ },
+ "ApMovementReportScreen": {
+  "overview": {
+   "th": "รายการเคลื่อนไหวเจ้าหนี้ต่อผู้ขาย: ยอดยกมา > เอกสารในช่วง (เพิ่มหนี้/ลดหนี้/คงเหลือสะสม) > ยอดคงเหลือ ย่อ/ขยายทีละผู้ขาย แสดงการจับคู่เอกสาร (จ่ายชำระ > ใบตั้งหนี้, หักมัดจำ) ซ่อนผู้ขายที่ไม่เคลื่อนไหว และค้นหาเลขที่/อ้างอิงในผลได้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ ผู้ขาย กลุ่ม สาขา สกุลเงิน ซ่อนผู้ขายที่ไม่เคลื่อนไหว ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ยอดยกมา เพิ่มหนี้ ลดหนี้ ยอดคงเหลือ (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: แต่ละผู้ขายย่อ/ขยายได้: ยอดยกมา เอกสาร การจับคู่ และยอดคงเหลือ เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Payable movements per vendor: opening > documents in the range (increase/decrease/running balance) > closing. Collapse per vendor, show document matching (payment > bill, deposit deduction), hide inactive vendors, and search numbers/references in the result.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: date range, vendor, group, branch, currency, hide inactive vendors. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: opening, increases, decreases, closing (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: each vendor collapsible: opening, documents, matching and closing; scrolls both ways"
+  },
+  "fields": [
+   {
+    "th": "รหัสผู้ขาย ตั้งแต่ - ถึง",
+    "en": "Vendor code from - to",
+    "d": {
+     "th": "ช่วงรหัสผู้ขาย ว่าง = ทั้งหมด",
+     "en": "Vendor code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มผู้ขาย",
+    "en": "Vendor group",
+    "d": {
+     "th": "กรองเฉพาะกลุ่มที่เลือก",
+     "en": "Only the chosen groups."
+    }
+   },
+   {
+    "th": "สาขา (เฉพาะที่มีสิทธิ์)",
+    "en": "Branch (your branches)",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่ผู้ใช้มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "กรองตามสกุลเงินเอกสาร",
+     "en": "Filter by document currency."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  },
+  "related": [
+   "ApAgingReportScreen",
+   "ApTransactionReportScreen"
+  ]
+ },
+ "ApTransactionReportScreen": {
+  "overview": {
+   "th": "รายงานเอกสาร AP ตามช่วงวันที่ ผู้ขาย ประเภทเอกสาร สถานะ (ผ่านรายการ/ร่าง/ยกเลิก) จัดกลุ่มตามประเภท/ผู้ขาย/วันที่ได้ ตัวเลขสรุปต่อประเภทและภาษีซื้อ ตารางมียอดก่อนภาษี ภาษี รวม และยอดสกุลเงินเอกสาร\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ ผู้ขาย ประเภทเอกสาร สถานะ สาขา สกุลเงิน จัดกลุ่มตามประเภท/ผู้ขาย/วันที่ ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ยอดต่อประเภทเอกสาร และภาษีซื้อ (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: เลขที่ วันที่ ผู้ขาย ยอดก่อนภาษี ภาษี รวม ยอดสกุลเงินเอกสาร เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "AP document report by date range, vendor, document type and status (posted/draft/void); group by type, vendor or date. Tiles per type and input VAT; the table has net, VAT, total and document-currency amounts.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: date range, vendor, document type, status, branch, currency, grouping by type/vendor/date. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: amount per type and input VAT (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: number, date, vendor, before VAT, VAT, total, document-currency amount; scrolls both ways"
+  },
+  "fields": [
+   {
+    "th": "รหัสผู้ขาย ตั้งแต่ - ถึง",
+    "en": "Vendor code from - to",
+    "d": {
+     "th": "ช่วงรหัสผู้ขาย ว่าง = ทั้งหมด",
+     "en": "Vendor code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มผู้ขาย",
+    "en": "Vendor group",
+    "d": {
+     "th": "กรองเฉพาะกลุ่มที่เลือก",
+     "en": "Only the chosen groups."
+    }
+   },
+   {
+    "th": "สาขา (เฉพาะที่มีสิทธิ์)",
+    "en": "Branch (your branches)",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่ผู้ใช้มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "กรองตามสกุลเงินเอกสาร",
+     "en": "Filter by document currency."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  },
+  "related": [
+   "ApTransactionScreen",
+   "ApMovementReportScreen"
+  ]
+ },
+ "ApPaymentReportScreen": {
+  "overview": {
+   "th": "รายงานจ่ายชำระตามช่วงวันที่จ่าย ผู้ขาย วิธีจ่าย และบัญชีธนาคารที่จ่าย ตัวเลขสรุปตามวิธีจ่าย แยกภาษีหัก ณ ที่จ่ายและส่วนลดจากยอดจ่าย แสดงใบตั้งหนี้ที่จ่ายได้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่จ่าย ผู้ขาย วิธีจ่าย บัญชีธนาคารที่จ่าย สาขา ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ยอดตามวิธีจ่าย ภาษีหัก ณ ที่จ่าย ส่วนลด (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: ใบจ่ายชำระ ผู้ขาย วิธีจ่าย ยอด และใบตั้งหนี้ที่จ่าย (ขยายได้) เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Payment report by payment date, vendor, payment method and paying bank account. Tiles per method, with withholding tax and discount separated from the amount paid; the bills paid can be shown.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: payment date range, vendor, method, paying bank account, branch. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: amount by method, WHT, discount (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: payment, vendor, method, amount and bills paid (expandable); scrolls both ways"
+  },
+  "fields": [
+   {
+    "th": "รหัสผู้ขาย ตั้งแต่ - ถึง",
+    "en": "Vendor code from - to",
+    "d": {
+     "th": "ช่วงรหัสผู้ขาย ว่าง = ทั้งหมด",
+     "en": "Vendor code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มผู้ขาย",
+    "en": "Vendor group",
+    "d": {
+     "th": "กรองเฉพาะกลุ่มที่เลือก",
+     "en": "Only the chosen groups."
+    }
+   },
+   {
+    "th": "สาขา (เฉพาะที่มีสิทธิ์)",
+    "en": "Branch (your branches)",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่ผู้ใช้มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "กรองตามสกุลเงินเอกสาร",
+     "en": "Filter by document currency."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  },
+  "related": [
+   "ApTransactionScreen",
+   "ApWhtReportScreen",
+   "ApRemittanceAdviceScreen"
+  ]
+ },
+ "ApCreditLimitReportScreen": {
+  "overview": {
+   "th": "สถานะวงเงินเครดิตที่ผู้ขายให้: เกินวงเงิน / ใกล้เต็ม (ใช้ไป ≥ x% ตั้งได้) / ปกติ / ไม่ระบุวงเงิน ยอดใช้ไป = หนี้คงค้าง (ใบตั้งหนี้ + เพิ่มหนี้ที่ผ่านรายการ) กดผู้ขายเพื่อดูรายการเคลื่อนไหว AP ไม่มีการอนุมัติวงเงินแบบ AR\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ณ วันที่ เกณฑ์ใกล้เต็ม (%) ผู้ขาย กลุ่ม ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: เกินวงเงิน / ใกล้เต็ม / ปกติ / ไม่ระบุวงเงิน (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: ผู้ขาย วงเงิน ยอดใช้ไป คงเหลือ % ใช้ไป เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Status of the credit limits vendors grant us: over limit / near limit (used ≥ x%, adjustable) / normal / no limit. Used = open payables (posted bills + debit notes). Click a vendor for its movements. AP has no limit approval like AR.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: as-of date, near-full threshold (%), vendor, group. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: over / near full / normal / no limit (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: vendor, limit, used, remaining, % used; scrolls both ways"
+  },
+  "fields": [
+   {
+    "th": "รหัสผู้ขาย ตั้งแต่ - ถึง",
+    "en": "Vendor code from - to",
+    "d": {
+     "th": "ช่วงรหัสผู้ขาย ว่าง = ทั้งหมด",
+     "en": "Vendor code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มผู้ขาย",
+    "en": "Vendor group",
+    "d": {
+     "th": "กรองเฉพาะกลุ่มที่เลือก",
+     "en": "Only the chosen groups."
+    }
+   },
+   {
+    "th": "สาขา (เฉพาะที่มีสิทธิ์)",
+    "en": "Branch (your branches)",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่ผู้ใช้มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "กรองตามสกุลเงินเอกสาร",
+     "en": "Filter by document currency."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  },
+  "related": [
+   "ApVendorScreen",
+   "ApAgingReportScreen"
+  ]
+ },
+ "ApVendorReportScreen": {
+  "overview": {
+   "th": "รายงานข้อมูลผู้ขาย กรองตามช่วงรหัส กลุ่ม ประเภท สกุลเงิน และสถานะ เลือกหมวดรายละเอียดที่จะแสดง (ที่อยู่ ผู้ติดต่อ บัญชีธนาคาร ฯลฯ) กดผู้ขายเพื่อดูรายการเคลื่อนไหว\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ช่วงรหัส กลุ่ม ประเภท สกุลเงิน สถานะ และหมวดรายละเอียด ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: จำนวนผู้ขาย ใช้งาน/หยุดใช้ (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: ข้อมูลผู้ขายและหมวดที่เลือก กดผู้ขายเพื่อดูรายละเอียด เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Vendor master report filtered by code range, group, type, currency and status. Choose the detail sections to show (addresses, contacts, bank accounts, ...). Click a vendor for its movements.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: code range, group, type, currency, status and detail sections. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: vendors, active/inactive (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: vendor data and chosen sections; click a vendor for details; scrolls both ways"
+  },
+  "fields": [
+   {
+    "th": "รหัสผู้ขาย ตั้งแต่ - ถึง",
+    "en": "Vendor code from - to",
+    "d": {
+     "th": "ช่วงรหัสผู้ขาย ว่าง = ทั้งหมด",
+     "en": "Vendor code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มผู้ขาย",
+    "en": "Vendor group",
+    "d": {
+     "th": "กรองเฉพาะกลุ่มที่เลือก",
+     "en": "Only the chosen groups."
+    }
+   },
+   {
+    "th": "สาขา (เฉพาะที่มีสิทธิ์)",
+    "en": "Branch (your branches)",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่ผู้ใช้มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "กรองตามสกุลเงินเอกสาร",
+     "en": "Filter by document currency."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  },
+  "related": [
+   "ApVendorScreen"
+  ]
+ },
+ "ApFxGainLossReportScreen": {
+  "overview": {
+   "th": "กำไร/ขาดทุนจากอัตราแลกเปลี่ยนที่เกิดจริงตอนจ่ายชำระ = ยอดเงินตราต่างประเทศ × (อัตราตั้งหนี้ − อัตราจ่ายชำระ) ต่อผู้ขายและสกุลเงิน แสดงรายคู่เอกสารได้ ไม่รวมการปรับมูลค่าสิ้นงวด (ดูที่หน้าปรับมูลค่าหนี้ตามอัตราแลกเปลี่ยน)\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่จ่าย ผู้ขาย สกุลเงิน สาขา ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: กำไร ขาดทุน สุทธิ (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: ผู้ขาย/สกุลเงิน คู่เอกสาร ยอดเงินตรา อัตราตั้งหนี้ อัตราจ่าย กำไร/ขาดทุน เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Realised FX gain/loss on payments = foreign amount × (bill rate − payment rate), per vendor and currency, optionally per document pair. Period-end revaluation is not included (see the FX revaluation screen).\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: payment date range, vendor, currency, branch. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: gain, loss, net (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: vendor/currency, document pairs, foreign amount, bill rate, payment rate, gain/loss; scrolls both ways"
+  },
+  "fields": [
+   {
+    "th": "รหัสผู้ขาย ตั้งแต่ - ถึง",
+    "en": "Vendor code from - to",
+    "d": {
+     "th": "ช่วงรหัสผู้ขาย ว่าง = ทั้งหมด",
+     "en": "Vendor code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มผู้ขาย",
+    "en": "Vendor group",
+    "d": {
+     "th": "กรองเฉพาะกลุ่มที่เลือก",
+     "en": "Only the chosen groups."
+    }
+   },
+   {
+    "th": "สาขา (เฉพาะที่มีสิทธิ์)",
+    "en": "Branch (your branches)",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่ผู้ใช้มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "กรองตามสกุลเงินเอกสาร",
+     "en": "Filter by document currency."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  },
+  "related": [
+   "ApFxRevaluationScreen"
+  ]
+ },
+ "ApWhtReportScreen": {
+  "overview": {
+   "th": "รายงานภาษีหัก ณ ที่จ่าย ตามเดือนภาษีและแบบ ภ.ง.ด.53 (นิติบุคคล) หรือ ภ.ง.ด.3 (บุคคลธรรมดา) แยกตามประเภทผู้ขาย (ไม่ระบุ = นิติบุคคล) รวมรายจ่าย CM ได้ ตัวเลขสรุปภาษีรวม ฐานภาษี และต่ออัตรา ส่งออก PDF ใบแนบ หรือ Excel\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: เดือนภาษี แบบ ภ.ง.ด.53/ภ.ง.ด.3 ผู้ขาย รวมรายจ่าย CM ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ยอดตามแบบและอัตรา (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: ผู้ขาย เลขผู้เสียภาษี ที่อยู่ ประเภทเงินได้ วันที่จ่าย ฐานภาษี อัตรา ภาษีที่หัก เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Withholding tax report by tax month and form: PND 53 (juristic persons) or PND 3 (individuals), split by vendor type (not specified = juristic). CM payments can be included. Tiles for total tax, base and per rate; export the PDF attachment or Excel.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: tax month, PND.53/PND.3, vendor, include CM payments. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: amount by form and rate (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: vendor, tax ID, address, income type, payment date, base, rate, tax withheld; scrolls both ways"
+  },
+  "fields": [
+   {
+    "th": "รหัสผู้ขาย ตั้งแต่ - ถึง",
+    "en": "Vendor code from - to",
+    "d": {
+     "th": "ช่วงรหัสผู้ขาย ว่าง = ทั้งหมด",
+     "en": "Vendor code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มผู้ขาย",
+    "en": "Vendor group",
+    "d": {
+     "th": "กรองเฉพาะกลุ่มที่เลือก",
+     "en": "Only the chosen groups."
+    }
+   },
+   {
+    "th": "สาขา (เฉพาะที่มีสิทธิ์)",
+    "en": "Branch (your branches)",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่ผู้ใช้มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "กรองตามสกุลเงินเอกสาร",
+     "en": "Filter by document currency."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n5. ใช้ข้อมูลยื่นแบบ ภ.ง.ด. ภายในกำหนด และออกหนังสือรับรองให้ผู้ขาย\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n5. File the PND return on time and issue certificates to vendors\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  },
+  "related": [
+   "ApPaymentReportScreen",
+   "ApVendorScreen"
+  ]
+ }
 }

@@ -1,423 +1,787 @@
 {
-  "ImItemImportScreen": {
-    "overview": {
-      "th": "นำเข้าข้อมูลสินค้าจำนวนมากจาก Excel เทมเพลตมี 5 sheet (สินค้า หน่วยนับ คลัง ราคา บัญชี) ด้านซ้ายแสดงรหัสอ้างอิงที่ใช้ได้ (หมวด หน่วย คลัง บัญชีลงรายการ)\n\nรหัสสินค้าที่ได้จริง: รหัสในไฟล์ → รหัสอัตโนมัติของหมวด → รหัสอัตโนมัติของบริษัท → รหัสเก่า\nสินค้าที่มีอยู่แล้ว (รหัสหรือรหัสเก่าซ้ำ) ระบบข้าม ไม่เขียนทับ",
-      "en": "Imports many items from Excel. The template has 5 sheets (items, units, warehouses, prices, accounts). The left panel lists the reference codes you can use (categories, units, warehouses, postable accounts).\n\nThe code each item gets: code in the file → category auto-numbering → company auto-numbering → old code.\nItems that already exist (same code or old code) are skipped, not overwritten."
-    },
-    "steps": {
-      "th": "1. ดาวน์โหลดเทมเพลต\n2. กรอกข้อมูล ใช้รหัสอ้างอิงจากแผงซ้าย\n3. เลือกไฟล์ ระบบตรวจทุกแถว แท็บ \"ข้อมูลผิด\" บอกแถวและคอลัมน์ที่ต้องแก้\n4. แก้ไฟล์จนไม่มีข้อมูลผิด แล้วกด \"นำเข้า\"",
-      "en": "1. Download the template.\n2. Fill it in using the reference codes on the left.\n3. Choose the file. Every row is checked; the \"Errors\" tab shows the row and column to fix.\n4. Fix the file until there are no errors, then press \"Import\"."
-    },
-    "related": [
-      "ImItemScreen",
-      "ImItemCategoryScreen",
-      "ImItemRunningScreen"
-    ]
+ "ImItemImportScreen": {
+  "overview": {
+   "th": "นำเข้าข้อมูลสินค้าจำนวนมากจาก Excel เทมเพลตมี 5 sheet (สินค้า หน่วยนับ คลัง ราคา บัญชี) ด้านซ้ายแสดงรหัสอ้างอิงที่ใช้ได้ (หมวด หน่วย คลัง บัญชีลงรายการ)\n\nรหัสสินค้าที่ได้จริง: รหัสในไฟล์ → รหัสอัตโนมัติของหมวด → รหัสอัตโนมัติของบริษัท → รหัสเก่า\nสินค้าที่มีอยู่แล้ว (รหัสหรือรหัสเก่าซ้ำ) ระบบข้าม ไม่เขียนทับ\n\n## ส่วนประกอบของหน้าจอ\n1. แผงซ้าย: คอลัมน์ในเทมเพลต (ช่องจำเป็นมีป้าย \"จำเป็น\") และรหัสอ้างอิงที่ใช้กรอกได้ พร้อมปุ่ม \"ดาวน์โหลดเทมเพลต\"\n2. ส่วนเลือกไฟล์: ชื่อไฟล์ที่เลือก ปุ่ม ตรวจสอบอีกครั้ง และ นำเข้าไฟล์อื่น\n3. การ์ดสรุป: จำนวนแถว พร้อมนำเข้า และแถวที่ต้องแก้\n4. แท็บ พร้อมนำเข้า: สินค้าที่ตรวจผ่าน\n5. แท็บ ข้อมูลผิด: แถว คอลัมน์ และสาเหตุ ส่งออกเป็น Excel เพื่อไปแก้ในไฟล์ได้\n6. ปุ่ม นำเข้า: กดได้เมื่อทุกแถวถูกต้อง ระบบถามยืนยันก่อน",
+   "en": "Imports many items from Excel. The template has 5 sheets (items, units, warehouses, prices, accounts). The left panel lists the reference codes you can use (categories, units, warehouses, postable accounts).\n\nThe code each item gets: code in the file → category auto-numbering → company auto-numbering → old code.\nItems that already exist (same code or old code) are skipped, not overwritten.\n\n## Parts of the screen\n1. Left panel: template columns (\"required\" ones marked) and the reference codes you may use, with \"Download template\"\n2. File section: the chosen file, Check again and Import another file\n3. Summary cards: rows, ready, and rows to fix\n4. Ready tab: items that passed the checks\n5. Errors tab: row, column and reason; export to Excel to fix the file\n6. Import button: enabled when every row is valid; asks for confirmation"
   },
-  "ImLocationImportScreen": {
-    "overview": {
-      "th": "นำเข้าผังตำแหน่งจัดเก็บจาก Excel ตำแหน่งที่มีอยู่แล้วระบบข้าม และใช้เป็นตำแหน่งแม่ของแถวใหม่ได้ แท็บ \"ผังหลังนำเข้า\" แสดงต้นไม้ที่จะได้ก่อนนำเข้าจริง",
-      "en": "Imports a storage location layout from Excel. Existing locations are skipped and can be parents of new rows. The \"Tree after import\" tab previews the result before importing."
-    },
-    "steps": {
-      "th": "1. ดาวน์โหลดเทมเพลต กรอกคลัง รหัสตำแหน่ง ประเภท (GROUP/BIN) และตำแหน่งแม่\n2. เลือกไฟล์ แก้แถวในแท็บ \"ข้อมูลผิด\"\n3. ตรวจผังหลังนำเข้า แล้วกด \"นำเข้า\"",
-      "en": "1. Download the template; fill in warehouse, location code, type (GROUP/BIN) and parent.\n2. Choose the file; fix rows in the \"Errors\" tab.\n3. Check the resulting tree, then press \"Import\"."
-    },
-    "related": [
-      "ImLocationScreen",
-      "ImWarehouseScreen"
-    ]
+  "steps": {
+   "th": "1. ดาวน์โหลดเทมเพลต\n2. กรอกข้อมูล ใช้รหัสอ้างอิงจากแผงซ้าย\n3. เลือกไฟล์ ระบบตรวจทุกแถว แท็บ \"ข้อมูลผิด\" บอกแถวและคอลัมน์ที่ต้องแก้\n4. แก้ไฟล์จนไม่มีข้อมูลผิด แล้วกด \"นำเข้า\"\n\n## ปัญหาที่พบบ่อย\n- รหัสอ้างอิงไม่พบ: ใช้รหัสตามรายการในแผงซ้าย หรือเพิ่มข้อมูลหลักนั้นในระบบก่อน\n- วันที่ผิดรูปแบบ: ใช้เซลล์ชนิดวันที่ของ Excel หรือรูปแบบ ปปปป-ดด-วว (ค.ศ.)\n- ตัวเลขเป็นข้อความ: ลบช่องว่างหรือเครื่องหมายที่ไม่ใช่ตัวเลข",
+   "en": "1. Download the template.\n2. Fill it in using the reference codes on the left.\n3. Choose the file. Every row is checked; the \"Errors\" tab shows the row and column to fix.\n4. Fix the file until there are no errors, then press \"Import\".\n\n## Common problems\n- Reference code not found: use a code listed in the left panel, or create that master data first\n- Wrong date format: use Excel date cells or yyyy-mm-dd\n- Numbers stored as text: remove spaces or non-numeric characters"
   },
-  "ImOpeningBalanceImportScreen": {
-    "overview": {
-      "th": "ตั้งยอดสินค้ายกมาจาก Excel (จำนวน ต้นทุน คลัง ตำแหน่ง ล็อต) ใช้ตอนเริ่มใช้ระบบ\n- ตั้งยอดในทะเบียนสินค้าอย่างเดียว ไม่สร้างรายการบัญชี ยอดบัญชีสินค้ายกมาให้ตั้งใน GL\n- ส่วนกระทบยอดแสดงมูลค่าเทียบกับยอด GL ต่อบัญชีสินค้าคงคลัง\n- ตำแหน่งว่าง = ตำแหน่งหลักของคลัง\n- สินค้าติดตามล็อตต้องระบุล็อต\n- คอลัมน์วันผลิต/วันหมดอายุของล็อต (lot_mfg_date / lot_expiry_date) ไม่บังคับ ยกเว้นสินค้าที่ควบคุมวันหมดอายุ ระบบลงทะเบียนล็อตให้ตอนตั้งยอด",
-      "en": "Loads opening stock from Excel (quantity, cost, warehouse, location, lot) when you start using the system.\n- Updates the stock register only; no GL entry. Set opening inventory balances in GL.\n- The reconciliation compares the value with the GL balance per inventory account.\n- Empty location = the warehouse's main location.\n- Lot-tracked items need a lot number.\n- The lot mfg/expiry columns (lot_mfg_date / lot_expiry_date) are optional except for expiry-controlled items. Lots are registered when the balances are loaded."
-    },
-    "fields": [
-      {
-        "th": "วันที่ตั้งยอด",
-        "en": "Opening date",
-        "d": {
-          "th": "วันที่ของยอดยกมา งวด IM ต้องเปิดอยู่ เอกสารที่ลงก่อนวันนี้จะแสดงเตือน",
-          "en": "Date of the opening balances; the IM period must be open. Documents dated earlier are flagged."
-        }
-      }
-    ],
-    "steps": {
-      "th": "1. ดาวน์โหลดเทมเพลต กรอกยอดต่อ สินค้า/คลัง/ตำแหน่ง/ล็อต\n2. เลือกไฟล์ แก้แถวในแท็บ \"ข้อมูลผิด\"\n3. สินค้าที่มียอดอยู่แล้ว เลือก \"บวกเพิ่มจากยอดเดิม\" หรือ \"ทับยอดเดิม\" (ทับได้เฉพาะยอดที่มาจากยอดยกมาและยังไม่มีเอกสารอื่น)\n4. กด \"ตั้งยอด\" (ตั้งยอดได้เมื่อทุกแถวถูกต้อง) ได้เลขชุด OB-xxxxxx ในแท็บประวัติ\n5. ถอยชุดได้โดยระบุเหตุผล",
-      "en": "1. Download the template; fill in balances per item/warehouse/location/lot.\n2. Choose the file; fix rows in the \"Errors\" tab.\n3. For items that already have a balance choose \"Add\" or \"Replace\" (replace only works for balances that came from an opening import with no other documents).\n4. Press \"Load balances\"; the batch gets a number OB-xxxxxx in the history tab.\n5. A batch can be reversed with a reason."
-    },
-    "related": [
-      "ImItemScreen",
-      "ImWarehouseScreen",
-      "ImStockBalanceByItemReportScreen"
-    ]
+  "related": [
+   "ImItemScreen",
+   "ImItemCategoryScreen",
+   "ImItemRunningScreen"
+  ]
+ },
+ "ImLocationImportScreen": {
+  "overview": {
+   "th": "นำเข้าผังตำแหน่งจัดเก็บจาก Excel ตำแหน่งที่มีอยู่แล้วระบบข้าม และใช้เป็นตำแหน่งแม่ของแถวใหม่ได้ แท็บ \"ผังหลังนำเข้า\" แสดงต้นไม้ที่จะได้ก่อนนำเข้าจริง\n\n## ส่วนประกอบของหน้าจอ\n1. แผงซ้าย: คอลัมน์ในเทมเพลต (ช่องจำเป็นมีป้าย \"จำเป็น\") และรหัสอ้างอิงที่ใช้กรอกได้ พร้อมปุ่ม \"ดาวน์โหลดเทมเพลต\"\n2. ส่วนเลือกไฟล์: ชื่อไฟล์ที่เลือก ปุ่ม ตรวจสอบอีกครั้ง และ นำเข้าไฟล์อื่น\n3. การ์ดสรุป: จำนวนแถว พร้อมนำเข้า และแถวที่ต้องแก้\n4. แท็บ พร้อมนำเข้า: ตำแหน่งจัดเก็บที่ตรวจผ่าน\n5. แท็บ ข้อมูลผิด: แถว คอลัมน์ และสาเหตุ ส่งออกเป็น Excel เพื่อไปแก้ในไฟล์ได้\n6. ปุ่ม นำเข้า: กดได้เมื่อทุกแถวถูกต้อง ระบบถามยืนยันก่อน",
+   "en": "Imports a storage location layout from Excel. Existing locations are skipped and can be parents of new rows. The \"Tree after import\" tab previews the result before importing.\n\n## Parts of the screen\n1. Left panel: template columns (\"required\" ones marked) and the reference codes you may use, with \"Download template\"\n2. File section: the chosen file, Check again and Import another file\n3. Summary cards: rows, ready, and rows to fix\n4. Ready tab: storage locations that passed the checks\n5. Errors tab: row, column and reason; export to Excel to fix the file\n6. Import button: enabled when every row is valid; asks for confirmation"
   },
-  "ImPriceChangeScreen": {
-    "overview": {
-      "th": "ใบเปลี่ยนราคา: เปลี่ยนราคาในตารางราคาหลายรายการพร้อมกัน ผ่านการอนุมัติ และมีประวัติ\n\nสถานะ: ร่าง → รออนุมัติ → อนุมัติแล้ว (ราคาใหม่มีผลตามวันที่) หรือ ยกเลิก\n- ราคาเดิมดึง ณ วันที่มีผล\n- เตือนเมื่อราคาใหม่ต่ำกว่าทุน\n- เตือนเมื่อราคาเดิมถูกใบอื่นอนุมัติเปลี่ยนไปแล้ว",
-      "en": "A price change document: changes many price-list prices at once, with approval and history.\n\nStatus: Draft → Pending approval → Approved (new prices take effect on their date) or Cancelled.\n- Old prices are read as of the effective date.\n- Warns when a new price is below cost.\n- Warns when the old price was already changed by another approved document."
-    },
-    "fields": [
-      {
-        "th": "ตารางราคา",
-        "en": "Price list",
-        "d": {
-          "th": "ตารางที่จะเปลี่ยนราคา",
-          "en": "Price list to change."
-        }
-      },
-      {
-        "th": "วันที่มีผล",
-        "en": "Effective date",
-        "d": {
-          "th": "ราคาใหม่เริ่มใช้วันนี้",
-          "en": "New prices apply from this date."
-        }
-      },
-      {
-        "th": "ราคาใหม่",
-        "en": "New price",
-        "d": {
-          "th": "กรอกเอง หรือส่งออก Excel แก้แล้วนำเข้ากลับ",
-          "en": "Type it, or export to Excel, edit and import back."
-        }
-      }
-    ],
-    "steps": {
-      "th": "1. สร้างใบ เลือกตารางราคาและวันที่มีผล\n2. เพิ่มสินค้า (ทั้งหมวดรวมหมวดย่อยได้) ใส่ราคาใหม่หรือ % เปลี่ยน\n3. ตรวจกำไร % และราคาที่ต่ำกว่าทุน\n4. ส่งขออนุมัติ ผู้อนุมัติอนุมัติแล้วราคาเข้าตารางราคา",
-      "en": "1. Create the document; choose the price list and effective date.\n2. Add items (a whole category including sub-categories is allowed); enter new prices or a % change.\n3. Check margin % and prices below cost.\n4. Submit for approval; once approved the prices go into the price list."
-    },
-    "related": [
-      "ImPriceListScreen",
-      "ImPriceChangeReportScreen"
-    ]
+  "steps": {
+   "th": "1. ดาวน์โหลดเทมเพลต กรอกคลัง รหัสตำแหน่ง ประเภท (GROUP/BIN) และตำแหน่งแม่\n2. เลือกไฟล์ แก้แถวในแท็บ \"ข้อมูลผิด\"\n3. ตรวจผังหลังนำเข้า แล้วกด \"นำเข้า\"\n\n## ปัญหาที่พบบ่อย\n- รหัสอ้างอิงไม่พบ: ใช้รหัสตามรายการในแผงซ้าย หรือเพิ่มข้อมูลหลักนั้นในระบบก่อน\n- วันที่ผิดรูปแบบ: ใช้เซลล์ชนิดวันที่ของ Excel หรือรูปแบบ ปปปป-ดด-วว (ค.ศ.)\n- ตัวเลขเป็นข้อความ: ลบช่องว่างหรือเครื่องหมายที่ไม่ใช่ตัวเลข",
+   "en": "1. Download the template; fill in warehouse, location code, type (GROUP/BIN) and parent.\n2. Choose the file; fix rows in the \"Errors\" tab.\n3. Check the resulting tree, then press \"Import\".\n\n## Common problems\n- Reference code not found: use a code listed in the left panel, or create that master data first\n- Wrong date format: use Excel date cells or yyyy-mm-dd\n- Numbers stored as text: remove spaces or non-numeric characters"
   },
-  "ImPriceChangeReportScreen": {
-    "overview": {
-      "th": "รายงานตรวจการเปลี่ยนแปลงราคา ตามช่วงวันที่มีผล สินค้า ตารางราคา ชนิดการเปลี่ยน และสถานะ ตัวเลขสรุปแสดงขึ้นราคา ลดราคา และโปรโมชั่นที่ยังมีผล/ใกล้หมด",
-      "en": "Report of price changes by effective date, item, price list, change type and status. The tiles show increases, decreases and promotions still active or ending soon."
-    },
-    "related": [
-      "ImPriceChangeScreen",
-      "ImPriceListScreen"
-    ]
+  "related": [
+   "ImLocationScreen",
+   "ImWarehouseScreen"
+  ]
+ },
+ "ImOpeningBalanceImportScreen": {
+  "overview": {
+   "th": "ตั้งยอดสินค้ายกมาจาก Excel (จำนวน ต้นทุน คลัง ตำแหน่ง ล็อต) ใช้ตอนเริ่มใช้ระบบ\n- ตั้งยอดในทะเบียนสินค้าอย่างเดียว ไม่สร้างรายการบัญชี ยอดบัญชีสินค้ายกมาให้ตั้งใน GL\n- ส่วนกระทบยอดแสดงมูลค่าเทียบกับยอด GL ต่อบัญชีสินค้าคงคลัง\n- ตำแหน่งว่าง = ตำแหน่งหลักของคลัง\n- สินค้าติดตามล็อตต้องระบุล็อต\n- คอลัมน์วันผลิต/วันหมดอายุของล็อต (lot_mfg_date / lot_expiry_date) ไม่บังคับ ยกเว้นสินค้าที่ควบคุมวันหมดอายุ ระบบลงทะเบียนล็อตให้ตอนตั้งยอด\n\n## ส่วนประกอบของหน้าจอ\n1. แผงซ้าย: คอลัมน์ในเทมเพลต (ช่องจำเป็นมีป้าย \"จำเป็น\") และรหัสอ้างอิงที่ใช้กรอกได้ พร้อมปุ่ม \"ดาวน์โหลดเทมเพลต\"\n2. ส่วนเลือกไฟล์: ชื่อไฟล์ที่เลือก ปุ่ม ตรวจสอบอีกครั้ง และ นำเข้าไฟล์อื่น\n3. การ์ดสรุป: จำนวนแถว พร้อมนำเข้า และแถวที่ต้องแก้\n4. แท็บ พร้อมนำเข้า: ยอดคงเหลือยกมาที่ตรวจผ่าน\n5. แท็บ ข้อมูลผิด: แถว คอลัมน์ และสาเหตุ ส่งออกเป็น Excel เพื่อไปแก้ในไฟล์ได้\n6. ปุ่ม นำเข้า: กดได้เมื่อทุกแถวถูกต้อง ระบบถามยืนยันก่อน",
+   "en": "Loads opening stock from Excel (quantity, cost, warehouse, location, lot) when you start using the system.\n- Updates the stock register only; no GL entry. Set opening inventory balances in GL.\n- The reconciliation compares the value with the GL balance per inventory account.\n- Empty location = the warehouse's main location.\n- Lot-tracked items need a lot number.\n- The lot mfg/expiry columns (lot_mfg_date / lot_expiry_date) are optional except for expiry-controlled items. Lots are registered when the balances are loaded.\n\n## Parts of the screen\n1. Left panel: template columns (\"required\" ones marked) and the reference codes you may use, with \"Download template\"\n2. File section: the chosen file, Check again and Import another file\n3. Summary cards: rows, ready, and rows to fix\n4. Ready tab: opening balances that passed the checks\n5. Errors tab: row, column and reason; export to Excel to fix the file\n6. Import button: enabled when every row is valid; asks for confirmation"
   },
-  "ImGlAccountSetupScreen": {
-    "overview": {
-      "th": "ตั้งบัญชี GL ต่อประเภทเอกสาร IM แต่ละประเภทแสดงเฉพาะบัญชีที่การลงบัญชีของประเภทนั้นใช้จริง พร้อมตัวอย่างรายการบัญชี (Dr/Cr)\n\nบัญชีที่ตั้งที่นี่เป็นลำดับที่ 4 ของการหาบัญชี: คลัง → สินค้า → หมวด → ประเภทเอกสาร (หน้านี้) → ค่าเริ่มต้นบริษัท",
-      "en": "GL accounts per IM document type. Each type shows only the accounts its posting actually uses, with a sample journal (Dr/Cr).\n\nAccounts set here are level 4 of the lookup: warehouse → item → category → document type (this screen) → company default."
-    },
-    "steps": {
-      "th": "1. เลือกประเภทเอกสารทางซ้าย\n2. กด \"แก้ไข\" เลือกบัญชีแต่ละช่อง (เลือกได้เฉพาะบัญชีลงรายการ)\n3. ดูตัวอย่างรายการบัญชีด้านล่างว่าถูกต้อง แล้วบันทึก",
-      "en": "1. Choose a document type on the left.\n2. Press \"Edit\" and pick each account (postable accounts only).\n3. Check the sample journal below, then save."
-    },
-    "related": [
-      "ImItemCategoryScreen",
-      "ImWarehouseScreen",
-      "ImAccountingSettingScreen",
-      "ImTransactionScreen"
-    ]
-  },
-  "ImAccountingSettingScreen": {
-    "overview": {
-      "th": "ตั้งโหมดบัญชีสินค้าเริ่มต้นของบริษัท\n- Perpetual: เอกสาร IM ทุกใบลงบัญชีทันทีตอน Post\n- Periodic: ไม่ลงบัญชีต่อเอกสาร ปรับยอดครั้งเดียวตอนปิดงวด (หน้าปิดงวดสต็อก)\n\nสินค้า หมวด หรือคลังตั้งทับได้ ลำดับ: สินค้า → หมวด → คลัง → ค่าเริ่มต้นนี้\nยอดคงเหลือและต้นทุนในทะเบียนสินค้าอัปเดตเหมือนกันทั้งสองโหมด",
-      "en": "The company's default inventory accounting mode.\n- Perpetual: every IM document posts to GL at Post.\n- Periodic: no GL per document; one adjustment at period close (Stock Period Closing screen).\n\nItems, categories or warehouses can override it, in the order item → category → warehouse → this default.\nStock balances and costs are updated the same way in both modes."
-    },
-    "related": [
-      "ImPeriodClosingScreen",
-      "ImItemScreen",
-      "ImItemCategoryScreen",
-      "ImWarehouseScreen"
-    ]
-  },
-  "ImPeriodClosingScreen": {
-    "overview": {
-      "th": "ปิดงวดสต็อกสำหรับสินค้าโหมด Periodic: ปรับยอดบัญชีสินค้าคงคลังให้ตรงกับมูลค่าสต็อกสิ้นงวด\n\nสถานะงวด: ยังไม่สิ้นงวด / ไม่ต้องปิด (ไม่มีสินค้า Periodic) / รอปิด / ปิดแล้ว / ล็อกแล้ว\nด้านขวาแสดงข้อตรวจก่อนปิดงวด การกระทบยอดบัญชีสต็อก และรายการบัญชีที่จะโพสต์",
-      "en": "Stock period close for periodic-mode items: adjusts the inventory account to the period-end stock value.\n\nPeriod status: not ended / nothing to close (no periodic items) / ready / closed / locked.\nThe right side shows pre-close checks, the stock account reconciliation and the journal to be posted."
-    },
-    "steps": {
-      "th": "1. เลือกงวดที่สิ้นงวดแล้ว\n2. แก้ข้อตรวจที่ไม่ผ่าน (เช่น เอกสารร่างค้าง)\n3. กด \"โพสต์ปิดงวด\" ระบบโพสต์รายการปรับยอด\n- หลังปิดงวด บันทึก/ถอย/ยกเลิกเอกสาร IM ลงงวดนั้นไม่ได้\n- ถอยการปิดงวดได้เมื่องวด GL ยังเปิดและงวด IM ยังไม่ล็อก ต้องระบุเหตุผล",
-      "en": "1. Choose a period that has ended.\n2. Fix failing checks (e.g. open drafts).\n3. Press \"Post period close\" to post the adjustment.\n- After closing, IM documents in that period cannot be saved, reversed or voided.\n- The close can be reversed while the GL period is open and the IM period is not locked; a reason is required."
-    },
-    "related": [
-      "ImAccountingSettingScreen",
-      "ImTransactionScreen"
-    ]
-  },
-  "ImGrBillingReportScreen": {
-    "overview": {
-      "th": "รายงานใบรับสินค้าที่ยังรอตั้งหนี้ (รับสินค้ารอใบแจ้งหนี้) ใช้ติดตามว่าใบใดยังไม่ได้รับใบแจ้งหนี้จากผู้ขาย พร้อมอายุและมูลค่า",
-      "en": "Goods receipts still waiting for a vendor invoice. Use it to follow up missing invoices, with age and value."
-    },
-    "related": [
-      "ImTransactionScreen",
-      "ImDlnBillingReportScreen"
-    ]
-  },
-  "ImDlnBillingReportScreen": {
-    "overview": {
-      "th": "รายงานใบส่งสินค้าที่ยังรอตั้งหนี้ลูกค้า (ส่งสินค้ารอใบแจ้งหนี้) พร้อมอายุและมูลค่า",
-      "en": "Deliveries still waiting for a customer invoice, with age and value."
-    },
-    "related": [
-      "ImTransactionScreen",
-      "ImGrBillingReportScreen"
-    ]
-  },
-  "ImConsignmentSettlementScreen": {
-    "overview": {
-      "th": "ตั้งหนี้สินค้าฝากขาย (เรารับสินค้าจากผู้ฝากขาย ขายแล้วจึงเป็นหนี้) รายการซ้ายคือผู้ฝากขายพร้อมยอดรอตั้งหนี้แยกสกุลเงิน\n\nด้านขวาแสดงรายการรอตั้งหนี้จัดกลุ่มตามใบรับฝากขาย (รายการที่ขายแล้วติ๊กให้) ประวัติการตั้งหนี้ และการคืนสินค้าให้ผู้ฝากขาย",
-      "en": "Settles consignment goods (goods received from a consignor become a debt once sold). The left list shows consignors with amounts to settle per currency.\n\nThe right side lists items to settle grouped by consignment receipt (sold lines are ticked), settlement history and returns to the consignor."
-    },
-    "fields": [
-      {
-        "th": "ประเภทเอกสาร AP",
-        "en": "AP document type",
-        "d": {
-          "th": "ประเภทใบแจ้งหนี้ AP ที่สร้าง",
-          "en": "AP bill type to create."
-        }
-      },
-      {
-        "th": "เลขที่ใบกำกับผู้ฝากขาย",
-        "en": "Consignor invoice no.",
-        "d": {
-          "th": "เลขที่/วันที่ใบกำกับภาษีของผู้ฝากขาย",
-          "en": "Consignor's tax invoice number/date."
-        }
-      }
-    ],
-    "steps": {
-      "th": "1. เลือกผู้ฝากขาย\n2. ติ๊กรายการที่จะตั้งหนี้ (ขายแล้วติ๊กให้)\n3. กรอกข้อมูลใบตั้งหนี้แล้ว Post\n- ถอย/ยกเลิก/ลบ ต้องระบุเหตุผล",
-      "en": "1. Choose the consignor.\n2. Tick the lines to settle (sold lines are pre-ticked).\n3. Fill in the bill details and post.\n- Reverse/void/delete need a reason."
-    },
-    "gl": {
-      "th": "Dr เจ้าหนี้ฝากขาย + Dr ภาษีซื้อ / Cr เจ้าหนี้การค้า",
-      "en": "Dr Consignment payable + Dr Input VAT / Cr Accounts payable."
-    },
-    "related": [
-      "ImTransactionScreen",
-      "ImWarehouseScreen"
-    ]
-  },
-  "ImPrintFormDesignerScreen": {
-    "overview": {
-      "th": "ออกแบบแบบฟอร์มพิมพ์ (ใบส่งของ ใบกำกับภาษี ใบรับสินค้า ฯลฯ) บนผืนผ้าใบหน่วยมิลลิเมตร ลากวางและย่อขยายช่องข้อมูลได้\n- รองรับฟอร์มเลเซอร์ และฟอร์มต่อเนื่องสำหรับเครื่องดอทเมทริกซ์ (พิมพ์ทับกระดาษสำเร็จรูป)\n- มีรูปพื้นหลังต่อสำเนา ตำแหน่งข้อมูลใช้ร่วมกันทุกสำเนา\n- กำหนดเป็นฟอร์มเริ่มต้นของประเภทเอกสารได้",
-      "en": "Designs print forms (delivery notes, tax invoices, goods receipts, ...) on a millimetre canvas; drag and resize data fields.\n- Laser forms and continuous forms for dot-matrix printers (printing over pre-printed paper).\n- A background image per copy; field positions are shared by all copies.\n- Can be the default form of document types."
-    },
-    "steps": {
-      "th": "1. กด \"สร้างฟอร์ม\" เลือกแหล่งข้อมูลและแม่แบบ\n2. ลากช่องข้อมูลลงผืนผ้าใบ ปรับตำแหน่ง ขนาด และแบบอักษรในแผงคุณสมบัติ\n3. กำหนดสำเนา (ต้นฉบับ/สำเนา) และรูปพื้นหลัง\n4. บันทึก แล้วทดลองพิมพ์จากเมนูพิมพ์แบบฟอร์ม",
-      "en": "1. Press \"New form\" and choose the data source and template.\n2. Drag fields onto the canvas; set position, size and font in the properties panel.\n3. Set copies (original/copy) and background images.\n4. Save, then test from the print-form menus."
-    },
-    "related": [
-      "ImPrintSalesInvoiceScreen",
-      "ImPrintGoodsReceiptScreen"
-    ]
-  },
-  "ImPrintSalesInvoiceScreen": {
-    "overview": {
-      "th": "พิมพ์เอกสารด้วยแบบฟอร์มที่ออกแบบไว้ ทีละใบหรือหลายใบ\n- ซ้าย: เงื่อนไข (ฟอร์ม ประเภทเอกสาร ช่วงวันที่/เลขที่) และรายการเอกสาร พร้อมป้ายยังไม่พิมพ์/พิมพ์แล้ว\n- ขวา: ตัวอย่างพิมพ์ของใบที่คลิก และประวัติการพิมพ์\n\nการดูตัวอย่างไม่นับครั้ง พิมพ์ซ้ำต้องใส่เหตุผล (บันทึกในประวัติ) ค้นเจอเกิน 2,000 ใบระบบแสดง 2,000 ใบแรก",
-      "en": "Prints documents with the designed forms, one or many at a time.\n- Left: conditions (form, document type, date/number range) and the document list with printed/not printed labels.\n- Right: preview of the clicked document and its print history.\n\nPreviewing does not count as printing. A reprint needs a reason (logged). Searches over 2,000 documents show the first 2,000."
-    },
-    "steps": {
-      "th": "1. เลือกฟอร์มและเงื่อนไข แล้วค้นหา\n2. ติ๊กเอกสารที่จะพิมพ์ (คลิกแถวเพื่อดูตัวอย่าง)\n3. เลือกสำเนาที่พิมพ์ แล้วกด \"พิมพ์\"",
-      "en": "1. Choose the form and conditions, then search.\n2. Tick the documents to print (click a row to preview).\n3. Choose the copies, then press \"Print\"."
-    },
-    "related": [
-      "ImPrintFormDesignerScreen",
-      "ImTransactionScreen"
-    ]
-  },
-  "ImPrintPaymentVoucherScreen": {
-    "sameAs": "ImPrintSalesInvoiceScreen"
-  },
-  "ImPrintGoodsReceiptScreen": {
-    "sameAs": "ImPrintSalesInvoiceScreen"
-  },
-  "ImPrintPurchaseReturnScreen": {
-    "sameAs": "ImPrintSalesInvoiceScreen"
-  },
-  "ImPrintSalesCnDnScreen": {
-    "sameAs": "ImPrintSalesInvoiceScreen"
-  },
-  "ImPrintStockMovementScreen": {
-    "sameAs": "ImPrintSalesInvoiceScreen"
-  },
-  "ImItemReportScreen": {
-    "overview": {
-      "th": "รายงานข้อมูลสินค้า กรองตามหมวด คุณสมบัติ (สถานะ ซื้อ ขาย ผลิต ล็อต ซีเรียล) และยอดคงเหลือ (คลัง สาขา ต่ำกว่าจุดสั่งซื้อ) เลือกหมวดรายละเอียดที่จะพิมพ์ได้\n\n## ใช้รายงาน\n1. ตั้งเงื่อนไขในแผงซ้าย\n2. กด \"ประมวลผล\"\n3. ส่งออก PDF หรือ Excel จากปุ่มบนแถบหัว\nบันทึกชุดเงื่อนไขที่ใช้บ่อยไว้เรียกใช้ใหม่ได้",
-      "en": "Item master report, filtered by category, properties (status, purchase, sales, manufactured, lot, serial) and stock (warehouse, branch, below reorder). Choose which detail sections to print.\n\n## Using the report\n1. Set conditions in the left panel.\n2. Press \"Generate\".\n3. Export PDF or Excel from the header buttons.\nSave frequently used conditions to reuse them."
-    },
-    "related": [
-      "ImItemScreen",
-      "ImStockBalanceByItemReportScreen"
-    ]
-  },
-  "ImTransactionReportScreen": {
-    "overview": {
-      "th": "รายงานเอกสาร IM ตามช่วงวันที่ ประเภท สถานะ คู่ค้า คลัง และสาขา ตัวเลขสรุปแสดงจำนวนเอกสาร มูลค่ารับเข้า มูลค่าจ่ายออก และร่างที่ค้าง ตารางจัดกลุ่มตามประเภทเอกสาร\n\nตั้งเงื่อนไขในแผงซ้าย กด \"ประมวลผล\" แล้วส่งออก PDF/Excel ได้",
-      "en": "IM documents by date range, type, status, party, warehouse and branch. Tiles show document count, receipt value, issue value and open drafts; the table is grouped by document type.\n\nSet conditions on the left, press \"Generate\", then export PDF/Excel."
-    },
-    "related": [
-      "ImTransactionScreen",
-      "ImItemTransactionReportScreen"
-    ]
-  },
-  "ImItemTransactionReportScreen": {
-    "overview": {
-      "th": "ความเคลื่อนไหวรายสินค้า: ทุกบรรทัดเอกสารของสินค้าที่เลือกในช่วงวันที่ รวมยอดยกมาที่นำเข้า จัดกลุ่มได้ ตัวเลขสรุปแสดงจำนวนรายการ จำนวนรับ จำนวนจ่าย และของแถม\n\nตั้งเงื่อนไขในแผงซ้าย กด \"ประมวลผล\" แล้วส่งออก PDF/Excel ได้",
-      "en": "Movements per item: every document line of the chosen items in the date range, including imported opening balances, with grouping. Tiles show lines, quantity in, quantity out and free goods.\n\nSet conditions on the left, press \"Generate\", then export PDF/Excel."
-    },
-    "related": [
-      "ImStockMovementReportScreen",
-      "ImTransactionReportScreen"
-    ]
-  },
-  "ImStockMovementReportScreen": {
-    "overview": {
-      "th": "บัญชีคุมสินค้า (Stock card): ต่อคลังและสินค้า แสดงยอดยกมา → รายการรับ/จ่าย → คงเหลือสะสม พร้อมมูลค่า รวมยอดยกมาที่นำเข้า ตัวเลขสรุปแสดงยกมา รับ จ่าย ยกไป และร่างค้าง\n\nตั้งเงื่อนไขในแผงซ้าย กด \"ประมวลผล\" แล้วส่งออก PDF/Excel ได้",
-      "en": "Stock card per warehouse and item: opening → receipts/issues → running balance, with values, including imported opening balances. Tiles show opening, in, out, closing and open drafts.\n\nSet conditions on the left, press \"Generate\", then export PDF/Excel."
-    },
-    "related": [
-      "ImItemTransactionReportScreen",
-      "ImStockBalanceByItemReportScreen"
-    ]
-  },
-  "ImStockBalanceByItemReportScreen": {
-    "overview": {
-      "th": "สินค้าคงเหลือ ณ วันที่ ตามคลังและตำแหน่งที่เก็บ แยกล็อต/ซีเรียล จัดกลุ่มตามกลุ่มสินค้า/คลัง/ตำแหน่งได้ ตัวเลขสรุปแสดงมูลค่า จำนวนตำแหน่ง ยอดติดลบ และล็อต/ซีเรียล\n\nตั้งเงื่อนไขในแผงซ้าย กด \"ประมวลผล\" แล้วส่งออก PDF/Excel ได้",
-      "en": "Stock on hand as of a date by warehouse and location, per lot/serial, grouped by category/warehouse/location. Tiles show value, locations, negative balances and lots/serials.\n\nSet conditions on the left, press \"Generate\", then export PDF/Excel."
-    },
-    "related": [
-      "ImStockMovementReportScreen",
-      "ImStockAgingReportScreen",
-      "ImLocationScreen"
-    ]
-  },
-  "ImStockAgingReportScreen": {
-    "overview": {
-      "th": "อายุสินค้าคงคลัง ณ วันที่ แบ่งช่วงอายุเป็นคอลัมน์ (กำหนดจำนวนวันเองได้)\n- FIFO/ระบุตัว: อายุจริงของแต่ละชั้นต้นทุน\n- ถัวเฉลี่ย/มาตรฐาน: นับจากวันที่ไม่มีความเคลื่อนไหว\nตัวเลขสรุปแสดงมูลค่า มูลค่าที่เกินช่วงสุดท้าย และอายุเฉลี่ยถ่วงมูลค่า",
-      "en": "Stock age as of a date, with age buckets as columns (you set the days).\n- FIFO/specific: the real age of each cost layer.\n- Average/standard: days since the last movement.\nTiles show value, value beyond the last bucket and value-weighted average age."
-    },
-    "related": [
-      "ImStockBalanceByItemReportScreen"
-    ]
-  },
-  "ImResetScreen": {
-    "overview": {
-      "th": "ล้างข้อมูลหลักของ IM (ใช้ตอนทดลองระบบหรือเริ่มตั้งค่าใหม่) ลบได้เฉพาะข้อมูลที่ยังไม่ถูกเอกสารใดอ้างอิง ระบบแสดงตัวอย่างสิ่งที่จะถูกลบก่อนยืนยัน การลบย้อนกลับไม่ได้",
-      "en": "Clears IM master data (for trials or a fresh setup). Only data not referenced by any document can be deleted. A preview shows what will be deleted before you confirm. Deletion cannot be undone."
+  "fields": [
+   {
+    "th": "วันที่ตั้งยอด",
+    "en": "Opening date",
+    "d": {
+     "th": "วันที่ของยอดยกมา งวด IM ต้องเปิดอยู่ เอกสารที่ลงก่อนวันนี้จะแสดงเตือน",
+     "en": "Date of the opening balances; the IM period must be open. Documents dated earlier are flagged."
     }
+   }
+  ],
+  "steps": {
+   "th": "1. ดาวน์โหลดเทมเพลต กรอกยอดต่อ สินค้า/คลัง/ตำแหน่ง/ล็อต\n2. เลือกไฟล์ แก้แถวในแท็บ \"ข้อมูลผิด\"\n3. สินค้าที่มียอดอยู่แล้ว เลือก \"บวกเพิ่มจากยอดเดิม\" หรือ \"ทับยอดเดิม\" (ทับได้เฉพาะยอดที่มาจากยอดยกมาและยังไม่มีเอกสารอื่น)\n4. กด \"ตั้งยอด\" (ตั้งยอดได้เมื่อทุกแถวถูกต้อง) ได้เลขชุด OB-xxxxxx ในแท็บประวัติ\n5. ถอยชุดได้โดยระบุเหตุผล\n\n## ปัญหาที่พบบ่อย\n- รหัสอ้างอิงไม่พบ: ใช้รหัสตามรายการในแผงซ้าย หรือเพิ่มข้อมูลหลักนั้นในระบบก่อน\n- วันที่ผิดรูปแบบ: ใช้เซลล์ชนิดวันที่ของ Excel หรือรูปแบบ ปปปป-ดด-วว (ค.ศ.)\n- ตัวเลขเป็นข้อความ: ลบช่องว่างหรือเครื่องหมายที่ไม่ใช่ตัวเลข",
+   "en": "1. Download the template; fill in balances per item/warehouse/location/lot.\n2. Choose the file; fix rows in the \"Errors\" tab.\n3. For items that already have a balance choose \"Add\" or \"Replace\" (replace only works for balances that came from an opening import with no other documents).\n4. Press \"Load balances\"; the batch gets a number OB-xxxxxx in the history tab.\n5. A batch can be reversed with a reason.\n\n## Common problems\n- Reference code not found: use a code listed in the left panel, or create that master data first\n- Wrong date format: use Excel date cells or yyyy-mm-dd\n- Numbers stored as text: remove spaces or non-numeric characters"
   },
-  "ImLotScreen": {
-    "overview": {
-      "th": "ทะเบียนล็อตของสินค้าที่ติดตามล็อต ล็อตถูกสร้างอัตโนมัติตอนรับเข้าครั้งแรก (รับสินค้า รับคืน รับผลผลิต นำเข้ายอดยกมา) จึงไม่มีปุ่มเพิ่ม\n\nรายการซ้ายเรียงตามวันหมดอายุ กรองได้: หมดอายุ / ใกล้หมดอายุ / ไม่มีวันหมดอายุ / กักกัน / ระงับใช้ (ค่าเริ่มต้นแสดงเฉพาะล็อตที่มียอด)\n\nด้านขวาแสดงยอดคงเหลือแยกคลัง/ตำแหน่ง เอกสารที่เคลื่อนไหวล็อต และประวัติการเปลี่ยนสถานะ\n\n## สถานะล็อต\n- ปกติ: ใช้ได้ทุกเอกสาร\n- กักกัน (เช่น รอผล QC) และระงับใช้: ส่งให้ลูกค้าและเบิกเข้าผลิตไม่ได้ แต่ตัดทำลาย ปรับลด คืนผู้ขาย และโอนได้\n- ล็อตที่เลยวันหมดอายุ: ข้อจำกัดเดียวกับกักกัน",
-      "en": "The register of lots of lot-tracked items. Lots are created automatically on their first receipt (goods receipt, customer return, production receipt, opening-balance import), so there is no Add button.\n\nThe left list is sorted by expiry date and can be filtered: expired / near expiry / no expiry date / quarantine / on hold (by default only lots with stock).\n\nThe right side shows on hand by warehouse/location, documents moving the lot and the status history.\n\n## Lot status\n- Normal: usable on every document.\n- Quarantine (e.g. waiting for QC) and On hold: cannot be delivered to customers or issued to production; write-off, adjustment, return to vendor and transfer are allowed.\n- Past the expiry date: same limits as quarantine."
-    },
-    "fields": [
-      {
-        "th": "วันผลิต",
-        "en": "Mfg date",
-        "d": {
-          "th": "วันผลิตของล็อต",
-          "en": "Manufacturing date of the lot."
-        }
-      },
-      {
-        "th": "วันหมดอายุ",
-        "en": "Expiry date",
-        "d": {
-          "th": "ต้องมีสำหรับสินค้าควบคุมวันหมดอายุ ใช้ตรวจตอนส่งลูกค้าและเบิกเข้าผลิต",
-          "en": "Required for expiry-controlled items; checked on deliveries and production issues."
-        }
-      },
-      {
-        "th": "เลขล็อตของผู้ขาย",
-        "en": "Vendor lot no.",
-        "d": {
-          "th": "เลขล็อตที่พิมพ์บนสินค้าของผู้ขาย ใช้ค้นหาเมื่อผู้ขายแจ้งเรียกคืน",
-          "en": "The vendor's own lot number on the goods; search by it when a vendor issues a recall."
-        }
-      },
-      {
-        "th": "สถานะ",
-        "en": "Status",
-        "d": {
-          "th": "ปกติ / กักกัน / ระงับใช้ เปลี่ยนสถานะต้องระบุเหตุผล ระบบเก็บประวัติ",
-          "en": "Normal / Quarantine / On hold. A status change needs a reason and is logged."
-        }
-      },
-      {
-        "th": "เหตุผลที่เปลี่ยนสถานะ",
-        "en": "Reason for status change",
-        "req": true,
-        "d": {
-          "th": "แสดงในประวัติสถานะ",
-          "en": "Shown in the status history."
-        }
-      },
-      {
-        "th": "หมายเหตุ",
-        "en": "Remark",
-        "d": {
-          "th": "บันทึกเพิ่มเติมของล็อต",
-          "en": "Additional notes."
-        }
-      }
-    ],
-    "steps": {
-      "th": "## กักกันล็อตรอผล QC\n1. เลือกล็อต กด \"แก้ไข\"\n2. เปลี่ยนสถานะเป็น \"กักกัน\" ใส่เหตุผล แล้วบันทึก\n3. เมื่อผ่าน QC เปลี่ยนกลับเป็น \"ปกติ\" พร้อมเหตุผล\n\n## ล็อตเก่าที่ไม่มีวันหมดอายุ\nล็อตที่มีก่อนเปิดใช้ทะเบียนล็อตถูกลงทะเบียนโดยไม่มีวันหมดอายุ ใช้ตัวกรอง \"ไม่มีวันหมดอายุ\" แล้วเติมวันที่ให้ครบ",
-      "en": "## Quarantine a lot waiting for QC\n1. Select the lot and press \"Edit\".\n2. Set the status to \"Quarantine\", enter a reason and save.\n3. After QC passes, set it back to \"Normal\" with a reason.\n\n## Older lots without an expiry date\nLots that existed before the register were registered without an expiry date. Use the \"No expiry date\" filter and fill in the dates."
-    },
-    "related": [
-      "ImItemScreen",
-      "ImTransactionScreen",
-      "ImStockBalanceByItemReportScreen",
-      "ImLotTraceReportScreen",
-      "ImLotExpiryReportScreen"
-    ]
+  "related": [
+   "ImItemScreen",
+   "ImWarehouseScreen",
+   "ImStockBalanceByItemReportScreen"
+  ]
+ },
+ "ImPriceChangeScreen": {
+  "overview": {
+   "th": "ใบเปลี่ยนราคา: เปลี่ยนราคาในตารางราคาหลายรายการพร้อมกัน ผ่านการอนุมัติ และมีประวัติ\n\nสถานะ: ร่าง → รออนุมัติ → อนุมัติแล้ว (ราคาใหม่มีผลตามวันที่) หรือ ยกเลิก\n- ราคาเดิมดึง ณ วันที่มีผล\n- เตือนเมื่อราคาใหม่ต่ำกว่าทุน\n- เตือนเมื่อราคาเดิมถูกใบอื่นอนุมัติเปลี่ยนไปแล้ว\n\n## ส่วนประกอบ: หน้ารายการ\n1. แถบบน: ชื่อเมนู ปุ่ม ? และปุ่ม \"ใหม่\"\n2. การ์ดเงื่อนไขการค้นหา: ค้นหาเลขที่ ตารางราคา และสถานะ ย่อเป็นแถบสรุปได้ มีปุ่ม ล้างเงื่อนไข สถานะไม่เลือก = ทุกสถานะยกเว้นลบแล้ว (เลือกได้หลายสถานะ)\n3. การ์ดรายการเอกสาร: เลขที่ วันที่มีผล ตารางราคา จำนวนรายการ สถานะ พร้อมจำนวนเอกสาร กดแถวเพื่อเปิดเอกสาร\n\n## ส่วนประกอบ: หน้ารายละเอียด\n4. แถบบน: ลูกศรย้อนกลับ (ถ้ามีการแก้ไขที่ยังไม่บันทึก ระบบถามก่อน) ชื่อ \"เมนู > รายละเอียด\" และปุ่มคำสั่งของเอกสาร จอแคบปุ่มรองอยู่ในเมนู ⋮\n5. การ์ดหัวเอกสาร: เงื่อนไข (ตารางราคา ช่วงรหัสสินค้า วิธีเปลี่ยน % หรือจำนวน วันที่มีผล) และการอนุมัติ แต่ละกลุ่มย่อเป็นแถบสรุปได้\n6. ตารางบรรทัด: สินค้า หน่วย/ขั้นต่ำ ราคาเดิม ราคาใหม่ ต้นทุน กำไร % (เตือนต่ำกว่าต้นทุน)",
+   "en": "A price change document: changes many price-list prices at once, with approval and history.\n\nStatus: Draft → Pending approval → Approved (new prices take effect on their date) or Cancelled.\n- Old prices are read as of the effective date.\n- Warns when a new price is below cost.\n- Warns when the old price was already changed by another approved document.\n\n## Parts: list page\n1. Top bar: menu name, ? button and \"New\"\n2. Search criteria card: search number, price list and status; collapses to a summary bar; Clear filters. No status selected = every status except deleted (several allowed)\n3. Document list card: number, effective date, price list, lines, status with the count; click a row to open it\n\n## Parts: detail page\n4. Top bar: back arrow (asks first if there are unsaved changes), \"menu > details\" and the document buttons; on narrow screens secondary buttons move to the ⋮ menu\n5. Header cards: conditions (price list, item code range, change by % or amount, effective date) and approval; each group collapses to a summary line\n6. Lines table: item, unit/minimum, old price, new price, cost, margin % (warns below cost)"
   },
-  "ImSerialScreen": {
-    "overview": {
-      "th": "ทะเบียนซีเรียลของสินค้าที่ติดตามซีเรียล ซีเรียลถูกลงทะเบียนเมื่อรับเข้าคลังครั้งแรก และเปลี่ยนสถานะทุกครั้งที่ Post เอกสารสินค้า (หน้านี้อ่านอย่างเดียว)\n\n## สถานะ\n- อยู่ในคลัง: พร้อมจ่าย แสดงคลัง ตำแหน่ง และล็อต\n- ขายแล้ว: ส่งให้ลูกค้าแล้ว แสดงลูกค้าและวันที่ขาย\n- เบิกแล้ว / ใช้ผลิตแล้ว / คืนผู้ขายแล้ว / ออกจากคลัง\n\nด้านขวาแสดงว่ารับจากผู้ขายรายใด ขายให้ลูกค้ารายใด และประวัติการเคลื่อนไหวทุกเอกสาร ใช้ตอบคำถามรับประกันหรือเรียกคืนสินค้า",
-      "en": "The register of serial numbers of serial-tracked items. A serial is registered on its first receipt and changes status every time a stock document is posted (this screen is read-only).\n\n## Status\n- In stock: ready to issue; shows warehouse, location and lot.\n- Sold: delivered to a customer; shows the customer and sale date.\n- Issued / Used in production / Returned to vendor / Out of stock.\n\nThe right side shows which vendor it came from, which customer bought it and every document that moved it. Use it for warranty questions and recalls."
-    },
-    "steps": {
-      "th": "ค้นหาด้วยเลขซีเรียล รหัสสินค้า ชื่อลูกค้า หรือเลขที่เอกสาร แล้วกรองตามสถานะได้ กดซีเรียลเพื่อดูประวัติ",
-      "en": "Search by serial, item code, customer name or document number, and filter by status. Select a serial to see its history."
-    },
-    "related": [
-      "ImItemScreen",
-      "ImTransactionScreen",
-      "ImLotScreen",
-      "ImLotTraceReportScreen"
-    ]
+  "fields": [
+   {
+    "th": "ตารางราคา",
+    "en": "Price list",
+    "d": {
+     "th": "ตารางที่จะเปลี่ยนราคา",
+     "en": "Price list to change."
+    }
+   },
+   {
+    "th": "วันที่มีผล",
+    "en": "Effective date",
+    "d": {
+     "th": "ราคาใหม่เริ่มใช้วันนี้",
+     "en": "New prices apply from this date."
+    }
+   },
+   {
+    "th": "ราคาใหม่",
+    "en": "New price",
+    "d": {
+     "th": "กรอกเอง หรือส่งออก Excel แก้แล้วนำเข้ากลับ",
+     "en": "Type it, or export to Excel, edit and import back."
+    }
+   }
+  ],
+  "steps": {
+   "th": "1. สร้างใบ เลือกตารางราคาและวันที่มีผล\n2. เพิ่มสินค้า (ทั้งหมวดรวมหมวดย่อยได้) ใส่ราคาใหม่หรือ % เปลี่ยน\n3. ตรวจกำไร % และราคาที่ต่ำกว่าทุน\n4. ส่งขออนุมัติ ผู้อนุมัติอนุมัติแล้วราคาเข้าตารางราคา\n\n## ปัญหาที่พบบ่อย\n- การ์ดต่ำกว่าต้นทุน: ราคาใหม่ต่ำกว่าต้นทุน ตรวจก่อนส่งอนุมัติ\n- การ์ดราคาเดิมเปลี่ยนไปแล้ว: มีการแก้ราคาในตารางหลังสร้างใบนี้ โหลดรายการใหม่",
+   "en": "1. Create the document; choose the price list and effective date.\n2. Add items (a whole category including sub-categories is allowed); enter new prices or a % change.\n3. Check margin % and prices below cost.\n4. Submit for approval; once approved the prices go into the price list.\n\n## Common problems\n- Below cost card: new prices are under cost; check before submitting\n- Old price changed card: the price list changed after this document was created; reload the lines"
   },
-  "ImLotExpiryReportScreen": {
-    "overview": {
-      "th": "สินค้าคงเหลือตามล็อตพร้อมวันหมดอายุ จัดกลุ่ม หมดอายุแล้ว / ใกล้หมดอายุ / ยังไม่ใกล้หมดอายุ / ไม่มีวันหมดอายุ พร้อมจำนวนและมูลค่า (ยอดคงเหลือปัจจุบัน นับวันเทียบกับวันที่ที่เลือก)\n- ใกล้หมดอายุ = เหลือไม่เกินจำนวนวันที่กำหนด หรืออายุขั้นต่ำส่งลูกค้าของสินค้า ถ้ามากกว่า\n- ล็อตที่กักกัน/ระงับใช้ แสดงสถานะในวงเล็บ\n- กดรายการเพื่อเปิดบัญชีคุมสินค้า\n\nตั้งเงื่อนไขในแผงซ้าย กด \"ประมวลผล\" แล้วส่งออก PDF/Excel ได้",
-      "en": "Stock on hand per lot with expiry dates, grouped Expired / Near expiry / Not near expiry / No expiry date, with quantity and value (current stock; days counted against the chosen date).\n- Near expiry = within the days you set, or the item's minimum days for customers when larger.\n- Quarantined / on-hold lots show their status in brackets.\n- Click a line to open the stock card.\n\nSet conditions on the left, press \"Generate\", then export PDF/Excel."
-    },
-    "related": [
-      "ImLotScreen",
-      "ImStockAgingReportScreen",
-      "ImLotTraceReportScreen"
-    ]
+  "related": [
+   "ImPriceListScreen",
+   "ImPriceChangeReportScreen"
+  ]
+ },
+ "ImPriceChangeReportScreen": {
+  "overview": {
+   "th": "รายงานตรวจการเปลี่ยนแปลงราคา ตามช่วงวันที่มีผล สินค้า ตารางราคา ชนิดการเปลี่ยน และสถานะ ตัวเลขสรุปแสดงขึ้นราคา ลดราคา และโปรโมชั่นที่ยังมีผล/ใกล้หมด\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่มีผล สินค้า ตารางราคา ชนิดการเปลี่ยน สถานะ ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: จำนวนรายการ เพิ่มขึ้น ลดลง (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: เลขที่ สินค้า ราคาเดิม ราคาใหม่ % เปลี่ยน ผู้อนุมัติ เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Report of price changes by effective date, item, price list, change type and status. The tiles show increases, decreases and promotions still active or ending soon.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: effective date range, item, price list, change kind, status. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: lines, increases, decreases (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: number, item, old price, new price, % change, approver; scrolls both ways"
   },
-  "ImLotTraceReportScreen": {
-    "overview": {
-      "th": "ติดตามล็อตหรือซีเรียล ใช้เมื่อต้องเรียกคืนสินค้าหรือตรวจสอบย้อนกลับ\n- ทุกเอกสารที่เคลื่อนไหว: รับจากผู้ขายใด ส่งให้ลูกค้าใด โอน เบิก พร้อมยอดคงเหลือสะสม (บรรทัดส่งลูกค้าเป็นสีส้ม)\n- ไปข้างหน้า: ล็อตวัตถุดิบนี้ถูกใช้ในใบสั่งผลิตใด และได้ผลผลิตล็อตใด\n- ย้อนกลับ: ล็อตผลผลิตนี้ผลิตจากวัตถุดิบล็อตใด\n- ค้นหาด้วยล็อตของเราหรือล็อตผู้ขายได้ ใช้ % แทนตัวอักษรใดก็ได้",
-      "en": "Traces a lot or serial number, for recalls and audits.\n- Every document that moved it: which vendor it came from, which customers received it, transfers and issues, with a running balance (customer deliveries in orange).\n- Forward: production orders this material lot was used in, and the output lots.\n- Backward: material lots this output lot was produced from.\n- Search by our lot or the vendor lot; use % as a wildcard."
-    },
-    "steps": {
-      "th": "1. เลือก \"ล็อต\" หรือ \"ซีเรียล\"\n2. พิมพ์เลขแล้วกด Enter หรือ \"ประมวลผล\"\n3. ส่งออก PDF/Excel เพื่อแนบรายงานเรียกคืนสินค้า",
-      "en": "1. Choose \"Lot\" or \"Serial number\".\n2. Type the number and press Enter or \"Generate\".\n3. Export PDF/Excel to attach to a recall report."
-    },
-    "related": [
-      "ImLotScreen",
-      "ImSerialScreen",
-      "ImLotExpiryReportScreen"
-    ]
+  "related": [
+   "ImPriceChangeScreen",
+   "ImPriceListScreen"
+  ],
+  "fields": [
+   {
+    "th": "รหัสสินค้า ตั้งแต่ - ถึง",
+    "en": "Item code from - to",
+    "d": {
+     "th": "ช่วงรหัสสินค้า ว่าง = ทั้งหมด",
+     "en": "Item code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มสินค้า (รวมกลุ่มย่อย)",
+    "en": "Categories (incl. sub-categories)",
+    "d": {
+     "th": "เลือกหมวดหมู่ รวมหมวดย่อย",
+     "en": "Categories including sub-categories."
+    }
+   },
+   {
+    "th": "คลัง / สาขา",
+    "en": "Warehouse / branch",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
   }
+ },
+ "ImGlAccountSetupScreen": {
+  "overview": {
+   "th": "ตั้งบัญชี GL ต่อประเภทเอกสาร IM แต่ละประเภทแสดงเฉพาะบัญชีที่การลงบัญชีของประเภทนั้นใช้จริง พร้อมตัวอย่างรายการบัญชี (Dr/Cr)\n\nบัญชีที่ตั้งที่นี่เป็นลำดับที่ 4 ของการหาบัญชี: คลัง → สินค้า → หมวด → ประเภทเอกสาร (หน้านี้) → ค่าเริ่มต้นบริษัท\n\n## ส่วนประกอบของหน้าจอ\n1. แผงรายการซ้าย: ประเภทเอกสาร IM ค้นหา\n2. การ์ดตัวเลข: ช่องที่ยังไม่ตั้ง, เอกสารที่ใช้ประเภทนี้, ใช้ล่าสุด, ประเภทอื่นใต้ประเภทระบบเดียวกัน\n3. ส่วน การเชื่อมเอกสาร และ รหัสบัญชี (บัญชีของประเภทนี้ / ถ้าเว้นว่างใช้ / ตั้งที่ชั้นอื่นได้)\n\n## ข้อควรรู้\n- บัญชีสินค้าหาตามลำดับ สินค้า > หมวดหมู่ > คลัง > ประเภทเอกสาร > ค่าเริ่มต้นบริษัท",
+   "en": "GL accounts per IM document type. Each type shows only the accounts its posting actually uses, with a sample journal (Dr/Cr).\n\nAccounts set here are level 4 of the lookup: warehouse → item → category → document type (this screen) → company default.\n\n## Parts of the screen\n1. Left list: IM document types and search\n2. Summary cards: fields not set, documents of this type, last used, other types under the same system type\n3. Sections: Document links and Account codes (this type / fallback when blank / settable at another level)\n\n## Good to know\n- Inventory accounts are resolved item > category > warehouse > document type > company default"
+  },
+  "steps": {
+   "th": "1. เลือกประเภทเอกสารทางซ้าย\n2. กด \"แก้ไข\" เลือกบัญชีแต่ละช่อง (เลือกได้เฉพาะบัญชีลงรายการ)\n3. ดูตัวอย่างรายการบัญชีด้านล่างว่าถูกต้อง แล้วบันทึก\n\n## ปัญหาที่พบบ่อย\n- Post เอกสาร IM ไม่ได้ \"ไม่พบบัญชี\": ช่องยังว่างทุกชั้น",
+   "en": "1. Choose a document type on the left.\n2. Press \"Edit\" and pick each account (postable accounts only).\n3. Check the sample journal below, then save.\n\n## Common problems\n- IM documents fail \"account not found\": the field is empty at every level"
+  },
+  "related": [
+   "ImItemCategoryScreen",
+   "ImWarehouseScreen",
+   "ImAccountingSettingScreen",
+   "ImTransactionScreen"
+  ]
+ },
+ "ImAccountingSettingScreen": {
+  "overview": {
+   "th": "ตั้งโหมดบัญชีสินค้าเริ่มต้นของบริษัท\n- Perpetual: เอกสาร IM ทุกใบลงบัญชีทันทีตอน Post\n- Periodic: ไม่ลงบัญชีต่อเอกสาร ปรับยอดครั้งเดียวตอนปิดงวด (หน้าปิดงวดสต็อก)\n\nสินค้า หมวด หรือคลังตั้งทับได้ ลำดับ: สินค้า → หมวด → คลัง → ค่าเริ่มต้นนี้\nยอดคงเหลือและต้นทุนในทะเบียนสินค้าอัปเดตเหมือนกันทั้งสองโหมด\n\n## ส่วนประกอบของหน้าจอ\n1. แถบหัว: ปุ่ม แก้ไข\n2. การ์ดตัวเลข: ปิดงวด Periodic, งวดที่ยังไม่ปิด Periodic, ปิดงวดล่าสุด\n3. ส่วน โหมดและบัญชีเริ่มต้น: โหมดเริ่มต้นของบริษัท (Perpetual / Periodic), บัญชีเริ่มต้นที่ใช้ทั้ง 2 โหมด, บัญชีเริ่มต้นของ Periodic, การปิดงวด\n4. ส่วน ลำดับที่ใช้ (สินค้า > หมวดหมู่ > คลัง > ค่าเริ่มต้น) และ รายการที่ตั้งโหมดแยก\n5. ส่วน ผลต่างการตรวจนับ: เกณฑ์ผลต่างสูง (บาท หรือ %)\n\n## โหมดบัญชีสินค้า\n- Perpetual: ลงบัญชีสินค้าและต้นทุนขายทุกครั้งที่รับ/จ่าย\n- Periodic: บันทึกซื้อเป็นบัญชีซื้อ ปรับสินค้าคงเหลือและต้นทุนขายตอนปิดงวด (หน้าปิดงวดบัญชีสินค้า)",
+   "en": "The company's default inventory accounting mode.\n- Perpetual: every IM document posts to GL at Post.\n- Periodic: no GL per document; one adjustment at period close (Stock Period Closing screen).\n\nItems, categories or warehouses can override it, in the order item → category → warehouse → this default.\nStock balances and costs are updated the same way in both modes.\n\n## Parts of the screen\n1. Header: Edit\n2. Summary cards: periodic closes, open periodic periods, last close\n3. Mode and default accounts: company default mode (Perpetual / Periodic), defaults for both modes, periodic defaults, period closing\n4. Order used (item > category > warehouse > default) and Items with their own mode\n5. Count variances: threshold for high variances (amount or %)\n\n## Inventory accounting modes\n- Perpetual: stock and COGS post on every receipt/issue\n- Periodic: purchases post to a purchases account; stock and COGS are adjusted at period close (inventory period closing screen)"
+  },
+  "related": [
+   "ImPeriodClosingScreen",
+   "ImItemScreen",
+   "ImItemCategoryScreen",
+   "ImWarehouseScreen"
+  ],
+  "fields": [
+   {
+    "th": "โหมดเริ่มต้นของบริษัท",
+    "en": "Company default mode",
+    "d": {
+     "th": "Perpetual หรือ Periodic ใช้เมื่อสินค้า/หมวด/คลังไม่ได้ตั้งโหมดเอง",
+     "en": "Perpetual or Periodic, used when item/category/warehouse do not set one."
+    }
+   },
+   {
+    "th": "มูลค่าผลต่างตั้งแต่ (บาท)",
+    "en": "Variance from (amount)",
+    "d": {
+     "th": "ผลต่างการนับที่ถือว่าสูง",
+     "en": "Count variance considered high."
+    }
+   },
+   {
+    "th": "หรือ % ของยอดระบบตั้งแต่",
+    "en": "or % of system qty from",
+    "d": {
+     "th": "เกณฑ์ผลต่างสูงแบบร้อยละ",
+     "en": "High-variance threshold as a percentage."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ตั้งค่า\n1. กด แก้ไข เลือกโหมดเริ่มต้น และบัญชีเริ่มต้นให้ครบ\n2. ตั้งเกณฑ์ผลต่างการตรวจนับ แล้วบันทึก\n\n## ปัญหาที่พบบ่อย\n- เปลี่ยนโหมดกลางงวด: ปิดงวด Periodic ที่ค้างก่อน เพื่อไม่ให้ยอดสต็อกกับ GL ต่างกัน",
+   "en": "## Set up\n1. Press Edit, choose the default mode and fill the default accounts\n2. Set the count variance threshold and save\n\n## Common problems\n- Changing mode mid-period: close open periodic periods first so stock and GL agree"
+  }
+ },
+ "ImPeriodClosingScreen": {
+  "overview": {
+   "th": "ปิดงวดสต็อกสำหรับสินค้าโหมด Periodic: ปรับยอดบัญชีสินค้าคงคลังให้ตรงกับมูลค่าสต็อกสิ้นงวด\n\nสถานะงวด: ยังไม่สิ้นงวด / ไม่ต้องปิด (ไม่มีสินค้า Periodic) / รอปิด / ปิดแล้ว / ล็อกแล้ว\nด้านขวาแสดงข้อตรวจก่อนปิดงวด การกระทบยอดบัญชีสต็อก และรายการบัญชีที่จะโพสต์\n\n## ส่วนประกอบของหน้าจอ\n1. เงื่อนไข: งวดที่จะปิด สาขา\n2. การ์ดตัวเลข: ยอดบัญชีสต็อกก่อนปิด, ซื้อสุทธิในงวด, มูลค่าสต็อก ณ สิ้นงวด, ต้นทุนขาย\n3. ส่วน ตรวจก่อนปิดงวด, กระทบยอด (บัญชี สต็อก ปรับ), รายการบัญชี (สาขา เดบิต เครดิต), หมายเหตุ",
+   "en": "Stock period close for periodic-mode items: adjusts the inventory account to the period-end stock value.\n\nPeriod status: not ended / nothing to close (no periodic items) / ready / closed / locked.\nThe right side shows pre-close checks, the stock account reconciliation and the journal to be posted.\n\n## Parts of the screen\n1. Conditions: period to close, branch\n2. Summary cards: stock account before closing, net purchases, stock value at period end, COGS\n3. Sections: Pre-close checks, Reconciliation (account, stock, adjustment), GL entries (branch, debit, credit), Remarks"
+  },
+  "steps": {
+   "th": "1. เลือกงวดที่สิ้นงวดแล้ว\n2. แก้ข้อตรวจที่ไม่ผ่าน (เช่น เอกสารร่างค้าง)\n3. กด \"โพสต์ปิดงวด\" ระบบโพสต์รายการปรับยอด\n- หลังปิดงวด บันทึก/ถอย/ยกเลิกเอกสาร IM ลงงวดนั้นไม่ได้\n- ถอยการปิดงวดได้เมื่องวด GL ยังเปิดและงวด IM ยังไม่ล็อก ต้องระบุเหตุผล\n\n## ปัญหาที่พบบ่อย\n- ปิดไม่ได้: มีเอกสาร IM เป็นร่างในงวด หรือยังไม่ได้ตั้งบัญชี Periodic",
+   "en": "1. Choose a period that has ended.\n2. Fix failing checks (e.g. open drafts).\n3. Press \"Post period close\" to post the adjustment.\n- After closing, IM documents in that period cannot be saved, reversed or voided.\n- The close can be reversed while the GL period is open and the IM period is not locked; a reason is required.\n\n## Common problems\n- Cannot close: draft IM documents in the period, or periodic accounts not set"
+  },
+  "related": [
+   "ImAccountingSettingScreen",
+   "ImTransactionScreen"
+  ]
+ },
+ "ImGrBillingReportScreen": {
+  "overview": {
+   "th": "รายงานใบรับสินค้าที่ยังรอตั้งหนี้ (รับสินค้ารอใบแจ้งหนี้) ใช้ติดตามว่าใบใดยังไม่ได้รับใบแจ้งหนี้จากผู้ขาย พร้อมอายุและมูลค่า\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ณ วันที่ ผู้ขาย คลัง สาขา ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ใบรับรอตั้งหนี้ มูลค่า อายุ (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: ใบรับสินค้า ผู้ขาย วันที่ อายุ มูลค่า เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Goods receipts still waiting for a vendor invoice. Use it to follow up missing invoices, with age and value.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: as-of date, vendor, warehouse, branch. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: receipts awaiting bills, value, age (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: goods receipt, vendor, date, age, value; scrolls both ways"
+  },
+  "related": [
+   "ImTransactionScreen",
+   "ImDlnBillingReportScreen"
+  ],
+  "fields": [
+   {
+    "th": "รหัสสินค้า ตั้งแต่ - ถึง",
+    "en": "Item code from - to",
+    "d": {
+     "th": "ช่วงรหัสสินค้า ว่าง = ทั้งหมด",
+     "en": "Item code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มสินค้า (รวมกลุ่มย่อย)",
+    "en": "Categories (incl. sub-categories)",
+    "d": {
+     "th": "เลือกหมวดหมู่ รวมหมวดย่อย",
+     "en": "Categories including sub-categories."
+    }
+   },
+   {
+    "th": "คลัง / สาขา",
+    "en": "Warehouse / branch",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n5. ตามใบแจ้งหนี้จากผู้ขาย แล้วตั้งหนี้ด้วยเอกสารตั้งหนี้อ้างอิงใบรับ\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n5. Chase vendor invoices, then bill them referencing the receipt\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  }
+ },
+ "ImDlnBillingReportScreen": {
+  "overview": {
+   "th": "รายงานใบส่งสินค้าที่ยังรอตั้งหนี้ลูกค้า (ส่งสินค้ารอใบแจ้งหนี้) พร้อมอายุและมูลค่า\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ณ วันที่ ลูกค้า คลัง สาขา ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ใบส่งรอตั้งหนี้ มูลค่า อายุ (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: ใบส่งสินค้า ลูกค้า วันที่ อายุ มูลค่า เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Deliveries still waiting for a customer invoice, with age and value.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: as-of date, customer, warehouse, branch. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: deliveries awaiting invoices, value, age (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: delivery, customer, date, age, value; scrolls both ways"
+  },
+  "related": [
+   "ImTransactionScreen",
+   "ImGrBillingReportScreen"
+  ],
+  "fields": [
+   {
+    "th": "รหัสสินค้า ตั้งแต่ - ถึง",
+    "en": "Item code from - to",
+    "d": {
+     "th": "ช่วงรหัสสินค้า ว่าง = ทั้งหมด",
+     "en": "Item code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มสินค้า (รวมกลุ่มย่อย)",
+    "en": "Categories (incl. sub-categories)",
+    "d": {
+     "th": "เลือกหมวดหมู่ รวมหมวดย่อย",
+     "en": "Categories including sub-categories."
+    }
+   },
+   {
+    "th": "คลัง / สาขา",
+    "en": "Warehouse / branch",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n5. ออกใบแจ้งหนี้อ้างอิงใบส่งสินค้าที่ค้าง\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n5. Invoice the open deliveries\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  }
+ },
+ "ImConsignmentSettlementScreen": {
+  "overview": {
+   "th": "ตั้งหนี้สินค้าฝากขาย (เรารับสินค้าจากผู้ฝากขาย ขายแล้วจึงเป็นหนี้) รายการซ้ายคือผู้ฝากขายพร้อมยอดรอตั้งหนี้แยกสกุลเงิน\n\nด้านขวาแสดงรายการรอตั้งหนี้จัดกลุ่มตามใบรับฝากขาย (รายการที่ขายแล้วติ๊กให้) ประวัติการตั้งหนี้ และการคืนสินค้าให้ผู้ฝากขาย\n\n## ส่วนประกอบของหน้าจอ\n1. แผงรายการซ้าย: ผู้ฝากขาย ค้นหา\n2. การ์ดตัวเลข: รอตั้งหนี้, ขายแล้ว, ตัดสต็อกแบบอื่น, สินค้าฝากขายคงเหลือ\n3. รายการเอกสารที่ตัดสต็อกฝากขาย (ประเภท สินค้า ล็อต/Serial จำนวน ต้นทุน) และสินค้าฝากขายคงเหลือ\n4. ช่อง เลขที่ใบกำกับผู้ฝากขาย และตัวอย่างรายการบัญชี",
+   "en": "Settles consignment goods (goods received from a consignor become a debt once sold). The left list shows consignors with amounts to settle per currency.\n\nThe right side lists items to settle grouped by consignment receipt (sold lines are ticked), settlement history and returns to the consignor.\n\n## Parts of the screen\n1. Left list: consignors and search\n2. Summary cards: awaiting billing, sold, issued otherwise, consigned stock on hand\n3. Documents that issued consigned stock (type, item, lot/serial, qty, cost) and consigned stock on hand\n4. Consignor invoice number and a GL preview"
+  },
+  "fields": [
+   {
+    "th": "ประเภทเอกสาร AP",
+    "en": "AP document type",
+    "d": {
+     "th": "ประเภทใบแจ้งหนี้ AP ที่สร้าง",
+     "en": "AP bill type to create."
+    }
+   },
+   {
+    "th": "เลขที่ใบกำกับผู้ฝากขาย",
+    "en": "Consignor invoice no.",
+    "d": {
+     "th": "เลขที่/วันที่ใบกำกับภาษีของผู้ฝากขาย",
+     "en": "Consignor's tax invoice number/date."
+    }
+   }
+  ],
+  "steps": {
+   "th": "1. เลือกผู้ฝากขาย\n2. ติ๊กรายการที่จะตั้งหนี้ (ขายแล้วติ๊กให้)\n3. กรอกข้อมูลใบตั้งหนี้แล้ว Post\n- ถอย/ยกเลิก/ลบ ต้องระบุเหตุผล\n\n## ปัญหาที่พบบ่อย\n- ไม่มีรายการรอตั้งหนี้: ยังไม่มีการขาย/ตัดสต็อกสินค้าฝากขายของผู้ฝากรายนี้",
+   "en": "1. Choose the consignor.\n2. Tick the lines to settle (sold lines are pre-ticked).\n3. Fill in the bill details and post.\n- Reverse/void/delete need a reason.\n\n## Common problems\n- Nothing awaiting billing: no consigned stock of this consignor has been sold/issued"
+  },
+  "gl": {
+   "th": "Dr เจ้าหนี้ฝากขาย + Dr ภาษีซื้อ / Cr เจ้าหนี้การค้า",
+   "en": "Dr Consignment payable + Dr Input VAT / Cr Accounts payable."
+  },
+  "related": [
+   "ImTransactionScreen",
+   "ImWarehouseScreen"
+  ]
+ },
+ "ImPrintFormDesignerScreen": {
+  "overview": {
+   "th": "ออกแบบแบบฟอร์มพิมพ์ (ใบส่งของ ใบกำกับภาษี ใบรับสินค้า ฯลฯ) บนผืนผ้าใบหน่วยมิลลิเมตร ลากวางและย่อขยายช่องข้อมูลได้\n- รองรับฟอร์มเลเซอร์ และฟอร์มต่อเนื่องสำหรับเครื่องดอทเมทริกซ์ (พิมพ์ทับกระดาษสำเร็จรูป)\n- มีรูปพื้นหลังต่อสำเนา ตำแหน่งข้อมูลใช้ร่วมกันทุกสำเนา\n- กำหนดเป็นฟอร์มเริ่มต้นของประเภทเอกสารได้\n\n## ส่วนประกอบของหน้าจอ\n1. แผงรายการซ้าย: ฟอร์ม ค้นหา กรองแหล่งข้อมูล (ขาย / ซื้อ/รับ / ภายใน)\n2. ตั้งค่าฟอร์ม: แหล่งข้อมูล โหมดพิมพ์ (LASER พิมพ์ทั้งฟอร์ม / PREPRINTED พิมพ์ลงกระดาษสำเร็จรูป) ขนาดกระดาษ ระยะชดเชย X/Y สำเนา (ชื่อสำเนา พื้นหลังของแต่ละสำเนา)\n3. พื้นที่ออกแบบ: วาง/ลากองค์ประกอบ (ข้อความ ฟิลด์ข้อมูล ตาราง เส้น กรอบ รูป) บนกระดาษ พื้นหลังรูปถ่ายฟอร์มช่วยจัดตำแหน่ง\n4. คุณสมบัติขององค์ประกอบที่เลือก: ตำแหน่ง ขนาด ฟอนต์ ตัวหนา การจัดชิด รูปแบบวันที่/ตัวเลข คอลัมน์ตาราง แสดงหัวตาราง\n5. ตัวอย่างพิมพ์จากข้อมูลจริง",
+   "en": "Designs print forms (delivery notes, tax invoices, goods receipts, ...) on a millimetre canvas; drag and resize data fields.\n- Laser forms and continuous forms for dot-matrix printers (printing over pre-printed paper).\n- A background image per copy; field positions are shared by all copies.\n- Can be the default form of document types.\n\n## Parts of the screen\n1. Left list: forms, search, data-source filter (sales / purchase/receipt / internal)\n2. Form settings: data source, print mode (LASER full form / PREPRINTED onto pre-printed paper), paper size, X/Y offset, copies (name and background per copy)\n3. Design area: place/drag elements (text, data fields, table, lines, boxes, images) on the page; a photo of the form as background helps alignment\n4. Properties of the selected element: position, size, font, bold, alignment, date/number format, table columns, show header\n5. Print preview from real data"
+  },
+  "steps": {
+   "th": "1. กด \"สร้างฟอร์ม\" เลือกแหล่งข้อมูลและแม่แบบ\n2. ลากช่องข้อมูลลงผืนผ้าใบ ปรับตำแหน่ง ขนาด และแบบอักษรในแผงคุณสมบัติ\n3. กำหนดสำเนา (ต้นฉบับ/สำเนา) และรูปพื้นหลัง\n4. บันทึก แล้วทดลองพิมพ์จากเมนูพิมพ์แบบฟอร์ม\n\n## ฟอร์มสำเร็จรูป (กระดาษต่อเนื่อง/มีลวดลายพิมพ์ไว้แล้ว)\n1. เลือกโหมด PREPRINTED ใส่ขนาดกระดาษตรงกับฟอร์ม\n2. ใส่รูปถ่ายฟอร์มเป็นพื้นหลังของสำเนา (ใช้จัดตำแหน่งเท่านั้น ไม่พิมพ์ออก)\n3. วางฟิลด์ข้อมูลทับตำแหน่งบนรูป\n4. พิมพ์ทดสอบบนกระดาษเปล่าแล้ววางทาบฟอร์มจริง ถ้าเลื่อนทั้งแผ่นให้ปรับระยะชดเชย X/Y\n\n## ปัญหาที่พบบ่อย\n- พิมพ์ออกมาขนาดไม่ตรง: ตั้งขนาดกระดาษในไดรเวอร์เครื่องพิมพ์ให้ตรง และพิมพ์ที่ 100% (ไม่ย่อให้พอดีหน้า)\n- ไม่เห็นฟอร์มในหน้าพิมพ์: ฟอร์มหยุดใช้ หรือคนละแหล่งข้อมูล",
+   "en": "1. Press \"New form\" and choose the data source and template.\n2. Drag fields onto the canvas; set position, size and font in the properties panel.\n3. Set copies (original/copy) and background images.\n4. Save, then test from the print-form menus.\n\n## Pre-printed forms (continuous/pre-printed paper)\n1. Choose PREPRINTED mode with the form's paper size\n2. Put a photo of the form as the copy background (alignment only, not printed)\n3. Place data fields over the photo\n4. Test print on plain paper, lay it over a real form; if the whole page is off adjust the X/Y offset\n\n## Common problems\n- Printed size is wrong: set the paper size in the printer driver and print at 100% (no fit to page)\n- The form is missing on the print screen: inactive, or another data source"
+  },
+  "related": [
+   "ImPrintSalesInvoiceScreen",
+   "ImPrintGoodsReceiptScreen"
+  ]
+ },
+ "ImPrintSalesInvoiceScreen": {
+  "overview": {
+   "th": "พิมพ์เอกสารด้วยแบบฟอร์มที่ออกแบบไว้ ทีละใบหรือหลายใบ\n- ซ้าย: เงื่อนไข (ฟอร์ม ประเภทเอกสาร ช่วงวันที่/เลขที่) และรายการเอกสาร พร้อมป้ายยังไม่พิมพ์/พิมพ์แล้ว\n- ขวา: ตัวอย่างพิมพ์ของใบที่คลิก และประวัติการพิมพ์\n\nการดูตัวอย่างไม่นับครั้ง พิมพ์ซ้ำต้องใส่เหตุผล (บันทึกในประวัติ) ค้นเจอเกิน 2,000 ใบระบบแสดง 2,000 ใบแรก\n\n## ส่วนประกอบของหน้าจอ\n1. เงื่อนไข: ประเภทเอกสาร ช่วงวันที่ ช่วงเลขที่ คู่ค้า ฟอร์มที่ใช้พิมพ์\n2. ปุ่มกรอง: ทั้งหมด / ยังไม่พิมพ์ / พิมพ์แล้ว / รอตั้งหนี้ / ร่าง\n3. การ์ดตัวเลข: เลือกพิมพ์, ยังไม่เคยพิมพ์, พิมพ์ซ้ำในที่เลือก, ร่างในที่เลือก, สำเนาที่พิมพ์\n4. ตารางเอกสาร ติ๊กเลือก และปุ่ม \"พิมพ์ N ใบ\"\n5. ประวัติการพิมพ์ของเอกสาร: ครั้งที่ วันเวลา ผู้พิมพ์ ฟอร์ม สำเนา เหตุผลพิมพ์ซ้ำ\n\n## ข้อควรรู้\n- พิมพ์ซ้ำต้องระบุเหตุผล ระบบเก็บประวัติทุกครั้ง\n- หน้าพิมพ์เอกสารอื่น (ใบสำคัญจ่าย ใบรับสินค้า ใบคืนสินค้า ใบลดหนี้/เพิ่มหนี้ ใบเคลื่อนไหวสินค้า ใบวางบิล) ใช้หน้าจอแบบเดียวกัน ต่างกันที่แหล่งข้อมูล",
+   "en": "Prints documents with the designed forms, one or many at a time.\n- Left: conditions (form, document type, date/number range) and the document list with printed/not printed labels.\n- Right: preview of the clicked document and its print history.\n\nPreviewing does not count as printing. A reprint needs a reason (logged). Searches over 2,000 documents show the first 2,000.\n\n## Parts of the screen\n1. Conditions: document type, date range, number range, partner, form\n2. Filters: All / Not printed / Printed / Awaiting billing / Draft\n3. Summary cards: selected, never printed, reprints in selection, drafts in selection, copies printed\n4. Document table with tick boxes and \"Print N\"\n5. Print history of a document: run, time, user, form, copies, reprint reason\n\n## Good to know\n- Reprints need a reason; every print is logged\n- The other print screens (payment voucher, goods receipt, return, CN/DN, stock movement, billing note) work the same way with another data source"
+  },
+  "steps": {
+   "th": "1. เลือกฟอร์มและเงื่อนไข แล้วค้นหา\n2. ติ๊กเอกสารที่จะพิมพ์ (คลิกแถวเพื่อดูตัวอย่าง)\n3. เลือกสำเนาที่พิมพ์ แล้วกด \"พิมพ์\"\n\n## ปัญหาที่พบบ่อย\n- ไม่มีฟอร์มให้เลือก: ยังไม่ได้สร้างฟอร์มของแหล่งข้อมูลนี้ที่หน้าออกแบบฟอร์มพิมพ์\n- พิมพ์ลงฟอร์มสำเร็จรูปไม่ตรง: ปรับระยะชดเชย X/Y ของฟอร์ม",
+   "en": "1. Choose the form and conditions, then search.\n2. Tick the documents to print (click a row to preview).\n3. Choose the copies, then press \"Print\".\n\n## Common problems\n- No form to choose: create one for this data source on the print form designer\n- Pre-printed output misaligned: adjust the form's X/Y offset"
+  },
+  "related": [
+   "ImPrintFormDesignerScreen",
+   "ImTransactionScreen"
+  ]
+ },
+ "ImPrintPaymentVoucherScreen": {
+  "sameAs": "ImPrintSalesInvoiceScreen"
+ },
+ "ImPrintGoodsReceiptScreen": {
+  "sameAs": "ImPrintSalesInvoiceScreen"
+ },
+ "ImPrintPurchaseReturnScreen": {
+  "sameAs": "ImPrintSalesInvoiceScreen"
+ },
+ "ImPrintSalesCnDnScreen": {
+  "sameAs": "ImPrintSalesInvoiceScreen"
+ },
+ "ImPrintStockMovementScreen": {
+  "sameAs": "ImPrintSalesInvoiceScreen"
+ },
+ "ImItemReportScreen": {
+  "overview": {
+   "th": "รายงานข้อมูลสินค้า กรองตามหมวด คุณสมบัติ (สถานะ ซื้อ ขาย ผลิต ล็อต ซีเรียล) และยอดคงเหลือ (คลัง สาขา ต่ำกว่าจุดสั่งซื้อ) เลือกหมวดรายละเอียดที่จะพิมพ์ได้\n\n## ใช้รายงาน\n1. ตั้งเงื่อนไขในแผงซ้าย\n2. กด \"ประมวลผล\"\n3. ส่งออก PDF หรือ Excel จากปุ่มบนแถบหัว\nบันทึกชุดเงื่อนไขที่ใช้บ่อยไว้เรียกใช้ใหม่ได้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: หมวด ประเภท คุณสมบัติ (สถานะ ซื้อ ขาย ผลิต ล็อต ซีเรียล) ยอดคงเหลือ (คลัง) ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: จำนวนสินค้า ตามคุณสมบัติ (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: รหัส ชื่อ หมวด หน่วย วิธีคิดต้นทุน คุณสมบัติ คงเหลือ เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Item master report, filtered by category, properties (status, purchase, sales, manufactured, lot, serial) and stock (warehouse, branch, below reorder). Choose which detail sections to print.\n\n## Using the report\n1. Set conditions in the left panel.\n2. Press \"Generate\".\n3. Export PDF or Excel from the header buttons.\nSave frequently used conditions to reuse them.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: category, type, flags (status, purchase, sale, manufacture, lot, serial), on hand (warehouse). Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: items, by flag (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: code, name, category, unit, costing, flags, on hand; scrolls both ways"
+  },
+  "related": [
+   "ImItemScreen",
+   "ImStockBalanceByItemReportScreen"
+  ],
+  "fields": [
+   {
+    "th": "รหัสสินค้า ตั้งแต่ - ถึง",
+    "en": "Item code from - to",
+    "d": {
+     "th": "ช่วงรหัสสินค้า ว่าง = ทั้งหมด",
+     "en": "Item code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มสินค้า (รวมกลุ่มย่อย)",
+    "en": "Categories (incl. sub-categories)",
+    "d": {
+     "th": "เลือกหมวดหมู่ รวมหมวดย่อย",
+     "en": "Categories including sub-categories."
+    }
+   },
+   {
+    "th": "คลัง / สาขา",
+    "en": "Warehouse / branch",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  }
+ },
+ "ImTransactionReportScreen": {
+  "overview": {
+   "th": "รายงานเอกสาร IM ตามช่วงวันที่ ประเภท สถานะ คู่ค้า คลัง และสาขา ตัวเลขสรุปแสดงจำนวนเอกสาร มูลค่ารับเข้า มูลค่าจ่ายออก และร่างที่ค้าง ตารางจัดกลุ่มตามประเภทเอกสาร\n\nตั้งเงื่อนไขในแผงซ้าย กด \"ประมวลผล\" แล้วส่งออก PDF/Excel ได้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ ประเภทเอกสาร สถานะ คู่ค้า คลัง สาขา ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: จำนวนเอกสาร มูลค่า ตามประเภท (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: เลขที่ วันที่ ประเภท คู่ค้า คลัง มูลค่า สถานะ เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "IM documents by date range, type, status, party, warehouse and branch. Tiles show document count, receipt value, issue value and open drafts; the table is grouped by document type.\n\nSet conditions on the left, press \"Generate\", then export PDF/Excel.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: date range, document type, status, partner, warehouse, branch. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: documents, value by type (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: number, date, type, partner, warehouse, value, status; scrolls both ways"
+  },
+  "related": [
+   "ImTransactionScreen",
+   "ImItemTransactionReportScreen"
+  ],
+  "fields": [
+   {
+    "th": "รหัสสินค้า ตั้งแต่ - ถึง",
+    "en": "Item code from - to",
+    "d": {
+     "th": "ช่วงรหัสสินค้า ว่าง = ทั้งหมด",
+     "en": "Item code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มสินค้า (รวมกลุ่มย่อย)",
+    "en": "Categories (incl. sub-categories)",
+    "d": {
+     "th": "เลือกหมวดหมู่ รวมหมวดย่อย",
+     "en": "Categories including sub-categories."
+    }
+   },
+   {
+    "th": "คลัง / สาขา",
+    "en": "Warehouse / branch",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  }
+ },
+ "ImItemTransactionReportScreen": {
+  "overview": {
+   "th": "ความเคลื่อนไหวรายสินค้า: ทุกบรรทัดเอกสารของสินค้าที่เลือกในช่วงวันที่ รวมยอดยกมาที่นำเข้า จัดกลุ่มได้ ตัวเลขสรุปแสดงจำนวนรายการ จำนวนรับ จำนวนจ่าย และของแถม\n\nตั้งเงื่อนไขในแผงซ้าย กด \"ประมวลผล\" แล้วส่งออก PDF/Excel ได้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: สินค้า ช่วงวันที่ คลัง ประเภทเอกสาร ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: รับ จ่าย คงเหลือ (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: วันที่ เลขที่ ประเภท คลัง รับ จ่าย คงเหลือ ต้นทุน เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Movements per item: every document line of the chosen items in the date range, including imported opening balances, with grouping. Tiles show lines, quantity in, quantity out and free goods.\n\nSet conditions on the left, press \"Generate\", then export PDF/Excel.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: item, date range, warehouse, document type. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: in, out, balance (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: date, number, type, warehouse, in, out, balance, cost; scrolls both ways"
+  },
+  "related": [
+   "ImStockMovementReportScreen",
+   "ImTransactionReportScreen"
+  ],
+  "fields": [
+   {
+    "th": "รหัสสินค้า ตั้งแต่ - ถึง",
+    "en": "Item code from - to",
+    "d": {
+     "th": "ช่วงรหัสสินค้า ว่าง = ทั้งหมด",
+     "en": "Item code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มสินค้า (รวมกลุ่มย่อย)",
+    "en": "Categories (incl. sub-categories)",
+    "d": {
+     "th": "เลือกหมวดหมู่ รวมหมวดย่อย",
+     "en": "Categories including sub-categories."
+    }
+   },
+   {
+    "th": "คลัง / สาขา",
+    "en": "Warehouse / branch",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  }
+ },
+ "ImStockMovementReportScreen": {
+  "overview": {
+   "th": "บัญชีคุมสินค้า (Stock card): ต่อคลังและสินค้า แสดงยอดยกมา → รายการรับ/จ่าย → คงเหลือสะสม พร้อมมูลค่า รวมยอดยกมาที่นำเข้า ตัวเลขสรุปแสดงยกมา รับ จ่าย ยกไป และร่างค้าง\n\nตั้งเงื่อนไขในแผงซ้าย กด \"ประมวลผล\" แล้วส่งออก PDF/Excel ได้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ สินค้า คลัง หมวด ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ยอดยกมา รับ จ่าย คงเหลือ มูลค่า (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: ต่อคลังและสินค้า: ยอดยกมา รายการรับ/จ่าย คงเหลือสะสม และมูลค่า เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Stock card per warehouse and item: opening → receipts/issues → running balance, with values, including imported opening balances. Tiles show opening, in, out, closing and open drafts.\n\nSet conditions on the left, press \"Generate\", then export PDF/Excel.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: date range, item, warehouse, category. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: opening, in, out, closing, value (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: per warehouse and item: opening, receipts/issues, running balance and value; scrolls both ways"
+  },
+  "related": [
+   "ImItemTransactionReportScreen",
+   "ImStockBalanceByItemReportScreen"
+  ],
+  "fields": [
+   {
+    "th": "รหัสสินค้า ตั้งแต่ - ถึง",
+    "en": "Item code from - to",
+    "d": {
+     "th": "ช่วงรหัสสินค้า ว่าง = ทั้งหมด",
+     "en": "Item code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มสินค้า (รวมกลุ่มย่อย)",
+    "en": "Categories (incl. sub-categories)",
+    "d": {
+     "th": "เลือกหมวดหมู่ รวมหมวดย่อย",
+     "en": "Categories including sub-categories."
+    }
+   },
+   {
+    "th": "คลัง / สาขา",
+    "en": "Warehouse / branch",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  }
+ },
+ "ImStockBalanceByItemReportScreen": {
+  "overview": {
+   "th": "สินค้าคงเหลือ ณ วันที่ ตามคลังและตำแหน่งที่เก็บ แยกล็อต/ซีเรียล จัดกลุ่มตามกลุ่มสินค้า/คลัง/ตำแหน่งได้ ตัวเลขสรุปแสดงมูลค่า จำนวนตำแหน่ง ยอดติดลบ และล็อต/ซีเรียล\n\nตั้งเงื่อนไขในแผงซ้าย กด \"ประมวลผล\" แล้วส่งออก PDF/Excel ได้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ณ วันที่ คลัง ตำแหน่ง หมวด แยกล็อต/ซีเรียล จัดกลุ่ม ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: จำนวนสินค้า มูลค่ารวม ต่ำกว่าจุดสั่งซื้อ (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: สินค้า คลัง ตำแหน่ง ล็อต/ซีเรียล คงเหลือ ต้นทุน มูลค่า เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Stock on hand as of a date by warehouse and location, per lot/serial, grouped by category/warehouse/location. Tiles show value, locations, negative balances and lots/serials.\n\nSet conditions on the left, press \"Generate\", then export PDF/Excel.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: as-of date, warehouse, location, category, split lot/serial, grouping. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: items, total value, below reorder point (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: item, warehouse, location, lot/serial, on hand, cost, value; scrolls both ways"
+  },
+  "related": [
+   "ImStockMovementReportScreen",
+   "ImStockAgingReportScreen",
+   "ImLocationScreen"
+  ],
+  "fields": [
+   {
+    "th": "รหัสสินค้า ตั้งแต่ - ถึง",
+    "en": "Item code from - to",
+    "d": {
+     "th": "ช่วงรหัสสินค้า ว่าง = ทั้งหมด",
+     "en": "Item code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มสินค้า (รวมกลุ่มย่อย)",
+    "en": "Categories (incl. sub-categories)",
+    "d": {
+     "th": "เลือกหมวดหมู่ รวมหมวดย่อย",
+     "en": "Categories including sub-categories."
+    }
+   },
+   {
+    "th": "คลัง / สาขา",
+    "en": "Warehouse / branch",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  }
+ },
+ "ImStockAgingReportScreen": {
+  "overview": {
+   "th": "อายุสินค้าคงคลัง ณ วันที่ แบ่งช่วงอายุเป็นคอลัมน์ (กำหนดจำนวนวันเองได้)\n- FIFO/ระบุตัว: อายุจริงของแต่ละชั้นต้นทุน\n- ถัวเฉลี่ย/มาตรฐาน: นับจากวันที่ไม่มีความเคลื่อนไหว\nตัวเลขสรุปแสดงมูลค่า มูลค่าที่เกินช่วงสุดท้าย และอายุเฉลี่ยถ่วงมูลค่า\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ณ วันที่ ช่วงอายุ (กำหนดจำนวนวันเอง) คลัง หมวด ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: มูลค่าต่อช่วงอายุ อายุเฉลี่ย ไม่มีวันที่รับ (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: จัดกลุ่มตามหมวด สินค้า มูลค่าตามช่วงอายุ เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Stock age as of a date, with age buckets as columns (you set the days).\n- FIFO/specific: the real age of each cost layer.\n- Average/standard: days since the last movement.\nTiles show value, value beyond the last bucket and value-weighted average age.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: as-of date, age buckets (days set by you), warehouse, category. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: value per bucket, average age, no receipt date (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: grouped by category: item and value per age bucket; scrolls both ways"
+  },
+  "related": [
+   "ImStockBalanceByItemReportScreen"
+  ],
+  "fields": [
+   {
+    "th": "รหัสสินค้า ตั้งแต่ - ถึง",
+    "en": "Item code from - to",
+    "d": {
+     "th": "ช่วงรหัสสินค้า ว่าง = ทั้งหมด",
+     "en": "Item code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มสินค้า (รวมกลุ่มย่อย)",
+    "en": "Categories (incl. sub-categories)",
+    "d": {
+     "th": "เลือกหมวดหมู่ รวมหมวดย่อย",
+     "en": "Categories including sub-categories."
+    }
+   },
+   {
+    "th": "คลัง / สาขา",
+    "en": "Warehouse / branch",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  }
+ },
+ "ImResetScreen": {
+  "overview": {
+   "th": "ล้างข้อมูลหลักของ IM (ใช้ตอนทดลองระบบหรือเริ่มตั้งค่าใหม่) ลบได้เฉพาะข้อมูลที่ยังไม่ถูกเอกสารใดอ้างอิง ระบบแสดงตัวอย่างสิ่งที่จะถูกลบก่อนยืนยัน การลบย้อนกลับไม่ได้\n\n## ส่วนประกอบของหน้าจอ\n1. การ์ด ธุรกรรมในระบบ: ต้องเป็น 0 จึงล้างได้\n2. รายการข้อมูลหลักที่ล้างได้ (สินค้า หมวด หน่วย คลัง ตำแหน่ง ตารางราคา ล็อต/ซีเรียล การตั้งค่าบัญชี) พร้อมผลกระทบ\n3. ติ๊ก สำรองข้อมูลก่อนล้าง และปุ่มดำเนินการพร้อมคำยืนยัน",
+   "en": "Clears IM master data (for trials or a fresh setup). Only data not referenced by any document can be deleted. A preview shows what will be deleted before you confirm. Deletion cannot be undone.\n\n## Parts of the screen\n1. Transactions card: must be 0\n2. Master data to clear (items, categories, units, warehouses, locations, price lists, lots/serials, account settings) with impact\n3. Tick Back up before clearing and the run button with confirmation"
+  },
+  "steps": {
+   "th": "## ล้างข้อมูล IM\n1. ล้างธุรกรรมทุกโมดูลก่อน\n2. เลือกรายการ อ่านผลกระทบ ติ๊กสำรองข้อมูลก่อนล้าง\n3. กดดำเนินการ พิมพ์คำยืนยัน",
+   "en": "## Clear IM data\n1. Clear every module's transactions first\n2. Choose items, read the impact, tick backup first\n3. Run and type the confirmation"
+  },
+  "related": [
+   "SaSystemResetScreen",
+   "BackupScreen"
+  ]
+ },
+ "ImLotScreen": {
+  "overview": {
+   "th": "ทะเบียนล็อตของสินค้าที่ติดตามล็อต ล็อตถูกสร้างอัตโนมัติตอนรับเข้าครั้งแรก (รับสินค้า รับคืน รับผลผลิต นำเข้ายอดยกมา) จึงไม่มีปุ่มเพิ่ม\n\nรายการซ้ายเรียงตามวันหมดอายุ กรองได้: หมดอายุ / ใกล้หมดอายุ / ไม่มีวันหมดอายุ / กักกัน / ระงับใช้ (ค่าเริ่มต้นแสดงเฉพาะล็อตที่มียอด)\n\nด้านขวาแสดงยอดคงเหลือแยกคลัง/ตำแหน่ง เอกสารที่เคลื่อนไหวล็อต และประวัติการเปลี่ยนสถานะ\n\n## สถานะล็อต\n- ปกติ: ใช้ได้ทุกเอกสาร\n- กักกัน (เช่น รอผล QC) และระงับใช้: ส่งให้ลูกค้าและเบิกเข้าผลิตไม่ได้ แต่ตัดทำลาย ปรับลด คืนผู้ขาย และโอนได้\n- ล็อตที่เลยวันหมดอายุ: ข้อจำกัดเดียวกับกักกัน",
+   "en": "The register of lots of lot-tracked items. Lots are created automatically on their first receipt (goods receipt, customer return, production receipt, opening-balance import), so there is no Add button.\n\nThe left list is sorted by expiry date and can be filtered: expired / near expiry / no expiry date / quarantine / on hold (by default only lots with stock).\n\nThe right side shows on hand by warehouse/location, documents moving the lot and the status history.\n\n## Lot status\n- Normal: usable on every document.\n- Quarantine (e.g. waiting for QC) and On hold: cannot be delivered to customers or issued to production; write-off, adjustment, return to vendor and transfer are allowed.\n- Past the expiry date: same limits as quarantine."
+  },
+  "fields": [
+   {
+    "th": "วันผลิต",
+    "en": "Mfg date",
+    "d": {
+     "th": "วันผลิตของล็อต",
+     "en": "Manufacturing date of the lot."
+    }
+   },
+   {
+    "th": "วันหมดอายุ",
+    "en": "Expiry date",
+    "d": {
+     "th": "ต้องมีสำหรับสินค้าควบคุมวันหมดอายุ ใช้ตรวจตอนส่งลูกค้าและเบิกเข้าผลิต",
+     "en": "Required for expiry-controlled items; checked on deliveries and production issues."
+    }
+   },
+   {
+    "th": "เลขล็อตของผู้ขาย",
+    "en": "Vendor lot no.",
+    "d": {
+     "th": "เลขล็อตที่พิมพ์บนสินค้าของผู้ขาย ใช้ค้นหาเมื่อผู้ขายแจ้งเรียกคืน",
+     "en": "The vendor's own lot number on the goods; search by it when a vendor issues a recall."
+    }
+   },
+   {
+    "th": "สถานะ",
+    "en": "Status",
+    "d": {
+     "th": "ปกติ / กักกัน / ระงับใช้ เปลี่ยนสถานะต้องระบุเหตุผล ระบบเก็บประวัติ",
+     "en": "Normal / Quarantine / On hold. A status change needs a reason and is logged."
+    }
+   },
+   {
+    "th": "เหตุผลที่เปลี่ยนสถานะ",
+    "en": "Reason for status change",
+    "req": true,
+    "d": {
+     "th": "แสดงในประวัติสถานะ",
+     "en": "Shown in the status history."
+    }
+   },
+   {
+    "th": "หมายเหตุ",
+    "en": "Remark",
+    "d": {
+     "th": "บันทึกเพิ่มเติมของล็อต",
+     "en": "Additional notes."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## กักกันล็อตรอผล QC\n1. เลือกล็อต กด \"แก้ไข\"\n2. เปลี่ยนสถานะเป็น \"กักกัน\" ใส่เหตุผล แล้วบันทึก\n3. เมื่อผ่าน QC เปลี่ยนกลับเป็น \"ปกติ\" พร้อมเหตุผล\n\n## ล็อตเก่าที่ไม่มีวันหมดอายุ\nล็อตที่มีก่อนเปิดใช้ทะเบียนล็อตถูกลงทะเบียนโดยไม่มีวันหมดอายุ ใช้ตัวกรอง \"ไม่มีวันหมดอายุ\" แล้วเติมวันที่ให้ครบ\n\n## ปัญหาที่พบบ่อย\n- ล็อตไม่ขึ้นให้เลือกตอนขาย: หมดอายุ หรืออายุคงเหลือน้อยกว่าอายุขั้นต่ำส่งลูกค้า\n- แก้วันหมดอายุ: กด แก้ไข ใส่เหตุผล (เก็บในประวัติ)",
+   "en": "## Quarantine a lot waiting for QC\n1. Select the lot and press \"Edit\".\n2. Set the status to \"Quarantine\", enter a reason and save.\n3. After QC passes, set it back to \"Normal\" with a reason.\n\n## Older lots without an expiry date\nLots that existed before the register were registered without an expiry date. Use the \"No expiry date\" filter and fill in the dates.\n\n## Common problems\n- A lot is not offered on sales: expired, or shelf life below the customer minimum\n- Change an expiry date: press Edit with a reason (kept in history)"
+  },
+  "related": [
+   "ImItemScreen",
+   "ImTransactionScreen",
+   "ImStockBalanceByItemReportScreen",
+   "ImLotTraceReportScreen",
+   "ImLotExpiryReportScreen"
+  ]
+ },
+ "ImSerialScreen": {
+  "overview": {
+   "th": "ทะเบียนซีเรียลของสินค้าที่ติดตามซีเรียล ซีเรียลถูกลงทะเบียนเมื่อรับเข้าคลังครั้งแรก และเปลี่ยนสถานะทุกครั้งที่ Post เอกสารสินค้า (หน้านี้อ่านอย่างเดียว)\n\n## สถานะ\n- อยู่ในคลัง: พร้อมจ่าย แสดงคลัง ตำแหน่ง และล็อต\n- ขายแล้ว: ส่งให้ลูกค้าแล้ว แสดงลูกค้าและวันที่ขาย\n- เบิกแล้ว / ใช้ผลิตแล้ว / คืนผู้ขายแล้ว / ออกจากคลัง\n\nด้านขวาแสดงว่ารับจากผู้ขายรายใด ขายให้ลูกค้ารายใด และประวัติการเคลื่อนไหวทุกเอกสาร ใช้ตอบคำถามรับประกันหรือเรียกคืนสินค้า",
+   "en": "The register of serial numbers of serial-tracked items. A serial is registered on its first receipt and changes status every time a stock document is posted (this screen is read-only).\n\n## Status\n- In stock: ready to issue; shows warehouse, location and lot.\n- Sold: delivered to a customer; shows the customer and sale date.\n- Issued / Used in production / Returned to vendor / Out of stock.\n\nThe right side shows which vendor it came from, which customer bought it and every document that moved it. Use it for warranty questions and recalls."
+  },
+  "steps": {
+   "th": "ค้นหาด้วยเลขซีเรียล รหัสสินค้า ชื่อลูกค้า หรือเลขที่เอกสาร แล้วกรองตามสถานะได้ กดซีเรียลเพื่อดูประวัติ\n\n## ปัญหาที่พบบ่อย\n- ค้นหาซีเรียลไม่พบ: พิมพ์ไม่ตรง หรือยังไม่เคยรับเข้า",
+   "en": "Search by serial, item code, customer name or document number, and filter by status. Select a serial to see its history.\n\n## Common problems\n- Serial not found: typo, or it was never received"
+  },
+  "related": [
+   "ImItemScreen",
+   "ImTransactionScreen",
+   "ImLotScreen",
+   "ImLotTraceReportScreen"
+  ]
+ },
+ "ImLotExpiryReportScreen": {
+  "overview": {
+   "th": "สินค้าคงเหลือตามล็อตพร้อมวันหมดอายุ จัดกลุ่ม หมดอายุแล้ว / ใกล้หมดอายุ / ยังไม่ใกล้หมดอายุ / ไม่มีวันหมดอายุ พร้อมจำนวนและมูลค่า (ยอดคงเหลือปัจจุบัน นับวันเทียบกับวันที่ที่เลือก)\n- ใกล้หมดอายุ = เหลือไม่เกินจำนวนวันที่กำหนด หรืออายุขั้นต่ำส่งลูกค้าของสินค้า ถ้ามากกว่า\n- ล็อตที่กักกัน/ระงับใช้ แสดงสถานะในวงเล็บ\n- กดรายการเพื่อเปิดบัญชีคุมสินค้า\n\nตั้งเงื่อนไขในแผงซ้าย กด \"ประมวลผล\" แล้วส่งออก PDF/Excel ได้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ณ วันที่ จำนวนวันใกล้หมดอายุ คลัง หมวด สินค้า ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: หมดอายุแล้ว ใกล้หมดอายุ ยังไม่ใกล้ ไม่มีวันหมดอายุ (กดเพื่อกรอง) (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: สินค้า ล็อต คลัง วันหมดอายุ อีกกี่วัน คงเหลือ มูลค่า เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Stock on hand per lot with expiry dates, grouped Expired / Near expiry / Not near expiry / No expiry date, with quantity and value (current stock; days counted against the chosen date).\n- Near expiry = within the days you set, or the item's minimum days for customers when larger.\n- Quarantined / on-hold lots show their status in brackets.\n- Click a line to open the stock card.\n\nSet conditions on the left, press \"Generate\", then export PDF/Excel.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: as-of date, days to treat as expiring soon, warehouse, category, item. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: expired, expiring soon, not near, no expiry (click to filter) (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: item, lot, warehouse, expiry, days left, on hand, value; scrolls both ways"
+  },
+  "related": [
+   "ImLotScreen",
+   "ImStockAgingReportScreen",
+   "ImLotTraceReportScreen"
+  ],
+  "fields": [
+   {
+    "th": "รหัสสินค้า ตั้งแต่ - ถึง",
+    "en": "Item code from - to",
+    "d": {
+     "th": "ช่วงรหัสสินค้า ว่าง = ทั้งหมด",
+     "en": "Item code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มสินค้า (รวมกลุ่มย่อย)",
+    "en": "Categories (incl. sub-categories)",
+    "d": {
+     "th": "เลือกหมวดหมู่ รวมหมวดย่อย",
+     "en": "Categories including sub-categories."
+    }
+   },
+   {
+    "th": "คลัง / สาขา",
+    "en": "Warehouse / branch",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  }
+ },
+ "ImLotTraceReportScreen": {
+  "overview": {
+   "th": "ติดตามล็อตหรือซีเรียล ใช้เมื่อต้องเรียกคืนสินค้าหรือตรวจสอบย้อนกลับ\n- ทุกเอกสารที่เคลื่อนไหว: รับจากผู้ขายใด ส่งให้ลูกค้าใด โอน เบิก พร้อมยอดคงเหลือสะสม (บรรทัดส่งลูกค้าเป็นสีส้ม)\n- ไปข้างหน้า: ล็อตวัตถุดิบนี้ถูกใช้ในใบสั่งผลิตใด และได้ผลผลิตล็อตใด\n- ย้อนกลับ: ล็อตผลผลิตนี้ผลิตจากวัตถุดิบล็อตใด\n- ค้นหาด้วยล็อตของเราหรือล็อตผู้ขายได้ ใช้ % แทนตัวอักษรใดก็ได้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: สินค้า ล็อต/ซีเรียล ทิศทางการติดตาม ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: รับเข้า ใช้ผลิต ส่งลูกค้า คงเหลือ (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: เส้นทางของล็อต: เอกสารรับ ผลิต ส่ง และลูกค้าที่ได้รับ เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Traces a lot or serial number, for recalls and audits.\n- Every document that moved it: which vendor it came from, which customers received it, transfers and issues, with a running balance (customer deliveries in orange).\n- Forward: production orders this material lot was used in, and the output lots.\n- Backward: material lots this output lot was produced from.\n- Search by our lot or the vendor lot; use % as a wildcard.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: item, lot/serial, trace direction. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: received, used in production, shipped, on hand (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: the lot path: receipts, production, deliveries and customers; scrolls both ways"
+  },
+  "steps": {
+   "th": "1. เลือก \"ล็อต\" หรือ \"ซีเรียล\"\n2. พิมพ์เลขแล้วกด Enter หรือ \"ประมวลผล\"\n3. ส่งออก PDF/Excel เพื่อแนบรายงานเรียกคืนสินค้า\n\n## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "1. Choose \"Lot\" or \"Serial number\".\n2. Type the number and press Enter or \"Generate\".\n3. Export PDF/Excel to attach to a recall report.\n\n## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  },
+  "related": [
+   "ImLotScreen",
+   "ImSerialScreen",
+   "ImLotExpiryReportScreen"
+  ],
+  "fields": [
+   {
+    "th": "รหัสสินค้า ตั้งแต่ - ถึง",
+    "en": "Item code from - to",
+    "d": {
+     "th": "ช่วงรหัสสินค้า ว่าง = ทั้งหมด",
+     "en": "Item code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มสินค้า (รวมกลุ่มย่อย)",
+    "en": "Categories (incl. sub-categories)",
+    "d": {
+     "th": "เลือกหมวดหมู่ รวมหมวดย่อย",
+     "en": "Categories including sub-categories."
+    }
+   },
+   {
+    "th": "คลัง / สาขา",
+    "en": "Warehouse / branch",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   }
+  ]
+ }
 }

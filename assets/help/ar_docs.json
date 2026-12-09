@@ -1,165 +1,942 @@
 {
-  "ArTransactionScreen": {
-    "overview": {
-      "th": "เอกสารลูกหนี้ทุกประเภทในหน้าจอเดียว เลือกประเภทเอกสารตอนสร้าง ระบบแสดงช่องที่ประเภทนั้นใช้\n\n## ประเภทเอกสาร\n- ใบแจ้งหนี้ / ขายเงินสด: ตั้งหนี้ลูกค้า (ขายเงินสดรับเงินพร้อมกัน)\n- เพิ่มหนี้ / เพิ่มหนี้ใบแจ้งหนี้: เพิ่มยอดหนี้ (อิสระ หรืออ้างอิงใบแจ้งหนี้)\n- ลดหนี้ / ลดหนี้ใบแจ้งหนี้: ลดยอดหนี้\n- รับเงินมัดจำ / คืนเงินมัดจำ\n- วางบิล: รวมเอกสารค้างรับส่งให้ลูกค้า (ไม่ลงบัญชี)\n- รับชำระ: รับเงินและจับคู่กับเอกสารค้าง หักใบลดหนี้ หักมัดจำ ภาษีถูกหัก ณ ที่จ่าย ส่วนลด\n\nเอกสารที่ตั้งหนี้จากการส่งสินค้า (หน้าเอกสารสินค้า) จะมาแสดงที่นี่ด้วย",
-      "en": "Every receivable document on one screen. Choose the document type when creating; the screen shows the fields that type uses.\n\n## Document types\n- Invoice / Cash sale: bills the customer (a cash sale receives payment at once).\n- Debit note / Debit note to invoice: increases the debt (standalone or against an invoice).\n- Credit note / Credit note to invoice: decreases the debt.\n- Deposit / Deposit refund.\n- Bill collection: groups open documents to present to the customer (no GL).\n- Receipt: receives money and matches open documents, deducting credit notes, deposits, withholding tax and discounts.\n\nInvoices created from deliveries (stock documents) also appear here."
-    },
-    "fields": [
-      {"th": "ประเภทเอกสาร", "en": "Document Type", "req": true, "d": {"th": "กำหนดผลทางบัญชีและช่องที่ต้องกรอก เห็นเฉพาะประเภทที่ได้รับสิทธิ์", "en": "Decides the accounting and the fields; only types you have rights to are listed."}},
-      {"th": "เลขที่เอกสาร", "en": "Doc No.", "d": {"th": "ออกอัตโนมัติตามรูปแบบเลขที่ของประเภทเอกสารและสาขา", "en": "Issued automatically from the document type's numbering (per branch)."}},
-      {"th": "วันที่เอกสาร", "en": "Doc Date", "req": true, "d": {"th": "วันที่ลงบัญชี ต้องอยู่ในงวดที่เปิด", "en": "Posting date; must be in an open period."}},
-      {"th": "ลูกค้า", "en": "Customer", "req": true, "d": {"th": "เลือกลูกค้า ระบบเติมเครดิต สกุลเงิน พนักงานขาย และเงื่อนไขวางบิล/รับชำระ", "en": "Choosing the customer fills in credit, currency, salespersons and billing/payment terms."}},
-      {"th": "อ้างอิงใบสั่งขาย", "en": "Sales Order", "d": {"th": "ดึงรายการจากใบสั่งขาย", "en": "Pulls lines from a sales order."}},
-      {"th": "เลขที่อ้างอิง", "en": "Reference No.", "d": {"th": "เลขที่เอกสารภายนอก", "en": "External reference."}},
-      {"th": "เครดิต (วัน)", "en": "Credit (days)", "d": {"th": "ใช้คำนวณวันครบกำหนด", "en": "Used for the due date."}},
-      {"th": "วันครบกำหนด", "en": "Due Date", "d": {"th": "วันครบกำหนดชำระ ใช้ในรายงานอายุลูกหนี้และครบกำหนด", "en": "Payment due date; used by the aging and due reports."}},
-      {"th": "วันที่วางบิล", "en": "Billing Date", "d": {"th": "คำนวณจากเงื่อนไขวางบิลของลูกค้า แก้ได้", "en": "From the customer's billing conditions; editable."}},
-      {"th": "วันที่ชำระ (คาด)", "en": "Expected Payment", "d": {"th": "วันที่คาดว่าจะได้รับเงิน จากเงื่อนไขรับชำระของลูกค้า ใช้ในรายงานครบกำหนด", "en": "Expected payment date from the customer's payment conditions; used by the due report."}},
-      {"th": "สกุลเงิน", "en": "Currency", "d": {"th": "สกุลเงินเอกสาร แปลงเป็นสกุลเงินหลักตอนลงบัญชี", "en": "Document currency; converted to base currency when posting."}},
-      {"th": "อัตราแลกเปลี่ยน", "en": "Exchange Rate", "d": {"th": "อัตราแปลงเป็นสกุลเงินหลัก", "en": "Rate to base currency."}},
-      {"th": "สาขา", "en": "Branch", "d": {"th": "สาขาที่ลงบัญชีและพิมพ์บนใบกำกับภาษี", "en": "Branch for posting and printed on the tax invoice."}},
-      {"th": "พนักงานขาย", "en": "Salespersons", "d": {"th": "พนักงานขายของเอกสาร (หลายคนได้)", "en": "Salespersons (several allowed)."}},
-      {"th": "ชื่อสินค้า/บริการ", "en": "Item / Service Name", "req": true, "d": {"th": "รายการที่พิมพ์บนใบแจ้งหนี้", "en": "Line text printed on the invoice."}},
-      {"th": "ราคา/หน่วย", "en": "Unit Price", "d": {"th": "ราคาต่อหน่วย (รวม VAT ถ้าติ๊ก \"ราคารวม VAT\")", "en": "Unit price (including VAT when \"Prices include VAT\" is ticked)."}},
-      {"th": "ส่วนลด % (10+5)", "en": "Disc % (10+5)", "alt": ["ส่วนลด %", "Disc %"], "d": {"th": "ส่วนลดบรรทัด เป็น % หรือขั้นบันได เช่น 10+5", "en": "Line discount, % or stepped, e.g. 10+5."}},
-      {"th": "ส่วนลดท้ายบิล %", "en": "Bill discount %", "d": {"th": "ส่วนลดทั้งบิล", "en": "Discount on the whole bill."}},
-      {"th": "ส่วนลดเงินสดท้ายบิล", "en": "Cash discount", "d": {"th": "ส่วนลดเงินสด หักหลังส่วนลดท้ายบิล", "en": "Cash discount after the bill discount."}},
-      {"th": "VAT รอตัด", "en": "Deferred VAT", "d": {"th": "ติ๊กสำหรับงานบริการ: ภาษีขายถึงกำหนดเมื่อรับชำระ ระบบบันทึกภาษีขายยังไม่ถึงกำหนดก่อน แล้วโอนเป็นภาษีขายตอนรับชำระ", "en": "Tick for services: output VAT is due on receipt. It is posted to deferred output VAT and moved to output VAT when paid."}},
-      {"th": "หักเงินมัดจำ", "en": "Advance Deduction", "d": {"th": "เลือกใบรับมัดจำของลูกค้าที่ยังมีคงเหลือ เพื่อหักจากใบแจ้งหนี้นี้", "en": "Choose the customer's open deposits to deduct from this invoice."}},
-      {"th": "ภาษีถูกหัก ณ ที่จ่าย", "en": "WHT deducted", "alt": ["ประเภทภาษี", "WHT Type"], "d": {"th": "ใบรับชำระ: ภาษีที่ลูกค้าหักไว้ ระบุประเภท อัตรา ฐานภาษี และเลขที่หนังสือรับรอง", "en": "Receipts: tax withheld by the customer; enter type, rate, base and certificate number."}},
-      {"th": "วิธีชำระ", "en": "Payment Method", "d": {"th": "เงินสด โอน เช็ค บัตร ฯลฯ ใส่ได้หลายวิธี รวมต้องเท่ายอดที่ต้องรับ เช็คต้องใส่เลขที่และวันที่บนเช็ค", "en": "Cash, transfer, cheque, card, ... several allowed; the total must equal the amount due. Cheques need number and date."}},
-      {"th": "ชำระครั้งนี้", "en": "Pay this time", "d": {"th": "ใบรับชำระ: จำนวนที่ตัดหนี้ของเอกสารแต่ละใบ (ชำระบางส่วนได้)", "en": "Receipts: amount applied to each open document (partial payments allowed)."}}
+ "ArTransactionScreen": {
+  "overview": {
+   "th": "เอกสารลูกหนี้ทุกประเภทในหน้าจอเดียว เลือกประเภทเอกสารตอนสร้าง ระบบแสดงช่องที่ประเภทนั้นใช้\n\n## ประเภทเอกสาร\n- ใบแจ้งหนี้ / ขายเงินสด: ตั้งหนี้ลูกค้า (ขายเงินสดรับเงินพร้อมกัน)\n- เพิ่มหนี้ / เพิ่มหนี้ใบแจ้งหนี้: เพิ่มยอดหนี้ (อิสระ หรืออ้างอิงใบแจ้งหนี้)\n- ลดหนี้ / ลดหนี้ใบแจ้งหนี้: ลดยอดหนี้\n- รับเงินมัดจำ / คืนเงินมัดจำ\n- วางบิล: รวมเอกสารค้างรับส่งให้ลูกค้า (ไม่ลงบัญชี)\n- รับชำระ: รับเงินและจับคู่กับเอกสารค้าง หักใบลดหนี้ หักมัดจำ ภาษีถูกหัก ณ ที่จ่าย ส่วนลด\n\nเอกสารที่ตั้งหนี้จากการส่งสินค้า (หน้าเอกสารสินค้า) จะมาแสดงที่นี่ด้วย\n\n## ส่วนประกอบ: หน้ารายการ\n1. แถบบน: ชื่อเมนู ปุ่ม ? และปุ่ม \"เพิ่มเอกสาร\"\n2. การ์ดเงื่อนไขการค้นหา: ช่วงวันที่ ประเภทเอกสาร ลูกค้า สถานะ สาขา และคำค้น ย่อเป็นแถบสรุปได้ มีปุ่ม ล้างเงื่อนไข สถานะไม่เลือก = ทุกสถานะยกเว้นลบแล้ว (เลือกได้หลายสถานะ)\n3. การ์ดรายการเอกสาร: เลขที่ ประเภท วันที่ ลูกค้า ครบกำหนด ยอดรวม คงค้าง สถานะ พร้อมจำนวนเอกสาร กดแถวเพื่อเปิดเอกสาร\n\n## ส่วนประกอบ: หน้ารายละเอียด\n4. แถบบน: ลูกศรย้อนกลับ (ถ้ามีการแก้ไขที่ยังไม่บันทึก ระบบถามก่อน) ชื่อ \"เมนู > รายละเอียด\" และปุ่มคำสั่งของเอกสาร (บันทึกร่าง, Post, ส่งขออนุมัติ, พิมพ์, ถอยเป็นร่าง, ยกเลิก, ลบ, ไฟล์แนบ, ตัวอย่าง GL Entry ตามสถานะ) จอแคบปุ่มรองอยู่ในเมนู ⋮\n5. การ์ดหัวเอกสาร: เอกสาร (ประเภท เลขที่ วันที่ สาขา), ลูกค้า (เครดิต ครบกำหนด วันวางบิล วันรับเงิน), สกุลเงินและอ้างอิง, พนักงานขาย และการ์ดยอดรวม แต่ละกลุ่มย่อเป็นแถบสรุปได้\n6. ตารางบรรทัด: รายการสินค้า/บริการ ราคา ส่วนลด VAT บัญชีและมิติต่อบรรทัด (ใบรับชำระ: เอกสารค้างที่จับคู่ หักลดหนี้ ภาษีถูกหัก ณ ที่จ่าย วิธีชำระ)\n\n## สถานะเอกสาร\n- ร่าง: แก้ไขได้ ยังไม่ลงบัญชี\n- รออนุมัติ: เกินวงเงินเครดิตหรือเมนูตั้งให้ต้องอนุมัติ\n- ผ่านรายการ (Posted): ลงบัญชีและยอดลูกหนี้แล้ว\n- ยกเลิก (Void): กลับรายการแล้ว เก็บไว้ตรวจสอบ",
+   "en": "Every receivable document on one screen. Choose the document type when creating; the screen shows the fields that type uses.\n\n## Document types\n- Invoice / Cash sale: bills the customer (a cash sale receives payment at once).\n- Debit note / Debit note to invoice: increases the debt (standalone or against an invoice).\n- Credit note / Credit note to invoice: decreases the debt.\n- Deposit / Deposit refund.\n- Bill collection: groups open documents to present to the customer (no GL).\n- Receipt: receives money and matches open documents, deducting credit notes, deposits, withholding tax and discounts.\n\nInvoices created from deliveries (stock documents) also appear here.\n\n## Parts: list page\n1. Top bar: menu name, ? button and \"Add Document\"\n2. Search criteria card: date range, document type, customer, status, branch and search; collapses to a summary bar; Clear filters. No status selected = every status except deleted (several allowed)\n3. Document list card: number, type, date, customer, due date, total, outstanding, status with the count; click a row to open it\n\n## Parts: detail page\n4. Top bar: back arrow (asks first if there are unsaved changes), \"menu > details\" and the document buttons (Save draft, Post, Submit for approval, Print, Reverse to draft, Void, Delete, Attachments, GL entry preview depending on status); on narrow screens secondary buttons move to the ⋮ menu\n5. Header cards: document (type, number, date, branch), customer (credit, due, billing date, payment date), currency and references, salespersons, and the totals card; each group collapses to a summary line\n6. Lines table: items/services, price, discount, VAT, account and dimensions per line (receipts: matched open documents, credit notes, WHT, payment methods)\n\n## Document status\n- Draft: editable, not posted\n- Awaiting approval: over the credit limit, or the menu requires approval\n- Posted: in the GL and AR balances\n- Void: reversed, kept for audit"
+  },
+  "fields": [
+   {
+    "th": "ประเภทเอกสาร",
+    "en": "Document Type",
+    "req": true,
+    "d": {
+     "th": "กำหนดผลทางบัญชีและช่องที่ต้องกรอก เห็นเฉพาะประเภทที่ได้รับสิทธิ์",
+     "en": "Decides the accounting and the fields; only types you have rights to are listed."
+    }
+   },
+   {
+    "th": "เลขที่เอกสาร",
+    "en": "Doc No.",
+    "d": {
+     "th": "ออกอัตโนมัติตามรูปแบบเลขที่ของประเภทเอกสารและสาขา",
+     "en": "Issued automatically from the document type's numbering (per branch)."
+    }
+   },
+   {
+    "th": "วันที่เอกสาร",
+    "en": "Doc Date",
+    "req": true,
+    "d": {
+     "th": "วันที่ลงบัญชี ต้องอยู่ในงวดที่เปิด",
+     "en": "Posting date; must be in an open period."
+    }
+   },
+   {
+    "th": "ลูกค้า",
+    "en": "Customer",
+    "req": true,
+    "d": {
+     "th": "เลือกลูกค้า ระบบเติมเครดิต สกุลเงิน พนักงานขาย และเงื่อนไขวางบิล/รับชำระ",
+     "en": "Choosing the customer fills in credit, currency, salespersons and billing/payment terms."
+    }
+   },
+   {
+    "th": "อ้างอิงใบสั่งขาย",
+    "en": "Sales Order",
+    "d": {
+     "th": "ดึงรายการจากใบสั่งขาย",
+     "en": "Pulls lines from a sales order."
+    }
+   },
+   {
+    "th": "เลขที่อ้างอิง",
+    "en": "Reference No.",
+    "d": {
+     "th": "เลขที่เอกสารภายนอก",
+     "en": "External reference."
+    }
+   },
+   {
+    "th": "เครดิต (วัน)",
+    "en": "Credit (days)",
+    "d": {
+     "th": "ใช้คำนวณวันครบกำหนด",
+     "en": "Used for the due date."
+    }
+   },
+   {
+    "th": "วันครบกำหนด",
+    "en": "Due Date",
+    "d": {
+     "th": "วันครบกำหนดชำระ ใช้ในรายงานอายุลูกหนี้และครบกำหนด",
+     "en": "Payment due date; used by the aging and due reports."
+    }
+   },
+   {
+    "th": "วันที่วางบิล",
+    "en": "Billing Date",
+    "d": {
+     "th": "คำนวณจากเงื่อนไขวางบิลของลูกค้า แก้ได้",
+     "en": "From the customer's billing conditions; editable."
+    }
+   },
+   {
+    "th": "วันที่ชำระ (คาด)",
+    "en": "Expected Payment",
+    "d": {
+     "th": "วันที่คาดว่าจะได้รับเงิน จากเงื่อนไขรับชำระของลูกค้า ใช้ในรายงานครบกำหนด",
+     "en": "Expected payment date from the customer's payment conditions; used by the due report."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "สกุลเงินเอกสาร แปลงเป็นสกุลเงินหลักตอนลงบัญชี",
+     "en": "Document currency; converted to base currency when posting."
+    }
+   },
+   {
+    "th": "อัตราแลกเปลี่ยน",
+    "en": "Exchange Rate",
+    "d": {
+     "th": "อัตราแปลงเป็นสกุลเงินหลัก",
+     "en": "Rate to base currency."
+    }
+   },
+   {
+    "th": "สาขา",
+    "en": "Branch",
+    "d": {
+     "th": "สาขาที่ลงบัญชีและพิมพ์บนใบกำกับภาษี",
+     "en": "Branch for posting and printed on the tax invoice."
+    }
+   },
+   {
+    "th": "พนักงานขาย",
+    "en": "Salespersons",
+    "d": {
+     "th": "พนักงานขายของเอกสาร (หลายคนได้)",
+     "en": "Salespersons (several allowed)."
+    }
+   },
+   {
+    "th": "ชื่อสินค้า/บริการ",
+    "en": "Item / Service Name",
+    "req": true,
+    "d": {
+     "th": "รายการที่พิมพ์บนใบแจ้งหนี้",
+     "en": "Line text printed on the invoice."
+    }
+   },
+   {
+    "th": "ราคา/หน่วย",
+    "en": "Unit Price",
+    "d": {
+     "th": "ราคาต่อหน่วย (รวม VAT ถ้าติ๊ก \"ราคารวม VAT\")",
+     "en": "Unit price (including VAT when \"Prices include VAT\" is ticked)."
+    }
+   },
+   {
+    "th": "ส่วนลด % (10+5)",
+    "en": "Disc % (10+5)",
+    "alt": [
+     "ส่วนลด %",
+     "Disc %"
     ],
-    "steps": {
-      "th": "## ใบแจ้งหนี้\n1. กด \"เพิ่ม\" เลือกประเภท ใบแจ้งหนี้\n2. เลือกลูกค้า (หรือดึงจากใบสั่งขาย)\n3. เพิ่มรายการ ราคา ส่วนลด VAT\n4. หักมัดจำ (ถ้ามี)\n5. ดู \"ตัวอย่าง GL Entry\" แล้วกด Post\n- เกินวงเงินเครดิต ต้องขออนุมัติก่อน Post\n\n## รับชำระ\n1. เลือกประเภท รับชำระ และลูกค้า (หรือ \"ดึงข้อมูลจากใบวางบิล\")\n2. ใส่ยอด \"ชำระครั้งนี้\" ของเอกสารที่รับเงิน หักใบลดหนี้ (ถ้ามี)\n3. ใส่ภาษีถูกหัก ณ ที่จ่าย และวิธีชำระ จนส่วนต่างเป็น 0\n4. Post\n\n## หลัง Post\nถอยเป็นร่าง (ต้องระบุเหตุผล) หรือยกเลิกเอกสาร เอกสารที่ถูกรับชำระแล้วต้องถอยใบรับชำระก่อน",
-      "en": "## Invoice\n1. Press \"Add\" and choose the invoice type.\n2. Choose the customer (or pull from a sales order).\n3. Add lines, prices, discounts and VAT.\n4. Deduct deposits if any.\n5. Check the \"GL Entry Preview\", then Post.\n- Over the credit limit, approval is needed before Post.\n\n## Receipt\n1. Choose the receipt type and the customer (or \"Fetch from bill collection\").\n2. Enter \"Pay this time\" for the documents being paid; deduct credit notes if any.\n3. Enter withholding tax and payment methods until the difference is 0.\n4. Post.\n\n## After Post\nReverse to draft (reason required) or void. A document that has been paid needs the receipt reversed first."
-    },
-    "gl": {
-      "th": "- ใบแจ้งหนี้/เพิ่มหนี้: Dr ลูกหนี้ / Cr รายได้ + Cr ภาษีขาย (บรรทัด VAT รอตัด: Cr ภาษีขายยังไม่ถึงกำหนด)\n- หักมัดจำในใบแจ้งหนี้: ลูกหนี้ลดลงเท่ายอดที่หัก + Dr เงินมัดจำรับ (และภาษีขายของมัดจำ)\n- ลดหนี้: กลับด้านของใบแจ้งหนี้\n- รับมัดจำ: Dr เงินสด/ธนาคาร / Cr เงินมัดจำรับ + Cr ภาษีขาย · คืนมัดจำ: กลับด้าน\n- วางบิล: ไม่ลงบัญชี\n- รับชำระ: Dr เงินสด/ธนาคาร + Dr ภาษีถูกหัก ณ ที่จ่าย + Dr ส่วนลดจ่าย / Cr ลูกหนี้ ถ้ามี VAT รอตัด: Dr ภาษีขายยังไม่ถึงกำหนด / Cr ภาษีขาย · สกุลเงินต่างประเทศ: กำไร/ขาดทุนจากอัตราแลกเปลี่ยน\n\nบัญชีลูกหนี้: ลูกค้า > กลุ่มลูกค้า > ประเภทเอกสาร บัญชีอื่นตั้งที่หน้าตั้งค่าบัญชี GL ของ AR",
-      "en": "- Invoice / debit note: Dr AR / Cr Revenue + Cr Output VAT (deferred-VAT lines: Cr Deferred output VAT).\n- Deposit deducted on an invoice: AR is reduced by the deducted amount + Dr Deposits received (and the deposit's output VAT).\n- Credit note: the reverse of an invoice.\n- Deposit: Dr Cash/Bank / Cr Deposits received + Cr Output VAT · Refund: the reverse.\n- Bill collection: no GL.\n- Receipt: Dr Cash/Bank + Dr Withholding tax + Dr Discount / Cr AR; with deferred VAT: Dr Deferred output VAT / Cr Output VAT · Foreign currency: FX gain/loss.\n\nReceivable account: customer > customer group > document type. Other accounts are set on the AR GL account setup screen."
-    },
-    "related": ["ArCustomerScreen", "ArGlAccountSetupScreen", "ArBulkBillingScreen", "ArAgingReportScreen", "ArTransactionReportScreen"]
+    "d": {
+     "th": "ส่วนลดบรรทัด เป็น % หรือขั้นบันได เช่น 10+5",
+     "en": "Line discount, % or stepped, e.g. 10+5."
+    }
+   },
+   {
+    "th": "ส่วนลดท้ายบิล %",
+    "en": "Bill discount %",
+    "d": {
+     "th": "ส่วนลดทั้งบิล",
+     "en": "Discount on the whole bill."
+    }
+   },
+   {
+    "th": "ส่วนลดเงินสดท้ายบิล",
+    "en": "Cash discount",
+    "d": {
+     "th": "ส่วนลดเงินสด หักหลังส่วนลดท้ายบิล",
+     "en": "Cash discount after the bill discount."
+    }
+   },
+   {
+    "th": "VAT รอตัด",
+    "en": "Deferred VAT",
+    "d": {
+     "th": "ติ๊กสำหรับงานบริการ: ภาษีขายถึงกำหนดเมื่อรับชำระ ระบบบันทึกภาษีขายยังไม่ถึงกำหนดก่อน แล้วโอนเป็นภาษีขายตอนรับชำระ",
+     "en": "Tick for services: output VAT is due on receipt. It is posted to deferred output VAT and moved to output VAT when paid."
+    }
+   },
+   {
+    "th": "หักเงินมัดจำ",
+    "en": "Advance Deduction",
+    "d": {
+     "th": "เลือกใบรับมัดจำของลูกค้าที่ยังมีคงเหลือ เพื่อหักจากใบแจ้งหนี้นี้",
+     "en": "Choose the customer's open deposits to deduct from this invoice."
+    }
+   },
+   {
+    "th": "ภาษีถูกหัก ณ ที่จ่าย",
+    "en": "WHT deducted",
+    "alt": [
+     "ประเภทภาษี",
+     "WHT Type"
+    ],
+    "d": {
+     "th": "ใบรับชำระ: ภาษีที่ลูกค้าหักไว้ ระบุประเภท อัตรา ฐานภาษี และเลขที่หนังสือรับรอง",
+     "en": "Receipts: tax withheld by the customer; enter type, rate, base and certificate number."
+    }
+   },
+   {
+    "th": "วิธีชำระ",
+    "en": "Payment Method",
+    "d": {
+     "th": "เงินสด โอน เช็ค บัตร ฯลฯ ใส่ได้หลายวิธี รวมต้องเท่ายอดที่ต้องรับ เช็คต้องใส่เลขที่และวันที่บนเช็ค",
+     "en": "Cash, transfer, cheque, card, ... several allowed; the total must equal the amount due. Cheques need number and date."
+    }
+   },
+   {
+    "th": "ชำระครั้งนี้",
+    "en": "Pay this time",
+    "d": {
+     "th": "ใบรับชำระ: จำนวนที่ตัดหนี้ของเอกสารแต่ละใบ (ชำระบางส่วนได้)",
+     "en": "Receipts: amount applied to each open document (partial payments allowed)."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ใบแจ้งหนี้\n1. กด \"เพิ่ม\" เลือกประเภท ใบแจ้งหนี้\n2. เลือกลูกค้า (หรือดึงจากใบสั่งขาย)\n3. เพิ่มรายการ ราคา ส่วนลด VAT\n4. หักมัดจำ (ถ้ามี)\n5. ดู \"ตัวอย่าง GL Entry\" แล้วกด Post\n- เกินวงเงินเครดิต ต้องขออนุมัติก่อน Post\n\n## รับชำระ\n1. เลือกประเภท รับชำระ และลูกค้า (หรือ \"ดึงข้อมูลจากใบวางบิล\")\n2. ใส่ยอด \"ชำระครั้งนี้\" ของเอกสารที่รับเงิน หักใบลดหนี้ (ถ้ามี)\n3. ใส่ภาษีถูกหัก ณ ที่จ่าย และวิธีชำระ จนส่วนต่างเป็น 0\n4. Post\n\n## หลัง Post\nถอยเป็นร่าง (ต้องระบุเหตุผล) หรือยกเลิกเอกสาร เอกสารที่ถูกรับชำระแล้วต้องถอยใบรับชำระก่อน\n\n## ปัญหาที่พบบ่อย\n- ไม่เห็นประเภทเอกสาร: ยังไม่ได้รับสิทธิ์ประเภทเอกสาร\n- Post ไม่ได้เพราะวันที่: งวด AR ของวันที่นั้นถูกล็อก/ปิด\n- รับชำระ ส่วนต่างไม่เป็น 0: ยอดวิธีชำระ + ภาษีถูกหัก + ส่วนลด ต้องเท่ายอดชำระครั้งนี้รวม\n- ถอยใบแจ้งหนี้ไม่ได้: ถูกรับชำระหรือวางบิลแล้ว ต้องถอยใบรับชำระ/ใบวางบิลก่อน\n- เอกสารจากหน้าเอกสารสินค้าแก้ที่นี่ไม่ได้: ถอยที่เอกสารสินค้าต้นทาง",
+   "en": "## Invoice\n1. Press \"Add\" and choose the invoice type.\n2. Choose the customer (or pull from a sales order).\n3. Add lines, prices, discounts and VAT.\n4. Deduct deposits if any.\n5. Check the \"GL Entry Preview\", then Post.\n- Over the credit limit, approval is needed before Post.\n\n## Receipt\n1. Choose the receipt type and the customer (or \"Fetch from bill collection\").\n2. Enter \"Pay this time\" for the documents being paid; deduct credit notes if any.\n3. Enter withholding tax and payment methods until the difference is 0.\n4. Post.\n\n## After Post\nReverse to draft (reason required) or void. A document that has been paid needs the receipt reversed first.\n\n## Common problems\n- A document type is missing: not granted to you\n- Cannot post because of the date: the AR period is locked/closed\n- Receipt difference not 0: payment methods + WHT + discount must equal the total paid this time\n- An invoice cannot be reversed: it is paid or billed; reverse the receipt/billing note first\n- Documents from inventory screens cannot be changed here: reverse the source inventory document"
   },
-
-  "ArBulkBillingScreen": {
-    "overview": {
-      "th": "สร้างใบวางบิลหลายใบในครั้งเดียว ระบบดึงเอกสารค้างรับที่ถึงวันวางบิลตามเงื่อนไข จัดกลุ่มตาม ลูกค้า + สกุลเงิน (+ สาขา) = ใบวางบิล 1 ใบต่อกลุ่ม",
-      "en": "Creates many bill collections at once. Open documents due for billing are grouped by customer + currency (+ branch) = one bill collection per group."
-    },
-    "steps": {
-      "th": "1. เลือกวันวางบิล ลูกค้า ผู้วางบิล และประเภท/วันที่ของใบวางบิลที่จะสร้าง\n2. กด \"ประมวลผล\"\n3. ติ๊กหัวกลุ่มหรือเอกสารที่จะรวม\n4. กด \"สร้างใบวางบิล N ใบ\" ที่แถบหัว ยืนยัน แล้วระบบแสดงเลขที่ที่สร้าง",
-      "en": "1. Choose the billing date, customers, biller and the type/date of the bills to create.\n2. Press \"Generate\".\n3. Tick groups or documents to include.\n4. Press \"Create N bill collections\" in the header and confirm; the new numbers are shown."
-    },
-    "related": ["ArBillingPlanReportScreen", "ArBillingStatusReportScreen", "ArTransactionScreen", "ArCollectorScreen"]
+  "gl": {
+   "th": "- ใบแจ้งหนี้/เพิ่มหนี้: Dr ลูกหนี้ / Cr รายได้ + Cr ภาษีขาย (บรรทัด VAT รอตัด: Cr ภาษีขายยังไม่ถึงกำหนด)\n- หักมัดจำในใบแจ้งหนี้: ลูกหนี้ลดลงเท่ายอดที่หัก + Dr เงินมัดจำรับ (และภาษีขายของมัดจำ)\n- ลดหนี้: กลับด้านของใบแจ้งหนี้\n- รับมัดจำ: Dr เงินสด/ธนาคาร / Cr เงินมัดจำรับ + Cr ภาษีขาย · คืนมัดจำ: กลับด้าน\n- วางบิล: ไม่ลงบัญชี\n- รับชำระ: Dr เงินสด/ธนาคาร + Dr ภาษีถูกหัก ณ ที่จ่าย + Dr ส่วนลดจ่าย / Cr ลูกหนี้ ถ้ามี VAT รอตัด: Dr ภาษีขายยังไม่ถึงกำหนด / Cr ภาษีขาย · สกุลเงินต่างประเทศ: กำไร/ขาดทุนจากอัตราแลกเปลี่ยน\n\nบัญชีลูกหนี้: ลูกค้า > กลุ่มลูกค้า > ประเภทเอกสาร บัญชีอื่นตั้งที่หน้าตั้งค่าบัญชี GL ของ AR",
+   "en": "- Invoice / debit note: Dr AR / Cr Revenue + Cr Output VAT (deferred-VAT lines: Cr Deferred output VAT).\n- Deposit deducted on an invoice: AR is reduced by the deducted amount + Dr Deposits received (and the deposit's output VAT).\n- Credit note: the reverse of an invoice.\n- Deposit: Dr Cash/Bank / Cr Deposits received + Cr Output VAT · Refund: the reverse.\n- Bill collection: no GL.\n- Receipt: Dr Cash/Bank + Dr Withholding tax + Dr Discount / Cr AR; with deferred VAT: Dr Deferred output VAT / Cr Output VAT · Foreign currency: FX gain/loss.\n\nReceivable account: customer > customer group > document type. Other accounts are set on the AR GL account setup screen."
   },
-
-  "ArAllowanceRunScreen": {
-    "overview": {
-      "th": "ตั้งค่าเผื่อหนี้สงสัยจะสูญตามอายุลูกหนี้ อัตรา % ต่อช่วงอายุมาจากหน้าตั้งค่าสิ้นปี AR ระบบคำนวณยอดที่ควรเป็นเทียบกับยอดเดิม แล้วลงเฉพาะส่วนต่าง\n\nสถานะ: ร่าง > ผ่านรายการ ถอยเป็นร่าง/ยกเลิกต้องมีเหตุผล",
-      "en": "Books the bad-debt allowance by receivable age. The % per age band comes from the AR year-end setup. The system computes the required allowance against the current one and posts only the difference.\n\nStatus: Draft > Posted; reverse/void need a reason."
-    },
-    "gl": {
-      "th": "เพิ่มค่าเผื่อ: Dr ค่าใช้จ่ายหนี้สงสัยจะสูญ / Cr ค่าเผื่อหนี้สงสัยจะสูญ · ลดค่าเผื่อ: กลับด้าน (แยกตามสาขาตอนผ่านรายการ)",
-      "en": "Increase: Dr Bad-debt expense / Cr Allowance for doubtful accounts · Decrease: the reverse (split by branch when posted)."
-    },
-    "related": ["ArYearEndSetupScreen", "ArAgingReportScreen"]
+  "related": [
+   "ArCustomerScreen",
+   "ArGlAccountSetupScreen",
+   "ArBulkBillingScreen",
+   "ArAgingReportScreen",
+   "ArTransactionReportScreen"
+  ]
+ },
+ "ArBulkBillingScreen": {
+  "overview": {
+   "th": "สร้างใบวางบิลหลายใบในครั้งเดียว ระบบดึงเอกสารค้างรับที่ถึงวันวางบิลตามเงื่อนไข จัดกลุ่มตาม ลูกค้า + สกุลเงิน (+ สาขา) = ใบวางบิล 1 ใบต่อกลุ่ม\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันวางบิล ลูกค้า กลุ่ม ผู้วางบิล สาขา สกุลเงิน แยกใบตามสาขา และประเภท/วันที่ของใบวางบิลที่จะสร้าง ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ลูกค้า, เอกสารที่ถึงวันวางบิล, ยอดรวม, ใบวางบิลที่จะสร้าง (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: กลุ่มลูกค้า+สกุลเงิน ติ๊กหัวกลุ่มหรือรายเอกสาร (ประเภท/อ้างอิง ครบกำหนด คงค้าง) เลื่อนได้ทั้งแนวตั้งและแนวนอน\n\n## ข้อควรรู้\n- 1 กลุ่ม (ลูกค้า + สกุลเงิน + สาขาถ้าติ๊ก) = ใบวางบิล 1 ใบ\n- หลังสร้าง ระบบแสดงเลขที่ใบวางบิล กดคัดลอกเลขที่ได้\n- พิมพ์ใบวางบิลที่เมนู พิมพ์ใบวางบิล",
+   "en": "Creates many bill collections at once. Open documents due for billing are grouped by customer + currency (+ branch) = one bill collection per group.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: billing date range, customer, group, biller, branch, currency, one note per branch, and the type/date of the notes to create. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: customers, documents due for billing, total, notes to create (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: customer+currency groups; tick a group or single documents (type/reference, due, outstanding); scrolls both ways\n\n## Good to know\n- 1 group (customer + currency + branch if ticked) = 1 billing note\n- The created note numbers are shown and can be copied\n- Print billing notes on the Print billing note menu"
   },
-
-  "ArFxRevaluationScreen": {
-    "overview": {
-      "th": "ปรับมูลค่าลูกหนี้สกุลเงินต่างประเทศตามอัตราแลกเปลี่ยน ณ วันสิ้นงวด\n- วิธีกลับรายการ: ลงกำไร/ขาดทุนที่ยังไม่เกิดขึ้น แล้วกลับรายการวันถัดไป (ตั้งวันกลับรายการได้)\n- วิธีเกิดจริง: ปรับมูลค่าคงอยู่\n\nตารางอัตราแยกสกุลเงิน ถอยเป็นร่างแล้วโพสต์ใหม่ใช้เลขที่รายการบัญชีเดิม",
-      "en": "Revalues foreign-currency receivables at the period-end rate.\n- Reversing method: posts unrealised gain/loss and reverses it on the next day (reversal date can be set).\n- Realised method: the revaluation stays.\n\nRates are entered per currency. Reverse to draft and re-post keeps the same GL document number."
-    },
-    "gl": {
-      "th": "อัตราสูงขึ้น: Dr ลูกหนี้ / Cr กำไรจากอัตราแลกเปลี่ยน · อัตราลดลง: Dr ขาดทุนจากอัตราแลกเปลี่ยน / Cr ลูกหนี้",
-      "en": "Rate up: Dr AR / Cr FX gain · Rate down: Dr FX loss / Cr AR."
-    },
-    "related": ["ArYearEndSetupScreen", "ArFxGainLossReportScreen"]
+  "fields": [
+   {
+    "th": "ประเภทใบวางบิล",
+    "en": "Billing note type",
+    "req": true,
+    "d": {
+     "th": "ประเภทเอกสารวางบิลที่จะสร้าง",
+     "en": "Billing document type to create."
+    }
+   },
+   {
+    "th": "วันที่ใบวางบิล",
+    "en": "Billing note date",
+    "req": true,
+    "d": {
+     "th": "วันที่ของใบวางบิลที่สร้าง",
+     "en": "Date of the created notes."
+    }
+   },
+   {
+    "th": "รหัสลูกค้า ตั้งแต่ - ถึง",
+    "en": "Customer code from - to",
+    "d": {
+     "th": "ช่วงรหัสลูกค้า ว่าง = ทั้งหมด",
+     "en": "Customer code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มลูกค้า",
+    "en": "Customer group",
+    "d": {
+     "th": "กรองเฉพาะกลุ่มที่เลือก",
+     "en": "Only the chosen groups."
+    }
+   },
+   {
+    "th": "สาขา (เฉพาะที่มีสิทธิ์)",
+    "en": "Branch (your branches)",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่ผู้ใช้มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "กรองตามสกุลเงินเอกสาร",
+     "en": "Filter by document currency."
+    }
+   }
+  ],
+  "steps": {
+   "th": "1. เลือกวันวางบิล ลูกค้า ผู้วางบิล และประเภท/วันที่ของใบวางบิลที่จะสร้าง\n2. กด \"ประมวลผล\"\n3. ติ๊กหัวกลุ่มหรือเอกสารที่จะรวม\n4. กด \"สร้างใบวางบิล N ใบ\" ที่แถบหัว ยืนยัน แล้วระบบแสดงเลขที่ที่สร้าง\n\n## ปัญหาที่พบบ่อย\n- ไม่มีเอกสารให้เลือก: ยังไม่ถึงวันวางบิลตามเงื่อนไขลูกค้า หรือเอกสารอยู่ในใบวางบิลอื่นแล้ว\n- ต้องการยกเลิกใบวางบิล: ไปที่หน้าเอกสาร AR ถอยหรือยกเลิกใบวางบิลนั้น",
+   "en": "1. Choose the billing date, customers, biller and the type/date of the bills to create.\n2. Press \"Generate\".\n3. Tick groups or documents to include.\n4. Press \"Create N bill collections\" in the header and confirm; the new numbers are shown.\n\n## Common problems\n- Nothing to select: not yet due for billing under the customer's conditions, or already on another note\n- To cancel a note: reverse or void it on the AR transaction screen"
   },
-
-  "ArPreCloseCheckScreen": {
-    "overview": {
-      "th": "ตรวจลูกหนี้ก่อนปิดสิ้นปี เลือกปีบัญชี แล้วดูความพร้อม ยอดลูกหนี้ AR เทียบ GL ณ สิ้นปี และผลต่าง\n- รายการตรวจ 8 ข้อ: เอกสารร่าง (ต้องแก้) และ 7 ข้อเตือน กดเพื่อดูเอกสาร หรือไปหน้าที่ต้องแก้\n- กระทบยอดรายบัญชีลูกหนี้ ณ สิ้นปี",
-      "en": "Checks receivables before year-end close. Choose the fiscal year to see readiness, AR vs GL at year end and the difference.\n- 8 checks: drafts (must fix) and 7 warnings; click to see the documents or jump to the screen to fix them.\n- Reconciliation per receivable account at year end."
-    },
-    "related": ["ArYearEndSetupScreen", "ArAllowanceRunScreen", "ArFxRevaluationScreen"]
+  "related": [
+   "ArBillingPlanReportScreen",
+   "ArBillingStatusReportScreen",
+   "ArTransactionScreen",
+   "ArCollectorScreen",
+   "ArPrintBillingNoteScreen"
+  ]
+ },
+ "ArAllowanceRunScreen": {
+  "overview": {
+   "th": "ตั้งค่าเผื่อหนี้สงสัยจะสูญตามอายุลูกหนี้ อัตรา % ต่อช่วงอายุมาจากหน้าตั้งค่าสิ้นปี AR ระบบคำนวณยอดที่ควรเป็นเทียบกับยอดเดิม แล้วลงเฉพาะส่วนต่าง\n\nสถานะ: ร่าง > ผ่านรายการ ถอยเป็นร่าง/ยกเลิกต้องมีเหตุผล\n\n## ส่วนประกอบ: หน้ารายการ\n1. แถบบน: ชื่อเมนู ปุ่ม ? และปุ่ม \"สร้างใหม่\"\n2. การ์ดเงื่อนไขการค้นหา: ช่วงวันที่ สถานะ และค้นหาเลขที่/หมายเหตุ ย่อเป็นแถบสรุปได้ มีปุ่ม ล้างเงื่อนไข สถานะไม่เลือก = ทุกสถานะยกเว้นลบแล้ว (เลือกได้หลายสถานะ)\n3. การ์ดรายการเอกสาร: เลขที่ วันที่ ณ วันที่ ยอดค่าเผื่อ สถานะ พร้อมจำนวนเอกสาร กดแถวเพื่อเปิดเอกสาร\n\n## ส่วนประกอบ: หน้ารายละเอียด\n4. แถบบน: ลูกศรย้อนกลับ (ถ้ามีการแก้ไขที่ยังไม่บันทึก ระบบถามก่อน) ชื่อ \"เมนู > รายละเอียด\" และปุ่มคำสั่งของเอกสาร จอแคบปุ่มรองอยู่ในเมนู ⋮\n5. การ์ดหัวเอกสาร: ข้อมูลเอกสาร (วันที่ ณ วันที่ สาขา หมายเหตุ) และอัตราค่าเผื่อ (อ่านอย่างเดียว จากตั้งค่าสิ้นปี AR) แต่ละกลุ่มย่อเป็นแถบสรุปได้\n6. ตารางบรรทัด: กด คำนวณ แล้วแสดงรายลูกค้า/รายใบ: คงเหลือ อายุ อัตรา ค่าเผื่อที่ควรเป็น ค่าเผื่อเดิม และส่วนต่าง",
+   "en": "Books the bad-debt allowance by receivable age. The % per age band comes from the AR year-end setup. The system computes the required allowance against the current one and posts only the difference.\n\nStatus: Draft > Posted; reverse/void need a reason.\n\n## Parts: list page\n1. Top bar: menu name, ? button and \"New\"\n2. Search criteria card: date range, status, search by number/remark; collapses to a summary bar; Clear filters. No status selected = every status except deleted (several allowed)\n3. Document list card: number, date, as-of date, allowance, status with the count; click a row to open it\n\n## Parts: detail page\n4. Top bar: back arrow (asks first if there are unsaved changes), \"menu > details\" and the document buttons; on narrow screens secondary buttons move to the ⋮ menu\n5. Header cards: document data (date, as-of date, branch, remark) and allowance rates (read-only from AR year-end settings); each group collapses to a summary line\n6. Lines table: press Calculate to list customers/documents: balance, age, rate, allowance needed, booked and the difference"
   },
-
-  "ArAgingReportScreen": {
-    "overview": {
-      "th": "อายุลูกหนี้ ณ วันที่ แบ่งช่วงอายุ (วัน/สัปดาห์/เดือน กำหนดจำนวนช่วงและนับจากวันครบกำหนดหรือวันที่เอกสารได้) แสดงรายลูกค้าหรือรายใบ ตัวเลขสรุปต่อช่วงกดเพื่อกรองลูกค้าที่มียอดในช่วงนั้น กดลูกค้าเพื่อดูรายการเคลื่อนไหว\n\nตั้งเงื่อนไขในแผงซ้าย กด \"ประมวลผล\" แล้วส่งออก PDF/Excel ได้",
-      "en": "Receivable aging as of a date, with age bands (days/weeks/months, number of bands, counted from due date or document date), per customer or per document. Band tiles filter customers with a balance in that band. Click a customer for its movements.\n\nSet conditions on the left, press \"Generate\", then export PDF/Excel."
-    },
-    "related": ["ArDueReportScreen", "ArMovementReportScreen", "ArAllowanceRunScreen"]
+  "fields": [
+   {
+    "th": "ณ วันที่",
+    "en": "As of",
+    "req": true,
+    "d": {
+     "th": "วันที่ใช้คำนวณอายุหนี้",
+     "en": "Date for the aging."
+    }
+   },
+   {
+    "th": "ค่าเผื่อที่ควรเป็น",
+    "en": "Allowance needed",
+    "d": {
+     "th": "ยอดค้าง x อัตราของช่วงอายุ",
+     "en": "Outstanding x the age rate."
+    }
+   },
+   {
+    "th": "ส่วนต่าง",
+    "en": "Difference",
+    "d": {
+     "th": "ค่าเผื่อที่ควรเป็น - ค่าเผื่อเดิม ระบบลงบัญชีเฉพาะส่วนนี้",
+     "en": "Needed minus booked; only this is posted."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ตั้งค่าเผื่อสิ้นงวด\n1. ตรวจอัตราที่หน้าตั้งค่าสิ้นปี AR\n2. กด เพิ่ม ใส่วันที่และ ณ วันที่\n3. กด คำนวณ ตรวจรายลูกค้า (ส่งออก Excel ได้)\n4. บันทึกร่าง แล้ว Post ระบบแยกตามสาขาตอนผ่านรายการ\n\n## ปัญหาที่พบบ่อย\n- อัตรา \"ยังไม่ได้ตั้ง\": ตั้งช่วงอายุและอัตราที่หน้าตั้งค่าสิ้นปี AR\n- แก้หลัง Post: ถอยเป็นร่างพร้อมเหตุผล แล้วคำนวณใหม่",
+   "en": "## Period-end allowance\n1. Check the rates on AR year-end settings\n2. Press Add with the date and as-of date\n3. Press Calculate and review per customer (Excel available)\n4. Save draft, then Post; it is split by branch on posting\n\n## Common problems\n- Rates \"not set\": set age ranges and rates on AR year-end settings\n- Change after posting: reverse to draft with a reason, then recalculate"
   },
-  "ArDueReportScreen": {
-    "overview": {
-      "th": "ประมาณการรับเงิน: ยอดค้างแบ่งตามช่วงเวลาข้างหน้าจาก ณ วันที่ (วัน/สัปดาห์/เดือน) พร้อมคอลัมน์ \"เกินกำหนดแล้ว\" และ \"หลังจากนั้น\" นับตามวันครบกำหนด หรือวันที่คาดว่าจะได้รับเงินตามเงื่อนไขรับชำระของลูกค้า แสดงเงื่อนไขวางบิล/รับชำระของลูกค้าได้",
-      "en": "Cash collection forecast: outstanding split into future periods from the as-of date (days/weeks/months) plus \"Overdue\" and \"Later\" columns, by due date or by the expected payment date from the customer's payment conditions. Can show each customer's billing/payment conditions."
-    },
-    "related": ["ArAgingReportScreen", "ArBillingPlanReportScreen"]
+  "gl": {
+   "th": "เพิ่มค่าเผื่อ: Dr ค่าใช้จ่ายหนี้สงสัยจะสูญ / Cr ค่าเผื่อหนี้สงสัยจะสูญ · ลดค่าเผื่อ: กลับด้าน (แยกตามสาขาตอนผ่านรายการ)",
+   "en": "Increase: Dr Bad-debt expense / Cr Allowance for doubtful accounts · Decrease: the reverse (split by branch when posted)."
   },
-  "ArMovementReportScreen": {
-    "overview": {
-      "th": "รายการเคลื่อนไหวลูกหนี้ต่อลูกค้า: ยอดยกมา > เอกสารในช่วง (เพิ่มหนี้/ลดหนี้/คงเหลือสะสม) > ยอดคงเหลือ ย่อ/ขยายทีละลูกค้า แสดงการจับคู่เอกสาร (รับชำระ > ใบแจ้งหนี้, หักมัดจำ) และซ่อนลูกค้าที่ไม่เคลื่อนไหวได้",
-      "en": "Receivable movements per customer: opening > documents in the period (debit/credit/running balance) > closing. Collapse per customer; optionally show document matching (receipt > invoice, deposit deductions) and hide customers without movement."
-    },
-    "related": ["ArAgingReportScreen", "ArTransactionReportScreen"]
+  "related": [
+   "ArYearEndSetupScreen",
+   "ArAgingReportScreen"
+  ]
+ },
+ "ArFxRevaluationScreen": {
+  "overview": {
+   "th": "ปรับมูลค่าลูกหนี้สกุลเงินต่างประเทศตามอัตราแลกเปลี่ยน ณ วันสิ้นงวด\n- วิธีกลับรายการ: ลงกำไร/ขาดทุนที่ยังไม่เกิดขึ้น แล้วกลับรายการวันถัดไป (ตั้งวันกลับรายการได้)\n- วิธีเกิดจริง: ปรับมูลค่าคงอยู่\n\nตารางอัตราแยกสกุลเงิน ถอยเป็นร่างแล้วโพสต์ใหม่ใช้เลขที่รายการบัญชีเดิม\n\n## ส่วนประกอบ: หน้ารายการ\n1. แถบบน: ชื่อเมนู ปุ่ม ? และปุ่ม \"สร้างใหม่\"\n2. การ์ดเงื่อนไขการค้นหา: ช่วงวันที่ สถานะ และค้นหา ย่อเป็นแถบสรุปได้ มีปุ่ม ล้างเงื่อนไข สถานะไม่เลือก = ทุกสถานะยกเว้นลบแล้ว (เลือกได้หลายสถานะ)\n3. การ์ดรายการเอกสาร: เลขที่ วันที่ วิธี กำไร/ขาดทุนสุทธิ สถานะ พร้อมจำนวนเอกสาร กดแถวเพื่อเปิดเอกสาร\n\n## ส่วนประกอบ: หน้ารายละเอียด\n4. แถบบน: ลูกศรย้อนกลับ (ถ้ามีการแก้ไขที่ยังไม่บันทึก ระบบถามก่อน) ชื่อ \"เมนู > รายละเอียด\" และปุ่มคำสั่งของเอกสาร จอแคบปุ่มรองอยู่ในเมนู ⋮\n5. การ์ดหัวเอกสาร: ข้อมูลเอกสาร (วันที่ วิธี วันกลับรายการ สาขา) และตารางอัตราใหม่ต่อสกุลเงิน (ค่าตั้งต้น = อัตราปัจจุบันในระบบ แก้ได้ก่อนคำนวณ) แต่ละกลุ่มย่อเป็นแถบสรุปได้\n6. ตารางบรรทัด: กด คำนวณ: ลูกค้า เอกสาร ยอดสกุลต่างประเทศ ยอดก่อนปรับ ยอดหลังปรับ กำไร/ขาดทุน",
+   "en": "Revalues foreign-currency receivables at the period-end rate.\n- Reversing method: posts unrealised gain/loss and reverses it on the next day (reversal date can be set).\n- Realised method: the revaluation stays.\n\nRates are entered per currency. Reverse to draft and re-post keeps the same GL document number.\n\n## Parts: list page\n1. Top bar: menu name, ? button and \"New\"\n2. Search criteria card: date range, status, search; collapses to a summary bar; Clear filters. No status selected = every status except deleted (several allowed)\n3. Document list card: number, date, method, net gain/loss, status with the count; click a row to open it\n\n## Parts: detail page\n4. Top bar: back arrow (asks first if there are unsaved changes), \"menu > details\" and the document buttons; on narrow screens secondary buttons move to the ⋮ menu\n5. Header cards: document data (date, method, reversal date, branch) and the new rate per currency (defaults to the current system rate; edit before calculating); each group collapses to a summary line\n6. Lines table: press Calculate: customer, document, foreign amount, before, after, gain/loss"
   },
-  "ArBillingPlanReportScreen": {
-    "overview": {
-      "th": "แผนวางบิล: เอกสารค้างชำระที่ถึงวันวางบิลในช่วง จัดกลุ่มตามผู้วางบิล/วันที่/ลูกค้า ใช้มอบงานผู้วางบิล เลือกรวมเอกสารที่สร้างใบวางบิลแล้วได้ (มีป้าย) และเตือนลูกค้าที่ไม่มีเบอร์โทร",
-      "en": "Billing plan: open documents whose billing date falls in the period, grouped by biller/date/customer, for assigning billing work. Optionally include documents already billed (labelled); customers without a phone number are flagged."
-    },
-    "related": ["ArBulkBillingScreen", "ArBillingStatusReportScreen", "ArCollectorScreen"]
+  "fields": [
+   {
+    "th": "วิธี",
+    "en": "Method",
+    "req": true,
+    "d": {
+     "th": "กลับรายการ (ลงยังไม่เกิดขึ้น แล้วกลับวันถัดไป) หรือ เกิดจริง",
+     "en": "Reversing (unrealized, reversed next day) or realized."
+    }
+   },
+   {
+    "th": "วันกลับรายการ",
+    "en": "Reversal date",
+    "d": {
+     "th": "วิธีกลับรายการ: วันที่กลับรายการ (ตั้งต้นวันถัดไป)",
+     "en": "Reversing method: reversal date (defaults to next day)."
+    }
+   },
+   {
+    "th": "อัตราใหม่",
+    "en": "New rate",
+    "req": true,
+    "d": {
+     "th": "อัตรา ณ วันสิ้นงวดของแต่ละสกุล ต้องใส่อย่างน้อย 1 สกุล",
+     "en": "Period-end rate per currency; at least one."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ปรับมูลค่าสิ้นงวด\n1. กด สร้างใหม่ เลือกวันที่และวิธี\n2. ใส่อัตราใหม่ของแต่ละสกุลเงิน\n3. กด คำนวณ ตรวจผล\n4. บันทึกร่าง แล้ว Post\n\n## ปัญหาที่พบบ่อย\n- \"กรุณาใส่อัตราใหม่อย่างน้อย 1 สกุล\": ตารางอัตรายังว่าง\n- ถอยเป็นร่างแล้วโพสต์ใหม่ ใช้เลขที่รายการบัญชีเดิม",
+   "en": "## Period-end revaluation\n1. Press New, choose the date and method\n2. Enter the new rate of each currency\n3. Press Calculate and review\n4. Save draft, then Post\n\n## Common problems\n- \"Enter at least one new rate\": the rate table is empty\n- Reversed and re-posted documents keep their GL entry number"
   },
-  "ArBillingStatusReportScreen": {
-    "overview": {
-      "th": "สถานะใบวางบิลในช่วง (รอชำระ / ชำระแล้ว / ยกเลิก) และจำนวนวันที่ค้างหลังวางบิล กรอง \"ค้างเกิน N วัน\" ได้ แสดงเอกสารในใบวางบิลได้",
-      "en": "Bill collections in the period with status (awaiting payment / paid / cancelled) and days outstanding since billing; filter \"outstanding over N days\". Can show the documents in each bill."
-    },
-    "related": ["ArBulkBillingScreen", "ArBillingPlanReportScreen"]
+  "gl": {
+   "th": "อัตราสูงขึ้น: Dr ลูกหนี้ / Cr กำไรจากอัตราแลกเปลี่ยน · อัตราลดลง: Dr ขาดทุนจากอัตราแลกเปลี่ยน / Cr ลูกหนี้",
+   "en": "Rate up: Dr AR / Cr FX gain · Rate down: Dr FX loss / Cr AR."
   },
-  "ArTransactionReportScreen": {
-    "overview": {
-      "th": "รายงานเอกสาร AR ตามช่วงวันที่ ลูกค้า ประเภทเอกสาร สถานะ (ผ่านรายการ/ร่าง/ยกเลิก) จัดกลุ่มได้ ตัวเลขสรุปต่อประเภทและภาษีขาย ตารางมียอดก่อนภาษี ภาษี รวม และยอดสกุลเงินเอกสาร",
-      "en": "AR documents by date range, customer, type and status (posted/draft/void), with grouping. Tiles per type and output VAT; the table has amount before VAT, VAT, total and document-currency amounts."
-    },
-    "related": ["ArTransactionScreen", "ArMovementReportScreen"]
+  "related": [
+   "ArYearEndSetupScreen",
+   "ArFxGainLossReportScreen"
+  ]
+ },
+ "ArPreCloseCheckScreen": {
+  "overview": {
+   "th": "ตรวจลูกหนี้ก่อนปิดสิ้นปี เลือกปีบัญชี แล้วดูความพร้อม ยอดลูกหนี้ AR เทียบ GL ณ สิ้นปี และผลต่าง\n- รายการตรวจ 8 ข้อ: เอกสารร่าง (ต้องแก้) และ 7 ข้อเตือน กดเพื่อดูเอกสาร หรือไปหน้าที่ต้องแก้\n- กระทบยอดรายบัญชีลูกหนี้ ณ สิ้นปี\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ปีบัญชี รหัสลูกค้า กลุ่ม สาขา ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ต้องแก้ / เตือน, ยอด AR ณ สิ้นปี, ยอด GL, ผลต่าง (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: รายการตรวจ 8 ข้อ (กดเพื่อดูเอกสารหรือไปหน้าที่ต้องแก้) และกระทบยอดรายบัญชีลูกหนี้ เลื่อนได้ทั้งแนวตั้งและแนวนอน\n\n## ข้อควรรู้\n- เฉพาะเอกสารร่างที่ขวางการปิด ข้ออื่นเป็นคำเตือน\n- AR = ยอดเอกสารหักการตัดชำระที่ลงวันที่ถึงสิ้นปี รวมผลปรับมูลค่า FX, GL = งวดของปีนี้รวมงวดยกยอด",
+   "en": "Checks receivables before year-end close. Choose the fiscal year to see readiness, AR vs GL at year end and the difference.\n- 8 checks: drafts (must fix) and 7 warnings; click to see the documents or jump to the screen to fix them.\n- Reconciliation per receivable account at year end.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: fiscal year, customer code, group, branch. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: must fix / warnings, AR at year-end, GL, difference (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: 8 checks (click to see documents or open the screen to fix) and reconciliation per receivable account; scrolls both ways\n\n## Good to know\n- Only drafts block closing; the rest are warnings\n- AR = documents less applications dated up to year-end incl. FX revaluation; GL = this year's periods incl. carry-forward"
   },
-  "ArReceiptPaymentReportScreen": {
-    "overview": {
-      "th": "รายงานรับชำระตามช่วงวันที่ ลูกค้า และวิธีรับชำระ ตัวเลขสรุปตามวิธีรับชำระ แยกภาษีหัก ณ ที่จ่ายและส่วนลดจากยอดรับ แสดงเอกสารที่รับชำระ",
-      "en": "Receipts by date range, customer and payment method. Tiles per payment method, with withholding tax and discounts separated from the amount received; shows the documents paid."
-    },
-    "related": ["ArTransactionScreen", "ArWhtReportScreen"]
+  "fields": [
+   {
+    "th": "ปีบัญชี",
+    "en": "Fiscal year",
+    "req": true,
+    "d": {
+     "th": "ปีที่จะปิด",
+     "en": "Year to close."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ตรวจก่อนปิดปี\n1. เลือกปีบัญชี กด ตรวจสอบ\n2. แก้ข้อที่ต้องแก้ (เอกสารร่าง) กดรายการเพื่อเปิดเอกสาร\n3. ดูคำเตือน เช่น ยังไม่ตั้งค่าเผื่อ ยังไม่ปรับมูลค่า FX ลดหนี้/มัดจำค้าง\n4. ตรวจกระทบยอด AR กับ GL ผลต่างต้องอธิบายได้\n5. ปิดงวด AR แล้วปิดบัญชีสิ้นปีที่ GL",
+   "en": "## Check before closing the year\n1. Choose the fiscal year and press Check\n2. Fix the must-fix items (drafts); click to open them\n3. Read warnings such as no allowance, no FX revaluation, open credit notes/deposits\n4. Check the AR vs GL reconciliation; explain any difference\n5. Close the AR periods, then year-end close in GL"
   },
-  "ArCreditLimitReportScreen": {
-    "overview": {
-      "th": "สถานะวงเงินเครดิตต่อลูกค้า: เกินวงเงิน / ใกล้เต็ม (ใช้ไป ≥ x% ตั้งได้) / ปกติ / ไม่ระบุวงเงิน รวมเอกสารร่างที่รออนุมัติวงเงินในยอดใช้ไปได้",
-      "en": "Credit limit status per customer: over limit / nearly full (used ≥ x%, configurable) / normal / no limit. Can include drafts awaiting credit approval in the used amount."
-    },
-    "related": ["ArCustomerScreen", "ArAgingReportScreen"]
+  "related": [
+   "ArYearEndSetupScreen",
+   "ArAllowanceRunScreen",
+   "ArFxRevaluationScreen"
+  ]
+ },
+ "ArAgingReportScreen": {
+  "overview": {
+   "th": "อายุลูกหนี้ ณ วันที่ แบ่งช่วงอายุ (วัน/สัปดาห์/เดือน กำหนดจำนวนช่วงและนับจากวันครบกำหนดหรือวันที่เอกสารได้) แสดงรายลูกค้าหรือรายใบ ตัวเลขสรุปต่อช่วงกดเพื่อกรองลูกค้าที่มียอดในช่วงนั้น กดลูกค้าเพื่อดูรายการเคลื่อนไหว\n\nตั้งเงื่อนไขในแผงซ้าย กด \"ประมวลผล\" แล้วส่งออก PDF/Excel ได้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ณ วันที่ แบ่งช่วง (วัน/สัปดาห์/เดือน จำนวนช่วง) นับจากวันครบกำหนดหรือวันที่เอกสาร แสดงรายลูกค้าหรือรายใบ ลูกค้า กลุ่ม ผู้เก็บเงิน พนักงานขาย สาขา สกุลเงิน ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ยอดต่อช่วงอายุ (กดเพื่อกรองลูกค้าที่มียอดในช่วง) ยอดรวม (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: ลูกค้า/เอกสาร ยังไม่ครบกำหนด และแต่ละช่วงอายุ กดลูกค้าเพื่อดูรายการเอกสาร เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Receivable aging as of a date, with age bands (days/weeks/months, number of bands, counted from due date or document date), per customer or per document. Band tiles filter customers with a balance in that band. Click a customer for its movements.\n\nSet conditions on the left, press \"Generate\", then export PDF/Excel.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: as-of date, buckets (days/weeks/months, number of buckets) counted from due or document date, per customer or per document, customer, group, collector, salesperson, branch, currency. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: amount per age bucket (click to filter customers with amounts there), total (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: customer/document, not yet due and each bucket; click a customer for its documents; scrolls both ways"
   },
-  "ArCustomerReportScreen": {
-    "overview": {
-      "th": "รายงานข้อมูลลูกค้า กรองตามช่วงรหัส กลุ่ม พนักงานขาย สกุลเงิน และสถานะ เลือกหมวดรายละเอียดที่จะแสดง (ที่อยู่ ผู้ติดต่อ เงื่อนไข บัญชีธนาคาร ฯลฯ)",
-      "en": "Customer master report, filtered by code range, group, salesperson, currency and status. Choose which detail sections to show (addresses, contacts, conditions, bank accounts, ...)."
-    },
-    "related": ["ArCustomerScreen"]
+  "fields": [
+   {
+    "th": "รหัสลูกค้า ตั้งแต่ - ถึง",
+    "en": "Customer code from - to",
+    "d": {
+     "th": "ช่วงรหัสลูกค้า ว่าง = ทั้งหมด",
+     "en": "Customer code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มลูกค้า",
+    "en": "Customer group",
+    "d": {
+     "th": "กรองเฉพาะกลุ่มที่เลือก",
+     "en": "Only the chosen groups."
+    }
+   },
+   {
+    "th": "สาขา (เฉพาะที่มีสิทธิ์)",
+    "en": "Branch (your branches)",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่ผู้ใช้มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "กรองตามสกุลเงินเอกสาร",
+     "en": "Filter by document currency."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้\n- ยอดรวมไม่ตรงบัญชีลูกหนี้ใน GL: ใช้หน้าตรวจลูกหนี้ก่อนปิดสิ้นปีเพื่อกระทบยอด",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu\n- Total differs from the GL receivable: reconcile on the AR pre-close check"
   },
-  "ArFxGainLossReportScreen": {
-    "overview": {
-      "th": "กำไร/ขาดทุนจากอัตราแลกเปลี่ยนที่เกิดจริงตอนรับชำระ = ยอดเงินตราต่างประเทศ × (อัตรารับชำระ − อัตราแจ้งหนี้) ต่อลูกค้าและสกุลเงิน ไม่รวมการปรับมูลค่าสิ้นงวด (ดูที่หน้าปรับมูลค่าหนี้ตามอัตราแลกเปลี่ยน)",
-      "en": "Realised FX gain/loss at receipt = foreign amount × (receipt rate − invoice rate), per customer and currency. Period-end revaluation is not included (see the FX revaluation screen)."
-    },
-    "related": ["ArFxRevaluationScreen"]
+  "related": [
+   "ArDueReportScreen",
+   "ArMovementReportScreen",
+   "ArAllowanceRunScreen"
+  ]
+ },
+ "ArDueReportScreen": {
+  "overview": {
+   "th": "ประมาณการรับเงิน: ยอดค้างแบ่งตามช่วงเวลาข้างหน้าจาก ณ วันที่ (วัน/สัปดาห์/เดือน) พร้อมคอลัมน์ \"เกินกำหนดแล้ว\" และ \"หลังจากนั้น\" นับตามวันครบกำหนด หรือวันที่คาดว่าจะได้รับเงินตามเงื่อนไขรับชำระของลูกค้า แสดงเงื่อนไขวางบิล/รับชำระของลูกค้าได้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ณ วันที่ ช่วงเวลาข้างหน้า (วัน/สัปดาห์/เดือน) นับตามวันครบกำหนดหรือวันที่คาดว่าจะได้รับเงิน ลูกค้า กลุ่ม ผู้เก็บเงิน สาขา สกุลเงิน ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: เกินกำหนดแล้ว ยอดแต่ละช่วงข้างหน้า และหลังจากนั้น (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: ลูกค้า/เอกสาร เงื่อนไขรับชำระ และยอดตามช่วง เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Cash collection forecast: outstanding split into future periods from the as-of date (days/weeks/months) plus \"Overdue\" and \"Later\" columns, by due date or by the expected payment date from the customer's payment conditions. Can show each customer's billing/payment conditions.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: as-of date, future buckets (days/weeks/months) by due date or expected payment date, customer, group, collector, branch, currency. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: overdue, each future bucket and later (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: customer/document, payment conditions and amounts by bucket; scrolls both ways"
   },
-  "ArWhtReportScreen": {
-    "overview": {
-      "th": "รายงานภาษีถูกหัก ณ ที่จ่าย: ใบรับชำระ AR ที่ลูกค้าหักภาษี (รวมรายรับ CM ได้) ตัวเลขสรุปตามอัตราภาษี ค้นหาด้วยรหัส ชื่อ เลขผู้เสียภาษี หรือเลขที่หนังสือรับรอง ใช้ตรวจหนังสือรับรองที่ต้องได้รับจากลูกค้า",
-      "en": "Withholding tax deducted by customers on AR receipts (CM receipts optional). Tiles per tax rate; search by code, name, tax ID or certificate number. Use it to follow up certificates from customers."
-    },
-    "related": ["ArReceiptPaymentReportScreen"]
-  }
+  "fields": [
+   {
+    "th": "รหัสลูกค้า ตั้งแต่ - ถึง",
+    "en": "Customer code from - to",
+    "d": {
+     "th": "ช่วงรหัสลูกค้า ว่าง = ทั้งหมด",
+     "en": "Customer code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มลูกค้า",
+    "en": "Customer group",
+    "d": {
+     "th": "กรองเฉพาะกลุ่มที่เลือก",
+     "en": "Only the chosen groups."
+    }
+   },
+   {
+    "th": "สาขา (เฉพาะที่มีสิทธิ์)",
+    "en": "Branch (your branches)",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่ผู้ใช้มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "กรองตามสกุลเงินเอกสาร",
+     "en": "Filter by document currency."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  },
+  "related": [
+   "ArAgingReportScreen",
+   "ArBillingPlanReportScreen"
+  ]
+ },
+ "ArMovementReportScreen": {
+  "overview": {
+   "th": "รายการเคลื่อนไหวลูกหนี้ต่อลูกค้า: ยอดยกมา > เอกสารในช่วง (เพิ่มหนี้/ลดหนี้/คงเหลือสะสม) > ยอดคงเหลือ ย่อ/ขยายทีละลูกค้า แสดงการจับคู่เอกสาร (รับชำระ > ใบแจ้งหนี้, หักมัดจำ) และซ่อนลูกค้าที่ไม่เคลื่อนไหวได้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ (เช่น เดือนก่อน ต้นปีถึงวันนี้) ลูกค้า กลุ่ม สาขา สกุลเงิน ซ่อนลูกค้าที่ไม่เคลื่อนไหว ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ยอดยกมา เพิ่มหนี้ ลดหนี้ ยอดคงเหลือ (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: แต่ละลูกค้าย่อ/ขยายได้: ยอดยกมา เอกสารในช่วง (เพิ่มหนี้ ลดหนี้ คงเหลือสะสม) การจับคู่เอกสาร และยอดคงเหลือ ปุ่ม ขยายทั้งหมด/ย่อทั้งหมด เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Receivable movements per customer: opening > documents in the period (debit/credit/running balance) > closing. Collapse per customer; optionally show document matching (receipt > invoice, deposit deductions) and hide customers without movement.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: date range (e.g. last month, year to date), customer, group, branch, currency, hide inactive customers. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: opening, increases, decreases, closing (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: each customer collapsible: opening, documents in range (increase, decrease, running balance), document matching and closing; Expand all/Collapse all; scrolls both ways"
+  },
+  "fields": [
+   {
+    "th": "รหัสลูกค้า ตั้งแต่ - ถึง",
+    "en": "Customer code from - to",
+    "d": {
+     "th": "ช่วงรหัสลูกค้า ว่าง = ทั้งหมด",
+     "en": "Customer code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มลูกค้า",
+    "en": "Customer group",
+    "d": {
+     "th": "กรองเฉพาะกลุ่มที่เลือก",
+     "en": "Only the chosen groups."
+    }
+   },
+   {
+    "th": "สาขา (เฉพาะที่มีสิทธิ์)",
+    "en": "Branch (your branches)",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่ผู้ใช้มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "กรองตามสกุลเงินเอกสาร",
+     "en": "Filter by document currency."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  },
+  "related": [
+   "ArAgingReportScreen",
+   "ArTransactionReportScreen"
+  ]
+ },
+ "ArBillingPlanReportScreen": {
+  "overview": {
+   "th": "แผนวางบิล: เอกสารค้างชำระที่ถึงวันวางบิลในช่วง จัดกลุ่มตามผู้วางบิล/วันที่/ลูกค้า ใช้มอบงานผู้วางบิล เลือกรวมเอกสารที่สร้างใบวางบิลแล้วได้ (มีป้าย) และเตือนลูกค้าที่ไม่มีเบอร์โทร\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันวางบิล ผู้วางบิล ลูกค้า กลุ่ม สาขา รวมเอกสารที่สร้างใบวางบิลแล้ว จัดกลุ่มตามผู้วางบิล/วันที่/ลูกค้า ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ลูกค้า เอกสาร ยอดที่ต้องวางบิล ลูกค้าที่ไม่มีเบอร์โทร (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: เอกสารที่ถึงวันวางบิล (ป้าย \"วางบิลแล้ว\" สำหรับที่มีใบวางบิล) ที่อยู่และเบอร์โทรลูกค้า เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Billing plan: open documents whose billing date falls in the period, grouped by biller/date/customer, for assigning billing work. Optionally include documents already billed (labelled); customers without a phone number are flagged.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: billing date range, biller, customer, group, branch, include documents already billed, group by biller/date/customer. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: customers, documents, amount to bill, customers without a phone (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: documents due for billing (\"billed\" badge where a note exists), customer address and phone; scrolls both ways"
+  },
+  "fields": [
+   {
+    "th": "รหัสลูกค้า ตั้งแต่ - ถึง",
+    "en": "Customer code from - to",
+    "d": {
+     "th": "ช่วงรหัสลูกค้า ว่าง = ทั้งหมด",
+     "en": "Customer code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มลูกค้า",
+    "en": "Customer group",
+    "d": {
+     "th": "กรองเฉพาะกลุ่มที่เลือก",
+     "en": "Only the chosen groups."
+    }
+   },
+   {
+    "th": "สาขา (เฉพาะที่มีสิทธิ์)",
+    "en": "Branch (your branches)",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่ผู้ใช้มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "กรองตามสกุลเงินเอกสาร",
+     "en": "Filter by document currency."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n5. สร้างใบวางบิลจริงที่หน้าสร้างข้อมูลวางบิล\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n5. Create the actual billing notes on the bulk billing screen\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  },
+  "related": [
+   "ArBulkBillingScreen",
+   "ArBillingStatusReportScreen",
+   "ArCollectorScreen"
+  ]
+ },
+ "ArBillingStatusReportScreen": {
+  "overview": {
+   "th": "สถานะใบวางบิลในช่วง (รอชำระ / ชำระแล้ว / ยกเลิก) และจำนวนวันที่ค้างหลังวางบิล กรอง \"ค้างเกิน N วัน\" ได้ แสดงเอกสารในใบวางบิลได้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ใบวางบิล สถานะ (รอชำระ/ชำระแล้ว/ยกเลิก) ค้างเกิน N วัน ลูกค้า ผู้วางบิล สาขา ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ใบวางบิลตามสถานะ ยอดรอชำระ (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: ใบวางบิล ลูกค้า ยอด วันที่ค้างหลังวางบิล และเอกสารในใบวางบิล (ขยายได้) เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Bill collections in the period with status (awaiting payment / paid / cancelled) and days outstanding since billing; filter \"outstanding over N days\". Can show the documents in each bill.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: billing note date range, status (awaiting payment/paid/void), outstanding over N days, customer, biller, branch. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: notes by status, amount awaiting payment (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: billing note, customer, amount, days since billing and the documents on it (expandable); scrolls both ways"
+  },
+  "fields": [
+   {
+    "th": "รหัสลูกค้า ตั้งแต่ - ถึง",
+    "en": "Customer code from - to",
+    "d": {
+     "th": "ช่วงรหัสลูกค้า ว่าง = ทั้งหมด",
+     "en": "Customer code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มลูกค้า",
+    "en": "Customer group",
+    "d": {
+     "th": "กรองเฉพาะกลุ่มที่เลือก",
+     "en": "Only the chosen groups."
+    }
+   },
+   {
+    "th": "สาขา (เฉพาะที่มีสิทธิ์)",
+    "en": "Branch (your branches)",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่ผู้ใช้มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "กรองตามสกุลเงินเอกสาร",
+     "en": "Filter by document currency."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  },
+  "related": [
+   "ArBulkBillingScreen",
+   "ArBillingPlanReportScreen"
+  ]
+ },
+ "ArTransactionReportScreen": {
+  "overview": {
+   "th": "รายงานเอกสาร AR ตามช่วงวันที่ ลูกค้า ประเภทเอกสาร สถานะ (ผ่านรายการ/ร่าง/ยกเลิก) จัดกลุ่มได้ ตัวเลขสรุปต่อประเภทและภาษีขาย ตารางมียอดก่อนภาษี ภาษี รวม และยอดสกุลเงินเอกสาร\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ ลูกค้า ประเภทเอกสาร สถานะ (ผ่านรายการ/ร่าง/ยกเลิก) สาขา สกุลเงิน จัดกลุ่ม ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ยอดต่อประเภทเอกสาร และภาษีขาย (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: เลขที่ วันที่ ลูกค้า ยอดก่อนภาษี ภาษี รวม และยอดสกุลเงินเอกสาร เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "AR documents by date range, customer, type and status (posted/draft/void), with grouping. Tiles per type and output VAT; the table has amount before VAT, VAT, total and document-currency amounts.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: date range, customer, document type, status (posted/draft/void), branch, currency, grouping. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: amount per document type and output VAT (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: number, date, customer, before VAT, VAT, total and document-currency amount; scrolls both ways"
+  },
+  "fields": [
+   {
+    "th": "รหัสลูกค้า ตั้งแต่ - ถึง",
+    "en": "Customer code from - to",
+    "d": {
+     "th": "ช่วงรหัสลูกค้า ว่าง = ทั้งหมด",
+     "en": "Customer code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มลูกค้า",
+    "en": "Customer group",
+    "d": {
+     "th": "กรองเฉพาะกลุ่มที่เลือก",
+     "en": "Only the chosen groups."
+    }
+   },
+   {
+    "th": "สาขา (เฉพาะที่มีสิทธิ์)",
+    "en": "Branch (your branches)",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่ผู้ใช้มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "กรองตามสกุลเงินเอกสาร",
+     "en": "Filter by document currency."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  },
+  "related": [
+   "ArTransactionScreen",
+   "ArMovementReportScreen"
+  ]
+ },
+ "ArReceiptPaymentReportScreen": {
+  "overview": {
+   "th": "รายงานรับชำระตามช่วงวันที่ ลูกค้า และวิธีรับชำระ ตัวเลขสรุปตามวิธีรับชำระ แยกภาษีหัก ณ ที่จ่ายและส่วนลดจากยอดรับ แสดงเอกสารที่รับชำระ\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ ลูกค้า วิธีรับชำระ สาขา สกุลเงิน ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ยอดตามวิธีรับชำระ ภาษีถูกหัก ณ ที่จ่าย ส่วนลด (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: ใบรับชำระ ลูกค้า วิธีชำระ ยอดรับ และเอกสารที่รับชำระ (ขยายได้) เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Receipts by date range, customer and payment method. Tiles per payment method, with withholding tax and discounts separated from the amount received; shows the documents paid.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: date range, customer, receipt method, branch, currency. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: amount by method, WHT, discount (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: receipt, customer, method, amount and the documents paid (expandable); scrolls both ways"
+  },
+  "fields": [
+   {
+    "th": "รหัสลูกค้า ตั้งแต่ - ถึง",
+    "en": "Customer code from - to",
+    "d": {
+     "th": "ช่วงรหัสลูกค้า ว่าง = ทั้งหมด",
+     "en": "Customer code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มลูกค้า",
+    "en": "Customer group",
+    "d": {
+     "th": "กรองเฉพาะกลุ่มที่เลือก",
+     "en": "Only the chosen groups."
+    }
+   },
+   {
+    "th": "สาขา (เฉพาะที่มีสิทธิ์)",
+    "en": "Branch (your branches)",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่ผู้ใช้มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "กรองตามสกุลเงินเอกสาร",
+     "en": "Filter by document currency."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  },
+  "related": [
+   "ArTransactionScreen",
+   "ArWhtReportScreen"
+  ]
+ },
+ "ArCreditLimitReportScreen": {
+  "overview": {
+   "th": "สถานะวงเงินเครดิตต่อลูกค้า: เกินวงเงิน / ใกล้เต็ม (ใช้ไป ≥ x% ตั้งได้) / ปกติ / ไม่ระบุวงเงิน รวมเอกสารร่างที่รออนุมัติวงเงินในยอดใช้ไปได้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ณ วันที่ เกณฑ์ใกล้เต็ม (%) รวมเอกสารร่างที่รออนุมัติวงเงิน ลูกค้า กลุ่ม พนักงานขาย ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: เกินวงเงิน / ใกล้เต็ม / ปกติ / ไม่ระบุวงเงิน (กดเพื่อกรอง) (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: ลูกค้า วงเงิน ยอดใช้ไป คงเหลือ % ใช้ไป สถานะ เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Credit limit status per customer: over limit / nearly full (used ≥ x%, configurable) / normal / no limit. Can include drafts awaiting credit approval in the used amount.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: as-of date, near-full threshold (%), include drafts awaiting credit approval, customer, group, salesperson. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: over limit / near full / normal / no limit (click to filter) (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: customer, limit, used, remaining, % used, status; scrolls both ways"
+  },
+  "fields": [
+   {
+    "th": "รหัสลูกค้า ตั้งแต่ - ถึง",
+    "en": "Customer code from - to",
+    "d": {
+     "th": "ช่วงรหัสลูกค้า ว่าง = ทั้งหมด",
+     "en": "Customer code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มลูกค้า",
+    "en": "Customer group",
+    "d": {
+     "th": "กรองเฉพาะกลุ่มที่เลือก",
+     "en": "Only the chosen groups."
+    }
+   },
+   {
+    "th": "สาขา (เฉพาะที่มีสิทธิ์)",
+    "en": "Branch (your branches)",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่ผู้ใช้มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "กรองตามสกุลเงินเอกสาร",
+     "en": "Filter by document currency."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  },
+  "related": [
+   "ArCustomerScreen",
+   "ArAgingReportScreen"
+  ]
+ },
+ "ArCustomerReportScreen": {
+  "overview": {
+   "th": "รายงานข้อมูลลูกค้า กรองตามช่วงรหัส กลุ่ม พนักงานขาย สกุลเงิน และสถานะ เลือกหมวดรายละเอียดที่จะแสดง (ที่อยู่ ผู้ติดต่อ เงื่อนไข บัญชีธนาคาร ฯลฯ)\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ช่วงรหัส กลุ่ม พนักงานขาย สกุลเงิน สถานะ และหมวดรายละเอียด (ที่อยู่ ผู้ติดต่อ เงื่อนไข บัญชีธนาคาร ฯลฯ) ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: จำนวนลูกค้า ใช้งาน/หยุดใช้ (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: ข้อมูลลูกค้าและหมวดที่เลือก เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Customer master report, filtered by code range, group, salesperson, currency and status. Choose which detail sections to show (addresses, contacts, conditions, bank accounts, ...).\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: code range, group, salesperson, currency, status and detail sections (addresses, contacts, conditions, bank accounts, ...). Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: customers, active/inactive (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: customer data and chosen sections; scrolls both ways"
+  },
+  "fields": [
+   {
+    "th": "รหัสลูกค้า ตั้งแต่ - ถึง",
+    "en": "Customer code from - to",
+    "d": {
+     "th": "ช่วงรหัสลูกค้า ว่าง = ทั้งหมด",
+     "en": "Customer code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มลูกค้า",
+    "en": "Customer group",
+    "d": {
+     "th": "กรองเฉพาะกลุ่มที่เลือก",
+     "en": "Only the chosen groups."
+    }
+   },
+   {
+    "th": "สาขา (เฉพาะที่มีสิทธิ์)",
+    "en": "Branch (your branches)",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่ผู้ใช้มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "กรองตามสกุลเงินเอกสาร",
+     "en": "Filter by document currency."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  },
+  "related": [
+   "ArCustomerScreen"
+  ]
+ },
+ "ArFxGainLossReportScreen": {
+  "overview": {
+   "th": "กำไร/ขาดทุนจากอัตราแลกเปลี่ยนที่เกิดจริงตอนรับชำระ = ยอดเงินตราต่างประเทศ × (อัตรารับชำระ − อัตราแจ้งหนี้) ต่อลูกค้าและสกุลเงิน ไม่รวมการปรับมูลค่าสิ้นงวด (ดูที่หน้าปรับมูลค่าหนี้ตามอัตราแลกเปลี่ยน)\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่รับชำระ ลูกค้า สกุลเงิน สาขา ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: กำไร ขาดทุน สุทธิ (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: ลูกค้า/สกุลเงิน ใบรับชำระ เอกสารที่ชำระ ยอดเงินตรา อัตราแจ้งหนี้ อัตรารับชำระ กำไร/ขาดทุน เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Realised FX gain/loss at receipt = foreign amount × (receipt rate − invoice rate), per customer and currency. Period-end revaluation is not included (see the FX revaluation screen).\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: receipt date range, customer, currency, branch. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: gain, loss, net (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: customer/currency, receipt, invoice paid, foreign amount, invoice rate, receipt rate, gain/loss; scrolls both ways"
+  },
+  "fields": [
+   {
+    "th": "รหัสลูกค้า ตั้งแต่ - ถึง",
+    "en": "Customer code from - to",
+    "d": {
+     "th": "ช่วงรหัสลูกค้า ว่าง = ทั้งหมด",
+     "en": "Customer code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มลูกค้า",
+    "en": "Customer group",
+    "d": {
+     "th": "กรองเฉพาะกลุ่มที่เลือก",
+     "en": "Only the chosen groups."
+    }
+   },
+   {
+    "th": "สาขา (เฉพาะที่มีสิทธิ์)",
+    "en": "Branch (your branches)",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่ผู้ใช้มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "กรองตามสกุลเงินเอกสาร",
+     "en": "Filter by document currency."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  },
+  "related": [
+   "ArFxRevaluationScreen"
+  ]
+ },
+ "ArWhtReportScreen": {
+  "overview": {
+   "th": "รายงานภาษีถูกหัก ณ ที่จ่าย: ใบรับชำระ AR ที่ลูกค้าหักภาษี (รวมรายรับ CM ได้) ตัวเลขสรุปตามอัตราภาษี ค้นหาด้วยรหัส ชื่อ เลขผู้เสียภาษี หรือเลขที่หนังสือรับรอง ใช้ตรวจหนังสือรับรองที่ต้องได้รับจากลูกค้า\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ ลูกค้า อัตราภาษี รวมรายรับ CM ค้นหา รหัส ชื่อ เลขผู้เสียภาษี เลขที่หนังสือรับรอง ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ยอดตามอัตราภาษี (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: เลขที่ใบรับชำระ วันที่ ลูกค้า เลขผู้เสียภาษี ฐานภาษี อัตรา ภาษี เลขที่หนังสือรับรอง เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Withholding tax deducted by customers on AR receipts (CM receipts optional). Tiles per tax rate; search by code, name, tax ID or certificate number. Use it to follow up certificates from customers.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: date range, customer, tax rate, include CM receipts, search code, name, tax ID, certificate number. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: amount by tax rate (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: receipt number, date, customer, tax ID, base, rate, tax, certificate number; scrolls both ways"
+  },
+  "fields": [
+   {
+    "th": "รหัสลูกค้า ตั้งแต่ - ถึง",
+    "en": "Customer code from - to",
+    "d": {
+     "th": "ช่วงรหัสลูกค้า ว่าง = ทั้งหมด",
+     "en": "Customer code range; blank = all."
+    }
+   },
+   {
+    "th": "กลุ่มลูกค้า",
+    "en": "Customer group",
+    "d": {
+     "th": "กรองเฉพาะกลุ่มที่เลือก",
+     "en": "Only the chosen groups."
+    }
+   },
+   {
+    "th": "สาขา (เฉพาะที่มีสิทธิ์)",
+    "en": "Branch (your branches)",
+    "d": {
+     "th": "เลือกได้เฉพาะสาขาที่ผู้ใช้มีสิทธิ์",
+     "en": "Only branches you are granted."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "กรองตามสกุลเงินเอกสาร",
+     "en": "Filter by document currency."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n5. ติดตามหนังสือรับรองที่ยังไม่มีเลขที่จากลูกค้า\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n5. Chase customers for certificates with no number yet\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+  },
+  "related": [
+   "ArReceiptPaymentReportScreen"
+  ]
+ }
 }

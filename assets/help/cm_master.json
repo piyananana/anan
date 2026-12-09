@@ -1,126 +1,565 @@
 {
-  "CmBankScreen": {
-    "overview": {
-      "th": "ทะเบียนธนาคาร (รหัส ชื่อไทย/อังกฤษ SWIFT) และสาขาธนาคาร ใช้เลือกในบัญชีธนาคารของบริษัท บัญชีธนาคารของผู้ขาย/ลูกค้า และเช็ครับ ตัวกรอง \"บริษัทมีบัญชี\" แสดงเฉพาะธนาคารที่บริษัทเปิดบัญชีไว้ ส่วน \"บัญชีของบริษัท\" แสดงบัญชีที่ผูกกับธนาคารนี้",
-      "en": "Bank register (code, Thai/English name, SWIFT) and bank branches, used by company bank accounts, vendor/customer bank accounts and received cheques. The \"Company has accounts\" filter shows banks where the company holds accounts; the \"Company accounts\" section lists them."
-    },
-    "fields": [
-      { "th": "รหัสธนาคาร", "en": "Bank code", "req": true, "d": { "th": "รหัสไม่ซ้ำ ใช้ในไฟล์โอนเงินของธนาคาร", "en": "Unique; used in bank transfer files." } },
-      { "th": "ชื่อ (ไทย)", "en": "Name (TH)", "req": true, "d": { "th": "ชื่อธนาคารภาษาไทย", "en": "Thai bank name." } },
-      { "th": "ชื่อ (อังกฤษ)", "en": "Name (EN)", "req": true, "d": { "th": "ชื่อธนาคารภาษาอังกฤษ", "en": "English bank name." } },
-      { "th": "สาขาธนาคาร", "en": "Bank branches", "alt": ["ชื่อสาขา", "Branch name"], "d": { "th": "สาขาของธนาคาร (รหัสสาขา ชื่อ ที่อยู่) เลือกใช้ในบัญชีธนาคาร", "en": "Branches of the bank (code, name, address), chosen on bank accounts." } },
-      { "th": "ใช้งาน", "en": "Active", "d": { "th": "ปิดเพื่อไม่ให้เลือกในข้อมูลใหม่", "en": "Turn off to hide from new records." } }
-    ],
-    "related": ["CmBankAccountScreen"]
+ "CmBankScreen": {
+  "overview": {
+   "th": "ทะเบียนธนาคาร (รหัส ชื่อไทย/อังกฤษ SWIFT) และสาขาธนาคาร ใช้เลือกในบัญชีธนาคารของบริษัท บัญชีธนาคารของผู้ขาย/ลูกค้า และเช็ครับ ตัวกรอง \"บริษัทมีบัญชี\" แสดงเฉพาะธนาคารที่บริษัทเปิดบัญชีไว้ ส่วน \"บัญชีของบริษัท\" แสดงบัญชีที่ผูกกับธนาคารนี้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อเมนูและปุ่ม ? (คู่มือนี้), ปุ่ม \"เพิ่มธนาคาร\", ปุ่มรีเฟรชรายการ\n2. แผงรายการด้านซ้าย: ปุ่มย่อ/ขยายรายการ (หน้าชื่อหน้าจอ), ช่องค้นหา (รหัส ชื่อ SWIFT), ปุ่มกรอง (ทั้งหมด, บริษัทมีบัญชี, หยุดใช้) และจำนวนรายการที่แสดง\n3. การ์ดแต่ละรายการ: รหัส ชื่อธนาคาร ชื่อย่อ และป้ายบริษัทมีบัญชี/หยุดใช้ กดการ์ดเพื่อเปิดรายละเอียดด้านขวา\n4. เส้นแบ่งระหว่างแผง: ลากเพื่อปรับความกว้างของรายการ\n5. แผงรายละเอียดด้านขวา: แถบหัวสีเข้มแสดงชื่อและป้ายสถานะ พร้อมปุ่ม แก้ไข / ลบ / ปิด (ระหว่างแก้ไขเป็น บันทึก / ยกเลิก), การ์ดตัวเลขสรุป (สาขาธนาคาร, บัญชีของบริษัท, เช็คลงวันที่ล่วงหน้าที่ถืออยู่) ย่อเหลือบรรทัดเดียวได้ด้วยปุ่มที่มุมขวา, ลิงก์ไปยังแต่ละส่วน และส่วนข้อมูล: ข้อมูลหลัก, สาขาธนาคาร (รหัสสาขา ที่อยู่), บัญชีของบริษัท (รหัส เลขที่บัญชี)\n\n## สีของช่องกรอก\n- ช่องสีขาว: กรอกหรือแก้ได้\n- ช่องสีเทา: อ่านอย่างเดียว (เช่น รหัสหลังบันทึกแล้ว หรือค่าที่ระบบคำนวณ)\n- เครื่องหมาย * สีแดง: ต้องกรอก",
+   "en": "Bank register (code, Thai/English name, SWIFT) and bank branches, used by company bank accounts, vendor/customer bank accounts and received cheques. The \"Company has accounts\" filter shows banks where the company holds accounts; the \"Company accounts\" section lists them.\n\n## Parts of the screen\n1. Top bar: menu name and the ? button (this help), the \"Add bank\" button, refresh button\n2. Left list panel: collapse/expand list button (before the screen title), search box (code, name, SWIFT), filter buttons (All, Company has accounts, Inactive) and the number of rows shown\n3. Each list card: code, bank name, short name and company-account/inactive badges. Click a card to open its details on the right\n4. Divider between the panels: drag to resize the list\n5. Right detail panel: dark header with the name and status badges plus Edit / Delete / Close buttons (Save / Cancel while editing), summary cards (bank branches, company accounts, post-dated cheques on hand) that collapse to one line with the button at the right, links to each section and the sections: Main, Bank branches (branch code, address), Company accounts (code, account number)\n\n## Field colours\n- White: you can type or edit\n- Grey: read-only (e.g. the code after saving, or values the system calculates)\n- Red *: required"
   },
-  "CmBankAccountScreen": {
-    "overview": {
-      "th": "บัญชีเงินของบริษัท ทั้งบัญชีธนาคารและกองเงินสดย่อย กำหนดประเภท สกุลเงิน เลขที่บัญชี บัญชี GL และสาขาที่ลงรายการ\n\nด้านขวาแสดงยอดคงเหลือ ณ วันนี้ (ยอดยกมา + เงินเข้า − เงินออก) บัญชี GL ที่ใช้ต่อวิธีชำระ รายการล่าสุด และสมุดเช็คของบัญชี",
-      "en": "Company money accounts: bank accounts and petty cash funds, with type, currency, account number, GL account and posting branch.\n\nThe right side shows today's balance (opening + in − out), the GL account used per payment method, the latest movements and the account's chequebooks."
-    },
-    "fields": [
-      { "th": "รหัสบัญชี", "en": "Account code", "req": true, "d": { "th": "รหัสไม่ซ้ำของบัญชีเงิน", "en": "Unique code of the account." } },
-      { "th": "ประเภทหลัก", "en": "Main type", "req": true, "d": { "th": "ธนาคาร หรือ เงินสดย่อย เงินสดย่อยใช้กับเอกสารเติม/เบิกเงินสดย่อย", "en": "Bank or petty cash. Petty cash is used by petty cash replenishment/expense documents." } },
-      { "th": "ชื่อบัญชี (ไทย)", "en": "Account name (TH)", "req": true, "d": { "th": "ชื่อที่แสดงในเอกสารและรายงาน", "en": "Name shown on documents and reports." } },
-      { "th": "ชื่อบัญชี (อังกฤษ)", "en": "Account name (EN)", "d": { "th": "ชื่อเมื่อเลือกภาษาอังกฤษ", "en": "Name when English is selected." } },
-      { "th": "ประเภทบัญชี", "en": "Account type", "d": { "th": "กระแสรายวัน ออมทรัพย์ หรือฝากประจำ", "en": "Current, savings or fixed deposit." } },
-      { "th": "สกุลเงิน", "en": "Currency", "d": { "th": "สกุลเงินของบัญชี บัญชีสกุลต่างประเทศปรับมูลค่าได้ที่หน้าปรับมูลค่าเงินฝาก โอนระหว่างบัญชีต่างสกุลยังไม่รองรับ", "en": "Account currency. Foreign-currency accounts are revalued on the deposit FX revaluation screen. Transfers between different currencies are not supported yet." } },
-      { "th": "ธนาคาร", "en": "Bank", "d": { "th": "ธนาคารและสาขาของบัญชี", "en": "Bank and branch of the account." } },
-      { "th": "เลขที่บัญชี", "en": "Account number", "d": { "th": "เลขที่บัญชีธนาคาร ใช้ในไฟล์โอนเงินและงบกระทบยอด", "en": "Bank account number; used in transfer files and reconciliation." } },
-      { "th": "สาขาภาษี (5 หลัก)", "en": "Tax branch (5 digits)", "d": { "th": "สาขาตามทะเบียนภาษีของบริษัทที่ผูกกับบัญชี", "en": "Company tax branch linked to the account." } },
-      { "th": "รหัสบัญชี GL", "en": "GL account", "req": true, "d": { "th": "บัญชีในผังบัญชีที่ใช้ลงรายการเงินเข้า/ออกของบัญชีนี้ (ถ้าวิธีชำระไม่ได้กำหนดบัญชีเอง)", "en": "Chart-of-accounts account for money in/out of this account (when the payment method has no account of its own)." } },
-      { "th": "สาขา (ลงรายการบัญชี)", "en": "Branch (posting)", "alt": ["สาขา", "Branch"], "d": { "th": "สาขาที่ใช้ลงบัญชีของรายการในบัญชีนี้", "en": "Branch used when posting this account's movements." } },
-      { "th": "วงเงินกองเงินสดย่อย", "en": "Petty cash fund limit", "d": { "th": "เฉพาะเงินสดย่อย แสดงที่แดชบอร์ด CM เทียบกับยอดคงเหลือ", "en": "Petty cash only; shown on the CM dashboard against the balance." } },
-      { "th": "ใช้งาน", "en": "Active", "d": { "th": "ปิดเพื่อไม่ให้เลือกในเอกสารใหม่", "en": "Turn off to hide from new documents." } },
-      { "th": "หมายเหตุ", "en": "Note", "d": { "th": "บันทึกภายใน", "en": "Internal note." } }
-    ],
-    "related": ["CmBankScreen", "CmPaymentMethodScreen", "CmCheckbookScreen", "CmBankOpeningBalanceScreen", "CmTransactionScreen"]
-  },
-  "CmPaymentMethodScreen": {
-    "overview": {
-      "th": "ประเภทการชำระเงิน (เงินสด เช็ค โอนเงิน ตั๋วแลกเงิน บัตรเครดิต บัตรเดบิต) ใช้เลือกในเอกสารรับ/จ่ายเงินของ AR AP และ CM\n\nบัญชี GL หาตามลำดับ: ประเภทการชำระเงิน > บัญชีธนาคารในเอกสาร ส่วนด้านล่างแสดงผู้ขายที่ใช้ประเภทนี้เป็นวิธีจ่ายหลัก",
-      "en": "Payment methods (cash, cheque, transfer, bill of exchange, credit card, debit card), chosen on AR, AP and CM receipt/payment documents.\n\nGL account order: payment method > bank account on the document. The lower section lists vendors using it as their main payment method."
-    },
-    "fields": [
-      { "th": "รหัส", "en": "Code", "req": true, "d": { "th": "รหัสไม่ซ้ำ", "en": "Unique code." } },
-      { "th": "ประเภท", "en": "Type", "req": true, "d": { "th": "ชนิดการชำระ เช็คต้องใส่เลขที่และวันที่บนเช็ค โอนเงินใช้กับไฟล์ธนาคาร", "en": "Kind of payment. Cheques need a number and date; transfers are used by bank files." } },
-      { "th": "ชื่อ (ไทย)", "en": "Name (TH)", "req": true, "d": { "th": "ชื่อที่แสดงในเอกสาร", "en": "Name shown on documents." } },
-      { "th": "ชื่อ (อังกฤษ)", "en": "Name (EN)", "d": { "th": "ชื่อภาษาอังกฤษ", "en": "English name." } },
-      { "th": "บัญชี GL ที่จะใช้", "en": "GL account", "alt": ["บัญชี GL", "GL account to use"], "d": { "th": "บัญชีที่ลงรายการเมื่อใช้วิธีนี้ เช่น เช็ครับรอนำฝาก ว่าง = ใช้บัญชี GL ของบัญชีธนาคารในเอกสาร", "en": "Account posted when this method is used, e.g. cheques on hand. Empty = the GL account of the bank account on the document." } },
-      { "th": "ใช้งาน", "en": "Active", "d": { "th": "ปิดเพื่อไม่ให้เลือกในเอกสารใหม่", "en": "Turn off to hide from new documents." } }
-    ],
-    "related": ["CmBankAccountScreen", "CmTransactionScreen"]
-  },
-  "CmCheckbookScreen": {
-    "overview": {
-      "th": "สมุดเช็คของแต่ละบัญชีธนาคาร (ช่วงเลขที่เริ่ม-สุดท้าย เลขที่ถัดไป) ระบบออกเลขเช็คจากเล่มที่ใช้งานตอน Post ใบจ่าย ช่วงเลขห้ามซ้อนกัน\n\nด้านซ้ายแสดงบัญชีพร้อมเช็คคงเหลือ (กรอง เช็คใกล้หมด / ไม่มีเล่ม) ด้านขวาแสดงตารางสมุดเช็ค แถบการใช้ และเช็คที่ออกจากเล่มที่เลือก",
-      "en": "Chequebooks per bank account (first-last number range, next number). Cheque numbers are issued from the active book when a payment is posted; ranges cannot overlap.\n\nThe left side lists accounts with cheques left (filter running low / no book); the right side shows the books, usage bars and the cheques issued from the selected book."
-    },
-    "fields": [
-      { "th": "รหัสเล่ม", "en": "Book code", "req": true, "d": { "th": "รหัสของเล่มเช็ค", "en": "Code of the chequebook." } },
-      { "th": "วันที่รับ", "en": "Received date", "d": { "th": "วันที่รับเล่มจากธนาคาร", "en": "Date the book was received from the bank." } },
-      { "th": "เลขที่เริ่ม", "en": "First number", "req": true, "d": { "th": "เลขเช็คใบแรกของเล่ม", "en": "First cheque number of the book." } },
-      { "th": "เลขที่สุดท้าย", "en": "Last number", "req": true, "d": { "th": "เลขเช็คใบสุดท้ายของเล่ม", "en": "Last cheque number of the book." } },
-      { "th": "เลขที่ถัดไป", "en": "Next number", "d": { "th": "เลขเช็คที่จะออกใบถัดไป เมื่อเกินเลขสุดท้ายเล่มจะเป็น ใช้หมดแล้ว", "en": "Next cheque number to issue; past the last number the book is Used up." } },
-      { "th": "หมายเหตุ", "en": "Note", "d": { "th": "บันทึกภายใน", "en": "Internal note." } }
-    ],
-    "related": ["CmBankAccountScreen", "CmCheckPrintScreen", "CmCheckPrintConfigScreen", "CmCheckReportScreen"]
-  },
-  "CmCheckPrintConfigScreen": {
-    "overview": {
-      "th": "สร้างแบบพิมพ์เช็คต่อบัญชีธนาคาร กำหนดขนาดเช็ค ต้นขั้ว และตำแหน่งแต่ละช่อง (วันที่ ผู้รับเงิน จำนวนเงินตัวเลข/ตัวอักษร) เป็นมิลลิเมตร ภาพตัวอย่างอัปเดตทันที กด \"พิมพ์ทดสอบ\" เพื่อพิมพ์ลงกระดาษจริงก่อนใช้งาน ตัวกรอง \"ยังไม่มีแบบ\" แสดงบัญชีเช็คที่ยังไม่ได้สร้าง",
-      "en": "Cheque print layouts per bank account: cheque size, stub, and the position of each field (date, payee, amount in figures/words) in millimetres. The preview updates as you edit; press \"Test print\" to check on real paper first. The \"No layout\" filter shows cheque accounts without one."
-    },
-    "fields": [
-      { "th": "บัญชีธนาคาร", "en": "Bank account", "req": true, "d": { "th": "บัญชีที่ใช้แบบพิมพ์นี้", "en": "Account using this layout." } },
-      { "th": "ชื่อแบบพิมพ์", "en": "Layout name", "req": true, "d": { "th": "ชื่อของแบบ ตั้งแบบหลักได้ 1 แบบต่อบัญชี", "en": "Name of the layout; one default per account." } },
-      { "th": "กว้าง (มม.)", "en": "Width (mm)", "d": { "th": "ความกว้างของเช็ค", "en": "Cheque width." } },
-      { "th": "สูง (มม.)", "en": "Height (mm)", "d": { "th": "ความสูงของเช็ค", "en": "Cheque height." } },
-      { "th": "มีต้นขั้ว", "en": "Has stub", "d": { "th": "เช็คมีต้นขั้วด้านซ้าย ระบบเลื่อนตำแหน่งพิมพ์ให้", "en": "The cheque has a stub; print positions are shifted." } }
-    ],
-    "related": ["CmCheckPrintScreen", "CmCheckbookScreen"]
-  },
-  "CmBankFileFormatScreen": {
-    "overview": {
-      "th": "รูปแบบไฟล์โอนเงินของธนาคาร ใช้ในหน้าสร้างไฟล์โอนจ่ายและใบขออนุมัติจ่าย AP\n- ชนิดไฟล์: ความยาวคงที่ หรือคั่นด้วยตัวคั่น (, | ; tab)\n- คอลัมน์: ข้อมูลที่ใส่ ตำแหน่ง ความยาว ชิดซ้าย/ขวา ตัวเติม ทศนิยม หรือค่าคงที่\n- ส่วนตัวอย่างไฟล์สร้างจากข้อมูลจริงเพื่อตรวจก่อนส่งธนาคาร\n\nสำเนารูปแบบเดิมแล้วแก้ได้",
-      "en": "Bank transfer file formats used by the bank file export and AP payment runs.\n- File type: fixed width or delimited (, | ; tab).\n- Columns: data, position, length, left/right alignment, pad character, decimals or a constant.\n- The sample file is built from real data to check before sending to the bank.\n\nCopy an existing format and edit it."
-    },
-    "fields": [
-      { "th": "รหัส", "en": "Code", "req": true, "d": { "th": "รหัสไม่ซ้ำ", "en": "Unique code." } },
-      { "th": "ธนาคาร", "en": "Bank", "d": { "th": "ธนาคารที่ใช้รูปแบบนี้ หน้าสร้างไฟล์เลือกรูปแบบของธนาคารเดียวกันให้อัตโนมัติ", "en": "Bank using this format; the export screen picks the same bank's format automatically." } },
-      { "th": "ชื่อรูปแบบ", "en": "Format name", "req": true, "d": { "th": "ชื่อที่แสดงเมื่อเลือก", "en": "Name shown when choosing." } },
-      { "th": "นามสกุลไฟล์", "en": "File extension", "d": { "th": "เช่น txt csv", "en": "E.g. txt, csv." } },
-      { "th": "ตัวคั่น", "en": "Delimiter", "d": { "th": "ว่าง = ความยาวคงที่", "en": "Empty = fixed width." } },
-      { "th": "มีบรรทัดหัว", "en": "Header line", "d": { "th": "ใส่บรรทัดหัวคอลัมน์ในไฟล์", "en": "Adds a header line to the file." } },
-      { "th": "ความยาว", "en": "Length", "d": { "th": "จำนวนตัวอักษรของคอลัมน์ (ความยาวคงที่)", "en": "Characters of the column (fixed width)." } },
-      { "th": "ตัวเติม", "en": "Pad char", "d": { "th": "อักขระที่เติมให้ครบความยาว เช่น ช่องว่าง หรือ 0", "en": "Character used to fill the length, e.g. space or 0." } },
-      { "th": "ค่าคงที่", "en": "Constant value", "d": { "th": "ใส่ค่าเดิมทุกบรรทัดแทนข้อมูลจากเอกสาร", "en": "Same value on every line instead of document data." } }
-    ],
-    "related": ["CmBankFileExportScreen", "ApPaymentRunScreen"]
-  },
-  "CmBankOpeningBalanceScreen": {
-    "overview": {
-      "th": "ยอดยกมาของแต่ละบัญชีเงิน (ธนาคารและเงินสดย่อย) = ยอดคงเหลือ ณ สิ้นวันที่ระบุ (รวมรายการของวันนั้นแล้ว)\n- ตัวเลขสรุปเทียบยอดยกมากับยอด GL ณ วันเดียวกัน และแสดงรายการที่ลงก่อนวันยกมา (ควรไม่มี)\n- กรอง มียอดยกมา / ยังไม่มี / ไม่ตรง GL\n- แก้/ลบต้องมีเหตุผล เก็บประวัติทุกครั้ง\n\nหน้านี้ไม่สร้างรายการบัญชี ยอด GL ยกมาตั้งที่ GL",
-      "en": "Opening balance of each money account (bank and petty cash) = balance at the end of the given date (that day's movements included).\n- Tiles compare it with the GL balance on the same date and list movements dated before it (there should be none).\n- Filter: has opening / none yet / differs from GL.\n- Edits/deletes need a reason; every change is logged.\n\nNo GL entry is created; set the GL opening balance in GL."
-    },
-    "fields": [
-      { "th": "ณ วันที่", "en": "As of date", "req": true, "d": { "th": "วันที่ของยอดยกมา รายการ CM นับต่อจากวันถัดไป", "en": "Date of the opening balance; CM movements count from the next day." } },
-      { "th": "ยอด", "en": "Amount", "d": { "th": "ยอดคงเหลือในสกุลเงินของบัญชี", "en": "Balance in the account currency." } },
-      { "th": "หมายเหตุ", "en": "Note", "d": { "th": "บันทึกภายใน", "en": "Internal note." } }
-    ],
-    "related": ["CmBankAccountScreen", "CmBankGlReconcileReportScreen"]
-  },
-  "CmTransactionGlSetupScreen": {
-    "overview": {
-      "th": "ตั้งบัญชี GL ต่อประเภทเอกสาร CM แต่ละประเภทแสดงเฉพาะบัญชีที่การลงบัญชีใช้จริง พร้อมตัวอย่างรายการบัญชี\n- รายรับ/รายจ่าย: บัญชีรายได้/ค่าใช้จ่าย (ใช้เมื่อบรรทัดไม่ได้เลือกบัญชี) ภาษีขาย/ภาษีซื้อ ภาษีหัก ณ ที่จ่าย\n- เติม/เบิกเงินสดย่อย: บัญชีพักเงินสดย่อย (บัญชี GL ของกองเงินสดย่อยใช้ก่อน)\n- โอนระหว่างบัญชี: ใช้บัญชี GL ของแต่ละบัญชีธนาคาร ตั้งเฉพาะประเภทเอกสาร GL\n- ค่าธรรมเนียม/ดอกเบี้ย: บัญชีค่าใช้จ่าย/รายได้ และภาษี\n\nฝั่งเงินสด/ธนาคารใช้บัญชี GL ของวิธีชำระหรือบัญชีธนาคารในเอกสาร รายรับจาก AR / รายจ่ายจาก AP ลงบัญชีที่ AR/AP แล้ว ไม่ต้องตั้งที่นี่",
-      "en": "GL accounts per CM document type. Each type shows only the accounts its posting uses, with a sample journal.\n- Receipt/payment: revenue/expense account (when a line has none), output/input VAT, withholding tax.\n- Petty cash replenishment/expense: petty cash clearing account (the fund's own GL account is used first).\n- Inter-account transfer: uses each bank account's GL account; only the GL document type is set.\n- Bank charge/interest: expense/income accounts and taxes.\n\nThe cash/bank side uses the GL account of the payment method or bank account on the document. Receipts from AR / payments from AP are posted by AR/AP and need nothing here."
-    },
-    "related": ["CmTransactionScreen", "CmPaymentMethodScreen", "CmBankAccountScreen"]
-  },
-  "CmResetScreen": {
-    "overview": {
-      "th": "ล้างข้อมูลหลักและการตั้งค่าของ CM (บัญชีธนาคาร วิธีชำระ สมุดเช็ค รูปแบบไฟล์ ฯลฯ) สำหรับทดลองระบบหรือเริ่มใหม่ ระบบแสดงผลกระทบก่อนยืนยัน การลบย้อนกลับไม่ได้ ธุรกรรม (รวมยอดยกมาธนาคาร) ให้ล้างที่หน้าจอ \"ล้างธุรกรรมทุกโมดูล\"",
-      "en": "Clears CM master data and settings (bank accounts, payment methods, chequebooks, file formats, ...) for trials or a fresh start. The impact is shown before you confirm. Deletion cannot be undone. Clear transactions (including bank opening balances) on the \"Reset all transactions\" screen."
+  "fields": [
+   {
+    "th": "รหัสธนาคาร",
+    "en": "Bank code",
+    "req": true,
+    "d": {
+     "th": "รหัสไม่ซ้ำ เช่น KBANK SCB BBL",
+     "en": "Unique code, e.g. KBANK, SCB, BBL."
     }
+   },
+   {
+    "th": "ชื่อย่อ",
+    "en": "Short name",
+    "d": {
+     "th": "ชื่อย่อที่แสดงในรายการ",
+     "en": "Short name shown in lists."
+    }
+   },
+   {
+    "th": "ชื่อ (ไทย)",
+    "en": "Name (TH)",
+    "req": true,
+    "d": {
+     "th": "ชื่อธนาคารภาษาไทย",
+     "en": "Thai bank name."
+    }
+   },
+   {
+    "th": "ชื่อ (อังกฤษ)",
+    "en": "Name (EN)",
+    "req": true,
+    "d": {
+     "th": "ชื่อภาษาอังกฤษ ใช้ในไฟล์โอนเงินบางรูปแบบ",
+     "en": "English name, used in some transfer files."
+    }
+   },
+   {
+    "th": "SWIFT",
+    "en": "SWIFT",
+    "d": {
+     "th": "รหัส SWIFT สำหรับโอนต่างประเทศ",
+     "en": "SWIFT code for international transfers."
+    }
+   },
+   {
+    "th": "ใช้งาน",
+    "en": "Active",
+    "d": {
+     "th": "เอาออกเพื่อไม่ให้เลือกในข้อมูลใหม่",
+     "en": "Untick so it cannot be chosen for new data."
+    }
+   }
+  ],
+  "related": [
+   "CmBankAccountScreen"
+  ],
+  "steps": {
+   "th": "## เพิ่มธนาคาร\n1. กดปุ่ม \"เพิ่มธนาคาร\" ที่แถบบน\n2. กรอกช่องที่มี * ให้ครบ และช่องอื่นที่ต้องการ\n3. กด บันทึก ระบบตรวจข้อมูลก่อนบันทึก ถ้ามีช่องที่ขาดหรือผิด ระบบแจ้งเป็นแถบข้อความสีแดงด้านล่างจอ\n4. ถ้ามีธนาคารที่คล้ายกันอยู่แล้ว เปิดรายการนั้นแล้วกด \"สำเนาเป็น...ใหม่\" ระบบคัดลอกข้อมูลมาให้ แก้รหัสแล้วบันทึก\n\n## แก้ไขธนาคาร\n1. ค้นหาหรือกรองรายการ แล้วกดการ์ดที่ต้องการ\n2. กด แก้ไข ที่แถบหัว (ป้าย \"กำลังแก้ไข\" จะแสดง)\n3. แก้ข้อมูล แล้วกด บันทึก หรือกด ยกเลิก เพื่อทิ้งการแก้ไข\n4. รหัสแก้ไม่ได้หลังบันทึกแล้ว ถ้ารหัสผิดให้สร้างใหม่แล้วหยุดใช้รายการเดิม\n\n## ลบหรือหยุดใช้\n1. เปิดรายการ กด ลบ แล้วยืนยัน\n2. ลบได้เมื่อไม่มีบัญชีธนาคารของบริษัท ผู้ขาย ลูกค้า หรือเช็คอ้างถึง\n3. ถ้าลบไม่ได้หรือต้องการเก็บประวัติ ให้กด แก้ไข แล้วเอาเครื่องหมาย ใช้งาน ออก รายการจะไม่ให้เลือกในข้อมูลใหม่ แต่ข้อมูลเดิมยังอ้างอิงได้\n\n## ค้นหาและกรอง\n1. พิมพ์คำค้นในช่องค้นหา รายการกรองทันที\n2. กดปุ่มกรองเพื่อดูเฉพาะกลุ่ม ตัวเลขบนปุ่มคือจำนวนรายการในกลุ่มนั้น กดปุ่มเดิมอีกครั้งหรือกด ทั้งหมด เพื่อล้างตัวกรอง\n3. กดปุ่มย่อรายการเพื่อให้แผงรายละเอียดกว้างขึ้น\n\n## เพิ่มสาขาธนาคาร\n1. เปิดธนาคาร กด แก้ไข เพิ่มรหัสสาขาและที่อยู่ในส่วน สาขาธนาคาร แล้วบันทึก\n2. สาขาใช้เลือกในบัญชีธนาคารของบริษัท/ผู้ขาย/ลูกค้า และเช็ค\n\n## ปัญหาที่พบบ่อย\n- ไม่เห็นปุ่มเพิ่ม/แก้ไข/ลบ: ไม่มีสิทธิ์ทำรายการนั้นในเมนูนี้ ให้ผู้ดูแลระบบกำหนดสิทธิ์\n- บันทึกไม่ได้ \"รหัสซ้ำ\": มีรหัสนี้อยู่แล้ว (อาจหยุดใช้อยู่ ให้กดกรอง หยุดใช้ เพื่อหา)\n- ไม่เห็นรายการที่เพิ่งเพิ่มจากเครื่องอื่น: กดปุ่มรีเฟรชรายการ\n- ไม่พบธนาคารตอนเพิ่มบัญชีรับเงินของผู้ขาย: ธนาคารยังไม่มีในทะเบียน หรือหยุดใช้",
+   "en": "## Add a bank\n1. Press \"Add bank\" in the top bar\n2. Fill in every field marked * and any others you need\n3. Press Save. The system checks the data first; missing or wrong fields are reported in a red bar at the bottom of the screen\n4. If a similar bank exists, open it and press \"Copy as new\": the data is copied, change the code and save\n\n## Edit a bank\n1. Search or filter the list, then click the card\n2. Press Edit in the header (an \"Editing\" badge appears)\n3. Change the data, then press Save, or Cancel to discard\n4. The code cannot be changed after saving. If it is wrong, create a new one and deactivate the old one\n\n## Delete or deactivate\n1. Open the row, press Delete and confirm\n2. Deleting works only when no company, vendor or customer bank account or cheque refers to it\n3. If it cannot be deleted, or you want to keep history, press Edit and untick Active. It can no longer be chosen for new data, but existing data still refers to it\n\n## Search and filter\n1. Type in the search box; the list filters as you type\n2. Press a filter button to show one group; the number on it is the count. Press it again or press All to clear\n3. Collapse the list to widen the detail panel\n\n## Add bank branches\n1. Open the bank, press Edit, add branch codes and addresses in Bank branches and save\n2. Branches are chosen on company/vendor/customer bank accounts and cheques\n\n## Common problems\n- No Add/Edit/Delete button: you lack that right on this menu; ask the administrator\n- Save fails with \"duplicate code\": the code already exists (maybe inactive; use the Inactive filter to find it)\n- A row added on another computer is missing: press refresh\n- The bank is missing when adding a vendor bank account: not registered yet, or inactive"
   }
+ },
+ "CmBankAccountScreen": {
+  "overview": {
+   "th": "บัญชีเงินของบริษัท ทั้งบัญชีธนาคารและกองเงินสดย่อย กำหนดประเภท สกุลเงิน เลขที่บัญชี บัญชี GL และสาขาที่ลงรายการ\n\nด้านขวาแสดงยอดคงเหลือ ณ วันนี้ (ยอดยกมา + เงินเข้า − เงินออก) บัญชี GL ที่ใช้ต่อวิธีชำระ รายการล่าสุด และสมุดเช็คของบัญชี\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อเมนูและปุ่ม ? (คู่มือนี้), ปุ่ม \"เพิ่มบัญชี\", ปุ่มรีเฟรชรายการ\n2. แผงรายการด้านซ้าย: ปุ่มย่อ/ขยายรายการ (หน้าชื่อหน้าจอ), ช่องค้นหา (รหัส ชื่อ เลขที่บัญชี ธนาคาร), ปุ่มกรอง (ทั้งหมด, ประเภท) และจำนวนรายการที่แสดง\n3. การ์ดแต่ละรายการ: รหัส ชื่อบัญชี ธนาคาร เลขที่บัญชี สกุลเงิน และยอดคงเหลือ กดการ์ดเพื่อเปิดรายละเอียดด้านขวา\n4. เส้นแบ่งระหว่างแผง: ลากเพื่อปรับความกว้างของรายการ\n5. แผงรายละเอียดด้านขวา: แถบหัวสีเข้มแสดงชื่อและป้ายสถานะ พร้อมปุ่ม แก้ไข / ลบ / ปิด (ระหว่างแก้ไขเป็น บันทึก / ยกเลิก), การ์ดตัวเลขสรุป (ยอดคงเหลือ ณ วันนี้, ยังไม่กระทบยอด, กระทบยอดล่าสุด, เช็คคงเหลือ) ย่อเหลือบรรทัดเดียวได้ด้วยปุ่มที่มุมขวา, ลิงก์ไปยังแต่ละส่วน และส่วนข้อมูล: ข้อมูลหลัก (ข้อมูลหลัก ธนาคาร), บัญชี GL (ต่อประเภทการชำระเงิน), รายการล่าสุด, สมุดเช็ค\n\n## สีของช่องกรอก\n- ช่องสีขาว: กรอกหรือแก้ได้\n- ช่องสีเทา: อ่านอย่างเดียว (เช่น รหัสหลังบันทึกแล้ว หรือค่าที่ระบบคำนวณ)\n- เครื่องหมาย * สีแดง: ต้องกรอก",
+   "en": "Company money accounts: bank accounts and petty cash funds, with type, currency, account number, GL account and posting branch.\n\nThe right side shows today's balance (opening + in − out), the GL account used per payment method, the latest movements and the account's chequebooks.\n\n## Parts of the screen\n1. Top bar: menu name and the ? button (this help), the \"Add account\" button, refresh button\n2. Left list panel: collapse/expand list button (before the screen title), search box (code, name, account number, bank), filter buttons (All, type) and the number of rows shown\n3. Each list card: code, name, bank, account number, currency and balance. Click a card to open its details on the right\n4. Divider between the panels: drag to resize the list\n5. Right detail panel: dark header with the name and status badges plus Edit / Delete / Close buttons (Save / Cancel while editing), summary cards (balance today, unreconciled, last reconciliation, cheques left) that collapse to one line with the button at the right, links to each section and the sections: Main (main, bank), GL account (per payment method), Latest transactions, Chequebooks\n\n## Field colours\n- White: you can type or edit\n- Grey: read-only (e.g. the code after saving, or values the system calculates)\n- Red *: required"
+  },
+  "fields": [
+   {
+    "th": "รหัสบัญชี",
+    "en": "Account code",
+    "req": true,
+    "d": {
+     "th": "รหัสไม่ซ้ำของบัญชีเงิน",
+     "en": "Unique code of the account."
+    }
+   },
+   {
+    "th": "ประเภทหลัก",
+    "en": "Main type",
+    "req": true,
+    "d": {
+     "th": "ธนาคาร หรือ เงินสดย่อย เงินสดย่อยใช้กับเอกสารเติม/เบิกเงินสดย่อย",
+     "en": "Bank or petty cash. Petty cash is used by petty cash replenishment/expense documents."
+    }
+   },
+   {
+    "th": "ชื่อบัญชี (ไทย)",
+    "en": "Account name (TH)",
+    "req": true,
+    "d": {
+     "th": "ชื่อที่แสดงในเอกสารและรายงาน",
+     "en": "Name shown on documents and reports."
+    }
+   },
+   {
+    "th": "ชื่อบัญชี (อังกฤษ)",
+    "en": "Account name (EN)",
+    "d": {
+     "th": "ชื่อเมื่อเลือกภาษาอังกฤษ",
+     "en": "Name when English is selected."
+    }
+   },
+   {
+    "th": "ประเภทบัญชี",
+    "en": "Account type",
+    "d": {
+     "th": "กระแสรายวัน ออมทรัพย์ หรือฝากประจำ",
+     "en": "Current, savings or fixed deposit."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "สกุลเงินของบัญชี บัญชีสกุลต่างประเทศปรับมูลค่าได้ที่หน้าปรับมูลค่าเงินฝาก โอนระหว่างบัญชีต่างสกุลยังไม่รองรับ",
+     "en": "Account currency. Foreign-currency accounts are revalued on the deposit FX revaluation screen. Transfers between different currencies are not supported yet."
+    }
+   },
+   {
+    "th": "ธนาคาร",
+    "en": "Bank",
+    "d": {
+     "th": "ธนาคารและสาขาของบัญชี",
+     "en": "Bank and branch of the account."
+    }
+   },
+   {
+    "th": "เลขที่บัญชี",
+    "en": "Account number",
+    "d": {
+     "th": "เลขที่บัญชีธนาคาร ใช้ในไฟล์โอนเงินและงบกระทบยอด",
+     "en": "Bank account number; used in transfer files and reconciliation."
+    }
+   },
+   {
+    "th": "สาขาภาษี (5 หลัก)",
+    "en": "Tax branch (5 digits)",
+    "d": {
+     "th": "สาขาตามทะเบียนภาษีของบริษัทที่ผูกกับบัญชี",
+     "en": "Company tax branch linked to the account."
+    }
+   },
+   {
+    "th": "รหัสบัญชี GL",
+    "en": "GL account",
+    "req": true,
+    "d": {
+     "th": "บัญชีในผังบัญชีที่ใช้ลงรายการเงินเข้า/ออกของบัญชีนี้ (ถ้าวิธีชำระไม่ได้กำหนดบัญชีเอง)",
+     "en": "Chart-of-accounts account for money in/out of this account (when the payment method has no account of its own)."
+    }
+   },
+   {
+    "th": "สาขา (ลงรายการบัญชี)",
+    "en": "Branch (posting)",
+    "alt": [
+     "สาขา",
+     "Branch"
+    ],
+    "d": {
+     "th": "สาขาที่ใช้ลงบัญชีของรายการในบัญชีนี้",
+     "en": "Branch used when posting this account's movements."
+    }
+   },
+   {
+    "th": "วงเงินกองเงินสดย่อย",
+    "en": "Petty cash fund limit",
+    "d": {
+     "th": "เฉพาะเงินสดย่อย แสดงที่แดชบอร์ด CM เทียบกับยอดคงเหลือ",
+     "en": "Petty cash only; shown on the CM dashboard against the balance."
+    }
+   },
+   {
+    "th": "ใช้งาน",
+    "en": "Active",
+    "d": {
+     "th": "ปิดเพื่อไม่ให้เลือกในเอกสารใหม่",
+     "en": "Turn off to hide from new documents."
+    }
+   },
+   {
+    "th": "หมายเหตุ",
+    "en": "Note",
+    "d": {
+     "th": "บันทึกภายใน",
+     "en": "Internal note."
+    }
+   }
+  ],
+  "related": [
+   "CmBankScreen",
+   "CmPaymentMethodScreen",
+   "CmCheckbookScreen",
+   "CmBankOpeningBalanceScreen",
+   "CmTransactionScreen"
+  ],
+  "steps": {
+   "th": "## เพิ่มบัญชีเงิน\n1. กดปุ่ม \"เพิ่มบัญชี\" ที่แถบบน\n2. กรอกช่องที่มี * ให้ครบ และช่องอื่นที่ต้องการ\n3. กด บันทึก ระบบตรวจข้อมูลก่อนบันทึก ถ้ามีช่องที่ขาดหรือผิด ระบบแจ้งเป็นแถบข้อความสีแดงด้านล่างจอ\n4. ถ้ามีบัญชีเงินที่คล้ายกันอยู่แล้ว เปิดรายการนั้นแล้วกด \"สำเนาเป็น...ใหม่\" ระบบคัดลอกข้อมูลมาให้ แก้รหัสแล้วบันทึก\n\n## แก้ไขบัญชีเงิน\n1. ค้นหาหรือกรองรายการ แล้วกดการ์ดที่ต้องการ\n2. กด แก้ไข ที่แถบหัว (ป้าย \"กำลังแก้ไข\" จะแสดง)\n3. แก้ข้อมูล แล้วกด บันทึก หรือกด ยกเลิก เพื่อทิ้งการแก้ไข\n4. รหัสแก้ไม่ได้หลังบันทึกแล้ว ถ้ารหัสผิดให้สร้างใหม่แล้วหยุดใช้รายการเดิม\n\n## ลบหรือหยุดใช้\n1. เปิดรายการ กด ลบ แล้วยืนยัน\n2. ลบได้เมื่อยังไม่มีธุรกรรม ยอดยกมา หรือสมุดเช็ค\n3. ถ้าลบไม่ได้หรือต้องการเก็บประวัติ ให้กด แก้ไข แล้วเอาเครื่องหมาย ใช้งาน ออก รายการจะไม่ให้เลือกในข้อมูลใหม่ แต่ข้อมูลเดิมยังอ้างอิงได้\n\n## ค้นหาและกรอง\n1. พิมพ์คำค้นในช่องค้นหา รายการกรองทันที\n2. กดปุ่มกรองเพื่อดูเฉพาะกลุ่ม ตัวเลขบนปุ่มคือจำนวนรายการในกลุ่มนั้น กดปุ่มเดิมอีกครั้งหรือกด ทั้งหมด เพื่อล้างตัวกรอง\n3. กดปุ่มย่อรายการเพื่อให้แผงรายละเอียดกว้างขึ้น\n\n## เริ่มใช้บัญชีใหม่\n1. เพิ่มบัญชี เลือกประเภทหลัก (ธนาคาร/เงินสดย่อย) สกุลเงิน เลขที่บัญชี และบัญชี GL\n2. ถ้าออกเช็ค ติ๊ก ใช้ออก/รับเช็ค แล้วเพิ่มสมุดเช็คที่หน้าสมุดเช็ค\n3. บันทึกยอดยกมาที่หน้ายอดยกมาบัญชีเงิน\n\n## ปัญหาที่พบบ่อย\n- ไม่เห็นปุ่มเพิ่ม/แก้ไข/ลบ: ไม่มีสิทธิ์ทำรายการนั้นในเมนูนี้ ให้ผู้ดูแลระบบกำหนดสิทธิ์\n- บันทึกไม่ได้ \"รหัสซ้ำ\": มีรหัสนี้อยู่แล้ว (อาจหยุดใช้อยู่ ให้กดกรอง หยุดใช้ เพื่อหา)\n- ไม่เห็นรายการที่เพิ่งเพิ่มจากเครื่องอื่น: กดปุ่มรีเฟรชรายการ\n- เลือกบัญชีในเอกสารรับ/จ่ายไม่ได้: หยุดใช้ สาขาไม่ตรง หรือสกุลเงินไม่ตรงกับเอกสาร",
+   "en": "## Add a money account\n1. Press \"Add account\" in the top bar\n2. Fill in every field marked * and any others you need\n3. Press Save. The system checks the data first; missing or wrong fields are reported in a red bar at the bottom of the screen\n4. If a similar money account exists, open it and press \"Copy as new\": the data is copied, change the code and save\n\n## Edit a money account\n1. Search or filter the list, then click the card\n2. Press Edit in the header (an \"Editing\" badge appears)\n3. Change the data, then press Save, or Cancel to discard\n4. The code cannot be changed after saving. If it is wrong, create a new one and deactivate the old one\n\n## Delete or deactivate\n1. Open the row, press Delete and confirm\n2. Deleting works only with no transactions, opening balance or chequebooks\n3. If it cannot be deleted, or you want to keep history, press Edit and untick Active. It can no longer be chosen for new data, but existing data still refers to it\n\n## Search and filter\n1. Type in the search box; the list filters as you type\n2. Press a filter button to show one group; the number on it is the count. Press it again or press All to clear\n3. Collapse the list to widen the detail panel\n\n## Start using a new account\n1. Add it with main type (bank/petty cash), currency, account number and GL account\n2. For cheques tick Issue/receive cheques and add a chequebook on Chequebooks\n3. Enter the opening balance on the money-account opening balance screen\n\n## Common problems\n- No Add/Edit/Delete button: you lack that right on this menu; ask the administrator\n- Save fails with \"duplicate code\": the code already exists (maybe inactive; use the Inactive filter to find it)\n- A row added on another computer is missing: press refresh\n- The account cannot be chosen on receipts/payments: inactive, other branch or another currency"
+  }
+ },
+ "CmPaymentMethodScreen": {
+  "overview": {
+   "th": "ประเภทการชำระเงิน (เงินสด เช็ค โอนเงิน ตั๋วแลกเงิน บัตรเครดิต บัตรเดบิต) ใช้เลือกในเอกสารรับ/จ่ายเงินของ AR AP และ CM\n\nบัญชี GL หาตามลำดับ: ประเภทการชำระเงิน > บัญชีธนาคารในเอกสาร ส่วนด้านล่างแสดงผู้ขายที่ใช้ประเภทนี้เป็นวิธีจ่ายหลัก\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อเมนูและปุ่ม ? (คู่มือนี้), ปุ่ม \"เพิ่มประเภท\", ปุ่มรีเฟรชรายการ\n2. แผงรายการด้านซ้าย: ปุ่มย่อ/ขยายรายการ (หน้าชื่อหน้าจอ), ช่องค้นหา (รหัส ชื่อ), ปุ่มกรอง (ทุกประเภท) และจำนวนรายการที่แสดง\n3. การ์ดแต่ละรายการ: รหัส ชื่อ ประเภท (เงินสด เช็ค โอนเงิน ตั๋วแลกเงิน บัตร) กดการ์ดเพื่อเปิดรายละเอียดด้านขวา\n4. เส้นแบ่งระหว่างแผง: ลากเพื่อปรับความกว้างของรายการ\n5. แผงรายละเอียดด้านขวา: แถบหัวสีเข้มแสดงชื่อและป้ายสถานะ พร้อมปุ่ม แก้ไข / ลบ / ปิด (ระหว่างแก้ไขเป็น บันทึก / ยกเลิก), การ์ดตัวเลขสรุป (รับเงินเดือนนี้, จ่ายเงินเดือนนี้, ผู้ขายที่ใช้เป็นค่าตั้งต้น, บัญชี GL) ย่อเหลือบรรทัดเดียวได้ด้วยปุ่มที่มุมขวา, ลิงก์ไปยังแต่ละส่วน และส่วนข้อมูล: ข้อมูลหลัก, การลงบัญชี (ลำดับการหาบัญชี), ผู้ขายที่ใช้\n\n## สีของช่องกรอก\n- ช่องสีขาว: กรอกหรือแก้ได้\n- ช่องสีเทา: อ่านอย่างเดียว (เช่น รหัสหลังบันทึกแล้ว หรือค่าที่ระบบคำนวณ)\n- เครื่องหมาย * สีแดง: ต้องกรอก",
+   "en": "Payment methods (cash, cheque, transfer, bill of exchange, credit card, debit card), chosen on AR, AP and CM receipt/payment documents.\n\nGL account order: payment method > bank account on the document. The lower section lists vendors using it as their main payment method.\n\n## Parts of the screen\n1. Top bar: menu name and the ? button (this help), the \"Add method\" button, refresh button\n2. Left list panel: collapse/expand list button (before the screen title), search box (code, name), filter buttons (All types) and the number of rows shown\n3. Each list card: code, name, kind (cash, cheque, transfer, bill of exchange, card). Click a card to open its details on the right\n4. Divider between the panels: drag to resize the list\n5. Right detail panel: dark header with the name and status badges plus Edit / Delete / Close buttons (Save / Cancel while editing), summary cards (received this month, paid this month, vendors using it as default, GL account) that collapse to one line with the button at the right, links to each section and the sections: Main, Posting (account resolution order), Vendors using it\n\n## Field colours\n- White: you can type or edit\n- Grey: read-only (e.g. the code after saving, or values the system calculates)\n- Red *: required"
+  },
+  "fields": [
+   {
+    "th": "รหัส",
+    "en": "Code",
+    "req": true,
+    "d": {
+     "th": "รหัสไม่ซ้ำ",
+     "en": "Unique code."
+    }
+   },
+   {
+    "th": "ประเภท",
+    "en": "Type",
+    "req": true,
+    "d": {
+     "th": "ชนิดการชำระ เช็คต้องใส่เลขที่และวันที่บนเช็ค โอนเงินใช้กับไฟล์ธนาคาร",
+     "en": "Kind of payment. Cheques need a number and date; transfers are used by bank files."
+    }
+   },
+   {
+    "th": "ชื่อ (ไทย)",
+    "en": "Name (TH)",
+    "req": true,
+    "d": {
+     "th": "ชื่อที่แสดงในเอกสาร",
+     "en": "Name shown on documents."
+    }
+   },
+   {
+    "th": "ชื่อ (อังกฤษ)",
+    "en": "Name (EN)",
+    "d": {
+     "th": "ชื่อภาษาอังกฤษ",
+     "en": "English name."
+    }
+   },
+   {
+    "th": "บัญชี GL ที่จะใช้",
+    "en": "GL account",
+    "alt": [
+     "บัญชี GL",
+     "GL account to use"
+    ],
+    "d": {
+     "th": "บัญชีที่ลงรายการเมื่อใช้วิธีนี้ เช่น เช็ครับรอนำฝาก ว่าง = ใช้บัญชี GL ของบัญชีธนาคารในเอกสาร",
+     "en": "Account posted when this method is used, e.g. cheques on hand. Empty = the GL account of the bank account on the document."
+    }
+   },
+   {
+    "th": "ใช้งาน",
+    "en": "Active",
+    "d": {
+     "th": "ปิดเพื่อไม่ให้เลือกในเอกสารใหม่",
+     "en": "Turn off to hide from new documents."
+    }
+   }
+  ],
+  "related": [
+   "CmBankAccountScreen",
+   "CmTransactionScreen"
+  ],
+  "steps": {
+   "th": "## เพิ่มประเภทการชำระเงิน\n1. กดปุ่ม \"เพิ่มประเภท\" ที่แถบบน\n2. กรอกช่องที่มี * ให้ครบ และช่องอื่นที่ต้องการ\n3. กด บันทึก ระบบตรวจข้อมูลก่อนบันทึก ถ้ามีช่องที่ขาดหรือผิด ระบบแจ้งเป็นแถบข้อความสีแดงด้านล่างจอ\n4. ถ้ามีประเภทการชำระเงินที่คล้ายกันอยู่แล้ว เปิดรายการนั้นแล้วกด \"สำเนาเป็น...ใหม่\" ระบบคัดลอกข้อมูลมาให้ แก้รหัสแล้วบันทึก\n\n## แก้ไขประเภทการชำระเงิน\n1. ค้นหาหรือกรองรายการ แล้วกดการ์ดที่ต้องการ\n2. กด แก้ไข ที่แถบหัว (ป้าย \"กำลังแก้ไข\" จะแสดง)\n3. แก้ข้อมูล แล้วกด บันทึก หรือกด ยกเลิก เพื่อทิ้งการแก้ไข\n4. รหัสแก้ไม่ได้หลังบันทึกแล้ว ถ้ารหัสผิดให้สร้างใหม่แล้วหยุดใช้รายการเดิม\n\n## ลบหรือหยุดใช้\n1. เปิดรายการ กด ลบ แล้วยืนยัน\n2. ลบได้เมื่อยังไม่มีเอกสารใช้\n3. ถ้าลบไม่ได้หรือต้องการเก็บประวัติ ให้กด แก้ไข แล้วเอาเครื่องหมาย ใช้งาน ออก รายการจะไม่ให้เลือกในข้อมูลใหม่ แต่ข้อมูลเดิมยังอ้างอิงได้\n\n## ค้นหาและกรอง\n1. พิมพ์คำค้นในช่องค้นหา รายการกรองทันที\n2. กดปุ่มกรองเพื่อดูเฉพาะกลุ่ม ตัวเลขบนปุ่มคือจำนวนรายการในกลุ่มนั้น กดปุ่มเดิมอีกครั้งหรือกด ทั้งหมด เพื่อล้างตัวกรอง\n3. กดปุ่มย่อรายการเพื่อให้แผงรายละเอียดกว้างขึ้น\n\n## ปัญหาที่พบบ่อย\n- ไม่เห็นปุ่มเพิ่ม/แก้ไข/ลบ: ไม่มีสิทธิ์ทำรายการนั้นในเมนูนี้ ให้ผู้ดูแลระบบกำหนดสิทธิ์\n- บันทึกไม่ได้ \"รหัสซ้ำ\": มีรหัสนี้อยู่แล้ว (อาจหยุดใช้อยู่ ให้กดกรอง หยุดใช้ เพื่อหา)\n- ไม่เห็นรายการที่เพิ่งเพิ่มจากเครื่องอื่น: กดปุ่มรีเฟรชรายการ",
+   "en": "## Add a payment method\n1. Press \"Add method\" in the top bar\n2. Fill in every field marked * and any others you need\n3. Press Save. The system checks the data first; missing or wrong fields are reported in a red bar at the bottom of the screen\n4. If a similar payment method exists, open it and press \"Copy as new\": the data is copied, change the code and save\n\n## Edit a payment method\n1. Search or filter the list, then click the card\n2. Press Edit in the header (an \"Editing\" badge appears)\n3. Change the data, then press Save, or Cancel to discard\n4. The code cannot be changed after saving. If it is wrong, create a new one and deactivate the old one\n\n## Delete or deactivate\n1. Open the row, press Delete and confirm\n2. Deleting works only when no document uses it\n3. If it cannot be deleted, or you want to keep history, press Edit and untick Active. It can no longer be chosen for new data, but existing data still refers to it\n\n## Search and filter\n1. Type in the search box; the list filters as you type\n2. Press a filter button to show one group; the number on it is the count. Press it again or press All to clear\n3. Collapse the list to widen the detail panel\n\n## Common problems\n- No Add/Edit/Delete button: you lack that right on this menu; ask the administrator\n- Save fails with \"duplicate code\": the code already exists (maybe inactive; use the Inactive filter to find it)\n- A row added on another computer is missing: press refresh"
+  }
+ },
+ "CmCheckbookScreen": {
+  "overview": {
+   "th": "สมุดเช็คของแต่ละบัญชีธนาคาร (ช่วงเลขที่เริ่ม-สุดท้าย เลขที่ถัดไป) ระบบออกเลขเช็คจากเล่มที่ใช้งานตอน Post ใบจ่าย ช่วงเลขห้ามซ้อนกัน\n\nด้านซ้ายแสดงบัญชีพร้อมเช็คคงเหลือ (กรอง เช็คใกล้หมด / ไม่มีเล่ม) ด้านขวาแสดงตารางสมุดเช็ค แถบการใช้ และเช็คที่ออกจากเล่มที่เลือก\n\n## ส่วนประกอบของหน้าจอ\n1. แผงรายการซ้าย: บัญชีธนาคารที่ใช้เช็ค ค้นหา ปุ่มกรอง (ทั้งหมด, เช็คใกล้หมด, ไม่มีเล่มที่ใช้งาน)\n2. แถบหัว: ชื่อบัญชี ปุ่ม เพิ่มสมุดเช็ค\n3. การ์ดตัวเลข: เช็คคงเหลือ, เลขที่ถัดไป, ออกเช็คเดือนนี้, เช็คจ่ายยังไม่ขึ้นเงิน\n4. ส่วน สมุดเช็ค (เล่ม เลขที่ ถัดไป การใช้ คงเหลือ สถานะ), เล่มที่เลือก (แก้ไขได้), เช็คที่ออกล่าสุด\n\n## ข้อควรรู้\n- ระบบออกเลขเช็คจากเล่มที่ใช้งานตอน Post ใบจ่ายด้วยเช็ค ใช้หมดเล่มแล้วไปเล่มถัดไป",
+   "en": "Chequebooks per bank account (first-last number range, next number). Cheque numbers are issued from the active book when a payment is posted; ranges cannot overlap.\n\nThe left side lists accounts with cheques left (filter running low / no book); the right side shows the books, usage bars and the cheques issued from the selected book.\n\n## Parts of the screen\n1. Left list: bank accounts using cheques, search, filters (All, Running low, No active book)\n2. Header: account name and Add chequebook\n3. Summary cards: cheques left, next number, issued this month, uncleared issued cheques\n4. Sections: Chequebooks (book, numbers, next, usage, left, status), Selected book (editable), Latest cheques issued\n\n## Good to know\n- Cheque numbers come from the active book when a cheque payment is posted; a finished book moves to the next"
+  },
+  "fields": [
+   {
+    "th": "รหัสเล่ม",
+    "en": "Book code",
+    "req": true,
+    "d": {
+     "th": "รหัสของเล่มเช็ค",
+     "en": "Code of the chequebook."
+    }
+   },
+   {
+    "th": "วันที่รับ",
+    "en": "Received date",
+    "d": {
+     "th": "วันที่รับเล่มจากธนาคาร",
+     "en": "Date the book was received from the bank."
+    }
+   },
+   {
+    "th": "เลขที่เริ่ม",
+    "en": "First number",
+    "req": true,
+    "d": {
+     "th": "เลขเช็คใบแรกของเล่ม",
+     "en": "First cheque number of the book."
+    }
+   },
+   {
+    "th": "เลขที่สุดท้าย",
+    "en": "Last number",
+    "req": true,
+    "d": {
+     "th": "เลขเช็คใบสุดท้ายของเล่ม",
+     "en": "Last cheque number of the book."
+    }
+   },
+   {
+    "th": "เลขที่ถัดไป",
+    "en": "Next number",
+    "d": {
+     "th": "เลขเช็คที่จะออกใบถัดไป เมื่อเกินเลขสุดท้ายเล่มจะเป็น ใช้หมดแล้ว",
+     "en": "Next cheque number to issue; past the last number the book is Used up."
+    }
+   },
+   {
+    "th": "หมายเหตุ",
+    "en": "Note",
+    "d": {
+     "th": "บันทึกภายใน",
+     "en": "Internal note."
+    }
+   }
+  ],
+  "related": [
+   "CmBankAccountScreen",
+   "CmCheckPrintScreen",
+   "CmCheckPrintConfigScreen",
+   "CmCheckReportScreen"
+  ],
+  "steps": {
+   "th": "## เพิ่มสมุดเช็ค\n1. เลือกบัญชีธนาคาร กด เพิ่มสมุดเช็ค\n2. กรอกรหัสเล่ม วันที่รับ เลขที่เริ่ม เลขที่สุดท้าย (เลขถัดไปตั้งต้นเป็นเลขแรก) แล้วบันทึก\n\n## ปัญหาที่พบบ่อย\n- Post ใบจ่ายด้วยเช็คไม่ได้ \"ไม่มีเล่มเช็ค\": บัญชีไม่มีเล่มที่ใช้งานหรือเช็คหมด\n- เลขเช็คไม่ตรงกับเช็คจริง: แก้เลขที่ถัดไปของเล่มให้ตรง",
+   "en": "## Add a chequebook\n1. Choose the bank account and press Add chequebook\n2. Enter book code, received date, first and last numbers (next defaults to the first) and save\n\n## Common problems\n- A cheque payment fails \"no chequebook\": no active book or it is used up\n- Numbers differ from the physical cheques: correct the book's next number"
+  }
+ },
+ "CmCheckPrintConfigScreen": {
+  "overview": {
+   "th": "สร้างแบบพิมพ์เช็คต่อบัญชีธนาคาร กำหนดขนาดเช็ค ต้นขั้ว และตำแหน่งแต่ละช่อง (วันที่ ผู้รับเงิน จำนวนเงินตัวเลข/ตัวอักษร) เป็นมิลลิเมตร ภาพตัวอย่างอัปเดตทันที กด \"พิมพ์ทดสอบ\" เพื่อพิมพ์ลงกระดาษจริงก่อนใช้งาน ตัวกรอง \"ยังไม่มีแบบ\" แสดงบัญชีเช็คที่ยังไม่ได้สร้าง\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อเมนูและปุ่ม ? (คู่มือนี้), ปุ่ม \"เพิ่มแบบพิมพ์\", ปุ่มรีเฟรชรายการ\n2. แผงรายการด้านซ้าย: ปุ่มย่อ/ขยายรายการ (หน้าชื่อหน้าจอ), ช่องค้นหา (ชื่อแบบ บัญชีธนาคาร), ปุ่มกรอง (ทุกบัญชี) และจำนวนรายการที่แสดง\n3. การ์ดแต่ละรายการ: ชื่อแบบพิมพ์ บัญชีธนาคาร และป้ายแบบหลัก กดการ์ดเพื่อเปิดรายละเอียดด้านขวา\n4. เส้นแบ่งระหว่างแผง: ลากเพื่อปรับความกว้างของรายการ\n5. แผงรายละเอียดด้านขวา: แถบหัวสีเข้มแสดงชื่อและป้ายสถานะ พร้อมปุ่ม แก้ไข / ลบ / ปิด (ระหว่างแก้ไขเป็น บันทึก / ยกเลิก), ลิงก์ไปยังแต่ละส่วน และส่วนข้อมูล: ภาพตัวอย่าง (เช็คพร้อมต้นขั้ว) และ ตั้งค่า (แบบพิมพ์และกระดาษ, ตำแหน่ง X Y มม. ของแต่ละช่อง)\n\n## สีของช่องกรอก\n- ช่องสีขาว: กรอกหรือแก้ได้\n- ช่องสีเทา: อ่านอย่างเดียว (เช่น รหัสหลังบันทึกแล้ว หรือค่าที่ระบบคำนวณ)\n- เครื่องหมาย * สีแดง: ต้องกรอก",
+   "en": "Cheque print layouts per bank account: cheque size, stub, and the position of each field (date, payee, amount in figures/words) in millimetres. The preview updates as you edit; press \"Test print\" to check on real paper first. The \"No layout\" filter shows cheque accounts without one.\n\n## Parts of the screen\n1. Top bar: menu name and the ? button (this help), the \"Add layout\" button, refresh button\n2. Left list panel: collapse/expand list button (before the screen title), search box (layout name, bank account), filter buttons (All accounts) and the number of rows shown\n3. Each list card: layout name, bank account and a default badge. Click a card to open its details on the right\n4. Divider between the panels: drag to resize the list\n5. Right detail panel: dark header with the name and status badges plus Edit / Delete / Close buttons (Save / Cancel while editing), links to each section and the sections: Preview (cheque with stub) and Settings (layout and paper, X Y mm of each field)\n\n## Field colours\n- White: you can type or edit\n- Grey: read-only (e.g. the code after saving, or values the system calculates)\n- Red *: required"
+  },
+  "fields": [
+   {
+    "th": "บัญชีธนาคาร",
+    "en": "Bank account",
+    "req": true,
+    "d": {
+     "th": "บัญชีที่ใช้แบบพิมพ์นี้",
+     "en": "Account using this layout."
+    }
+   },
+   {
+    "th": "ชื่อแบบพิมพ์",
+    "en": "Layout name",
+    "req": true,
+    "d": {
+     "th": "ชื่อของแบบ ตั้งแบบหลักได้ 1 แบบต่อบัญชี",
+     "en": "Name of the layout; one default per account."
+    }
+   },
+   {
+    "th": "กว้าง (มม.)",
+    "en": "Width (mm)",
+    "d": {
+     "th": "ความกว้างของเช็ค",
+     "en": "Cheque width."
+    }
+   },
+   {
+    "th": "สูง (มม.)",
+    "en": "Height (mm)",
+    "d": {
+     "th": "ความสูงของเช็ค",
+     "en": "Cheque height."
+    }
+   },
+   {
+    "th": "มีต้นขั้ว",
+    "en": "Has stub",
+    "d": {
+     "th": "เช็คมีต้นขั้วด้านซ้าย ระบบเลื่อนตำแหน่งพิมพ์ให้",
+     "en": "The cheque has a stub; print positions are shifted."
+    }
+   }
+  ],
+  "related": [
+   "CmCheckPrintScreen",
+   "CmCheckbookScreen"
+  ],
+  "steps": {
+   "th": "## เพิ่มแบบพิมพ์เช็ค\n1. กดปุ่ม \"เพิ่มแบบพิมพ์\" ที่แถบบน\n2. กรอกช่องที่มี * ให้ครบ และช่องอื่นที่ต้องการ\n3. กด บันทึก ระบบตรวจข้อมูลก่อนบันทึก ถ้ามีช่องที่ขาดหรือผิด ระบบแจ้งเป็นแถบข้อความสีแดงด้านล่างจอ\n4. ถ้ามีแบบพิมพ์เช็คที่คล้ายกันอยู่แล้ว เปิดรายการนั้นแล้วกด \"สำเนาเป็น...ใหม่\" ระบบคัดลอกข้อมูลมาให้ แก้รหัสแล้วบันทึก\n\n## แก้ไขแบบพิมพ์เช็ค\n1. ค้นหาหรือกรองรายการ แล้วกดการ์ดที่ต้องการ\n2. กด แก้ไข ที่แถบหัว (ป้าย \"กำลังแก้ไข\" จะแสดง)\n3. แก้ข้อมูล แล้วกด บันทึก หรือกด ยกเลิก เพื่อทิ้งการแก้ไข\n4. รหัสแก้ไม่ได้หลังบันทึกแล้ว ถ้ารหัสผิดให้สร้างใหม่แล้วหยุดใช้รายการเดิม\n\n## ลบหรือหยุดใช้\n1. เปิดรายการ กด ลบ แล้วยืนยัน\n2. ลบได้เฉพาะรายการที่ยังไม่ถูกอ้างอิง ถ้าถูกใช้แล้วระบบไม่ให้ลบ\n3. ถ้าลบไม่ได้หรือต้องการเก็บประวัติ ให้กด แก้ไข แล้วเอาเครื่องหมาย ใช้งาน ออก รายการจะไม่ให้เลือกในข้อมูลใหม่ แต่ข้อมูลเดิมยังอ้างอิงได้\n\n## ค้นหาและกรอง\n1. พิมพ์คำค้นในช่องค้นหา รายการกรองทันที\n2. กดปุ่มกรองเพื่อดูเฉพาะกลุ่ม ตัวเลขบนปุ่มคือจำนวนรายการในกลุ่มนั้น กดปุ่มเดิมอีกครั้งหรือกด ทั้งหมด เพื่อล้างตัวกรอง\n3. กดปุ่มย่อรายการเพื่อให้แผงรายละเอียดกว้างขึ้น\n\n## ปรับตำแหน่งให้ตรงเช็คจริง\n1. พิมพ์ทดสอบบนกระดาษเปล่าขนาดเท่าเช็ค วางทาบเช็คจริง\n2. ปรับค่า X (ซ้าย-ขวา) Y (บน-ล่าง) เป็นมิลลิเมตรของช่องที่เลื่อน แล้วพิมพ์ทดสอบใหม่\n3. ติ๊ก เป็นแบบหลักของบัญชีนี้ เพื่อให้หน้าพิมพ์เช็คเลือกให้อัตโนมัติ\n\n## ปัญหาที่พบบ่อย\n- ไม่เห็นปุ่มเพิ่ม/แก้ไข/ลบ: ไม่มีสิทธิ์ทำรายการนั้นในเมนูนี้ ให้ผู้ดูแลระบบกำหนดสิทธิ์\n- บันทึกไม่ได้ \"รหัสซ้ำ\": มีรหัสนี้อยู่แล้ว (อาจหยุดใช้อยู่ ให้กดกรอง หยุดใช้ เพื่อหา)\n- ไม่เห็นรายการที่เพิ่งเพิ่มจากเครื่องอื่น: กดปุ่มรีเฟรชรายการ",
+   "en": "## Add a cheque layout\n1. Press \"Add layout\" in the top bar\n2. Fill in every field marked * and any others you need\n3. Press Save. The system checks the data first; missing or wrong fields are reported in a red bar at the bottom of the screen\n4. If a similar cheque layout exists, open it and press \"Copy as new\": the data is copied, change the code and save\n\n## Edit a cheque layout\n1. Search or filter the list, then click the card\n2. Press Edit in the header (an \"Editing\" badge appears)\n3. Change the data, then press Save, or Cancel to discard\n4. The code cannot be changed after saving. If it is wrong, create a new one and deactivate the old one\n\n## Delete or deactivate\n1. Open the row, press Delete and confirm\n2. Only rows not referenced anywhere can be deleted; rows in use are blocked\n3. If it cannot be deleted, or you want to keep history, press Edit and untick Active. It can no longer be chosen for new data, but existing data still refers to it\n\n## Search and filter\n1. Type in the search box; the list filters as you type\n2. Press a filter button to show one group; the number on it is the count. Press it again or press All to clear\n3. Collapse the list to widen the detail panel\n\n## Align with real cheques\n1. Test print on plain paper cut to cheque size and lay it over a cheque\n2. Adjust X (left-right) and Y (up-down) in mm for fields that are off, then print again\n3. Tick Default for this account so the cheque print screen picks it\n\n## Common problems\n- No Add/Edit/Delete button: you lack that right on this menu; ask the administrator\n- Save fails with \"duplicate code\": the code already exists (maybe inactive; use the Inactive filter to find it)\n- A row added on another computer is missing: press refresh"
+  }
+ },
+ "CmBankFileFormatScreen": {
+  "overview": {
+   "th": "รูปแบบไฟล์โอนเงินของธนาคาร ใช้ในหน้าสร้างไฟล์โอนจ่ายและใบขออนุมัติจ่าย AP\n- ชนิดไฟล์: ความยาวคงที่ หรือคั่นด้วยตัวคั่น (, | ; tab)\n- คอลัมน์: ข้อมูลที่ใส่ ตำแหน่ง ความยาว ชิดซ้าย/ขวา ตัวเติม ทศนิยม หรือค่าคงที่\n- ส่วนตัวอย่างไฟล์สร้างจากข้อมูลจริงเพื่อตรวจก่อนส่งธนาคาร\n\nสำเนารูปแบบเดิมแล้วแก้ได้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อเมนูและปุ่ม ? (คู่มือนี้), ปุ่ม \"เพิ่มรูปแบบ\", ปุ่มรีเฟรชรายการ\n2. แผงรายการด้านซ้าย: ปุ่มย่อ/ขยายรายการ (หน้าชื่อหน้าจอ), ช่องค้นหา (รหัส ชื่อ ธนาคาร), ปุ่มกรอง (ทั้งหมด, ตัวคั่น, ความกว้างคงที่, หยุดใช้) และจำนวนรายการที่แสดง\n3. การ์ดแต่ละรายการ: รหัส ชื่อรูปแบบ ธนาคาร ชนิดไฟล์ กดการ์ดเพื่อเปิดรายละเอียดด้านขวา\n4. เส้นแบ่งระหว่างแผง: ลากเพื่อปรับความกว้างของรายการ\n5. แผงรายละเอียดด้านขวา: แถบหัวสีเข้มแสดงชื่อและป้ายสถานะ พร้อมปุ่ม แก้ไข / ลบ / ปิด (ระหว่างแก้ไขเป็น บันทึก / ยกเลิก), การ์ดตัวเลขสรุป (คอลัมน์, ไฟล์ที่สร้าง, ผู้ขายไม่มีบัญชีรับโอน) ย่อเหลือบรรทัดเดียวได้ด้วยปุ่มที่มุมขวา, ลิงก์ไปยังแต่ละส่วน และส่วนข้อมูล: ข้อมูลหลัก (โครงสร้างไฟล์), คอลัมน์ (ข้อมูล ชื่อหัวคอลัมน์ ความยาว ชิด เติม รูปแบบ ตำแหน่ง), ตัวอย่างไฟล์\n\n## สีของช่องกรอก\n- ช่องสีขาว: กรอกหรือแก้ได้\n- ช่องสีเทา: อ่านอย่างเดียว (เช่น รหัสหลังบันทึกแล้ว หรือค่าที่ระบบคำนวณ)\n- เครื่องหมาย * สีแดง: ต้องกรอก",
+   "en": "Bank transfer file formats used by the bank file export and AP payment runs.\n- File type: fixed width or delimited (, | ; tab).\n- Columns: data, position, length, left/right alignment, pad character, decimals or a constant.\n- The sample file is built from real data to check before sending to the bank.\n\nCopy an existing format and edit it.\n\n## Parts of the screen\n1. Top bar: menu name and the ? button (this help), the \"Add format\" button, refresh button\n2. Left list panel: collapse/expand list button (before the screen title), search box (code, name, bank), filter buttons (All, Delimited, Fixed width, Inactive) and the number of rows shown\n3. Each list card: code, name, bank, file kind. Click a card to open its details on the right\n4. Divider between the panels: drag to resize the list\n5. Right detail panel: dark header with the name and status badges plus Edit / Delete / Close buttons (Save / Cancel while editing), summary cards (columns, files created, vendors without a receiving account) that collapse to one line with the button at the right, links to each section and the sections: Main (file structure), Columns (data, header, length, align, pad, format, position), File preview\n\n## Field colours\n- White: you can type or edit\n- Grey: read-only (e.g. the code after saving, or values the system calculates)\n- Red *: required"
+  },
+  "fields": [
+   {
+    "th": "รหัส",
+    "en": "Code",
+    "req": true,
+    "d": {
+     "th": "รหัสไม่ซ้ำ",
+     "en": "Unique code."
+    }
+   },
+   {
+    "th": "ธนาคาร",
+    "en": "Bank",
+    "d": {
+     "th": "ธนาคารที่ใช้รูปแบบนี้ หน้าสร้างไฟล์เลือกรูปแบบของธนาคารเดียวกันให้อัตโนมัติ",
+     "en": "Bank using this format; the export screen picks the same bank's format automatically."
+    }
+   },
+   {
+    "th": "ชื่อรูปแบบ",
+    "en": "Format name",
+    "req": true,
+    "d": {
+     "th": "ชื่อที่แสดงเมื่อเลือก",
+     "en": "Name shown when choosing."
+    }
+   },
+   {
+    "th": "นามสกุลไฟล์",
+    "en": "File extension",
+    "d": {
+     "th": "เช่น txt csv",
+     "en": "E.g. txt, csv."
+    }
+   },
+   {
+    "th": "ตัวคั่น",
+    "en": "Delimiter",
+    "d": {
+     "th": "ว่าง = ความยาวคงที่",
+     "en": "Empty = fixed width."
+    }
+   },
+   {
+    "th": "มีบรรทัดหัว",
+    "en": "Header line",
+    "d": {
+     "th": "ใส่บรรทัดหัวคอลัมน์ในไฟล์",
+     "en": "Adds a header line to the file."
+    }
+   },
+   {
+    "th": "ความยาว",
+    "en": "Length",
+    "d": {
+     "th": "จำนวนตัวอักษรของคอลัมน์ (ความยาวคงที่)",
+     "en": "Characters of the column (fixed width)."
+    }
+   },
+   {
+    "th": "ตัวเติม",
+    "en": "Pad char",
+    "d": {
+     "th": "อักขระที่เติมให้ครบความยาว เช่น ช่องว่าง หรือ 0",
+     "en": "Character used to fill the length, e.g. space or 0."
+    }
+   },
+   {
+    "th": "ค่าคงที่",
+    "en": "Constant value",
+    "d": {
+     "th": "ใส่ค่าเดิมทุกบรรทัดแทนข้อมูลจากเอกสาร",
+     "en": "Same value on every line instead of document data."
+    }
+   }
+  ],
+  "related": [
+   "CmBankFileExportScreen",
+   "ApPaymentRunScreen"
+  ],
+  "steps": {
+   "th": "## เพิ่มรูปแบบไฟล์\n1. กดปุ่ม \"เพิ่มรูปแบบ\" ที่แถบบน\n2. กรอกช่องที่มี * ให้ครบ และช่องอื่นที่ต้องการ\n3. กด บันทึก ระบบตรวจข้อมูลก่อนบันทึก ถ้ามีช่องที่ขาดหรือผิด ระบบแจ้งเป็นแถบข้อความสีแดงด้านล่างจอ\n4. ถ้ามีรูปแบบไฟล์ที่คล้ายกันอยู่แล้ว เปิดรายการนั้นแล้วกด \"สำเนาเป็น...ใหม่\" ระบบคัดลอกข้อมูลมาให้ แก้รหัสแล้วบันทึก\n\n## แก้ไขรูปแบบไฟล์\n1. ค้นหาหรือกรองรายการ แล้วกดการ์ดที่ต้องการ\n2. กด แก้ไข ที่แถบหัว (ป้าย \"กำลังแก้ไข\" จะแสดง)\n3. แก้ข้อมูล แล้วกด บันทึก หรือกด ยกเลิก เพื่อทิ้งการแก้ไข\n4. รหัสแก้ไม่ได้หลังบันทึกแล้ว ถ้ารหัสผิดให้สร้างใหม่แล้วหยุดใช้รายการเดิม\n\n## ลบหรือหยุดใช้\n1. เปิดรายการ กด ลบ แล้วยืนยัน\n2. ลบได้เฉพาะรายการที่ยังไม่ถูกอ้างอิง ถ้าถูกใช้แล้วระบบไม่ให้ลบ\n3. ถ้าลบไม่ได้หรือต้องการเก็บประวัติ ให้กด แก้ไข แล้วเอาเครื่องหมาย ใช้งาน ออก รายการจะไม่ให้เลือกในข้อมูลใหม่ แต่ข้อมูลเดิมยังอ้างอิงได้\n\n## ค้นหาและกรอง\n1. พิมพ์คำค้นในช่องค้นหา รายการกรองทันที\n2. กดปุ่มกรองเพื่อดูเฉพาะกลุ่ม ตัวเลขบนปุ่มคือจำนวนรายการในกลุ่มนั้น กดปุ่มเดิมอีกครั้งหรือกด ทั้งหมด เพื่อล้างตัวกรอง\n3. กดปุ่มย่อรายการเพื่อให้แผงรายละเอียดกว้างขึ้น\n\n## สร้างรูปแบบตามคู่มือธนาคาร\n1. เพิ่มรูปแบบ เลือกธนาคาร นามสกุลไฟล์ ตัวคั่น (ว่าง = ความกว้างคงที่) มีบรรทัดหัว/บรรทัดสรุปท้าย\n2. เพิ่มคอลัมน์ตามลำดับในคู่มือธนาคาร กำหนดความยาว การชิด และการเติมสำหรับไฟล์ความกว้างคงที่\n3. ดูตัวอย่างไฟล์ เทียบกับไฟล์ตัวอย่างของธนาคาร แล้วบันทึก\n\n## ปัญหาที่พบบ่อย\n- ไม่เห็นปุ่มเพิ่ม/แก้ไข/ลบ: ไม่มีสิทธิ์ทำรายการนั้นในเมนูนี้ ให้ผู้ดูแลระบบกำหนดสิทธิ์\n- บันทึกไม่ได้ \"รหัสซ้ำ\": มีรหัสนี้อยู่แล้ว (อาจหยุดใช้อยู่ ให้กดกรอง หยุดใช้ เพื่อหา)\n- ไม่เห็นรายการที่เพิ่งเพิ่มจากเครื่องอื่น: กดปุ่มรีเฟรชรายการ",
+   "en": "## Add a file format\n1. Press \"Add format\" in the top bar\n2. Fill in every field marked * and any others you need\n3. Press Save. The system checks the data first; missing or wrong fields are reported in a red bar at the bottom of the screen\n4. If a similar file format exists, open it and press \"Copy as new\": the data is copied, change the code and save\n\n## Edit a file format\n1. Search or filter the list, then click the card\n2. Press Edit in the header (an \"Editing\" badge appears)\n3. Change the data, then press Save, or Cancel to discard\n4. The code cannot be changed after saving. If it is wrong, create a new one and deactivate the old one\n\n## Delete or deactivate\n1. Open the row, press Delete and confirm\n2. Only rows not referenced anywhere can be deleted; rows in use are blocked\n3. If it cannot be deleted, or you want to keep history, press Edit and untick Active. It can no longer be chosen for new data, but existing data still refers to it\n\n## Search and filter\n1. Type in the search box; the list filters as you type\n2. Press a filter button to show one group; the number on it is the count. Press it again or press All to clear\n3. Collapse the list to widen the detail panel\n\n## Build a format from the bank's spec\n1. Add a format with bank, file extension, delimiter (blank = fixed width) and header/trailer lines\n2. Add columns in the bank's order; set length, alignment and padding for fixed width\n3. Compare the preview with the bank's sample file and save\n\n## Common problems\n- No Add/Edit/Delete button: you lack that right on this menu; ask the administrator\n- Save fails with \"duplicate code\": the code already exists (maybe inactive; use the Inactive filter to find it)\n- A row added on another computer is missing: press refresh"
+  }
+ },
+ "CmBankOpeningBalanceScreen": {
+  "overview": {
+   "th": "ยอดยกมาของแต่ละบัญชีเงิน (ธนาคารและเงินสดย่อย) = ยอดคงเหลือ ณ สิ้นวันที่ระบุ (รวมรายการของวันนั้นแล้ว)\n- ตัวเลขสรุปเทียบยอดยกมากับยอด GL ณ วันเดียวกัน และแสดงรายการที่ลงก่อนวันยกมา (ควรไม่มี)\n- กรอง มียอดยกมา / ยังไม่มี / ไม่ตรง GL\n- แก้/ลบต้องมีเหตุผล เก็บประวัติทุกครั้ง\n\nหน้านี้ไม่สร้างรายการบัญชี ยอด GL ยกมาตั้งที่ GL\n\n## ส่วนประกอบของหน้าจอ\n1. แผงรายการซ้าย: ค้นหาบัญชี ปุ่มกรอง (ทั้งหมด, มียอดยกมา, ยังไม่มี, ไม่ตรง GL)\n2. แถบหัว: ปุ่ม แก้ไข / ลบ / ปิด\n3. การ์ดตัวเลข: ยอดยกมา (CM), ยอด GL ณ วันเดียวกัน, ผลต่าง, รายการก่อนวันยกมา\n4. ส่วน ยอดยกมา, รายการก่อนวันยกมา (ควรไม่มี), ประวัติการแก้ไข (พร้อมเหตุผล)",
+   "en": "Opening balance of each money account (bank and petty cash) = balance at the end of the given date (that day's movements included).\n- Tiles compare it with the GL balance on the same date and list movements dated before it (there should be none).\n- Filter: has opening / none yet / differs from GL.\n- Edits/deletes need a reason; every change is logged.\n\nNo GL entry is created; set the GL opening balance in GL.\n\n## Parts of the screen\n1. Left list: account search, filters (All, Has opening, None, Differs from GL)\n2. Header: Edit / Delete / Close\n3. Summary cards: opening (CM), GL on the same date, difference, transactions before the opening date\n4. Sections: Opening balance, Transactions before the opening date (should be none), History (with reasons)"
+  },
+  "fields": [
+   {
+    "th": "ณ วันที่",
+    "en": "As of",
+    "req": true,
+    "d": {
+     "th": "ยอดคงเหลือ ณ สิ้นวันนี้ (รวมรายการของวันนั้นแล้ว)",
+     "en": "Balance at the end of this day (that day included)."
+    }
+   },
+   {
+    "th": "ยอด",
+    "en": "Amount",
+    "d": {
+     "th": "ยอดคงเหลือในสกุลเงินของบัญชี",
+     "en": "Balance in the account currency."
+    }
+   },
+   {
+    "th": "หมายเหตุ",
+    "en": "Remark",
+    "d": {
+     "th": "บันทึกเพิ่มเติม",
+     "en": "Note."
+    }
+   }
+  ],
+  "related": [
+   "CmBankAccountScreen",
+   "CmBankGlReconcileReportScreen"
+  ],
+  "steps": {
+   "th": "## บันทึกยอดยกมา\n1. เลือกบัญชี กด แก้ไข\n2. ใส่วันที่และยอดตาม Statement ธนาคาร ณ สิ้นวันนั้น แล้วบันทึก\n3. ตรวจการ์ดผลต่างกับ GL (ยอดบัญชี GL ยกมาตั้งที่หน้านำเข้ายอดบัญชียกมาของ GL)\n\n## ปัญหาที่พบบ่อย\n- ผลต่างกับ GL: ยอดยกมา GL ยังไม่ได้นำเข้า หรือวันยกมาคนละวัน\n- มีรายการก่อนวันยกมา: รายการเหล่านั้นไม่รวมในยอด ให้ตรวจวันที่เอกสาร",
+   "en": "## Enter an opening balance\n1. Choose the account and press Edit\n2. Enter the date and the bank statement balance at the end of that day, then save\n3. Check the GL difference card (GL openings are imported on the GL opening balance import)\n\n## Common problems\n- Differs from GL: GL openings not imported, or a different date\n- Transactions before the opening date: they are not in the balance; check their dates"
+  }
+ },
+ "CmTransactionGlSetupScreen": {
+  "overview": {
+   "th": "ตั้งบัญชี GL ต่อประเภทเอกสาร CM แต่ละประเภทแสดงเฉพาะบัญชีที่การลงบัญชีใช้จริง พร้อมตัวอย่างรายการบัญชี\n- รายรับ/รายจ่าย: บัญชีรายได้/ค่าใช้จ่าย (ใช้เมื่อบรรทัดไม่ได้เลือกบัญชี) ภาษีขาย/ภาษีซื้อ ภาษีหัก ณ ที่จ่าย\n- เติม/เบิกเงินสดย่อย: บัญชีพักเงินสดย่อย (บัญชี GL ของกองเงินสดย่อยใช้ก่อน)\n- โอนระหว่างบัญชี: ใช้บัญชี GL ของแต่ละบัญชีธนาคาร ตั้งเฉพาะประเภทเอกสาร GL\n- ค่าธรรมเนียม/ดอกเบี้ย: บัญชีค่าใช้จ่าย/รายได้ และภาษี\n\nฝั่งเงินสด/ธนาคารใช้บัญชี GL ของวิธีชำระหรือบัญชีธนาคารในเอกสาร รายรับจาก AR / รายจ่ายจาก AP ลงบัญชีที่ AR/AP แล้ว ไม่ต้องตั้งที่นี่\n\n## ส่วนประกอบของหน้าจอ\n1. แผงรายการซ้าย: ประเภทเอกสาร CM และป้ายครบ/ขาด\n2. แถบหัว: ปุ่ม แก้ไข และคัดลอกการตั้งค่า\n3. ช่องบัญชีที่ประเภทนั้นใช้ (* = จำเป็นสำหรับการ Post) และตัวอย่างการลงบัญชี",
+   "en": "GL accounts per CM document type. Each type shows only the accounts its posting uses, with a sample journal.\n- Receipt/payment: revenue/expense account (when a line has none), output/input VAT, withholding tax.\n- Petty cash replenishment/expense: petty cash clearing account (the fund's own GL account is used first).\n- Inter-account transfer: uses each bank account's GL account; only the GL document type is set.\n- Bank charge/interest: expense/income accounts and taxes.\n\nThe cash/bank side uses the GL account of the payment method or bank account on the document. Receipts from AR / payments from AP are posted by AR/AP and need nothing here.\n\n## Parts of the screen\n1. Left list: CM document types with complete/missing badges\n2. Header: Edit and Copy settings\n3. Account fields the type uses (* = required to post) and a sample posting"
+  },
+  "related": [
+   "CmTransactionScreen",
+   "CmPaymentMethodScreen",
+   "CmBankAccountScreen"
+  ],
+  "steps": {
+   "th": "## ตั้งบัญชี\n1. เลือกประเภทที่มีป้าย ขาด กด แก้ไข\n2. เลือกบัญชีช่อง * ให้ครบ ดูตัวอย่าง แล้วบันทึก\n\n## ปัญหาที่พบบ่อย\n- Post ธุรกรรม CM ไม่ได้ \"ไม่พบบัญชี\": ช่องของประเภทนั้นยังว่าง",
+   "en": "## Set accounts\n1. Choose a type with a missing badge and press Edit\n2. Fill every * field, check the sample and save\n\n## Common problems\n- CM documents fail \"account not found\": the type's field is empty"
+  }
+ },
+ "CmResetScreen": {
+  "overview": {
+   "th": "ล้างข้อมูลหลักและการตั้งค่าของ CM (บัญชีธนาคาร วิธีชำระ สมุดเช็ค รูปแบบไฟล์ ฯลฯ) สำหรับทดลองระบบหรือเริ่มใหม่ ระบบแสดงผลกระทบก่อนยืนยัน การลบย้อนกลับไม่ได้ ธุรกรรม (รวมยอดยกมาธนาคาร) ให้ล้างที่หน้าจอ \"ล้างธุรกรรมทุกโมดูล\"\n\n## ส่วนประกอบของหน้าจอ\n1. การ์ด ธุรกรรม: ต้องเป็น 0 จึงล้างได้\n2. รายการที่ล้างได้และผลกระทบ (บัญชีธนาคาร วิธีชำระ สมุดเช็ค รูปแบบไฟล์ แบบพิมพ์เช็ค การเชื่อมบัญชี GL)\n3. สำรองข้อมูลก่อนล้าง และปุ่มดำเนินการพร้อมคำยืนยัน",
+   "en": "Clears CM master data and settings (bank accounts, payment methods, chequebooks, file formats, ...) for trials or a fresh start. The impact is shown before you confirm. Deletion cannot be undone. Clear transactions (including bank opening balances) on the \"Reset all transactions\" screen.\n\n## Parts of the screen\n1. Transactions card: must be 0\n2. Items and their impact (bank accounts, payment methods, chequebooks, file formats, cheque layouts, GL links)\n3. Backup before clearing and the run button with confirmation"
+  },
+  "steps": {
+   "th": "## ล้างข้อมูล CM\n1. ล้างธุรกรรมทุกโมดูลก่อน\n2. เลือกรายการ อ่านผลกระทบ สำรองข้อมูล แล้วดำเนินการ",
+   "en": "## Clear CM data\n1. Clear every module's transactions first\n2. Choose items, read the impact, back up and run"
+  },
+  "related": [
+   "SaSystemResetScreen",
+   "BackupScreen"
+  ]
+ }
 }

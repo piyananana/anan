@@ -1,354 +1,579 @@
 {
-  "ArCustomerScreen": {
-    "overview": {
-      "th": "ทะเบียนลูกค้า ใช้กำหนดรหัส ชื่อ เลขผู้เสียภาษี เครดิต วงเงิน ราคา ที่อยู่ ผู้ติดต่อ เงื่อนไขวางบิล/รับชำระ และบัญชีลูกหนี้ของลูกค้าแต่ละราย\n\nด้านซ้ายคือรายการลูกค้า (ค้นหา กรองกลุ่ม/สถานะ) ด้านขวาแบ่งส่วน ข้อมูลหลัก, ที่อยู่และผู้ติดต่อ, วางบิลและรับชำระ, บัญชีธนาคาร, บัญชีลูกหนี้ และยอดค้าง\n\nตัวเลขสรุปด้านบนแสดงยอดค้างชำระ เกินกำหนด วงเงินที่ใช้ไป และการขาย/รับชำระล่าสุด",
-      "en": "The customer register: code, names, tax ID, credit terms, credit limit, price list, addresses, contacts, billing/payment conditions and the receivable account of each customer.\n\nThe left panel lists customers (search, filter by group/status); the right panel has sections Main, Addresses and contacts, Billing and payment, Bank accounts, Receivable account and Outstanding.\n\nThe tiles at the top show outstanding, overdue, credit used and the last sale/receipt."
-    },
-    "fields": [
-      {
-        "th": "รหัสลูกค้า",
-        "en": "Customer code",
-        "req": true,
-        "d": {
-          "th": "รหัสไม่ซ้ำ ถ้ากลุ่มลูกค้าที่เลือกตั้งรหัสอัตโนมัติไว้ ระบบออกให้ตอนบันทึก (กด \"กรอกเอง\" เพื่อพิมพ์เอง)",
-          "en": "Unique. If the chosen customer group has auto-numbering, the code is issued on save (press \"Enter manually\" to type one)."
-        }
-      },
-      {
-        "th": "รหัสเดิม",
-        "en": "Old customer code",
-        "d": {
-          "th": "รหัสจากระบบเดิม ใช้ค้นหาและจับคู่ตอนนำเข้ายอดยกมา",
-          "en": "Code from the previous system; used for searching and for opening-balance imports."
-        }
-      },
-      {
-        "th": "ชื่อลูกค้า (ไทย)",
-        "en": "Customer name (TH)",
-        "req": true,
-        "d": {
-          "th": "ชื่อที่พิมพ์บนใบกำกับภาษีและเอกสารภาษาไทย",
-          "en": "Name printed on tax invoices and Thai documents."
-        }
-      },
-      {
-        "th": "ชื่อลูกค้า (อังกฤษ)",
-        "en": "Customer name (EN)",
-        "d": {
-          "th": "ชื่อที่ใช้เมื่อเลือกภาษาอังกฤษ ว่าง = ใช้ชื่อไทย",
-          "en": "Used when English is selected; empty = Thai name."
-        }
-      },
-      {
-        "th": "เลขผู้เสียภาษี",
-        "en": "Tax ID",
-        "d": {
-          "th": "เลข 13 หลัก พิมพ์บนใบกำกับภาษีและใช้ในรายงานภาษี",
-          "en": "13 digits; printed on tax invoices and used in tax reports."
-        }
-      },
-      {
-        "th": "สาขา (5 หลัก)",
-        "en": "Tax branch (5 digits)",
-        "d": {
-          "th": "สาขาตามทะเบียนภาษีของลูกค้า 00000 = สำนักงานใหญ่",
-          "en": "The customer's tax branch; 00000 = head office."
-        }
-      },
-      {
-        "th": "กลุ่มลูกค้า",
-        "en": "Customer group",
-        "d": {
-          "th": "ใช้จัดกลุ่ม รูปแบบรหัสอัตโนมัติ ค่าตั้งต้นเครดิต/วงเงิน และเป็นลำดับที่ 2 ของการหาบัญชีลูกหนี้",
-          "en": "Groups customers, gives auto-numbering, default credit/limit, and is level 2 of the receivable-account lookup."
-        }
-      },
-      {
-        "th": "ประเภทธุรกิจ",
-        "en": "Business type",
-        "d": {
-          "th": "ประเภทธุรกิจของลูกค้า ใช้กรองรายงาน",
-          "en": "The customer's business type; used in report filters."
-        }
-      },
-      {
-        "th": "เครดิต (เดือน)",
-        "en": "Credit term (months)",
-        "d": {
-          "th": "เครดิตแบบนับเดือน ใช้คำนวณวันครบกำหนด",
-          "en": "Credit in months; used for due dates."
-        }
-      },
-      {
-        "th": "เครดิต (วัน)",
-        "en": "Credit term (days)",
-        "d": {
-          "th": "เครดิตแบบนับวัน เติมให้ในเอกสารขาย แก้ได้ในเอกสาร",
-          "en": "Credit in days; filled into sales documents, editable there."
-        }
-      },
-      {
-        "th": "วงเงินเครดิต",
-        "en": "Credit limit",
-        "d": {
-          "th": "ยอดหนี้สูงสุดที่ให้ได้ เอกสารขายที่ทำให้เกินวงเงินต้องขออนุมัติก่อน Post 0 = ไม่จำกัด",
-          "en": "Maximum receivable allowed. Sales documents that exceed it need approval before Post. 0 = unlimited."
-        }
-      },
-      {
-        "th": "ส่วนลด %",
-        "en": "Discount %",
-        "d": {
-          "th": "ส่วนลดตั้งต้นของลูกค้า เติมให้ในเอกสารขาย",
-          "en": "Default discount filled into sales documents."
-        }
-      },
-      {
-        "th": "สกุลเงิน",
-        "en": "Currency",
-        "d": {
-          "th": "สกุลเงินตั้งต้นของเอกสารขาย ว่าง = สกุลเงินหลัก",
-          "en": "Default document currency; empty = base currency."
-        }
-      },
-      {
-        "th": "ตารางราคา",
-        "en": "Price list",
-        "d": {
-          "th": "ตารางราคาขายเฉพาะของลูกค้า ใช้ก่อนตารางค่าเริ่มต้น",
-          "en": "The customer's own sales price list, used before the default list."
-        }
-      },
-      {
-        "th": "เขตการขาย",
-        "en": "Sales territory",
-        "d": {
-          "th": "เขตการขายของลูกค้า ใช้กรองรายงาน",
-          "en": "Used in report filters."
-        }
-      },
-      {
-        "th": "ผู้วางบิล",
-        "en": "Biller",
-        "d": {
-          "th": "พนักงานที่วางบิลลูกค้ารายนี้ ใช้ในรายงานแผนวางบิลและสร้างใบวางบิล",
-          "en": "Staff who bills this customer; used by the billing plan and bulk billing."
-        }
-      },
-      {
-        "th": "ผู้เก็บเงิน",
-        "en": "Collector",
-        "d": {
-          "th": "พนักงานที่เก็บเงินลูกค้ารายนี้",
-          "en": "Staff who collects payment from this customer."
-        }
-      },
-      {
-        "th": "บัญชีลูกหนี้",
-        "en": "Receivable account",
-        "alt": [
-          "รหัสบัญชีลูกหนี้"
-        ],
-        "d": {
-          "th": "บัญชีลูกหนี้เฉพาะลูกค้ารายนี้ ว่าง = ใช้ของกลุ่ม แล้วของประเภทเอกสาร",
-          "en": "Receivable account for this customer; empty = group, then document type."
-        }
-      },
-      {
-        "th": "ใช้งาน",
-        "en": "Active",
-        "d": {
-          "th": "ปิดเพื่อไม่ให้เลือกในเอกสารใหม่",
-          "en": "Turn off to hide from new documents."
-        }
-      }
-    ],
-    "steps": {
-      "th": "## เพิ่มลูกค้า\n1. กด \"เพิ่มลูกค้า\" เลือกกลุ่มลูกค้าก่อน (ได้รหัสอัตโนมัติและค่าตั้งต้น)\n2. กรอกชื่อ เลขผู้เสียภาษี สาขา เครดิต วงเงิน\n3. เพิ่มที่อยู่ (ที่อยู่หลักใช้พิมพ์ใบกำกับ) และผู้ติดต่อ\n4. ตั้งเงื่อนไขวางบิล/รับชำระ ถ้าลูกค้ามีรอบวางบิล\n5. บันทึก\n\n## เงื่อนไขวางบิล/รับชำระ\nกำหนดวันวางบิลหรือวันรับชำระ เช่น ทุกสิ้นเดือน วันในสัปดาห์ หรือสัปดาห์ที่ของเดือน ระบบใช้คำนวณวันวางบิลและวันที่คาดว่าจะได้รับเงินในเอกสาร",
-      "en": "## Add a customer\n1. Press \"Add customer\" and choose the customer group first (auto code and defaults).\n2. Fill in names, tax ID, tax branch, credit and limit.\n3. Add addresses (the primary address prints on invoices) and contacts.\n4. Set billing/payment conditions if the customer has billing cycles.\n5. Save.\n\n## Billing / payment conditions\nDefine billing or payment days, e.g. month end, a weekday or a week of the month. They are used to compute the billing date and the expected payment date on documents."
-    },
-    "related": [
-      "ArCustomerGroupScreen",
-      "ArCollectorScreen",
-      "ArCustomerRunningScreen",
-      "ArCustomerImportScreen",
-      "ArTransactionScreen",
-      "ArAgingReportScreen"
-    ]
+ "ArCustomerScreen": {
+  "overview": {
+   "th": "ทะเบียนลูกค้า ใช้กำหนดรหัส ชื่อ เลขผู้เสียภาษี เครดิต วงเงิน ราคา ที่อยู่ ผู้ติดต่อ เงื่อนไขวางบิล/รับชำระ และบัญชีลูกหนี้ของลูกค้าแต่ละราย\n\nด้านซ้ายคือรายการลูกค้า (ค้นหา กรองกลุ่ม/สถานะ) ด้านขวาแบ่งส่วน ข้อมูลหลัก, ที่อยู่และผู้ติดต่อ, วางบิลและรับชำระ, บัญชีธนาคาร, บัญชีลูกหนี้ และยอดค้าง\n\nตัวเลขสรุปด้านบนแสดงยอดค้างชำระ เกินกำหนด วงเงินที่ใช้ไป และการขาย/รับชำระล่าสุด\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อเมนูและปุ่ม ? (คู่มือนี้), ปุ่ม \"เพิ่มลูกค้า\", ปุ่มรีเฟรชรายการ\n2. แผงรายการด้านซ้าย: ปุ่มย่อ/ขยายรายการ (หน้าชื่อหน้าจอ), ช่องค้นหา (รหัส ชื่อ เลขผู้เสียภาษี รหัสเดิม), ปุ่มกรอง (ทั้งหมด, กลุ่ม, สถานะ, ค้างชำระ/เกินกำหนด) และจำนวนรายการที่แสดง\n3. การ์ดแต่ละรายการ: รหัส ชื่อ กลุ่ม ยอดค้าง และป้ายสถานะ กดการ์ดเพื่อเปิดรายละเอียดด้านขวา\n4. เส้นแบ่งระหว่างแผง: ลากเพื่อปรับความกว้างของรายการ\n5. แผงรายละเอียดด้านขวา: แถบหัวสีเข้มแสดงชื่อและป้ายสถานะ พร้อมปุ่ม แก้ไข / ลบ / ปิด (ระหว่างแก้ไขเป็น บันทึก / ยกเลิก), การ์ดตัวเลขสรุป (ยอดค้างชำระ (จำนวนใบ), เกินกำหนด (นานสุดกี่วัน), วงเงินที่ใช้ไป (คงเหลือจากวงเงิน), ขาย/รับชำระล่าสุด) ย่อเหลือบรรทัดเดียวได้ด้วยปุ่มที่มุมขวา, ลิงก์ไปยังแต่ละส่วน และส่วนข้อมูล: ข้อมูลหลัก, ที่อยู่และผู้ติดต่อ, วางบิลและรับชำระ (พร้อมตัวอย่างการคำนวณวันที่), บัญชีธนาคาร, บัญชีลูกหนี้, ยอดค้าง (อ่านอย่างเดียว ณ วันนี้)\n\n## สีของช่องกรอก\n- ช่องสีขาว: กรอกหรือแก้ได้\n- ช่องสีเทา: อ่านอย่างเดียว (เช่น รหัสหลังบันทึกแล้ว หรือค่าที่ระบบคำนวณ)\n- เครื่องหมาย * สีแดง: ต้องกรอก\n\n## ข้อควรรู้\n- ช่องสีฟ้า = ค่าเดียวกับกลุ่มลูกค้า (คัดลอกจากกลุ่มตอนเลือกกลุ่ม) แก้เป็นค่าเฉพาะลูกค้าได้\n- รหัสที่ออกอัตโนมัติจากกลุ่มถูกล็อก กด \"กรอกเอง\" เพื่อพิมพ์เอง หรือ \"กลับไปใช้รหัสอัตโนมัติ\"\n- บัญชีลูกหนี้หาตามลำดับ ลูกค้า > กลุ่ม > ประเภทเอกสาร\n- ติ๊ก \"ต้องวางบิล\" ถ้าวันครบกำหนดนับจากวันวางบิล (แทนวันส่งของ)",
+   "en": "The customer register: code, names, tax ID, credit terms, credit limit, price list, addresses, contacts, billing/payment conditions and the receivable account of each customer.\n\nThe left panel lists customers (search, filter by group/status); the right panel has sections Main, Addresses and contacts, Billing and payment, Bank accounts, Receivable account and Outstanding.\n\nThe tiles at the top show outstanding, overdue, credit used and the last sale/receipt.\n\n## Parts of the screen\n1. Top bar: menu name and the ? button (this help), the \"Add customer\" button, refresh button\n2. Left list panel: collapse/expand list button (before the screen title), search box (code, name, tax ID, old code), filter buttons (All, group, status, outstanding/overdue) and the number of rows shown\n3. Each list card: code, name, group, outstanding and status badges. Click a card to open its details on the right\n4. Divider between the panels: drag to resize the list\n5. Right detail panel: dark header with the name and status badges plus Edit / Delete / Close buttons (Save / Cancel while editing), summary cards (outstanding (documents), overdue (oldest days), credit used (remaining of the limit), latest sale/receipt) that collapse to one line with the button at the right, links to each section and the sections: Main, Addresses and contacts, Billing and payment (with a date calculation example), Bank accounts, Receivable account, Outstanding (read-only as of today)\n\n## Field colours\n- White: you can type or edit\n- Grey: read-only (e.g. the code after saving, or values the system calculates)\n- Red *: required\n\n## Good to know\n- Blue fields = same as the customer group (copied when the group is chosen); you may override them\n- Codes generated by the group are locked; press \"Enter manually\" to type one, or return to automatic\n- The receivable account is resolved customer > group > document type\n- Tick \"Billing required\" when the due date counts from the billing date (instead of delivery)"
   },
-  "ArCustomerGroupScreen": {
-    "overview": {
-      "th": "กลุ่มลูกค้า ใช้จัดกลุ่ม ตั้งรูปแบบรหัสลูกค้าอัตโนมัติต่อกลุ่ม และให้ค่าตั้งต้น (เครดิต วงเงิน บัญชีลูกหนี้) กับลูกค้าในกลุ่ม การ์ดซ้ายแสดงจำนวนลูกค้า เครดิต และวงเงินของกลุ่ม",
-      "en": "Customer groups: they group customers, can have their own auto-numbering pattern, and give defaults (credit, limit, receivable account) to their customers. The cards show customer count, credit and limit."
-    },
-    "fields": [
-      {
-        "th": "รหัสกลุ่ม",
-        "en": "Group code",
-        "req": true,
-        "d": {
-          "th": "รหัสไม่ซ้ำ",
-          "en": "Unique code."
-        }
-      },
-      {
-        "th": "ชื่อกลุ่ม (ไทย)",
-        "en": "Group name (TH)",
-        "req": true,
-        "d": {
-          "th": "ชื่อภาษาไทย",
-          "en": "Thai name."
-        }
-      },
-      {
-        "th": "ชื่อกลุ่ม (อังกฤษ)",
-        "en": "Group name (EN)",
-        "d": {
-          "th": "ชื่อภาษาอังกฤษ",
-          "en": "English name."
-        }
-      },
-      {
-        "th": "รหัสอัตโนมัติ",
-        "en": "Auto code",
-        "d": {
-          "th": "เปิดเพื่อให้ลูกค้าใหม่ในกลุ่มได้รหัสตามรูปแบบของกลุ่ม",
-          "en": "Turn on so new customers in the group get codes from the group pattern."
-        }
-      },
-      {
-        "th": "บัญชีลูกหนี้",
-        "en": "Receivable account",
-        "d": {
-          "th": "ใช้กับลูกค้าในกลุ่มที่ไม่ได้กำหนดบัญชีเอง (ลำดับ: ลูกค้า > กลุ่ม > ประเภทเอกสาร)",
-          "en": "Used by customers in the group without their own account (order: customer > group > document type)."
-        }
-      }
-    ],
-    "related": [
-      "ArCustomerScreen",
-      "ArCustomerRunningScreen"
-    ]
-  },
-  "ArCollectorScreen": {
-    "overview": {
-      "th": "ทะเบียนผู้วางบิลและผู้เก็บเงิน กำหนดชนิด (วางบิล / เก็บเงิน / ทั้งสองอย่าง) และช่วงวันที่มีผล การ์ดซ้ายแสดงป้าย มีผล/หมดอายุ/ยังไม่เริ่ม และจำนวนลูกค้าที่รับผิดชอบ",
-      "en": "Billers and collectors: type (billing / collection / both) and the effective date range. Cards show Effective/Expired/Not yet and the number of customers each one handles."
-    },
-    "fields": [
-      {
-        "th": "รหัส",
-        "en": "Code",
-        "req": true,
-        "d": {
-          "th": "รหัสไม่ซ้ำ",
-          "en": "Unique code."
-        }
-      },
-      {
-        "th": "ชื่อ (ไทย)",
-        "en": "Name (TH)",
-        "req": true,
-        "d": {
-          "th": "ชื่อผู้วางบิล/ผู้เก็บเงิน",
-          "en": "Name."
-        }
-      },
-      {
-        "th": "ชื่อ (อังกฤษ)",
-        "en": "Name (EN)",
-        "d": {
-          "th": "ชื่อภาษาอังกฤษ",
-          "en": "English name."
-        }
-      },
-      {
-        "th": "ชนิด",
-        "en": "Type",
-        "d": {
-          "th": "วางบิล เก็บเงิน หรือทั้งสองอย่าง",
-          "en": "Billing, collection or both."
-        }
-      },
-      {
-        "th": "มีผลตั้งแต่",
-        "en": "Effective from",
-        "d": {
-          "th": "ช่วงวันที่ใช้งานได้ หมดอายุแล้วจะไม่ให้เลือกในลูกค้า/ใบวางบิลใหม่",
-          "en": "Dates it can be used; expired ones cannot be chosen for customers or new bills."
-        }
-      }
-    ],
-    "related": [
-      "ArCustomerScreen",
-      "ArBillingPlanReportScreen",
-      "ArBulkBillingScreen"
-    ]
-  },
-  "ArCustomerRunningScreen": {
-    "overview": {
-      "th": "รูปแบบรหัสลูกค้าอัตโนมัติของบริษัท (คำนำหน้า + ส่วนวันที่ + ตัวคั่น + เลขรัน) ใช้กับลูกค้าในกลุ่มที่ไม่ได้ตั้งรูปแบบของตัวเอง ตัวอย่างแสดงรหัสถัดไป 3 รหัส และเตือนถ้าเลขรันชนรหัสที่มีอยู่ (ระบบข้ามรหัสที่ใช้แล้ว)",
-      "en": "The company-wide customer auto-code pattern (prefix + date part + separator + running number), used for customers in groups without their own pattern. The preview shows the next 3 codes and warns when the running number collides with existing codes (used codes are skipped)."
-    },
-    "related": [
-      "ArCustomerScreen",
-      "ArCustomerGroupScreen"
-    ]
-  },
-  "ArCustomerImportScreen": {
-    "overview": {
-      "th": "นำเข้าลูกค้าจำนวนมากจาก Excel เทมเพลตมี 8 sheet (ลูกค้า ที่อยู่ ผู้ติดต่อ เงื่อนไขวางบิล/รับชำระ บัญชีธนาคาร ฯลฯ) แผงซ้ายแสดงรหัสอ้างอิงที่ใช้ได้ ลูกค้าที่มีอยู่แล้วระบบข้าม กดแถวเพื่อดูข้อมูลทุก sheet ของลูกค้ารายนั้น",
-      "en": "Imports many customers from Excel. The template has 8 sheets (customers, addresses, contacts, billing/payment conditions, bank accounts, ...). The left panel lists the reference codes you can use. Existing customers are skipped. Click a row to see all sheets for that customer."
-    },
-    "steps": {
-      "th": "1. ดาวน์โหลดเทมเพลต\n2. กรอกข้อมูลด้วยรหัสอ้างอิงจากแผงซ้าย\n3. เลือกไฟล์ แก้แถวในแท็บ \"ข้อมูลผิด\"\n4. กด \"นำเข้า\"",
-      "en": "1. Download the template.\n2. Fill it in with the reference codes on the left.\n3. Choose the file; fix rows in the \"Errors\" tab.\n4. Press \"Import\"."
-    },
-    "related": [
-      "ArCustomerScreen",
-      "ArCustomerBalanceImportScreen"
-    ]
-  },
-  "ArCustomerBalanceImportScreen": {
-    "overview": {
-      "th": "นำเข้ายอดลูกหนี้คงค้างยกมา (เอกสารค้างรับรายใบ) จาก Excel\n- ลงเฉพาะทะเบียนลูกหนี้ ไม่สร้างรายการบัญชี (ยอดบัญชีลูกหนี้ยกมาตั้งที่หน้านำเข้ายอดบัญชียกมาของ GL)\n- ส่วนกระทบยอดเทียบยอดที่นำเข้ากับยอด GL ต่อบัญชีลูกหนี้ (เตือนถ้าต่าง)",
-      "en": "Imports opening receivables (open documents one by one) from Excel.\n- Updates the AR register only; no GL entry (set the opening receivable balance with the GL opening-balance import).\n- The reconciliation compares the imported amounts with the GL balance per receivable account (warning if different)."
-    },
-    "steps": {
-      "th": "1. ดาวน์โหลดเทมเพลต กรอกเอกสารค้างรับทีละใบ (ประเภทเอกสาร เลขที่ วันที่ ครบกำหนด ยอด สกุลเงิน)\n2. เลือกไฟล์ แก้แถวในแท็บ \"ข้อมูลผิด\"\n3. ตรวจการกระทบยอดกับ GL แล้วกด \"นำเข้า\"",
-      "en": "1. Download the template; one open document per row (document type, number, date, due date, amount, currency).\n2. Choose the file; fix rows in the \"Errors\" tab.\n3. Check the GL reconciliation, then press \"Import\"."
-    },
-    "related": [
-      "ArCustomerScreen",
-      "ArAgingReportScreen"
-    ]
-  },
-  "ArGlAccountSetupScreen": {
-    "overview": {
-      "th": "ตั้งบัญชี GL ต่อประเภทเอกสาร AR (ใบแจ้งหนี้/ขายเงินสด เพิ่มหนี้ ลดหนี้ รับมัดจำ คืนมัดจำ วางบิล รับชำระ) แต่ละประเภทแสดงเฉพาะบัญชีที่การลงบัญชีใช้จริง พร้อมตัวอย่างรายการบัญชี\n\nบัญชีลูกหนี้หาตามลำดับ: ลูกค้า > กลุ่มลูกค้า > ประเภทเอกสาร (หน้านี้)",
-      "en": "GL accounts per AR document type (invoice/cash sale, debit note, credit note, deposit, deposit refund, bill collection, receipt). Each type shows only the accounts its posting uses, with a sample journal.\n\nThe receivable account is found in the order customer > customer group > document type (this screen)."
-    },
-    "related": [
-      "ArTransactionScreen",
-      "ArCustomerScreen",
-      "ArCustomerGroupScreen"
-    ]
-  },
-  "ArYearEndSetupScreen": {
-    "overview": {
-      "th": "ตั้งค่าสิ้นปี AR: บัญชีและเอกสารที่ใช้ตอนตั้งค่าเผื่อหนี้สงสัยจะสูญและปรับมูลค่าหนี้ตามอัตราแลกเปลี่ยน และอัตรา % ค่าเผื่อต่อช่วงอายุหนี้\n- บัญชีที่ยังไม่ได้ตั้งขึ้นสีแดง\n- ช่วงอายุหนี้ห้ามทับกัน ช่วงที่ขาดแสดงเตือน\n- แสดงค่าเผื่อที่คำนวณได้ต่อช่วง ณ วันนี้ และยอดค้างสกุลต่างประเทศ",
-      "en": "AR year-end setup: accounts and documents used for the bad-debt allowance and FX revaluation, and the allowance % per aging band.\n- Accounts not set are shown in red.\n- Aging bands cannot overlap; gaps are warned.\n- Shows the allowance per band as of today and foreign-currency outstanding."
-    },
-    "related": [
-      "ArAllowanceRunScreen",
-      "ArFxRevaluationScreen",
-      "ArPreCloseCheckScreen"
-    ]
-  },
-  "ArResetScreen": {
-    "overview": {
-      "th": "ล้างข้อมูลหลักและการตั้งค่าของ AR (ลูกค้า กลุ่ม ผู้วางบิล ฯลฯ) สำหรับทดลองระบบหรือเริ่มใหม่ ระบบแสดงตัวเลขสรุปและผลกระทบก่อนยืนยัน การลบย้อนกลับไม่ได้ ธุรกรรมให้ล้างที่หน้าจอ \"ล้างธุรกรรมทุกโมดูล\"",
-      "en": "Clears AR master data and settings (customers, groups, billers, ...) for trials or a fresh start. A summary of the impact is shown before you confirm. Deletion cannot be undone. Clear transactions on the \"Reset all transactions\" screen."
+  "fields": [
+   {
+    "th": "รหัสลูกค้า",
+    "en": "Customer code",
+    "req": true,
+    "d": {
+     "th": "รหัสไม่ซ้ำ ถ้ากลุ่มลูกค้าที่เลือกตั้งรหัสอัตโนมัติไว้ ระบบออกให้ตอนบันทึก (กด \"กรอกเอง\" เพื่อพิมพ์เอง)",
+     "en": "Unique. If the chosen customer group has auto-numbering, the code is issued on save (press \"Enter manually\" to type one)."
     }
-  }
+   },
+   {
+    "th": "รหัสเดิม",
+    "en": "Old customer code",
+    "d": {
+     "th": "รหัสจากระบบเดิม ใช้ค้นหาและจับคู่ตอนนำเข้ายอดยกมา",
+     "en": "Code from the previous system; used for searching and for opening-balance imports."
+    }
+   },
+   {
+    "th": "ชื่อลูกค้า (ไทย)",
+    "en": "Customer name (TH)",
+    "req": true,
+    "d": {
+     "th": "ชื่อที่พิมพ์บนใบกำกับภาษีและเอกสารภาษาไทย",
+     "en": "Name printed on tax invoices and Thai documents."
+    }
+   },
+   {
+    "th": "ชื่อลูกค้า (อังกฤษ)",
+    "en": "Customer name (EN)",
+    "d": {
+     "th": "ชื่อที่ใช้เมื่อเลือกภาษาอังกฤษ ว่าง = ใช้ชื่อไทย",
+     "en": "Used when English is selected; empty = Thai name."
+    }
+   },
+   {
+    "th": "เลขผู้เสียภาษี",
+    "en": "Tax ID",
+    "d": {
+     "th": "เลข 13 หลัก พิมพ์บนใบกำกับภาษีและใช้ในรายงานภาษี",
+     "en": "13 digits; printed on tax invoices and used in tax reports."
+    }
+   },
+   {
+    "th": "สาขา (5 หลัก)",
+    "en": "Tax branch (5 digits)",
+    "d": {
+     "th": "สาขาตามทะเบียนภาษีของลูกค้า 00000 = สำนักงานใหญ่",
+     "en": "The customer's tax branch; 00000 = head office."
+    }
+   },
+   {
+    "th": "กลุ่มลูกค้า",
+    "en": "Customer group",
+    "d": {
+     "th": "ใช้จัดกลุ่ม รูปแบบรหัสอัตโนมัติ ค่าตั้งต้นเครดิต/วงเงิน และเป็นลำดับที่ 2 ของการหาบัญชีลูกหนี้",
+     "en": "Groups customers, gives auto-numbering, default credit/limit, and is level 2 of the receivable-account lookup."
+    }
+   },
+   {
+    "th": "ประเภทธุรกิจ",
+    "en": "Business type",
+    "d": {
+     "th": "ประเภทธุรกิจของลูกค้า ใช้กรองรายงาน",
+     "en": "The customer's business type; used in report filters."
+    }
+   },
+   {
+    "th": "เครดิต (เดือน)",
+    "en": "Credit term (months)",
+    "d": {
+     "th": "เครดิตแบบนับเดือน ใช้คำนวณวันครบกำหนด",
+     "en": "Credit in months; used for due dates."
+    }
+   },
+   {
+    "th": "เครดิต (วัน)",
+    "en": "Credit term (days)",
+    "d": {
+     "th": "เครดิตแบบนับวัน เติมให้ในเอกสารขาย แก้ได้ในเอกสาร",
+     "en": "Credit in days; filled into sales documents, editable there."
+    }
+   },
+   {
+    "th": "วงเงินเครดิต",
+    "en": "Credit limit",
+    "d": {
+     "th": "ยอดหนี้สูงสุดที่ให้ได้ เอกสารขายที่ทำให้เกินวงเงินต้องขออนุมัติก่อน Post 0 = ไม่จำกัด",
+     "en": "Maximum receivable allowed. Sales documents that exceed it need approval before Post. 0 = unlimited."
+    }
+   },
+   {
+    "th": "ส่วนลด %",
+    "en": "Discount %",
+    "d": {
+     "th": "ส่วนลดตั้งต้นของลูกค้า เติมให้ในเอกสารขาย",
+     "en": "Default discount filled into sales documents."
+    }
+   },
+   {
+    "th": "สกุลเงิน",
+    "en": "Currency",
+    "d": {
+     "th": "สกุลเงินตั้งต้นของเอกสารขาย ว่าง = สกุลเงินหลัก",
+     "en": "Default document currency; empty = base currency."
+    }
+   },
+   {
+    "th": "ตารางราคา",
+    "en": "Price list",
+    "d": {
+     "th": "ตารางราคาขายเฉพาะของลูกค้า ใช้ก่อนตารางค่าเริ่มต้น",
+     "en": "The customer's own sales price list, used before the default list."
+    }
+   },
+   {
+    "th": "เขตการขาย",
+    "en": "Sales territory",
+    "d": {
+     "th": "เขตการขายของลูกค้า ใช้กรองรายงาน",
+     "en": "Used in report filters."
+    }
+   },
+   {
+    "th": "ผู้วางบิล",
+    "en": "Biller",
+    "d": {
+     "th": "พนักงานที่วางบิลลูกค้ารายนี้ ใช้ในรายงานแผนวางบิลและสร้างใบวางบิล",
+     "en": "Staff who bills this customer; used by the billing plan and bulk billing."
+    }
+   },
+   {
+    "th": "ผู้เก็บเงิน",
+    "en": "Collector",
+    "d": {
+     "th": "พนักงานที่เก็บเงินลูกค้ารายนี้",
+     "en": "Staff who collects payment from this customer."
+    }
+   },
+   {
+    "th": "บัญชีลูกหนี้",
+    "en": "Receivable account",
+    "alt": [
+     "รหัสบัญชีลูกหนี้"
+    ],
+    "d": {
+     "th": "บัญชีลูกหนี้เฉพาะลูกค้ารายนี้ ว่าง = ใช้ของกลุ่ม แล้วของประเภทเอกสาร",
+     "en": "Receivable account for this customer; empty = group, then document type."
+    }
+   },
+   {
+    "th": "ใช้งาน",
+    "en": "Active",
+    "d": {
+     "th": "ปิดเพื่อไม่ให้เลือกในเอกสารใหม่",
+     "en": "Turn off to hide from new documents."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## เพิ่มลูกค้า\n1. กด \"เพิ่มลูกค้า\" เลือกกลุ่มลูกค้าก่อน (ได้รหัสอัตโนมัติและค่าตั้งต้น)\n2. กรอกชื่อ เลขผู้เสียภาษี สาขา เครดิต วงเงิน\n3. เพิ่มที่อยู่ (ที่อยู่หลักใช้พิมพ์ใบกำกับ) และผู้ติดต่อ\n4. ตั้งเงื่อนไขวางบิล/รับชำระ ถ้าลูกค้ามีรอบวางบิล\n5. บันทึก\n\n## เงื่อนไขวางบิล/รับชำระ\nกำหนดวันวางบิลหรือวันรับชำระ เช่น ทุกสิ้นเดือน วันในสัปดาห์ หรือสัปดาห์ที่ของเดือน ระบบใช้คำนวณวันวางบิลและวันที่คาดว่าจะได้รับเงินในเอกสาร\n\n## แก้ไขลูกค้า\n1. ค้นหาหรือกรองรายการ แล้วกดการ์ดที่ต้องการ\n2. กด แก้ไข ที่แถบหัว (ป้าย \"กำลังแก้ไข\" จะแสดง)\n3. แก้ข้อมูล แล้วกด บันทึก หรือกด ยกเลิก เพื่อทิ้งการแก้ไข\n4. รหัสแก้ไม่ได้หลังบันทึกแล้ว ถ้ารหัสผิดให้สร้างใหม่แล้วหยุดใช้รายการเดิม\n\n## ลบหรือหยุดใช้\n1. เปิดรายการ กด ลบ แล้วยืนยัน\n2. ลบได้เมื่อยังไม่มีเอกสารของลูกค้า ถ้ามีแล้วให้หยุดใช้\n3. ถ้าลบไม่ได้หรือต้องการเก็บประวัติ ให้กด แก้ไข แล้วเอาเครื่องหมาย ใช้งาน ออก รายการจะไม่ให้เลือกในข้อมูลใหม่ แต่ข้อมูลเดิมยังอ้างอิงได้\n\n## ค้นหาและกรอง\n1. พิมพ์คำค้นในช่องค้นหา รายการกรองทันที\n2. กดปุ่มกรองเพื่อดูเฉพาะกลุ่ม ตัวเลขบนปุ่มคือจำนวนรายการในกลุ่มนั้น กดปุ่มเดิมอีกครั้งหรือกด ทั้งหมด เพื่อล้างตัวกรอง\n3. กดปุ่มย่อรายการเพื่อให้แผงรายละเอียดกว้างขึ้น\n\n## ปัญหาที่พบบ่อย\n- ไม่เห็นปุ่มเพิ่ม/แก้ไข/ลบ: ไม่มีสิทธิ์ทำรายการนั้นในเมนูนี้ ให้ผู้ดูแลระบบกำหนดสิทธิ์\n- บันทึกไม่ได้ \"รหัสซ้ำ\": มีรหัสนี้อยู่แล้ว (อาจหยุดใช้อยู่ ให้กดกรอง หยุดใช้ เพื่อหา)\n- ไม่เห็นรายการที่เพิ่งเพิ่มจากเครื่องอื่น: กดปุ่มรีเฟรชรายการ\n- เอกสารขายต้องขออนุมัติ: ยอดค้างรวมเอกสารใหม่เกินวงเงินเครดิต\n- วันวางบิล/วันรับเงินในเอกสารไม่ตรงที่คาด: ตรวจเงื่อนไขวางบิล/รับชำระ และดูตัวอย่างการคำนวณวันที่\n- รหัสลูกค้าไม่ออกอัตโนมัติ: กลุ่มไม่ได้เปิดรหัสอัตโนมัติ และรูปแบบของบริษัทปิดอยู่",
+   "en": "## Add a customer\n1. Press \"Add customer\" and choose the customer group first (auto code and defaults).\n2. Fill in names, tax ID, tax branch, credit and limit.\n3. Add addresses (the primary address prints on invoices) and contacts.\n4. Set billing/payment conditions if the customer has billing cycles.\n5. Save.\n\n## Billing / payment conditions\nDefine billing or payment days, e.g. month end, a weekday or a week of the month. They are used to compute the billing date and the expected payment date on documents.\n\n## Edit a customer\n1. Search or filter the list, then click the card\n2. Press Edit in the header (an \"Editing\" badge appears)\n3. Change the data, then press Save, or Cancel to discard\n4. The code cannot be changed after saving. If it is wrong, create a new one and deactivate the old one\n\n## Delete or deactivate\n1. Open the row, press Delete and confirm\n2. Deleting works only with no documents; otherwise deactivate\n3. If it cannot be deleted, or you want to keep history, press Edit and untick Active. It can no longer be chosen for new data, but existing data still refers to it\n\n## Search and filter\n1. Type in the search box; the list filters as you type\n2. Press a filter button to show one group; the number on it is the count. Press it again or press All to clear\n3. Collapse the list to widen the detail panel\n\n## Common problems\n- No Add/Edit/Delete button: you lack that right on this menu; ask the administrator\n- Save fails with \"duplicate code\": the code already exists (maybe inactive; use the Inactive filter to find it)\n- A row added on another computer is missing: press refresh\n- Sales documents need approval: outstanding plus the new document exceeds the credit limit\n- Billing/payment dates are unexpected: check the billing/payment conditions and the calculation example\n- No automatic code: the group has no auto code and the company format is off"
+  },
+  "related": [
+   "ArCustomerGroupScreen",
+   "ArCollectorScreen",
+   "ArCustomerRunningScreen",
+   "ArCustomerImportScreen",
+   "ArTransactionScreen",
+   "ArAgingReportScreen"
+  ]
+ },
+ "ArCustomerGroupScreen": {
+  "overview": {
+   "th": "กลุ่มลูกค้า ใช้จัดกลุ่ม ตั้งรูปแบบรหัสลูกค้าอัตโนมัติต่อกลุ่ม และให้ค่าตั้งต้น (เครดิต วงเงิน บัญชีลูกหนี้) กับลูกค้าในกลุ่ม การ์ดซ้ายแสดงจำนวนลูกค้า เครดิต และวงเงินของกลุ่ม\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อเมนูและปุ่ม ? (คู่มือนี้), ปุ่ม \"เพิ่มกลุ่มลูกค้า\", ปุ่มรีเฟรชรายการ\n2. แผงรายการด้านซ้าย: ปุ่มย่อ/ขยายรายการ (หน้าชื่อหน้าจอ), ช่องค้นหา (รหัส ชื่อกลุ่ม), ปุ่มกรอง (ทั้งหมด, หยุดใช้) และจำนวนรายการที่แสดง\n3. การ์ดแต่ละรายการ: รหัส ชื่อกลุ่ม จำนวนลูกค้า เครดิต และวงเงิน กดการ์ดเพื่อเปิดรายละเอียดด้านขวา\n4. เส้นแบ่งระหว่างแผง: ลากเพื่อปรับความกว้างของรายการ\n5. แผงรายละเอียดด้านขวา: แถบหัวสีเข้มแสดงชื่อและป้ายสถานะ พร้อมปุ่ม แก้ไข / ลบ / ปิด (ระหว่างแก้ไขเป็น บันทึก / ยกเลิก), การ์ดตัวเลขสรุป (ลูกค้าในกลุ่ม (ตั้งค่าเองกี่ราย), ลูกค้าค้างชำระเกินกำหนด, รหัสถัดไป) ย่อเหลือบรรทัดเดียวได้ด้วยปุ่มที่มุมขวา, ลิงก์ไปยังแต่ละส่วน และส่วนข้อมูล: ข้อมูลหลัก, ค่าตั้งต้นของลูกค้า (เครดิต วงเงิน ส่วนลด เงื่อนไขวางบิล/รับชำระ), รหัสลูกค้าอัตโนมัติ, บัญชีลูกหนี้, ลูกค้าในกลุ่ม\n\n## สีของช่องกรอก\n- ช่องสีขาว: กรอกหรือแก้ได้\n- ช่องสีเทา: อ่านอย่างเดียว (เช่น รหัสหลังบันทึกแล้ว หรือค่าที่ระบบคำนวณ)\n- เครื่องหมาย * สีแดง: ต้องกรอก\n\n## ข้อควรรู้\n- ค่าตั้งต้นของกลุ่มคัดลอกไปที่ลูกค้าตอนเลือกกลุ่มนี้ การแก้กลุ่มภายหลังไม่เปลี่ยนลูกค้าเดิม\n- ลูกค้าที่ตั้งเครดิต/วงเงิน/ส่วนลดต่างจากกลุ่มแสดงสีส้มในรายการลูกค้าของกลุ่ม\n- รหัสอัตโนมัติปิด = ใช้รูปแบบรหัสลูกค้าของบริษัท หรือพิมพ์เอง",
+   "en": "Customer groups: they group customers, can have their own auto-numbering pattern, and give defaults (credit, limit, receivable account) to their customers. The cards show customer count, credit and limit.\n\n## Parts of the screen\n1. Top bar: menu name and the ? button (this help), the \"Add group\" button, refresh button\n2. Left list panel: collapse/expand list button (before the screen title), search box (code, group name), filter buttons (All, Inactive) and the number of rows shown\n3. Each list card: code, group name, customers, credit and limit. Click a card to open its details on the right\n4. Divider between the panels: drag to resize the list\n5. Right detail panel: dark header with the name and status badges plus Edit / Delete / Close buttons (Save / Cancel while editing), summary cards (customers (with own terms), overdue customers, next code) that collapse to one line with the button at the right, links to each section and the sections: Main, customer defaults (credit, limit, discount, billing/payment conditions), automatic customer code, receivable account, customers in the group\n\n## Field colours\n- White: you can type or edit\n- Grey: read-only (e.g. the code after saving, or values the system calculates)\n- Red *: required\n\n## Good to know\n- Group defaults are copied to a customer when the group is chosen; later group changes do not update existing customers\n- Customers whose credit/limit/discount differ from the group show orange in the group's customer list\n- Auto code off = the company customer code format is used, or codes are typed"
+  },
+  "fields": [
+   {
+    "th": "รหัสกลุ่ม",
+    "en": "Group code",
+    "req": true,
+    "d": {
+     "th": "รหัสไม่ซ้ำ",
+     "en": "Unique code."
+    }
+   },
+   {
+    "th": "ชื่อกลุ่ม (ไทย)",
+    "en": "Group name (TH)",
+    "req": true,
+    "d": {
+     "th": "ชื่อภาษาไทย",
+     "en": "Thai name."
+    }
+   },
+   {
+    "th": "ชื่อกลุ่ม (อังกฤษ)",
+    "en": "Group name (EN)",
+    "d": {
+     "th": "ชื่อภาษาอังกฤษ",
+     "en": "English name."
+    }
+   },
+   {
+    "th": "รหัสอัตโนมัติ",
+    "en": "Auto code",
+    "d": {
+     "th": "เปิดเพื่อให้ลูกค้าใหม่ในกลุ่มได้รหัสตามรูปแบบของกลุ่ม",
+     "en": "Turn on so new customers in the group get codes from the group pattern."
+    }
+   },
+   {
+    "th": "บัญชีลูกหนี้",
+    "en": "Receivable account",
+    "d": {
+     "th": "ใช้กับลูกค้าในกลุ่มที่ไม่ได้กำหนดบัญชีเอง (ลำดับ: ลูกค้า > กลุ่ม > ประเภทเอกสาร)",
+     "en": "Used by customers in the group without their own account (order: customer > group > document type)."
+    }
+   },
+   {
+    "th": "คำนำหน้า / ส่วนวันที่ / ตัวคั่น / ความยาวตัวเลข",
+    "en": "Prefix / date part / separator / number length",
+    "d": {
+     "th": "รูปแบบรหัสลูกค้าของกลุ่ม ความยาวตัวเลข 1-10 ระบบตรวจรหัสซ้ำตอนบันทึกลูกค้า",
+     "en": "The group's customer code format; length 1-10; duplicates are checked when saving a customer."
+    }
+   },
+   {
+    "th": "เครดิต / วงเงิน / ส่วนลด",
+    "en": "Credit / limit / discount",
+    "d": {
+     "th": "ค่าตั้งต้นที่คัดลอกไปที่ลูกค้า",
+     "en": "Defaults copied to customers."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## เพิ่มกลุ่มลูกค้า\n1. กดปุ่ม \"เพิ่มกลุ่มลูกค้า\" ที่แถบบน\n2. กรอกช่องที่มี * ให้ครบ และช่องอื่นที่ต้องการ\n3. กด บันทึก ระบบตรวจข้อมูลก่อนบันทึก ถ้ามีช่องที่ขาดหรือผิด ระบบแจ้งเป็นแถบข้อความสีแดงด้านล่างจอ\n\n## แก้ไขกลุ่มลูกค้า\n1. ค้นหาหรือกรองรายการ แล้วกดการ์ดที่ต้องการ\n2. กด แก้ไข ที่แถบหัว (ป้าย \"กำลังแก้ไข\" จะแสดง)\n3. แก้ข้อมูล แล้วกด บันทึก หรือกด ยกเลิก เพื่อทิ้งการแก้ไข\n4. รหัสแก้ไม่ได้หลังบันทึกแล้ว ถ้ารหัสผิดให้สร้างใหม่แล้วหยุดใช้รายการเดิม\n\n## ลบหรือหยุดใช้\n1. เปิดรายการ กด ลบ แล้วยืนยัน\n2. ลบได้เมื่อไม่มีลูกค้าในกลุ่ม\n3. ถ้าลบไม่ได้หรือต้องการเก็บประวัติ ให้กด แก้ไข แล้วเอาเครื่องหมาย ใช้งาน ออก รายการจะไม่ให้เลือกในข้อมูลใหม่ แต่ข้อมูลเดิมยังอ้างอิงได้\n\n## ค้นหาและกรอง\n1. พิมพ์คำค้นในช่องค้นหา รายการกรองทันที\n2. กดปุ่มกรองเพื่อดูเฉพาะกลุ่ม ตัวเลขบนปุ่มคือจำนวนรายการในกลุ่มนั้น กดปุ่มเดิมอีกครั้งหรือกด ทั้งหมด เพื่อล้างตัวกรอง\n3. กดปุ่มย่อรายการเพื่อให้แผงรายละเอียดกว้างขึ้น\n\n## ตั้งรหัสลูกค้าอัตโนมัติของกลุ่ม\n1. กด แก้ไข เปิด รหัสอัตโนมัติ\n2. ใส่คำนำหน้า ส่วนวันที่ (YY, YYMM ...) ตัวคั่น ความยาว และเลขถัดไป ดูตัวอย่างรหัสถัดไป\n3. บันทึก ลูกค้าใหม่ในกลุ่มได้รหัสตามรูปแบบนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่เห็นปุ่มเพิ่ม/แก้ไข/ลบ: ไม่มีสิทธิ์ทำรายการนั้นในเมนูนี้ ให้ผู้ดูแลระบบกำหนดสิทธิ์\n- บันทึกไม่ได้ \"รหัสซ้ำ\": มีรหัสนี้อยู่แล้ว (อาจหยุดใช้อยู่ ให้กดกรอง หยุดใช้ เพื่อหา)\n- ไม่เห็นรายการที่เพิ่งเพิ่มจากเครื่องอื่น: กดปุ่มรีเฟรชรายการ",
+   "en": "## Add a customer group\n1. Press \"Add group\" in the top bar\n2. Fill in every field marked * and any others you need\n3. Press Save. The system checks the data first; missing or wrong fields are reported in a red bar at the bottom of the screen\n\n## Edit a customer group\n1. Search or filter the list, then click the card\n2. Press Edit in the header (an \"Editing\" badge appears)\n3. Change the data, then press Save, or Cancel to discard\n4. The code cannot be changed after saving. If it is wrong, create a new one and deactivate the old one\n\n## Delete or deactivate\n1. Open the row, press Delete and confirm\n2. Deleting works only with no customers in the group\n3. If it cannot be deleted, or you want to keep history, press Edit and untick Active. It can no longer be chosen for new data, but existing data still refers to it\n\n## Search and filter\n1. Type in the search box; the list filters as you type\n2. Press a filter button to show one group; the number on it is the count. Press it again or press All to clear\n3. Collapse the list to widen the detail panel\n\n## Automatic customer codes for the group\n1. Press Edit and turn on Auto code\n2. Enter prefix, date part (YY, YYMM ...), separator, length and next number; check the preview\n3. Save; new customers in the group get codes in this format\n\n## Common problems\n- No Add/Edit/Delete button: you lack that right on this menu; ask the administrator\n- Save fails with \"duplicate code\": the code already exists (maybe inactive; use the Inactive filter to find it)\n- A row added on another computer is missing: press refresh"
+  },
+  "related": [
+   "ArCustomerScreen",
+   "ArCustomerRunningScreen"
+  ]
+ },
+ "ArCollectorScreen": {
+  "overview": {
+   "th": "ทะเบียนผู้วางบิลและผู้เก็บเงิน กำหนดชนิด (วางบิล / เก็บเงิน / ทั้งสองอย่าง) และช่วงวันที่มีผล การ์ดซ้ายแสดงป้าย มีผล/หมดอายุ/ยังไม่เริ่ม และจำนวนลูกค้าที่รับผิดชอบ\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อเมนูและปุ่ม ? (คู่มือนี้), ปุ่ม \"เพิ่มผู้วางบิล/ผู้เก็บเงิน\", ปุ่มรีเฟรชรายการ\n2. แผงรายการด้านซ้าย: ปุ่มย่อ/ขยายรายการ (หน้าชื่อหน้าจอ), ช่องค้นหา (รหัส ชื่อ โทรศัพท์), ปุ่มกรอง (ทั้งหมด, ชนิด, มีผล/หมดอายุ/ยังไม่เริ่ม) และจำนวนรายการที่แสดง\n3. การ์ดแต่ละรายการ: รหัส ชื่อ ชนิด ป้ายมีผล/หมดอายุ/ยังไม่เริ่ม และจำนวนลูกค้า กดการ์ดเพื่อเปิดรายละเอียดด้านขวา\n4. เส้นแบ่งระหว่างแผง: ลากเพื่อปรับความกว้างของรายการ\n5. แผงรายละเอียดด้านขวา: แถบหัวสีเข้มแสดงชื่อและป้ายสถานะ พร้อมปุ่ม แก้ไข / ลบ / ปิด (ระหว่างแก้ไขเป็น บันทึก / ยกเลิก), การ์ดตัวเลขสรุป (ลูกค้าที่วางบิล, ลูกค้าที่เก็บเงิน, ยอดที่ต้องตามเก็บ (ค้างเกินกำหนด)) ย่อเหลือบรรทัดเดียวได้ด้วยปุ่มที่มุมขวา, ลิงก์ไปยังแต่ละส่วน และส่วนข้อมูล: ข้อมูลหลัก (ช่วงเวลามีผลและสาขา ติดต่อ ที่อยู่), ลูกค้าที่รับผิดชอบ (ยอดค้าง ลิงก์รายงานอายุลูกหนี้)\n\n## สีของช่องกรอก\n- ช่องสีขาว: กรอกหรือแก้ได้\n- ช่องสีเทา: อ่านอย่างเดียว (เช่น รหัสหลังบันทึกแล้ว หรือค่าที่ระบบคำนวณ)\n- เครื่องหมาย * สีแดง: ต้องกรอก",
+   "en": "Billers and collectors: type (billing / collection / both) and the effective date range. Cards show Effective/Expired/Not yet and the number of customers each one handles.\n\n## Parts of the screen\n1. Top bar: menu name and the ? button (this help), the \"Add\" button, refresh button\n2. Left list panel: collapse/expand list button (before the screen title), search box (code, name, phone), filter buttons (All, type, effective/expired/not started) and the number of rows shown\n3. Each list card: code, name, type, effective/expired/not-started badge and customer count. Click a card to open its details on the right\n4. Divider between the panels: drag to resize the list\n5. Right detail panel: dark header with the name and status badges plus Edit / Delete / Close buttons (Save / Cancel while editing), summary cards (customers billed, customers collected, amount to chase (overdue)) that collapse to one line with the button at the right, links to each section and the sections: Main (effective dates and branch, contact, address), Customers handled (outstanding, link to AR aging)\n\n## Field colours\n- White: you can type or edit\n- Grey: read-only (e.g. the code after saving, or values the system calculates)\n- Red *: required"
+  },
+  "fields": [
+   {
+    "th": "รหัส",
+    "en": "Code",
+    "req": true,
+    "d": {
+     "th": "รหัสไม่ซ้ำ",
+     "en": "Unique code."
+    }
+   },
+   {
+    "th": "ชื่อ (ไทย)",
+    "en": "Name (TH)",
+    "req": true,
+    "d": {
+     "th": "ชื่อผู้วางบิล/ผู้เก็บเงิน",
+     "en": "Name."
+    }
+   },
+   {
+    "th": "ชื่อ (อังกฤษ)",
+    "en": "Name (EN)",
+    "d": {
+     "th": "ชื่อภาษาอังกฤษ",
+     "en": "English name."
+    }
+   },
+   {
+    "th": "ชนิด",
+    "en": "Type",
+    "d": {
+     "th": "วางบิล เก็บเงิน หรือทั้งสองอย่าง",
+     "en": "Billing, collection or both."
+    }
+   },
+   {
+    "th": "มีผลตั้งแต่",
+    "en": "Effective from",
+    "d": {
+     "th": "ช่วงวันที่ใช้งานได้ หมดอายุแล้วจะไม่ให้เลือกในลูกค้า/ใบวางบิลใหม่",
+     "en": "Dates it can be used; expired ones cannot be chosen for customers or new bills."
+    }
+   },
+   {
+    "th": "ถึงวันที่",
+    "en": "To",
+    "d": {
+     "th": "วันสิ้นสุด ว่าง = ไม่มีวันสิ้นสุด",
+     "en": "End date; blank = none."
+    }
+   },
+   {
+    "th": "สาขา",
+    "en": "Branch",
+    "d": {
+     "th": "สาขาที่สังกัด",
+     "en": "Branch."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## เพิ่มผู้วางบิล/ผู้เก็บเงิน\n1. กดปุ่ม \"เพิ่มผู้วางบิล/ผู้เก็บเงิน\" ที่แถบบน\n2. กรอกช่องที่มี * ให้ครบ และช่องอื่นที่ต้องการ\n3. กด บันทึก ระบบตรวจข้อมูลก่อนบันทึก ถ้ามีช่องที่ขาดหรือผิด ระบบแจ้งเป็นแถบข้อความสีแดงด้านล่างจอ\n\n## แก้ไขผู้วางบิล/ผู้เก็บเงิน\n1. ค้นหาหรือกรองรายการ แล้วกดการ์ดที่ต้องการ\n2. กด แก้ไข ที่แถบหัว (ป้าย \"กำลังแก้ไข\" จะแสดง)\n3. แก้ข้อมูล แล้วกด บันทึก หรือกด ยกเลิก เพื่อทิ้งการแก้ไข\n4. รหัสแก้ไม่ได้หลังบันทึกแล้ว ถ้ารหัสผิดให้สร้างใหม่แล้วหยุดใช้รายการเดิม\n\n## ลบหรือหยุดใช้\n1. เปิดรายการ กด ลบ แล้วยืนยัน\n2. ลบได้เมื่อไม่มีลูกค้าหรือใบวางบิลอ้างถึง\n3. ถ้าลบไม่ได้หรือต้องการเก็บประวัติ ให้กด แก้ไข แล้วเอาเครื่องหมาย ใช้งาน ออก รายการจะไม่ให้เลือกในข้อมูลใหม่ แต่ข้อมูลเดิมยังอ้างอิงได้\n\n## ค้นหาและกรอง\n1. พิมพ์คำค้นในช่องค้นหา รายการกรองทันที\n2. กดปุ่มกรองเพื่อดูเฉพาะกลุ่ม ตัวเลขบนปุ่มคือจำนวนรายการในกลุ่มนั้น กดปุ่มเดิมอีกครั้งหรือกด ทั้งหมด เพื่อล้างตัวกรอง\n3. กดปุ่มย่อรายการเพื่อให้แผงรายละเอียดกว้างขึ้น\n\n## มอบลูกค้าให้ผู้วางบิล/ผู้เก็บเงิน\n1. ที่หน้าลูกค้า ส่วนวางบิลและรับชำระ เลือก ผู้วางบิล และ ผู้เก็บเงิน\n2. ใช้รายงานแผนวางบิลเพื่อแจกงานตามผู้วางบิล\n\n## ปัญหาที่พบบ่อย\n- ไม่เห็นปุ่มเพิ่ม/แก้ไข/ลบ: ไม่มีสิทธิ์ทำรายการนั้นในเมนูนี้ ให้ผู้ดูแลระบบกำหนดสิทธิ์\n- บันทึกไม่ได้ \"รหัสซ้ำ\": มีรหัสนี้อยู่แล้ว (อาจหยุดใช้อยู่ ให้กดกรอง หยุดใช้ เพื่อหา)\n- ไม่เห็นรายการที่เพิ่งเพิ่มจากเครื่องอื่น: กดปุ่มรีเฟรชรายการ",
+   "en": "## Add a biller/collector\n1. Press \"Add\" in the top bar\n2. Fill in every field marked * and any others you need\n3. Press Save. The system checks the data first; missing or wrong fields are reported in a red bar at the bottom of the screen\n\n## Edit a biller/collector\n1. Search or filter the list, then click the card\n2. Press Edit in the header (an \"Editing\" badge appears)\n3. Change the data, then press Save, or Cancel to discard\n4. The code cannot be changed after saving. If it is wrong, create a new one and deactivate the old one\n\n## Delete or deactivate\n1. Open the row, press Delete and confirm\n2. Deleting works only when no customer or billing note refers to it\n3. If it cannot be deleted, or you want to keep history, press Edit and untick Active. It can no longer be chosen for new data, but existing data still refers to it\n\n## Search and filter\n1. Type in the search box; the list filters as you type\n2. Press a filter button to show one group; the number on it is the count. Press it again or press All to clear\n3. Collapse the list to widen the detail panel\n\n## Assign customers\n1. On the Customer screen, Billing and payment section, choose Biller and Collector\n2. Use the billing plan report to hand out work per biller\n\n## Common problems\n- No Add/Edit/Delete button: you lack that right on this menu; ask the administrator\n- Save fails with \"duplicate code\": the code already exists (maybe inactive; use the Inactive filter to find it)\n- A row added on another computer is missing: press refresh"
+  },
+  "related": [
+   "ArCustomerScreen",
+   "ArBillingPlanReportScreen",
+   "ArBulkBillingScreen"
+  ]
+ },
+ "ArCustomerRunningScreen": {
+  "overview": {
+   "th": "รูปแบบรหัสลูกค้าอัตโนมัติของบริษัท (คำนำหน้า + ส่วนวันที่ + ตัวคั่น + เลขรัน) ใช้กับลูกค้าในกลุ่มที่ไม่ได้ตั้งรูปแบบของตัวเอง ตัวอย่างแสดงรหัสถัดไป 3 รหัส และเตือนถ้าเลขรันชนรหัสที่มีอยู่ (ระบบข้ามรหัสที่ใช้แล้ว)\n\n## ส่วนประกอบของหน้าจอ\n1. แถบหัว: ป้าย เปิด/ปิดใช้งาน และปุ่ม แก้ไข\n2. ส่วน การออกรหัสลูกค้าอัตโนมัติ: เปิด/ปิด คำนำหน้า ส่วนวันที่ ตัวคั่น ความยาวเลขรัน เลขรันถัดไป\n3. ตัวอย่างรหัสที่จะออก 3 รหัส และคำเตือนถ้ารหัสมีอยู่แล้ว\n4. ส่วน การใช้งาน: กลุ่มลูกค้าที่ออกรหัสเอง (ไม่ใช้รูปแบบนี้)",
+   "en": "The company-wide customer auto-code pattern (prefix + date part + separator + running number), used for customers in groups without their own pattern. The preview shows the next 3 codes and warns when the running number collides with existing codes (used codes are skipped).\n\n## Parts of the screen\n1. Header: On/Off badge and Edit\n2. Automatic customer code: on/off, prefix, date part, separator, running length, next number\n3. Preview of the next 3 codes and a warning if one already exists\n4. Usage: customer groups that number their own customers (not using this format)"
+  },
+  "fields": [
+   {
+    "th": "การออกรหัสลูกค้าอัตโนมัติ",
+    "en": "Automatic customer code",
+    "d": {
+     "th": "ปิด = พิมพ์รหัสลูกค้าเอง",
+     "en": "Off = customer codes are typed."
+    }
+   },
+   {
+    "th": "คำนำหน้า (Prefix)",
+    "en": "Prefix",
+    "d": {
+     "th": "ตัวอักษรนำหน้ารหัส เช่น C",
+     "en": "Letters before the number, e.g. C."
+    }
+   },
+   {
+    "th": "ส่วนวันที่",
+    "en": "Date part",
+    "d": {
+     "th": "YY YYYY YYMM YYYYMM YYMMDD หรือไม่มี",
+     "en": "YY, YYYY, YYMM, YYYYMM, YYMMDD or none."
+    }
+   },
+   {
+    "th": "ตัวคั่น",
+    "en": "Separator",
+    "d": {
+     "th": "อักขระคั่น เช่น -",
+     "en": "Separator such as -."
+    }
+   },
+   {
+    "th": "ความยาวเลขรัน",
+    "en": "Running length",
+    "d": {
+     "th": "จำนวนหลักของเลขรัน",
+     "en": "Digits of the running number."
+    }
+   },
+   {
+    "th": "เลขรันถัดไป",
+    "en": "Next number",
+    "d": {
+     "th": "เลขที่จะใช้ต่อไป ถ้ารหัสมีอยู่แล้วระบบข้ามไปเลขว่างถัดไป",
+     "en": "Next number; existing codes are skipped."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ตั้งรูปแบบ\n1. กด แก้ไข เปิดการออกรหัสอัตโนมัติ\n2. ใส่คำนำหน้า ส่วนวันที่ ตัวคั่น ความยาว และเลขถัดไป\n3. ดูตัวอย่าง 3 รหัสถัดไป แล้วบันทึก\n\n## ปัญหาที่พบบ่อย\n- ลูกค้าในบางกลุ่มได้รหัสคนละรูปแบบ: กลุ่มนั้นตั้งรหัสอัตโนมัติของตัวเอง (ดูส่วน การใช้งาน)\n- เตือนรหัสมีอยู่แล้ว: ระบบข้ามให้อัตโนมัติ หรือปรับเลขถัดไป",
+   "en": "## Set the format\n1. Press Edit and turn automatic codes on\n2. Enter prefix, date part, separator, length and next number\n3. Check the next 3 codes and save\n\n## Common problems\n- Customers in some groups get another format: that group has its own auto code (see Usage)\n- \"Already exists\" warning: it is skipped automatically, or change the next number"
+  },
+  "related": [
+   "ArCustomerScreen",
+   "ArCustomerGroupScreen"
+  ]
+ },
+ "ArCustomerImportScreen": {
+  "overview": {
+   "th": "นำเข้าลูกค้าจำนวนมากจาก Excel เทมเพลตมี 8 sheet (ลูกค้า ที่อยู่ ผู้ติดต่อ เงื่อนไขวางบิล/รับชำระ บัญชีธนาคาร ฯลฯ) แผงซ้ายแสดงรหัสอ้างอิงที่ใช้ได้ ลูกค้าที่มีอยู่แล้วระบบข้าม กดแถวเพื่อดูข้อมูลทุก sheet ของลูกค้ารายนั้น\n\n## ส่วนประกอบของหน้าจอ\n1. แผงซ้าย: คอลัมน์ในเทมเพลต (ช่องจำเป็นมีป้าย \"จำเป็น\") และรหัสอ้างอิงที่ใช้กรอกได้ พร้อมปุ่ม \"ดาวน์โหลดเทมเพลต\"\n2. ส่วนเลือกไฟล์: ชื่อไฟล์ที่เลือก ปุ่ม ตรวจสอบอีกครั้ง และ นำเข้าไฟล์อื่น\n3. การ์ดสรุป: จำนวนแถว พร้อมนำเข้า และแถวที่ต้องแก้\n4. แท็บ พร้อมนำเข้า: ลูกค้า (กดแถวเพื่อดูข้อมูลทุก sheet ของลูกค้ารายนั้น)ที่ตรวจผ่าน\n5. แท็บ ข้อมูลผิด: แถว คอลัมน์ และสาเหตุ ส่งออกเป็น Excel เพื่อไปแก้ในไฟล์ได้\n6. ปุ่ม นำเข้า: กดได้เมื่อทุกแถวถูกต้อง ระบบถามยืนยันก่อน\n\n## ข้อควรรู้\n- ทุก sheet เชื่อมกันด้วย old_customer_code มีเฉพาะ sheet ข้อมูลทั่วไปที่จำเป็น\n- ลูกค้าที่มีรหัสอยู่แล้วถูกข้ามพร้อมข้อมูลย่อย ไม่แก้ลูกค้าเดิม\n- ช่องรหัสลูกค้าว่างและกลุ่มเปิดรหัสอัตโนมัติ = ระบบออกรหัสให้",
+   "en": "Imports many customers from Excel. The template has 8 sheets (customers, addresses, contacts, billing/payment conditions, bank accounts, ...). The left panel lists the reference codes you can use. Existing customers are skipped. Click a row to see all sheets for that customer.\n\n## Parts of the screen\n1. Left panel: template columns (\"required\" ones marked) and the reference codes you may use, with \"Download template\"\n2. File section: the chosen file, Check again and Import another file\n3. Summary cards: rows, ready, and rows to fix\n4. Ready tab: customers (click a row to see every sheet of that customer) that passed the checks\n5. Errors tab: row, column and reason; export to Excel to fix the file\n6. Import button: enabled when every row is valid; asks for confirmation\n\n## Good to know\n- All sheets link by old_customer_code; only the general sheet is required\n- Existing customer codes are skipped with their detail rows; existing customers are not changed\n- A blank code in a group with auto codes gets a generated code"
+  },
+  "fields": [],
+  "steps": {
+   "th": "## นำเข้า\n1. กด \"ดาวน์โหลดเทมเพลต\" กรอกข้อมูลตามคอลัมน์ ห้ามเปลี่ยนชื่อหัวคอลัมน์หรือชื่อ sheet\n2. เลือกไฟล์ ระบบตรวจทุกแถวทันที\n3. ถ้ามีแถวผิด เปิดแท็บ ข้อมูลผิด อ่านสาเหตุ (ส่งออก Excel ได้) แก้ในไฟล์ แล้วกด ตรวจสอบอีกครั้ง\n4. เมื่อทุกแถวถูกต้อง กด นำเข้า แล้วยืนยัน\n5. ระบบแสดงจำนวนที่นำเข้าและที่ข้าม\n\n## ปัญหาที่พบบ่อย\n- รหัสอ้างอิงไม่พบ: ใช้รหัสตามรายการในแผงซ้าย หรือเพิ่มข้อมูลหลักนั้นในระบบก่อน\n- วันที่ผิดรูปแบบ: ใช้เซลล์ชนิดวันที่ของ Excel หรือรูปแบบ ปปปป-ดด-วว (ค.ศ.)\n- ตัวเลขเป็นข้อความ: ลบช่องว่างหรือเครื่องหมายที่ไม่ใช่ตัวเลข",
+   "en": "## Import\n1. Press \"Download template\" and fill it in; do not rename column headers or sheets\n2. Choose the file; every row is checked at once\n3. If rows fail, open the Errors tab and read the reasons (export to Excel), fix the file and press Check again\n4. When every row is valid, press Import and confirm\n5. The result shows how many were imported and skipped\n\n## Common problems\n- Reference code not found: use a code listed in the left panel, or create that master data first\n- Wrong date format: use Excel date cells or yyyy-mm-dd\n- Numbers stored as text: remove spaces or non-numeric characters"
+  },
+  "related": [
+   "ArCustomerScreen",
+   "ArCustomerBalanceImportScreen"
+  ]
+ },
+ "ArCustomerBalanceImportScreen": {
+  "overview": {
+   "th": "นำเข้ายอดลูกหนี้คงค้างยกมา (เอกสารค้างรับรายใบ) จาก Excel\n- ลงเฉพาะทะเบียนลูกหนี้ ไม่สร้างรายการบัญชี (ยอดบัญชีลูกหนี้ยกมาตั้งที่หน้านำเข้ายอดบัญชียกมาของ GL)\n- ส่วนกระทบยอดเทียบยอดที่นำเข้ากับยอด GL ต่อบัญชีลูกหนี้ (เตือนถ้าต่าง)\n\n## ส่วนประกอบของหน้าจอ\n1. แผงซ้าย: คอลัมน์ในเทมเพลต (ช่องจำเป็นมีป้าย \"จำเป็น\") และรหัสอ้างอิงที่ใช้กรอกได้ พร้อมปุ่ม \"ดาวน์โหลดเทมเพลต\"\n2. ส่วนเลือกไฟล์: ชื่อไฟล์ที่เลือก ปุ่ม ตรวจสอบอีกครั้ง และ นำเข้าไฟล์อื่น\n3. การ์ดสรุป: จำนวนแถว พร้อมนำเข้า และแถวที่ต้องแก้\n4. แท็บ พร้อมนำเข้า: เอกสารค้างชำระรายใบที่ตรวจผ่าน\n5. แท็บ ข้อมูลผิด: แถว คอลัมน์ และสาเหตุ ส่งออกเป็น Excel เพื่อไปแก้ในไฟล์ได้\n6. ปุ่ม นำเข้า: กดได้เมื่อทุกแถวถูกต้อง ระบบถามยืนยันก่อน\n\n## ข้อควรรู้\n- 1 sheet 1 แถว = 1 เอกสารค้างชำระ ใช้งวดที่เปิดของวันนี้\n- การกระทบยอดหลังนำเข้าเทียบทะเบียนลูกหนี้กับยอด GL ปีนี้ เป็นคำเตือนเท่านั้น",
+   "en": "Imports opening receivables (open documents one by one) from Excel.\n- Updates the AR register only; no GL entry (set the opening receivable balance with the GL opening-balance import).\n- The reconciliation compares the imported amounts with the GL balance per receivable account (warning if different).\n\n## Parts of the screen\n1. Left panel: template columns (\"required\" ones marked) and the reference codes you may use, with \"Download template\"\n2. File section: the chosen file, Check again and Import another file\n3. Summary cards: rows, ready, and rows to fix\n4. Ready tab: open documents, one per row that passed the checks\n5. Errors tab: row, column and reason; export to Excel to fix the file\n6. Import button: enabled when every row is valid; asks for confirmation\n\n## Good to know\n- 1 sheet, 1 row = 1 open document; uses today's open period\n- The reconciliation compares the AR register with this year's GL balance; a warning only"
+  },
+  "fields": [
+   {
+    "th": "ประเภทเอกสาร",
+    "en": "Document type",
+    "req": true,
+    "d": {
+     "th": "ประเภทเอกสาร AR เช่น ใบแจ้งหนี้ เพิ่มหนี้ ลดหนี้ รับมัดจำ",
+     "en": "AR document type such as invoice, debit/credit note, deposit."
+    }
+   },
+   {
+    "th": "เลขที่ / วันที่ / ครบกำหนด",
+    "en": "Number / date / due date",
+    "req": true,
+    "d": {
+     "th": "ตามเอกสารเดิม",
+     "en": "As on the original document."
+    }
+   },
+   {
+    "th": "ยอดค้าง",
+    "en": "Outstanding",
+    "req": true,
+    "d": {
+     "th": "ยอดที่ยังค้างชำระ (สกุลเงินเอกสาร)",
+     "en": "Amount still open (document currency)."
+    }
+   },
+   {
+    "th": "สกุลเงิน / อัตรา",
+    "en": "Currency / rate",
+    "d": {
+     "th": "สกุลเงินและอัตราแลกเปลี่ยนของเอกสาร",
+     "en": "Document currency and rate."
+    }
+   },
+   {
+    "th": "สาขา / พนักงานขาย / มิติ",
+    "en": "Branch / salesperson / dimensions",
+    "d": {
+     "th": "ข้อมูลเพิ่มเติมของเอกสาร",
+     "en": "Extra document data."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## นำเข้า\n1. กด \"ดาวน์โหลดเทมเพลต\" กรอกข้อมูลตามคอลัมน์ ห้ามเปลี่ยนชื่อหัวคอลัมน์หรือชื่อ sheet\n2. เลือกไฟล์ ระบบตรวจทุกแถวทันที\n3. ถ้ามีแถวผิด เปิดแท็บ ข้อมูลผิด อ่านสาเหตุ (ส่งออก Excel ได้) แก้ในไฟล์ แล้วกด ตรวจสอบอีกครั้ง\n4. เมื่อทุกแถวถูกต้อง กด นำเข้า แล้วยืนยัน\n5. ระบบแสดงจำนวนที่นำเข้าและที่ข้าม\n\n## หลังนำเข้า\n1. ตรวจรายงานอายุลูกหนี้ เทียบกับยอดจากระบบเดิม\n\n## ปัญหาที่พบบ่อย\n- รหัสอ้างอิงไม่พบ: ใช้รหัสตามรายการในแผงซ้าย หรือเพิ่มข้อมูลหลักนั้นในระบบก่อน\n- วันที่ผิดรูปแบบ: ใช้เซลล์ชนิดวันที่ของ Excel หรือรูปแบบ ปปปป-ดด-วว (ค.ศ.)\n- ตัวเลขเป็นข้อความ: ลบช่องว่างหรือเครื่องหมายที่ไม่ใช่ตัวเลข",
+   "en": "## Import\n1. Press \"Download template\" and fill it in; do not rename column headers or sheets\n2. Choose the file; every row is checked at once\n3. If rows fail, open the Errors tab and read the reasons (export to Excel), fix the file and press Check again\n4. When every row is valid, press Import and confirm\n5. The result shows how many were imported and skipped\n\n## After importing\n1. Check the AR aging against the old system\n\n## Common problems\n- Reference code not found: use a code listed in the left panel, or create that master data first\n- Wrong date format: use Excel date cells or yyyy-mm-dd\n- Numbers stored as text: remove spaces or non-numeric characters"
+  },
+  "related": [
+   "ArCustomerScreen",
+   "ArAgingReportScreen"
+  ]
+ },
+ "ArGlAccountSetupScreen": {
+  "overview": {
+   "th": "ตั้งบัญชี GL ต่อประเภทเอกสาร AR (ใบแจ้งหนี้/ขายเงินสด เพิ่มหนี้ ลดหนี้ รับมัดจำ คืนมัดจำ วางบิล รับชำระ) แต่ละประเภทแสดงเฉพาะบัญชีที่การลงบัญชีใช้จริง พร้อมตัวอย่างรายการบัญชี\n\nบัญชีลูกหนี้หาตามลำดับ: ลูกค้า > กลุ่มลูกค้า > ประเภทเอกสาร (หน้านี้)\n\n## ส่วนประกอบของหน้าจอ\n1. แผงรายการซ้าย: ประเภทเอกสาร AR ค้นหา ป้าย ครบ หรือ ขาด N\n2. แถบหัว: ชื่อประเภทเอกสาร ปุ่ม แก้ไข และ คัดลอกการตั้งค่าจากประเภทอื่น\n3. ช่องบัญชีตามกลุ่มงาน (ตั้งหนี้/เพิ่มหนี้/ลดหนี้, ตัดมัดจำ, รับชำระ, กำไร/ขาดทุน FX ฯลฯ) * = จำเป็นสำหรับการ Post\n4. ตัวอย่างการลงบัญชีของประเภทนั้น\n5. วิธีรับชำระ (QR Code/พร้อมเพย์ ตั๋วแลกเงิน ฯลฯ) ตั้งบัญชีต่อวิธี\n\n## ข้อควรรู้\n- บัญชีที่ประเภทนี้ไม่ใช้จะไม่แสดง และล้างเป็นค่าว่างตอนบันทึก\n- ประเภทที่ไม่ลงบัญชี (เช่น วางบิล) ไม่มีช่องให้ตั้ง\n- ช่องที่ตั้งที่ชั้นอื่นได้ (ลูกค้า/กลุ่ม) มีป้ายบอก",
+   "en": "GL accounts per AR document type (invoice/cash sale, debit note, credit note, deposit, deposit refund, bill collection, receipt). Each type shows only the accounts its posting uses, with a sample journal.\n\nThe receivable account is found in the order customer > customer group > document type (this screen).\n\n## Parts of the screen\n1. Left list: AR document types, search, Complete or \"missing N\" badges\n2. Header: the type, Edit and Copy settings from another type\n3. Account fields by task (invoice/debit/credit, deposit deduction, receipt, FX gain/loss, ...); * = required to post\n4. Sample posting of the type\n5. Receipt methods (QR/PromptPay, bills of exchange, ...) with an account each\n\n## Good to know\n- Accounts the type does not use are hidden and cleared on save\n- Types that do not post (e.g. billing note) have nothing to set\n- Fields that can also be set at another level (customer/group) are labelled"
+  },
+  "fields": [
+   {
+    "th": "บัญชีลูกหนี้",
+    "en": "Receivable account",
+    "d": {
+     "th": "ใช้เมื่อลูกค้าและกลุ่มไม่ได้ตั้ง",
+     "en": "Used when neither customer nor group sets one."
+    }
+   },
+   {
+    "th": "บัญชีรายได้ / ภาษีขาย",
+    "en": "Revenue / output VAT",
+    "d": {
+     "th": "บัญชีที่ใบแจ้งหนี้/เพิ่มหนี้/ลดหนี้ใช้ (บรรทัดที่ระบุบัญชีเองใช้บัญชีของบรรทัด)",
+     "en": "Accounts used by invoices/debit/credit notes (lines with their own account use it)."
+    }
+   },
+   {
+    "th": "ภาษีขายยังไม่ถึงกำหนด",
+    "en": "Deferred output VAT",
+    "d": {
+     "th": "ใช้กับบรรทัด VAT รอตัด",
+     "en": "For deferred-VAT lines."
+    }
+   },
+   {
+    "th": "เงินมัดจำรับ",
+    "en": "Customer deposits",
+    "d": {
+     "th": "ใบรับ/คืน/ตัดมัดจำ",
+     "en": "Deposit receipt/refund/deduction."
+    }
+   },
+   {
+    "th": "ส่วนลดจ่าย / ภาษีถูกหัก ณ ที่จ่าย",
+    "en": "Discount allowed / WHT receivable",
+    "d": {
+     "th": "ใช้ในใบรับชำระ",
+     "en": "Used on receipts."
+    }
+   },
+   {
+    "th": "กำไร / ขาดทุนจากอัตราแลกเปลี่ยน",
+    "en": "FX gain / loss",
+    "d": {
+     "th": "ใช้เมื่อรับชำระสกุลเงินต่างประเทศ",
+     "en": "For foreign-currency receipts."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ตั้งบัญชี\n1. เลือกประเภทเอกสารที่มีป้าย ขาด\n2. กด แก้ไข เลือกบัญชีในช่องที่มี * ให้ครบ ดูตัวอย่างการลงบัญชี\n3. บันทึก ป้ายเปลี่ยนเป็น ครบ\n4. ประเภทที่คล้ายกัน กด คัดลอกการตั้งค่า แล้วตรวจก่อนบันทึก\n\n## ปัญหาที่พบบ่อย\n- Post เอกสาร AR ไม่ได้ \"ไม่พบบัญชี\": ช่องของประเภทนั้นยังว่าง และลูกค้า/กลุ่มไม่ได้ตั้ง\n- เลือกบัญชีไม่ได้: ต้องเป็นบัญชีลงรายการได้",
+   "en": "## Set accounts\n1. Choose a type with a \"missing\" badge\n2. Press Edit and fill every field marked *; check the sample posting\n3. Save; the badge becomes Complete\n4. For similar types press Copy settings, then check before saving\n\n## Common problems\n- AR documents fail to post \"account not found\": the field is empty here and on the customer/group\n- An account cannot be chosen: it must be postable"
+  },
+  "related": [
+   "ArTransactionScreen",
+   "ArCustomerScreen",
+   "ArCustomerGroupScreen"
+  ]
+ },
+ "ArYearEndSetupScreen": {
+  "overview": {
+   "th": "ตั้งค่าสิ้นปี AR: บัญชีและเอกสารที่ใช้ตอนตั้งค่าเผื่อหนี้สงสัยจะสูญและปรับมูลค่าหนี้ตามอัตราแลกเปลี่ยน และอัตรา % ค่าเผื่อต่อช่วงอายุหนี้\n- บัญชีที่ยังไม่ได้ตั้งขึ้นสีแดง\n- ช่วงอายุหนี้ห้ามทับกัน ช่วงที่ขาดแสดงเตือน\n- แสดงค่าเผื่อที่คำนวณได้ต่อช่วง ณ วันนี้ และยอดค้างสกุลต่างประเทศ\n\n## ส่วนประกอบของหน้าจอ\n1. การ์ดตัวเลข: บัญชีที่ตั้งแล้ว (จาก 8 บัญชี/ประเภทเอกสาร), ค่าเผื่อที่ควรตั้ง ณ วันนี้, ยอดค้างสกุลต่างประเทศ\n2. ส่วน บัญชีและเอกสาร: ค่าเผื่อหนี้สงสัยจะสูญ (ค่าใช้จ่าย ค่าเผื่อ ประเภทเอกสาร) และปรับมูลค่า FX (กำไร ขาดทุน แบบเกิดจริง/กลับรายการ ประเภทเอกสาร)\n3. ส่วน อัตราค่าเผื่อตามอายุหนี้: ช่วงวัน ตั้งแต่-ถึง และอัตรา % พร้อมยอดคำนวณต่อช่วง\n\n## ข้อควรรู้\n- อายุ = จำนวนวันเกินกำหนด คำนวณ ณ วันนี้\n- แถวสีแดง: ช่วงทับกัน หรือ \"ถึง\" ก่อน \"ตั้งแต่\" หรืออัตราไม่อยู่ใน 0-100 บันทึกไม่ได้\n- ช่วงอายุที่ไม่มีอัตรา เอกสารช่วงนั้นไม่ตั้งค่าเผื่อ",
+   "en": "AR year-end setup: accounts and documents used for the bad-debt allowance and FX revaluation, and the allowance % per aging band.\n- Accounts not set are shown in red.\n- Aging bands cannot overlap; gaps are warned.\n- Shows the allowance per band as of today and foreign-currency outstanding.\n\n## Parts of the screen\n1. Summary cards: accounts set (of 8 accounts/document types), allowance needed as of today, foreign-currency outstanding\n2. Accounts and documents: doubtful debts (expense, allowance, document type) and FX revaluation (gain, loss, realized/reversing, document type)\n3. Allowance rates by age: from-to days and rate %, with the amount per range\n\n## Good to know\n- Age = days past due, as of today\n- Red rows: overlapping ranges, \"to\" before \"from\", or rate outside 0-100; save is blocked\n- Ages with no rate get no allowance"
+  },
+  "fields": [
+   {
+    "th": "ตั้งแต่ (วัน) / ถึง (วัน)",
+    "en": "From / to (days)",
+    "d": {
+     "th": "ช่วงอายุหนี้เกินกำหนด แถวสุดท้ายเว้น ถึง = ขึ้นไป",
+     "en": "Overdue age range; leave the last \"to\" blank for \"and over\"."
+    }
+   },
+   {
+    "th": "อัตรา %",
+    "en": "Rate %",
+    "d": {
+     "th": "ร้อยละของยอดค้างที่ตั้งค่าเผื่อ 0-100",
+     "en": "Percentage of the outstanding to provide, 0-100."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ตั้งค่า\n1. กด แก้ไข เลือกบัญชีและประเภทเอกสารทุกช่อง (บัญชีลงรายการได้เท่านั้น)\n2. เพิ่มช่วงอายุหนี้ เช่น 0-90 วัน 0% / 91-180 วัน 50% / 181 ขึ้นไป 100%\n3. ตรวจไม่มีแถวสีแดง แล้วบันทึก\n4. ไปหน้าตั้งค่าเผื่อหนี้สงสัยจะสูญ และหน้าปรับมูลค่าหนี้ FX ตอนสิ้นงวด",
+   "en": "## Set up\n1. Press Edit and fill every account and document type (postable accounts only)\n2. Add age ranges, e.g. 0-90 days 0% / 91-180 days 50% / 181+ 100%\n3. Make sure no row is red, then save\n4. Use the doubtful-debt allowance and FX revaluation screens at period end"
+  },
+  "related": [
+   "ArAllowanceRunScreen",
+   "ArFxRevaluationScreen",
+   "ArPreCloseCheckScreen"
+  ]
+ },
+ "ArResetScreen": {
+  "overview": {
+   "th": "ล้างข้อมูลหลักและการตั้งค่าของ AR (ลูกค้า กลุ่ม ผู้วางบิล ฯลฯ) สำหรับทดลองระบบหรือเริ่มใหม่ ระบบแสดงตัวเลขสรุปและผลกระทบก่อนยืนยัน การลบย้อนกลับไม่ได้ ธุรกรรมให้ล้างที่หน้าจอ \"ล้างธุรกรรมทุกโมดูล\"\n\n## ส่วนประกอบของหน้าจอ\n1. การ์ด ธุรกรรม: ต้องเป็น 0 จึงล้างได้ กดเพื่อไปหน้าล้างธุรกรรม\n2. รายการที่ล้างได้: ลูกค้าและข้อมูลย่อย, กลุ่มลูกค้า / ผู้วางบิล, การเชื่อมบัญชี GL, รูปแบบรหัสลูกค้า, กฎ % สำรองหนี้สูญ (คืนค่าเริ่มต้น)\n3. ผลกระทบ: เช่น ลูกค้ากี่รายจะไม่มีกลุ่ม ช่องผู้วางบิลของลูกค้าจะว่าง\n4. สำรองข้อมูลก่อนล้าง และปุ่มดำเนินการพร้อมคำยืนยัน",
+   "en": "Clears AR master data and settings (customers, groups, billers, ...) for trials or a fresh start. A summary of the impact is shown before you confirm. Deletion cannot be undone. Clear transactions on the \"Reset all transactions\" screen.\n\n## Parts of the screen\n1. Transactions card: must be 0 to clear; click to open transaction reset\n2. Items: customers and their details, customer groups / billers, GL links, customer code format, doubtful-debt % rules (back to default)\n3. Impact: e.g. how many customers lose their group, biller fields become empty\n4. Backup before clearing and the run button with confirmation"
+  },
+  "fields": [],
+  "steps": {
+   "th": "## ล้างข้อมูล AR\n1. ล้างธุรกรรมทุกโมดูลก่อน (การ์ดธุรกรรมต้องเป็น 0)\n2. เลือกรายการ อ่านผลกระทบ (รายการที่จำเป็นต่อกันถูกเลือกให้อัตโนมัติ)\n3. สำรองข้อมูล แล้วกดดำเนินการ พิมพ์คำยืนยัน",
+   "en": "## Clear AR data\n1. Clear every module's transactions first (the card must be 0)\n2. Choose items and read the impact (dependent items are selected automatically)\n3. Back up, press run and type the confirmation"
+  },
+  "related": [
+   "SaSystemResetScreen",
+   "BackupScreen"
+  ]
+ }
 }
