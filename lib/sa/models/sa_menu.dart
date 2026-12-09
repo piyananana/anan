@@ -254,6 +254,7 @@ class Menu {
     'ImPrintPurchaseReturnScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'PURCHASE_RETURN'), // ใบคืน/ลดหนี้-เพิ่มหนี้ผู้ขาย IM 15/16/20/25
     'ImPrintSalesCnDnScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'SALES_CN_DN'), // ใบลดหนี้/เพิ่มหนี้ลูกค้า IM 35/40/45 + AR 30/35/50
     'ImPrintStockMovementScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'STOCK_MOVEMENT'), // ใบเบิก/โอน/ปรับยอด/ผลิต IM 60-95 (พิมพ์ร่างได้)
+    'ArPrintBillingNoteScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'BILLING_NOTE'), // ใบวางบิล AR 70 (user 2026-12-09)
     'UserDocumentScreen': (context) => const UserDocumentScreen(),
     'UserMenuScreen': (context) => const UserMenuScreen(),
     'UserScreen': (context) => const UserScreen(),

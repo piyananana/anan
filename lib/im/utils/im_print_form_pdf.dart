@@ -25,6 +25,8 @@ const Map<String, List<String>> printDateFormats = {
   'd_mmm_be': ['31 ธ.ค. 69', '31 ธ.ค. 69 (Thai short)'],
   'd_mmmm_en': ['31 December 2026', '31 December 2026'],
   'ymd': ['2026-12-31', '2026-12-31'],
+  'dmyy': ['31/12/26 (ค.ศ. 2 หลัก)', '31/12/26 (AD 2-digit)'],
+  'mon_d_y_en': ['Dec. 31-2026', 'Dec. 31-2026'],
 };
 const Map<String, List<String>> printNumberFormats = {
   '': ['ตามชนิดฟิลด์', 'By field type'],
@@ -71,6 +73,10 @@ String formatPrintDate(dynamic v, String fmt) {
       return '${d.day} ${_enMonths[d.month - 1]} ${d.year}';
     case 'ymd':
       return '${d.year}-${two(d.month)}-${two(d.day)}';
+    case 'dmyy': // ใบวางบิลแบบเดิม 16/05/26
+      return '${two(d.day)}/${two(d.month)}/${two(d.year % 100)}';
+    case 'mon_d_y_en': // ใบกำกับสินค้าแบบเดิม Jun. 4-2026
+      return '${_enMonths[d.month - 1].substring(0, 3)}. ${d.day}-${d.year}';
     default:
       return '${two(d.day)}/${two(d.month)}/${d.year}';
   }
