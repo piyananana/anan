@@ -176,7 +176,11 @@ class PrintElement {
   double rowHeight;
   bool showHeader;
   double headerHeight;
+  int rowOffset; // ตารางต่อเนื่อง: เริ่มที่แถวถัดจาก N แถวแรกของหน้า (เช่น ครึ่งขวาของรายการ 2 คอลัมน์) 0 = ปกติ
   String border; // grid / rows / box / none
+  // ข้อความท้ายรายการ (header.line_footer_text หลายบรรทัด) พิมพ์เป็นแถวต่อจากรายการสุดท้าย — เริ่มที่คอลัมน์ footerCol (ว่าง = คอลัมน์ชื่อสินค้า) ยาวถึงขอบขวาตาราง
+  bool lineFooter;
+  String footerCol;
   List<PrintColumn> columns;
 
   PrintElement({
@@ -205,7 +209,10 @@ class PrintElement {
     this.rowHeight = 6,
     this.showHeader = true,
     this.headerHeight = 7,
+    this.rowOffset = 0,
     this.border = 'grid',
+    this.lineFooter = true,
+    this.footerCol = '',
     List<PrintColumn>? columns,
   })  : copies = copies ?? [],
         columns = columns ?? [];
@@ -245,7 +252,10 @@ class PrintElement {
         rowHeight: _d(j['rowHeight'], 6),
         showHeader: j['showHeader'] != false,
         headerHeight: _d(j['headerHeight'], 7),
+        rowOffset: (j['rowOffset'] as num?)?.toInt() ?? 0,
         border: j['border'] ?? 'grid',
+        lineFooter: j['lineFooter'] != false,
+        footerCol: j['footerCol'] ?? '',
         columns: ((j['columns'] as List?) ?? []).map((e) => PrintColumn.fromJson(e)).toList(),
       );
 
@@ -282,7 +292,9 @@ class PrintElement {
       case 'table':
         m.addAll({
           'fontSize': fontSize, 'bold': bold, 'strokeWidth': strokeWidth,
-          'rowHeight': rowHeight, 'showHeader': showHeader, 'headerHeight': headerHeight, 'border': border,
+          'rowHeight': rowHeight, 'showHeader': showHeader, 'headerHeight': headerHeight, if (rowOffset > 0) 'rowOffset': rowOffset, 'border': border,
+          if (!lineFooter) 'lineFooter': false,
+          if (footerCol.isNotEmpty) 'footerCol': footerCol,
           'columns': columns.map((c) => c.toJson()).toList(),
         });
         break;
@@ -338,6 +350,7 @@ class PrintForm {
   String code;
   String nameTh;
   String nameEn;
+  String module; // โมดูลเจ้าของฟอร์ม (หน้าจอสร้างฟอร์มของโมดูลนั้น) เปลี่ยนหลังสร้างไม่ได้
   String dataSource;
   String printMode; // LASER / PREPRINTED
   String paperSize;
@@ -358,6 +371,7 @@ class PrintForm {
     this.code = '',
     this.nameTh = '',
     this.nameEn = '',
+    this.module = 'IM',
     this.dataSource = '',
     this.printMode = 'LASER',
     this.paperSize = 'A4',
@@ -388,6 +402,7 @@ class PrintForm {
       code: j['form_code'] ?? '',
       nameTh: j['form_name_th'] ?? '',
       nameEn: j['form_name_en'] ?? '',
+      module: j['module'] ?? 'IM',
       dataSource: j['data_source'] ?? '',
       printMode: j['print_mode'] ?? 'LASER',
       paperSize: j['paper_size'] ?? 'CUSTOM',
@@ -410,7 +425,7 @@ class PrintForm {
   }
 
   Map<String, dynamic> toJson() => {
-        'form_code': code, 'form_name_th': nameTh, 'form_name_en': nameEn, 'data_source': dataSource,
+        'form_code': code, 'form_name_th': nameTh, 'form_name_en': nameEn, 'module': module, 'data_source': dataSource,
         'print_mode': printMode, 'paper_size': paperSize, 'paper_width_mm': paperWidth, 'paper_height_mm': paperHeight,
         'offset_x_mm': offsetX, 'offset_y_mm': offsetY, 'is_default': isDefault, 'is_active': isActive, 'remark': remark,
         'default_doc_ids': defaultDocIds,

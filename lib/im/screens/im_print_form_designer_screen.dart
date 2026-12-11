@@ -38,8 +38,11 @@ const Map<String, List<String>> _paperLabels = {
   'CUSTOM': ['กำหนดเอง', 'Custom'],
 };
 
+// แต่ละโมดูลมีเมนูสร้างฟอร์มของตัวเอง (ImPrintFormDesignerScreen / ArPrintFormDesignerScreen / ...) — user 2026-12-10
+// เห็นเฉพาะแหล่งข้อมูลที่มีเอกสารของโมดูลนั้น และเฉพาะฟอร์มที่สร้างในโมดูลนั้น (im_print_form.module)
 class ImPrintFormDesignerScreen extends StatefulWidget {
-  const ImPrintFormDesignerScreen({super.key});
+  final String module; // IM / AR / AP / CM / PO / SO / MO
+  const ImPrintFormDesignerScreen({super.key, this.module = 'IM'});
 
   @override
   State<ImPrintFormDesignerScreen> createState() => _ImPrintFormDesignerScreenState();
@@ -78,6 +81,7 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> w
   final Map<String, Uint8List?> _imageCache = {};
 
   String t(String th, String en) => _isEnglish ? en : th;
+  String get _module => widget.module;
 
   @override
   void initState() {
@@ -95,11 +99,13 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> w
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final sources = await _svc.fetchSources();
-      final forms = await _svc.fetchForms();
+      final sources = await _svc.fetchSources(module: _module);
+      final forms = await _svc.fetchForms(module: _module);
       final types = <String, List<PrintDocType>>{};
       for (final s in sources) {
-        types[s.key] = await _svc.fetchDocTypes(s.key).catchError((_) => <PrintDocType>[]);
+        // ฟอร์มเริ่มต้นต่อประเภทเอกสาร: เฉพาะประเภทเอกสารของโมดูลนี้ (แหล่งข้อมูลรวมหลายโมดูลได้)
+        final all = await _svc.fetchDocTypes(s.key).catchError((_) => <PrintDocType>[]);
+        types[s.key] = all.where((d) => d.module == _module).toList();
       }
       if (!mounted) return;
       setState(() {
@@ -182,7 +188,10 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> w
 
   Future<void> _newForm() async {
     if (!await _confirmDiscard() || !mounted) return;
-    if (_sources.isEmpty) return;
+    if (_sources.isEmpty) {
+      _snack(t('โมดูลนี้ยังไม่มีแหล่งข้อมูลสำหรับสร้างฟอร์ม', 'This module has no data source for forms yet'), error: true);
+      return;
+    }
     var src = _sources.where((s) => s.key == _filterSource).firstOrNull;
     if (src == null) {
       final pick = await showDialog<PrintDataSource>(
@@ -200,6 +209,7 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> w
     }
     _filterSource = null; // ใช้ครั้งเดียว (ปุ่ม + ของกลุ่มแหล่งข้อมูล)
     final f = PrintForm(
+      module: _module,
       dataSource: src.key,
       nameTh: src.nameTh,
       nameEn: src.nameEn,
@@ -240,7 +250,7 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> w
     setState(() => _saving = true);
     try {
       final saved = await _svc.saveForm(f);
-      final forms = await _svc.fetchForms();
+      final forms = await _svc.fetchForms(module: _module);
       if (!mounted) return;
       setState(() {
         _form = saved;
@@ -280,7 +290,7 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> w
     if (!await _confirmDiscard()) return;
     try {
       final copy = await _svc.duplicateForm(f.id!, codeCtrl.text.trim(), nameCtrl.text.trim());
-      final forms = await _svc.fetchForms();
+      final forms = await _svc.fetchForms(module: _module);
       if (!mounted) return;
       setState(() {
         _forms = forms;
@@ -311,7 +321,7 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> w
     if (ok != true) return;
     try {
       await _svc.deleteForm(f.id!);
-      final forms = await _svc.fetchForms();
+      final forms = await _svc.fetchForms(module: _module);
       if (!mounted) return;
       setState(() {
         _forms = forms;
@@ -628,13 +638,17 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> w
     );
   }
 
-  Widget _buildEmpty() => kPlaceholder(Icons.design_services_outlined,
-      t('เลือกแบบฟอร์มทางซ้าย หรือกด "สร้างฟอร์ม" เพื่อสร้างจากแม่แบบ', 'Select a form on the left, or press "New form" to start from a template'));
+  Widget _buildEmpty() => kPlaceholder(
+      Icons.design_services_outlined,
+      !_loading && _sources.isEmpty
+          ? t('โมดูลนี้ยังไม่มีแหล่งข้อมูลสำหรับสร้างฟอร์ม (เพิ่มแหล่งข้อมูลแล้วจึงสร้างฟอร์มได้)',
+              'This module has no data source for forms yet (forms can be created once a data source is added)')
+          : t('เลือกแบบฟอร์มทางซ้าย หรือกด "สร้างฟอร์ม" เพื่อสร้างจากแม่แบบ', 'Select a form on the left, or press "New form" to start from a template'));
 
   // รายการฟอร์มจัดกลุ่มตามแหล่งข้อมูล: รหัส + ป้ายเลเซอร์/ดอทเมทริกซ์ + ประเภทเอกสารที่ใช้เป็นค่าเริ่มต้น + จำนวนครั้งที่พิมพ์/พิมพ์ล่าสุด
   String _defaultsLabel(PrintForm f) {
     final types = _docTypesBySource[f.dataSource] ?? const <PrintDocType>[];
-    final codes = [for (final id in f.defaultDocIds) types.where((x) => x.id == id).map((x) => x.module == 'IM' ? x.docCode : '${x.module}:${x.docCode}').firstOrNull ?? '#$id'];
+    final codes = [for (final id in f.defaultDocIds) types.where((x) => x.id == id).map((x) => x.docCode).firstOrNull ?? '#$id'];
     if (codes.isNotEmpty) return codes.join(', ');
     return f.isDefault ? t('ทุกประเภทที่ไม่ได้กำหนด', 'all unassigned types') : '';
   }
@@ -660,9 +674,10 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> w
         onSearch: (v) => setState(() => _search = v),
         filters: [
           ImMasterFilterChip(label: t('ทุกแหล่งข้อมูล', 'All sources'), on: _group == 'all', onTap: () => setState(() => _group = 'all')),
-          ImMasterFilterChip(label: t('ขาย', 'Sales'), on: _group == 'customer', onTap: () => setState(() => _group = 'customer')),
-          ImMasterFilterChip(label: t('ซื้อ/รับ', 'Purchasing'), on: _group == 'vendor', onTap: () => setState(() => _group = 'vendor')),
-          ImMasterFilterChip(label: t('ภายใน', 'Internal'), on: _group == 'warehouse', onTap: () => setState(() => _group = 'warehouse')),
+          // แสดงเฉพาะกลุ่มที่โมดูลนี้มีแหล่งข้อมูล
+          for (final (g, th, en) in const [('customer', 'ขาย', 'Sales'), ('vendor', 'ซื้อ/รับ', 'Purchasing'), ('warehouse', 'ภายใน', 'Internal')])
+            if (_sources.any((s) => s.party == g))
+              ImMasterFilterChip(label: t(th, en), on: _group == g, onTap: () => setState(() => _group = g)),
         ],
         countText: t('$total แบบฟอร์ม', '$total forms'),
       ),
@@ -1456,6 +1471,10 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> w
         _num('rh', t('ความสูงแถว', 'Row height'), e.rowHeight, (v) => e.rowHeight = v, min: 1),
         _num('hh', t('ความสูงหัวตาราง', 'Header height'), e.headerHeight, (v) => e.headerHeight = v, min: 1),
       ]),
+      _gap(),
+      // ตารางต่อเนื่อง: รายการ 2 คอลัมน์ (ซ้ายแถว 1-13, ขวาแถว 14-26) = ตารางขวาเริ่มต่อจาก 13 แถว
+      _num('ro', t('ต่อจากแถวที่ (ตารางต่อเนื่อง)', 'Continue after row (continued table)'), e.rowOffset.toDouble(),
+          (v) => e.rowOffset = v.round(), suffix: t('แถว', 'rows'), min: 0),
       _gap(6),
       Row(children: [
         FilterChip(label: Text(t('แสดงหัวตาราง', 'Show header')), selected: e.showHeader, onSelected: (v) => _changed(() => e.showHeader = v)),
@@ -1474,9 +1493,38 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> w
         ],
         onChanged: (v) => _changed(() => e.border = v ?? 'box'),
       ),
+      // ข้อความท้ายรายการของเอกสาร (หลายบรรทัด) — พิมพ์ต่อใต้รายการสุดท้าย บรรทัดละแถว
+      if (src.field('line_footer_text') != null) ...[
+        _gap(6),
+        FilterChip(
+          label: Text(t('พิมพ์ข้อความท้ายรายการใต้รายการสุดท้าย', 'Print the text below the last item')),
+          selected: e.lineFooter,
+          onSelected: (v) => _changed(() => e.lineFooter = v),
+        ),
+        if (e.lineFooter) ...[
+          _gap(6),
+          DropdownButtonFormField<String>(
+            value: e.columns.any((c) => c.field == e.footerCol) ? e.footerCol : '',
+            isExpanded: true,
+            decoration: _dec(t('ข้อความท้ายรายการเริ่มที่คอลัมน์', 'Text below items starts at column')),
+            items: [
+              DropdownMenuItem(value: '', child: Text(t('อัตโนมัติ (คอลัมน์ชื่อสินค้า)', 'Auto (item name column)'))),
+              for (final c in [
+                for (var i = 0; i < e.columns.length; i++)
+                  if (e.columns[i].field.isNotEmpty && e.columns.indexWhere((x) => x.field == e.columns[i].field) == i) e.columns[i]
+              ])
+                DropdownMenuItem(value: c.field, child: Text(c.title.isEmpty ? _fieldLabel(c.field, line: true) : c.title, overflow: TextOverflow.ellipsis)),
+            ],
+            onChanged: (v) => _changed(() => e.footerCol = v ?? ''),
+          ),
+        ],
+      ],
       _gap(6),
       Text(
-        t('${e.rowsPerPage} รายการต่อหน้า — เกินนี้ขึ้นหน้าใหม่', '${e.rowsPerPage} lines per page — more lines continue on a new page'),
+        e.rowOffset > 0
+            ? t('แสดงรายการที่ ${e.rowOffset + 1}-${e.rowOffset + e.rowsPerPage} ของแต่ละหน้า (ต่อจากตารางแรก)',
+                'Shows lines ${e.rowOffset + 1}-${e.rowOffset + e.rowsPerPage} of each page (continues the first table)')
+            : t('${e.rowsPerPage} รายการต่อหน้า — เกินนี้ขึ้นหน้าใหม่', '${e.rowsPerPage} lines per page — more lines continue on a new page'),
         style: TextStyle(fontSize: 12, color: Colors.grey[700]),
       ),
       _section(t('คอลัมน์ (รวม ${_fmtNum(total)} มม.)', 'Columns (total ${_fmtNum(total)} mm)')),

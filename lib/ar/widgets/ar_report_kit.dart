@@ -465,6 +465,8 @@ class ArReportResult extends StatefulWidget {
   final int version; // เปลี่ยนเมื่อข้อมูลเปลี่ยน (สร้าง PDF ใหม่)
   /// PDF รูปแบบเฉพาะของรายงาน (เช่น ใบแนบ ภ.ง.ด.) แทน PDF ตารางมาตรฐาน — null = ใช้แบบมาตรฐาน
   final Future<Uint8List> Function(PdfPageFormat format)? pdfBuilder;
+  /// กระดาษ dot matrix เริ่มต้นในหน้าตัวอย่างพิมพ์ (DotMatrixPaper.code)
+  final String dotMatrixPaper;
   const ArReportResult({
     super.key,
     required this.kpis,
@@ -487,6 +489,7 @@ class ArReportResult extends StatefulWidget {
     this.emptyText = '',
     this.groupsCollapsible = true,
     this.pdfBuilder,
+    this.dotMatrixPaper = '9x11',
   });
 
   @override
@@ -660,6 +663,7 @@ class ArReportResultState extends State<ArReportResult> {
                         allowPrinting: widget.canPrint,
                         allowSharing: widget.canPrint,
                         pdfFileName: reportFileName(widget.fileTh, widget.fileEn, e, ext: 'pdf'),
+                        defaultDotMatrixPaper: widget.dotMatrixPaper,
                       ),
                     _ => _excelPreview(e),
                   },

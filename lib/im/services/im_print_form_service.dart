@@ -17,8 +17,10 @@ class ImPrintFormService {
     }
   }
 
-  Future<List<PrintDataSource>> fetchSources() async {
-    final r = await http.get(Uri.parse('$_base/print_form_source'), headers: await _auth.getAuthHeader());
+  // module = หน้าจอสร้างฟอร์มของโมดูล (เฉพาะแหล่งข้อมูลที่มีเอกสารของโมดูลนั้น) / null = ทุกแหล่งข้อมูล
+  Future<List<PrintDataSource>> fetchSources({String? module}) async {
+    final uri = Uri.parse('$_base/print_form_source').replace(queryParameters: {if (module != null) 'module': module});
+    final r = await http.get(uri, headers: await _auth.getAuthHeader());
     if (r.statusCode != 200) throw Exception(_msg(r));
     return (jsonDecode(r.body) as List).map((e) => PrintDataSource.fromJson(e)).toList();
   }
@@ -90,8 +92,10 @@ class ImPrintFormService {
     return PrintData.fromJson(jsonDecode(r.body));
   }
 
-  Future<List<PrintForm>> fetchForms({String? dataSource, bool activeOnly = false}) async {
+  // module = เฉพาะฟอร์มของโมดูล (หน้าจอสร้างฟอร์ม) / null = ทุกโมดูล (หน้าจอพิมพ์)
+  Future<List<PrintForm>> fetchForms({String? module, String? dataSource, bool activeOnly = false}) async {
     final uri = Uri.parse('$_base/print_form').replace(queryParameters: {
+      if (module != null) 'module': module,
       if (dataSource != null) 'data_source': dataSource,
       if (activeOnly) 'active': '1',
     });

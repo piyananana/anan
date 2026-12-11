@@ -248,6 +248,13 @@ class Menu {
     'SaModuleApproverScreen': (context) => const SaModuleApproverScreen(),
     // แบบฟอร์มพิมพ์กลาง — หน้าจอพิมพ์ลงทะเบียนแยกต่อแหล่งข้อมูล (utils/printDataSources.js ฝั่ง backend)
     'ImPrintFormDesignerScreen': (context) => const ImPrintFormDesignerScreen(),
+    // สร้างฟอร์มแยกตามโมดูล — หน้าจอเดียวกัน เห็นเฉพาะฟอร์ม/แหล่งข้อมูลของโมดูล (user 2026-12-10)
+    'ArPrintFormDesignerScreen': (context) => const ImPrintFormDesignerScreen(module: 'AR'),
+    'ApPrintFormDesignerScreen': (context) => const ImPrintFormDesignerScreen(module: 'AP'),
+    'CmPrintFormDesignerScreen': (context) => const ImPrintFormDesignerScreen(module: 'CM'),
+    'PoPrintFormDesignerScreen': (context) => const ImPrintFormDesignerScreen(module: 'PO'),
+    'SoPrintFormDesignerScreen': (context) => const ImPrintFormDesignerScreen(module: 'SO'),
+    'MoPrintFormDesignerScreen': (context) => const ImPrintFormDesignerScreen(module: 'MO'),
     'ImPrintSalesInvoiceScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'SALES_INVOICE'),
     'ImPrintPaymentVoucherScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'PAYMENT_VOUCHER'), // ใบสำคัญจ่าย ซื้อเงินสด IM '14'
     'ImPrintGoodsReceiptScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'GOODS_RECEIPT'), // ใบรับสินค้า IM 10-14
@@ -255,6 +262,7 @@ class Menu {
     'ImPrintSalesCnDnScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'SALES_CN_DN'), // ใบลดหนี้/เพิ่มหนี้ลูกค้า IM 35/40/45 + AR 30/35/50
     'ImPrintStockMovementScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'STOCK_MOVEMENT'), // ใบเบิก/โอน/ปรับยอด/ผลิต IM 60-95 (พิมพ์ร่างได้)
     'ArPrintBillingNoteScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'BILLING_NOTE'), // ใบวางบิล AR 70 (user 2026-12-09)
+    'ArPrintReceiptScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'AR_RECEIPT'), // ใบเสร็จรับเงิน AR 80 (user 2026-12-11)
     'UserDocumentScreen': (context) => const UserDocumentScreen(),
     'UserMenuScreen': (context) => const UserMenuScreen(),
     'UserScreen': (context) => const UserScreen(),

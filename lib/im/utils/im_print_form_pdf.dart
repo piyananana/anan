@@ -27,6 +27,7 @@ const Map<String, List<String>> printDateFormats = {
   'ymd': ['2026-12-31', '2026-12-31'],
   'dmyy': ['31/12/26 (ค.ศ. 2 หลัก)', '31/12/26 (AD 2-digit)'],
   'mon_d_y_en': ['Dec. 31-2026', 'Dec. 31-2026'],
+  'd_mmm_ce': ['31 ธ.ค. 2026 (ค.ศ.)', '31 ธ.ค. 2026 (Thai month, AD)'],
 };
 const Map<String, List<String>> printNumberFormats = {
   '': ['ตามชนิดฟิลด์', 'By field type'],
@@ -75,6 +76,8 @@ String formatPrintDate(dynamic v, String fmt) {
       return '${d.year}-${two(d.month)}-${two(d.day)}';
     case 'dmyy': // ใบวางบิลแบบเดิม 16/05/26
       return '${two(d.day)}/${two(d.month)}/${two(d.year % 100)}';
+    case 'd_mmm_ce': // ใบเสร็จรับเงินแบบเดิม 9 มี.ค. 2026
+      return '${d.day} ${_thMonthsShort[d.month - 1]} ${d.year}';
     case 'mon_d_y_en': // ใบกำกับสินค้าแบบเดิม Jun. 4-2026
       return '${_enMonths[d.month - 1].substring(0, 3)}. ${d.day}-${d.year}';
     default:
@@ -213,6 +216,9 @@ PrintDoc samplePrintDoc(PrintDataSource source, bool isEnglish, {int lineCount =
   }
 
   final header = <String, dynamic>{for (final f in source.headerFields.where((f) => f.scope == 'H')) f.key: sample(f, 0)};
+  if (header.containsKey('line_footer_text')) {
+    header['line_footer_text'] = isEnglish ? '[Text below items, line 1]\n[Line 2]' : '[ข้อความท้ายรายการ บรรทัดที่ 1]\n[บรรทัดที่ 2]';
+  }
   final lines = List.generate(lineCount, (i) => <String, dynamic>{for (final f in source.lineFields) f.key: sample(f, i)});
   return PrintDoc(key: 'SAMPLE', header: header, lines: lines);
 }
@@ -226,12 +232,42 @@ class PrintFormPdf {
     _bold ??= pw.Font.ttf(await rootBundle.load('assets/fonts/THSarabun Bold.ttf'));
   }
 
-  static int pageCountFor(PrintForm form, PrintDoc doc) {
+  // จำนวนรายการต่อหน้า: ตารางเดียว/หลายตารางแสดงซ้ำ = น้อยสุด; มีตารางต่อเนื่อง (rowOffset) = แถวสุดท้ายที่ตารางต่อเนื่องไปถึง
+  static int rowsPerPage(PrintForm form) {
     final tables = form.elements.where((e) => e.type == 'table').toList();
-    if (tables.isEmpty) return 1;
-    final rows = tables.map((t) => t.rowsPerPage).reduce(math.min);
-    if (rows <= 0 || doc.lines.isEmpty) return 1;
-    return (doc.lines.length / rows).ceil();
+    if (tables.isEmpty) return 0;
+    if (tables.any((t) => t.rowOffset > 0)) return tables.map((t) => t.rowOffset + t.rowsPerPage).reduce(math.max);
+    return tables.map((t) => t.rowsPerPage).reduce(math.min);
+  }
+
+  static const footerKey = '__line_footer';
+
+  // แถวที่พิมพ์ในตาราง = รายการ + ข้อความท้ายรายการ (header.line_footer_text บรรทัดละแถว) เมื่อมีตารางที่เปิดตัวเลือกนี้
+  static List<Map<String, dynamic>> tableRows(PrintForm form, PrintDoc doc) {
+    final text = (doc.header['line_footer_text'] ?? '').toString().replaceAll('\r', '');
+    if (text.trim().isEmpty || !form.elements.any((e) => e.type == 'table' && e.lineFooter)) return doc.lines;
+    final notes = text.split('\n');
+    while (notes.isNotEmpty && notes.last.trim().isEmpty) {
+      notes.removeLast();
+    }
+    return [...doc.lines, for (final n in notes) {footerKey: n}];
+  }
+
+  // คอลัมน์ที่ข้อความท้ายรายการเริ่มพิมพ์: ตามที่เลือก > คอลัมน์ชื่อสินค้า/รายละเอียด > คอลัมน์ชิดซ้ายแรกที่ไม่ใช่ลำดับ > คอลัมน์แรก
+  static int footerColumnIndex(PrintElement e) {
+    final cols = e.columns;
+    if (cols.isEmpty) return 0;
+    var i = e.footerCol.isEmpty ? -1 : cols.indexWhere((c) => c.field == e.footerCol);
+    if (i < 0) i = cols.indexWhere((c) => const ['item_desc', 'item_desc_en', 'item_name', 'item_name_en', 'description'].contains(c.field));
+    if (i < 0) i = cols.indexWhere((c) => c.align == 'L' && c.field != 'line_no');
+    return i < 0 ? 0 : i;
+  }
+
+  static int pageCountFor(PrintForm form, PrintDoc doc) {
+    final rows = rowsPerPage(form);
+    final n = tableRows(form, doc).length;
+    if (rows <= 0 || n == 0) return 1;
+    return (n / rows).ceil();
   }
 
   /// copyNos = เลขสำเนาที่จะพิมพ์ (1-based, LASER เท่านั้น; null = ทุกสำเนา)
@@ -422,15 +458,17 @@ class PrintFormPdf {
         if (img == null) return null;
         return pw.Positioned(left: left, top: top, child: pw.SizedBox(width: w, height: h, child: pw.Image(img, fit: pw.BoxFit.contain)));
       case 'table':
-        return pw.Positioned(left: left, top: top, child: _table(e, r, doc, page));
+        return pw.Positioned(left: left, top: top, child: _table(e, r, tableRows(form, doc), page, rowsPerPage(form)));
     }
     return null;
   }
 
-  static pw.Widget _table(PrintElement e, PrintValueResolver r, PrintDoc doc, int page) {
+  static pw.Widget _table(PrintElement e, PrintValueResolver r, List<Map<String, dynamic>> all, int page, int pageRows) {
     final rows = e.rowsPerPage;
-    final start = (page - 1) * rows;
-    final lines = start >= doc.lines.length ? <Map<String, dynamic>>[] : doc.lines.sublist(start, math.min(start + rows, doc.lines.length));
+    final start = (page - 1) * pageRows + e.rowOffset;
+    final end = math.min(math.min(start + rows, page * pageRows), all.length);
+    final lines = start >= end ? <Map<String, dynamic>>[] : all.sublist(start, end);
+    final fc = footerColumnIndex(e);
     final w = e.w * _mm;
     final h = e.h * _mm;
     final headH = e.showHeader ? e.headerHeight * _mm : 0.0;
@@ -445,7 +483,20 @@ class PrintFormPdf {
     final content = pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
       if (e.showHeader) pw.Row(children: [for (final c in e.columns) cell(c.title, c, headH, bold: true)]),
       for (final l in lines)
-        pw.Row(children: [for (final c in e.columns) cell(r.line(l, c.field, fmt: c.fmt, blankZero: c.blankZero), c, rowH, bold: e.bold)]),
+        if (l.containsKey(footerKey))
+          // ข้อความท้ายรายการ: ตารางที่ปิดตัวเลือกเว้นแถวว่าง (ให้ตารางต่อเนื่องนับแถวตรงกัน)
+          pw.Row(children: [
+            for (final c in e.columns.take(fc)) pw.SizedBox(width: c.w * _mm, height: rowH),
+            pw.Container(
+              width: e.columns.skip(fc).fold<double>(0, (a, c) => a + c.w) * _mm,
+              height: rowH,
+              padding: const pw.EdgeInsets.symmetric(horizontal: 1 * PdfPageFormat.mm),
+              alignment: pw.Alignment.centerLeft,
+              child: e.lineFooter ? _text(l[footerKey].toString(), e, align: 'L', maxLines: 1, bold: e.bold) : pw.SizedBox(),
+            ),
+          ])
+        else
+          pw.Row(children: [for (final c in e.columns) cell(r.line(l, c.field, fmt: c.fmt, blankZero: c.blankZero), c, rowH, bold: e.bold)]),
     ]);
     return pw.SizedBox(
       width: w,

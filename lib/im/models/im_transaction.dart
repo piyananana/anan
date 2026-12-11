@@ -109,6 +109,8 @@ class ImTransactionHeader {
   // วันที่ใบกำกับผู้ขาย ('11'/'12') — วันที่/งวดของใบตั้งหนี้ AP อัตโนมัติ (ว่าง = วันที่รับสินค้า)
   final DateTime? vendorInvoiceDate;
   final String? description;
+  // ขาย ('30'-'33'): ข้อความท้ายรายการสินค้า (หลายบรรทัด) พิมพ์ใต้รายการสุดท้ายในแบบฟอร์ม — null = ไม่ส่ง (ไม่แก้ค่าเดิม)
+  final String? lineFooterText;
   final String status;
   final int? glEntryId;
   final double totalQty;
@@ -197,6 +199,7 @@ class ImTransactionHeader {
     this.linkedApPaymentNo,
     this.vendorInvoiceDate,
     this.description,
+    this.lineFooterText,
     this.status = 'Draft',
     this.glEntryId,
     this.totalQty = 0,
@@ -278,6 +281,7 @@ class ImTransactionHeader {
       linkedApPaymentNo: json['linked_ap_payment_no'],
       vendorInvoiceDate: json['vendor_invoice_date'] != null ? parseLocalDate(json['vendor_invoice_date']) : null,
       description: json['description'],
+      lineFooterText: json['line_footer_text'],
       status: json['status'] ?? 'Draft',
       glEntryId: json['gl_entry_id'],
       totalQty: toDouble(json['total_qty']),
@@ -338,6 +342,7 @@ class ImTransactionHeader {
         if (taxInvoiceKind != null) 'tax_invoice_kind': taxInvoiceKind,
         if (vendorInvoiceDate != null) 'vendor_invoice_date': formatLocalDate(vendorInvoiceDate!),
         if (description != null) 'description': description,
+        if (lineFooterText != null) 'line_footer_text': lineFooterText,
         if (dim1Id != null) 'dim1_id': dim1Id,
         if (dim2Id != null) 'dim2_id': dim2Id,
         if (dim3Id != null) 'dim3_id': dim3Id,

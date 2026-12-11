@@ -312,6 +312,7 @@ class ImTransactionService {
     int? creditTermMonths,
     int? creditTermDays,
     DateTime? dueDate,
+    String? lineFooterText,
   }) async {
     final headers = await authService.getAuthHeader();
     final response = await http.put(
@@ -319,6 +320,7 @@ class ImTransactionService {
       headers: headers,
       body: jsonEncode({
         'ref_no': refNo,
+        if (lineFooterText != null) 'line_footer_text': lineFooterText,
         if (exchangeRate != null) 'exchange_rate': exchangeRate,
         'customer_po_no': customerPoNo,
         'customer_po_date': customerPoDate != null ? formatLocalDate(customerPoDate) : null,

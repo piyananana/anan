@@ -26,6 +26,7 @@ import '../../sa/services/sa_language_provider.dart';
 import '../../sa/utils/sa_menu_scope.dart';
 import '../../sa/utils/sa_menu_theme.dart';
 import '../../sa/widgets/sa_report_kit.dart';
+import '../utils/vt_vat_form_pdf.dart';
 
 /// GET จาก /api/vt
 Future<dynamic> _vtGet(String path, Map<String, String> params) async {
@@ -331,48 +332,65 @@ class _State extends State<VatReportScreen> {
     final t = Map<String, dynamic>.from(_res['totals'] as Map? ?? {});
     final ck = Map<String, dynamic>.from(_res['checks'] as Map? ?? {});
     Map<String, dynamic> tot(String k) => Map<String, dynamic>.from(t[k] as Map? ?? {});
+    // คอลัมน์ตามแบบฟอร์มรายงานภาษี (ตาราง/Excel ช่องเดียวกับ PDF) + อัตรา และหมายเหตุตรวจข้อมูล
     final cols = [
       ArCol(e ? 'No.' : 'ลำดับ', 1.3),
       ArCol(e ? 'Date' : 'วันที่', 2.6),
+      ArCol(e ? 'Type' : 'ประเภท', 1.6),
       ArCol(e ? 'Tax invoice no.' : 'เลขที่ใบกำกับ', 3.4),
-      ArCol(input ? (e ? 'Seller / service provider' : 'ชื่อผู้ขายสินค้า/ผู้ให้บริการ') : (e ? 'Buyer / service recipient' : 'ชื่อผู้ซื้อสินค้า/ผู้รับบริการ'), 7.5),
+      if (input) ...[
+        ArCol(e ? 'Voucher date' : 'วันที่ใบสำคัญ', 2.6),
+        ArCol(e ? 'Voucher no.' : 'เลขที่ใบสำคัญ', 3),
+      ],
       ArCol(e ? 'Tax ID' : 'เลขประจำตัวผู้เสียภาษี', 3.8),
-      ArCol(e ? 'Estab.' : 'สถานประกอบการ', 2.2),
+      ArCol(e ? 'Estab.' : 'สนญ./สาขา', 2),
+      ArCol(input ? (e ? 'Seller / service provider' : 'ชื่อผู้ขายสินค้า/ผู้ให้บริการ') : (e ? 'Buyer / service recipient' : 'ชื่อผู้ซื้อสินค้า/ผู้รับบริการ'), 7.5),
+      ArCol(e ? 'Description' : 'รายละเอียด', 6),
       ArCol(e ? 'Rate' : 'อัตรา', 1.7),
       ArCol(e ? 'Amount' : 'มูลค่าสินค้า/บริการ', 3.4, fmt: ArFmt.money),
       ArCol(e ? 'VAT' : 'จำนวนเงินภาษี', 3, fmt: ArFmt.money),
-      if (input) ArCol(e ? 'Our document' : 'เอกสารของเรา', 3),
+      ArCol(e ? 'Exempt' : 'มูลค่ายกเว้นภาษี', 3, fmt: ArFmt.money),
+      ArCol(e ? 'Total' : 'จำนวนเงินรวม', 3.4, fmt: ArFmt.money),
       ArCol(e ? 'Note' : 'หมายเหตุ', 5),
     ];
     ArRow line(Map<String, dynamic> r, int seq) {
       final f = [for (final x in (r['flags'] as List? ?? const [])) '$x'];
       final warn = f.any((x) => ['NO_TAX_ID', 'BAD_TAX_ID', 'OVER_6M', 'DUP_INVOICE', 'NO_INVOICE_NO'].contains(x));
+      final a = vatFormAmounts(r);
       return ArRow(ArRowKind.detail, [
         '$seq',
         arDate(r['tax_invoice_date']),
+        '${r['doc_code'] ?? ''}',
         '${r['tax_invoice_no'] ?? ''}',
-        '${r['entity_name'] ?? ''}',
+        if (input) ...[arDate(r['doc_date']), '${r['doc_no'] ?? ''}'],
         _fmtTaxId('${r['entity_tax_id'] ?? ''}'),
         _estab('${r['entity_branch_code'] ?? ''}', e),
+        '${r['entity_name'] ?? ''}',
+        '${r['description'] ?? ''}',
         _rateText(r, e),
-        arNum(r['base_amount']),
-        arNum(r['vat_amount']),
-        if (input) '${r['doc_no'] ?? ''}',
+        a.base,
+        a.vat,
+        a.exempt,
+        a.base + a.vat + a.exempt,
         _flagText(r, e),
       ], customerCode: '${r['module_code']}:${r['source_header_id']}', customerName: '${r['doc_no']}',
           color: warn ? ImKit.red : (f.contains('VOID_REVERSAL') || f.contains('CREDIT') ? ImKit.amber : null));
     }
 
     final out = <ArRow>[];
-    List<Object?> totalCells(String label, Map<String, dynamic> s) => [
-          label, '', '', '', '', '', '', arNum(s['base']), arNum(s['vat']), if (input) '', '',
+    // ยอดรวม: ยกเว้นภาษีอยู่ช่อง "มูลค่ายกเว้นภาษี" (exempt = ยอดยกเว้นในชุดนั้น)
+    List<Object?> totalCells(String label, Map<String, dynamic> s, double exempt) => [
+          label, '', '', '', if (input) ...['', ''], '', '', '', '', '',
+          arNum(s['base']) - exempt, arNum(s['vat']), exempt, arNum(s['base']) + arNum(s['vat']), '',
         ];
+    final allExempt = arNum(tot('exempt')['base']);
     if (_view == 'rate') {
       var seq = 0;
       for (final c in ['STD', 'ZERO', 'EXEMPT']) {
         final g = rows.where((r) => r['category'] == c).toList();
         if (g.isEmpty) continue;
-        out.add(ArRow(ArRowKind.group, totalCells('${_catTitle(c, e)}  (${g.length})', tot(c == 'STD' ? 'std' : c == 'ZERO' ? 'zero' : 'exempt'))));
+        final s = tot(c == 'STD' ? 'std' : c == 'ZERO' ? 'zero' : 'exempt');
+        out.add(ArRow(ArRowKind.group, totalCells('${_catTitle(c, e)}  (${g.length})', s, c == 'EXEMPT' ? arNum(s['base']) : 0)));
         for (final r in g) {
           out.add(line(r, ++seq));
         }
@@ -382,7 +400,7 @@ class _State extends State<VatReportScreen> {
         out.add(line(rows[i], i + 1));
       }
     }
-    out.add(ArRow(ArRowKind.total, totalCells(e ? 'Total' : 'รวมทั้งสิ้น', tot('all'))));
+    out.add(ArRow(ArRowKind.total, totalCells(e ? 'Total' : 'รวมทั้งสิ้น', tot('all'), allExempt)));
 
     final issues = arNum(ck['no_tax_id']) + arNum(ck['bad_tax_id']) + arNum(ck['dup_invoice']) + arNum(ck['over_6m']) + arNum(ck['no_invoice_no']);
     final kpis = input
@@ -428,7 +446,34 @@ class _State extends State<VatReportScreen> {
       groupsCollapsible: false,
       emptyText: e ? 'No tax invoices in this period' : 'ไม่มีใบกำกับภาษีในช่วงนี้',
       onCustomer: _open,
+      // พิมพ์ตามแบบฟอร์มรายงานภาษี: เลเซอร์ = A4 แนวนอน / Dot matrix = กระดาษต่อเนื่อง 15" x 11" (ค่าเริ่มต้น)
+      pdfBuilder: (_) => buildVatFormPdf(
+        input: input,
+        rows: rows,
+        company: Map<String, dynamic>.from(_res['company'] as Map? ?? {'name': _company?.displayName(e) ?? ''}),
+        period: _formPeriod(e),
+        taxId: _taxId,
+        establishment: _formEstablishment(e),
+        isEnglish: e,
+      ),
+      dotMatrixPaper: '15x11',
     );
+  }
+
+  // หัวแบบฟอร์ม: "เดือน มกราคม ปี 2026" (ปี ค.ศ. ตามแบบรายงานเดิม) หรือช่วงวันที่
+  String _formPeriod(bool e) {
+    if (_custom) return e ? 'From ${arDmy.format(_from)} to ${arDmy.format(_to)}' : 'ตั้งแต่วันที่ ${arDmy.format(_from)} ถึง ${arDmy.format(_to)}';
+    return e ? 'Month ${_enMonths[_month.month - 1]} ${_month.year}' : 'เดือน ${_thMonths[_month.month - 1]} ปี ${_month.year}';
+  }
+
+  String _formEstablishment(bool e) {
+    final b = _res['branch'] as Map?;
+    if (b == null) {
+      if (_res['has_tax_branches'] == true) return e ? 'All establishments' : 'รวมทุกสถานประกอบการ';
+      return e ? 'Head office' : 'สำนักงานใหญ่';
+    }
+    final no = '${b['tax_branch_no'] ?? ''}';
+    return no == '00000' ? (e ? 'Head office' : 'สำนักงานใหญ่') : (e ? 'Branch $no' : 'สาขาที่ $no');
   }
 
   Widget _summary(bool e, bool canPrint, bool canExport) {

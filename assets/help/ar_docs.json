@@ -938,5 +938,11 @@
   "related": [
    "ArReceiptPaymentReportScreen"
   ]
+ },
+ "ArPrintBillingNoteScreen": {
+  "sameAs": "ImPrintSalesInvoiceScreen"
+ },
+ "ArPrintReceiptScreen": {
+  "sameAs": "ImPrintSalesInvoiceScreen"
  }
 }

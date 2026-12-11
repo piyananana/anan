@@ -355,6 +355,8 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
   DateTime? _dueDate;
   final _fmt4 = NumberFormat('#,##0.0000');
   final _descCtrl = TextEditingController();
+  // ขาย ('30'-'33'): ข้อความท้ายรายการสินค้า หลายบรรทัด — พิมพ์ใต้รายการสุดท้ายในแบบฟอร์ม (ไม่ใช่คำอธิบายหัวเอกสาร)
+  final _lineFooterCtrl = TextEditingController();
   String _status = 'Draft';
   // เหตุที่ถอย / ยกเลิก / ลบไม่ได้ (null = ทำได้) + สถานะปลายทางของการถอย + ประวัติ — จาก backend ตอนโหลด
   ImDocBlock? _reverseBlock;
@@ -715,6 +717,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
     _billDiscPctCtrl.dispose();
     _cashDiscCtrl.dispose();
     _descCtrl.dispose();
+    _lineFooterCtrl.dispose();
     _cash.dispose();
     for (final l in _lines) {
       l.dispose();
@@ -763,6 +766,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
     _creditDaysCtrl.clear();
     _dueDate = null;
     _descCtrl.clear();
+    _lineFooterCtrl.clear();
     _status = 'Draft';
     _reverseBlock = null;
     _reverseTo = null;
@@ -884,6 +888,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
     _creditDaysCtrl.text = h.creditTermDays?.toString() ?? '';
     _dueDate = h.dueDate;
     _descCtrl.text = h.description ?? '';
+    _lineFooterCtrl.text = h.lineFooterText ?? '';
     _status = h.status;
     _reverseBlock = tx.reverseBlock;
     _reverseTo = tx.reverseTo;
@@ -2665,6 +2670,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
         cashReceived: _isCashSaleMode ? _cash.cashReceived : 0,
         taxInvoiceKind: _isCashPurchaseMode ? _cash.taxInvoiceKind : null,
         description: _descCtrl.text.trim().isEmpty ? null : _descCtrl.text.trim(),
+        lineFooterText: _isDeliverMode ? _lineFooterCtrl.text.trimRight() : null,
         dim1Id: _dimSelections[1], dim2Id: _dimSelections[2], dim3Id: _dimSelections[3],
         dim4Id: _dimSelections[4], dim5Id: _dimSelections[5],
         branchId: _branchId,
@@ -2858,6 +2864,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
         customerPoNo: _poNoCtrl.text.trim().isEmpty ? null : _poNoCtrl.text.trim(), customerPoDate: _poDate,
         billDiscountPercent: _billDiscPct, cashDiscountAmount: _cashDisc,
         sendCreditTerm: _showCreditTerm, creditTermMonths: _creditMonths, creditTermDays: _creditDays, dueDate: _dueDate,
+        lineFooterText: _lineFooterCtrl.text.trimRight(),
       );
       if (!_checkSalesDiscountTotals(warn)) return;
       if (!_checkAdvances()) return;
@@ -2907,7 +2914,8 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
       await _service.postBillingDln(id: _id!, refNo: _refNoCtrl.text.trim(), details: details, salespersons: _salespersons,
           customerPoNo: _poNoCtrl.text.trim(), customerPoDate: _poDate, exchangeRate: _isForeignCurrency ? _exchangeRate : null,
           advances: _advancesForSave, billDiscountPercent: _billDiscPct, cashDiscountAmount: _cashDisc,
-          sendCreditTerm: _showCreditTerm, creditTermMonths: _creditMonths, creditTermDays: _creditDays, dueDate: _dueDate);
+          sendCreditTerm: _showCreditTerm, creditTermMonths: _creditMonths, creditTermDays: _creditDays, dueDate: _dueDate,
+          lineFooterText: _lineFooterCtrl.text.trimRight());
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isEnglish ? 'Posted successfully' : 'Post สำเร็จ')));
         widget.onSaveSuccess();
@@ -3027,6 +3035,10 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildDetailCard(isEnglish),
+                if (_isDeliverMode) ...[
+                  const SizedBox(height: 12),
+                  _buildLineFooterCard(isEnglish),
+                ],
                 const SizedBox(height: 12),
                 _buildTotalsCard(isEnglish),
                 if (_isCashMode) ...[
@@ -3933,6 +3945,31 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
         _priceIncludesVat = incl;
         _refreshListPrices(); // ราคาจากตารางราคา: แปลงรวม/ไม่รวม VAT ใหม่ (backend)
       });
+
+  // ข้อความท้ายรายการ: พิมพ์ต่อใต้รายการสินค้าสุดท้ายในใบกำกับ/ใบเสร็จ บรรทัดละแถวของตาราง — แก้ได้ช่วงเดียวกับราคา
+  Widget _buildLineFooterCard(bool isEnglish) {
+    final editable = _canEditBilling;
+    final n = _lineFooterCtrl.text.trimRight().isEmpty ? 0 : _lineFooterCtrl.text.trimRight().split('\n').length;
+    return _card(
+      title: isEnglish ? 'Text below the item lines' : 'ข้อความท้ายรายการ',
+      collapseKey: 'line_footer',
+      summary: n == 0 ? null : Text(isEnglish ? '$n line(s)' : '$n บรรทัด', style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+      children: [
+        TextField(
+          controller: _lineFooterCtrl,
+          readOnly: !editable,
+          minLines: 2,
+          maxLines: 6,
+          keyboardType: TextInputType.multiline,
+          onChanged: (_) => setState(() {}),
+          decoration: _hDec(
+            isEnglish ? 'Printed below the last item, one table row per line' : 'พิมพ์ใต้รายการสินค้าสุดท้าย 1 บรรทัด = 1 แถวของตาราง',
+            editable: editable,
+          ).copyWith(constraints: const BoxConstraints(), contentPadding: const EdgeInsets.fromLTRB(12, 14, 12, 10)),
+        ),
+      ],
+    );
+  }
 
   Widget _buildDetailCard(bool isEnglish) {
     final shortage = _lines.where(_lineShortage).length;
@@ -6105,14 +6142,14 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
     final editable = _status == 'Draft' || (_status == 'Received' && _isGrDeferredMode) || (_status == 'Delivered' && _isDlnDeferredMode);
     if (!editable) return false;
     if (_id == null) {
-      return _lines.isNotEmpty || _descCtrl.text.trim().isNotEmpty || _refNoCtrl.text.trim().isNotEmpty;
+      return _lines.isNotEmpty || _descCtrl.text.trim().isNotEmpty || _refNoCtrl.text.trim().isNotEmpty || _lineFooterCtrl.text.trim().isNotEmpty;
     }
     return _cleanFingerprint != null && _cleanFingerprint != _formFingerprint();
   }
 
   String _formFingerprint() => [
         _docId, _docDate.toIso8601String(), _warehouseId, _toWarehouseId, _vendorId, _customerId, _branchId,
-        _refNoCtrl.text.trim(), _poNoCtrl.text.trim(), _poDate?.toIso8601String(), _descCtrl.text.trim(),
+        _refNoCtrl.text.trim(), _poNoCtrl.text.trim(), _poDate?.toIso8601String(), _descCtrl.text.trim(), _lineFooterCtrl.text.trimRight(),
         _vendorInvoiceDate?.toIso8601String(), _dueDate?.toIso8601String(),
         _creditMonthsCtrl.text.trim(), _creditDaysCtrl.text.trim(), _billDiscPctCtrl.text.trim(), _cashDiscCtrl.text.trim(),
         _currency?.id, _exchangeRate, _inclVat, _dimSelections.toString(),
