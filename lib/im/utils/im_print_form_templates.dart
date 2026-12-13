@@ -197,6 +197,7 @@ List<PrintElement> starterLayoutFor(String source, String Function() newId) => s
       'SALES_CN_DN' => _starterSalesCnDn(_T(newId)),
       'STOCK_MOVEMENT' => _starterStockMovement(_T(newId)),
       'WHT_CERT' => _starterWhtCert(_T(newId)),
+      'GL_VOUCHER' => _starterGlVoucher(_T(newId)),
       _ => <PrintElement>[],
     };
 
@@ -567,5 +568,74 @@ List<PrintElement> _starterWhtCert(_T t) {
     PrintElement(id: t.id(), type: 'rect', x: 178, y: totalY + 35, w: 19, h: 16, strokeWidth: 0.4),
     t.txt('ประทับตรา\nนิติบุคคล\n(ถ้ามี)', 178, totalY + 36, 19, 14, fs: 9, align: 'C', maxLines: 3),
     t.txt('เอกสารจ่าย {payment_doc_no}', 10, totalY + 55, 100, 4.5, fs: 9),
+  ];
+}
+
+// ── ใบสำคัญ GL ครึ่ง A4 (210 x 148.5 มม.) — แบบเดิมของระบบเก่า (GL_VOUCHER, user 2026-12-13) ─────────────────
+// ฟอร์มเดียวทุกประเภทเอกสาร: หัวฟอร์ม = {doc_title} · บรรทัดผู้รับ/จ่ายเงิน และวิธีรับ/จ่าย พิมพ์เฉพาะเอกสารที่มีต้นทาง (ว่าง = ไม่พิมพ์คำนำหน้า)
+// กระดาษต่อเนื่องสำเนาในตัว = พิมพ์ 1 ชุด · คอลัมน์ ฝ่าย/แผนก = มิติที่ 1/2 (เปลี่ยนฟิลด์ได้ในหน้าจอออกแบบ)
+List<PrintElement> _starterGlVoucher(_T t) {
+  const cols = <(String, String, double, String)>[
+    ('account_code', 'รหัสบัญชี', 18, 'L'),
+    ('account_name', 'รายละเอียด', 54, 'L'),
+    ('line_ref_no', 'เลขที่อ้างอิง', 22, 'L'),
+    ('line_ref_date', 'วันที่อ้างอิง', 17, 'C'),
+    ('line_branch_code', 'สาขา', 11, 'C'),
+    ('dim1_code', 'ฝ่าย', 11, 'C'),
+    ('dim2_code', 'แผนก', 11, 'C'),
+    ('debit', 'เดบิต', 23, 'R'),
+    ('credit', 'เครดิต', 23, 'R'),
+  ];
+  const tableY = 38.0, headH = 8.0, rowH = 6.0, rows = 9;
+  const footY = tableY + headH + rows * rowH + 1; // 101
+  PrintElement lbl(String s, double x, double y, double w) => t.txt(s, x, y, w, 6, fs: 14);
+  return [
+    // หัวกระดาษ ซ้าย: บริษัท / ปีบัญชี / งวดบัญชี
+    t.fld('company_name', 10, 8, 62, 6, fs: 15),
+    lbl('ปีบัญชี', 10, 14, 18),
+    t.fld('fiscal_year', 28, 14, 30, 6),
+    lbl('งวดบัญชี', 10, 20, 18),
+    t.fld('period_name', 28, 20, 40, 6),
+    // ชื่อเอกสารตามประเภท
+    t.fld('doc_title', 62, 7.5, 86, 9, fs: 20, bold: true, align: 'C'),
+    t.fld('reprint_label', 62, 16, 86, 5, fs: 11, align: 'C'),
+    // ขวา: เลขที่ / วันที่ / หน้าที่ / วันที่พิมพ์
+    lbl('เลขที่', 150, 8, 20),
+    t.fld('doc_no', 170, 8, 30, 6),
+    lbl('วันที่', 150, 14, 20),
+    t.fld('doc_date', 170, 14, 30, 6, fmt: 'dmyy'),
+    lbl('หน้าที่', 150, 20, 20),
+    t.txt('{page_no}/{page_count}', 170, 20, 30, 6),
+    lbl('วันที่พิมพ์', 150, 26, 20),
+    t.fld('print_date', 170, 26, 14, 6, fs: 13, fmt: 'dmyy'),
+    t.fld('print_time', 184, 26, 16, 6, fs: 13),
+    // ผู้รับ/จ่ายเงิน + เอกสารต้นทาง + วิธีรับ/จ่าย (ว่างเมื่อไม่มี)
+    t.fld('party_name', 10, 26, 138, 6, prefix: '{party_label}   '),
+    t.fld('ref_doc_no', 10, 32, 62, 5.5, fs: 13, prefix: 'อ้างอิง {source_doc_name} '),
+    t.fld('ref_doc_date', 72, 32, 24, 5.5, fs: 13, fmt: 'dmyy', prefix: 'วันที่ '),
+    t.fld('pay_line', 96, 32, 104, 5.5, fs: 12, prefix: '{pay_kind_label} '),
+    // ตารางรายการบัญชี: กรอบเฉพาะหัวตาราง (เหมือนแบบเดิม)
+    t.box(10, tableY, 190, headH),
+    PrintElement(
+      id: t.id(), type: 'table', x: 10, y: tableY, w: 190, h: headH + rows * rowH,
+      fontSize: 14, rowHeight: rowH, headerHeight: headH, border: 'none', strokeWidth: 0.6,
+      columns: [
+        for (final (field, title, w, align) in cols)
+          PrintColumn(field: field, title: title, w: w, align: align, fmt: field == 'line_ref_date' ? 'dmyy' : '',
+              blankZero: field == 'debit' || field == 'credit'),
+      ],
+    ),
+    // หมายเหตุ + รวม (หน้าสุดท้าย)
+    t.box(10, footY, 190, 8, pages: 'last'),
+    t.txt('หมายเหตุ', 12, footY + 1, 16, 6, bold: true, pages: 'last'),
+    t.fld('description', 28, footY + 1, 100, 6, pages: 'last'),
+    t.txt('รวม', 128, footY + 1, 20, 6, bold: true, align: 'R', pages: 'last'),
+    t.fld('total_debit', 150, footY + 1, 26.5, 6, fs: 13, bold: true, align: 'R', pages: 'last'),
+    t.fld('total_credit', 173.5, footY + 1, 26, 6, fs: 13, bold: true, align: 'R', pages: 'last'),
+    // ลงชื่อ 4 ช่อง
+    for (final (i, name) in ['ผู้จัดทำ', 'ผู้ตรวจสอบ/การเงิน', 'ผู้ตรวจสอบ/บัญชี', 'ผู้จัดการ'].indexed) ...[
+      t.line(10 + i * 47.5 + 5, 128, 37.5),
+      t.txt(name, 10 + i * 47.5 + 5, 130, 37.5, 6, align: 'C', pages: 'last'),
+    ],
   ];
 }

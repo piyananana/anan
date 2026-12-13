@@ -28,6 +28,7 @@ const Map<String, List<double>> _paperPresets = {
   'LETTER': [215.9, 279.4],
   'CONT_9x11': [228.6, 279.4],
   'CONT_9x5.5': [228.6, 139.7],
+  'HALF_A4': [210, 148.5], // ครึ่ง A4 แนวนอน (ใบสำคัญ GL แบบเดิม)
 };
 const Map<String, List<String>> _paperLabels = {
   'A4': ['A4 (210 x 297 มม.)', 'A4 (210 x 297 mm)'],
@@ -35,6 +36,7 @@ const Map<String, List<String>> _paperLabels = {
   'LETTER': ['Letter (8.5 x 11 นิ้ว)', 'Letter (8.5 x 11 in)'],
   'CONT_9x11': ['กระดาษต่อเนื่อง 9 x 11 นิ้ว', 'Continuous 9 x 11 in'],
   'CONT_9x5.5': ['กระดาษต่อเนื่อง 9 x 5.5 นิ้ว', 'Continuous 9 x 5.5 in'],
+  'HALF_A4': ['ครึ่ง A4 (210 x 148.5 มม.)', 'Half A4 (210 x 148.5 mm)'],
   'CUSTOM': ['กำหนดเอง', 'Custom'],
 };
 
@@ -215,10 +217,16 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> w
       nameEn: src.nameEn,
       copies: [
         PrintFormCopy(nameTh: 'ต้นฉบับ', nameEn: 'Original'),
-        PrintFormCopy(nameTh: 'สำเนา', nameEn: 'Copy'),
+        // ใบสำคัญ GL ใช้กระดาษต่อเนื่องสำเนาในตัว = พิมพ์ชุดเดียว
+        if (src.key != 'GL_VOUCHER') PrintFormCopy(nameTh: 'สำเนา', nameEn: 'Copy'),
       ],
       elements: starterLayoutFor(src.key, _newId),
     );
+    if (src.key == 'GL_VOUCHER') {
+      f.paperSize = 'HALF_A4';
+      f.paperWidth = 210;
+      f.paperHeight = 148.5;
+    }
     setState(() {
       _form = f;
       _dirty = true;

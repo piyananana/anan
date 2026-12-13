@@ -258,6 +258,8 @@ class Menu {
     'PoPrintFormDesignerScreen': (context) => const ImPrintFormDesignerScreen(module: 'PO'),
     'SoPrintFormDesignerScreen': (context) => const ImPrintFormDesignerScreen(module: 'SO'),
     'MoPrintFormDesignerScreen': (context) => const ImPrintFormDesignerScreen(module: 'MO'),
+    'GlPrintFormDesignerScreen': (context) => const ImPrintFormDesignerScreen(module: 'GL'), // ใบสำคัญ GL (2026-12-13)
+    'GlPrintVoucherScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'GL_VOUCHER'), // พิมพ์ใบสำคัญ GL ทุกประเภท
     'ImPrintSalesInvoiceScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'SALES_INVOICE'),
     'ImPrintPaymentVoucherScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'PAYMENT_VOUCHER'), // ใบสำคัญจ่าย ซื้อเงินสด IM '14'
     'ImPrintGoodsReceiptScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'GOODS_RECEIPT'), // ใบรับสินค้า IM 10-14

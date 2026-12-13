@@ -72,6 +72,7 @@ class PrintDataSource {
   String partyLabel(bool isEnglish) => switch (party) {
         'vendor' => isEnglish ? 'Vendor' : 'ผู้ขาย',
         'warehouse' => isEnglish ? 'Warehouse' : 'คลังสินค้า',
+        'other' => isEnglish ? 'Source doc / description' : 'เอกสารต้นทาง / คำอธิบาย', // ใบสำคัญ GL
         _ => isEnglish ? 'Customer' : 'ลูกค้า',
       };
 
