@@ -185,6 +185,9 @@ import '../../ap/screens/ap_year_end_setup_screen.dart';
 import '../../ap/screens/ap_pre_close_check_screen.dart';
 import '../../ap/screens/ap_fx_revaluation_screen.dart';
 import '../../ap/screens/ap_remittance_advice_screen.dart';
+import '../../ap/screens/ap_wht_certificate_screen.dart';
+import '../../ap/screens/ap_wht_cert_running_screen.dart';
+import '../../ap/screens/ap_wht_filing_screen.dart';
 import '../../ap/screens/ap_bulk_payment_screen.dart';
 import '../../cm/screens/cm_bank_file_format_screen.dart';
 import '../screens/sa_smtp_config_screen.dart';
@@ -457,6 +460,9 @@ class Menu {
     'ApPreCloseCheckScreen':    (context) => const ApPreCloseCheckScreen(),
     'ApFxRevaluationScreen':    (context) => const ApFxRevaluationScreen(),
     'ApRemittanceAdviceScreen': (context) => const ApRemittanceAdviceScreen(),
+    'ApWhtCertificateScreen': (context) => const ApWhtCertificateScreen(),
+    'ApWhtCertRunningScreen': (context) => const ApWhtCertRunningScreen(),
+    'ApWhtFilingScreen': (context) => const ApWhtFilingScreen(),
     'ApBulkPaymentScreen':      (context) => const ApBulkPaymentScreen(),
     'CmBankFileFormatScreen': (context) => const CmBankFileFormatScreen(),
     'SaSmtpConfigScreen':        (context) => const SaSmtpConfigScreen(),

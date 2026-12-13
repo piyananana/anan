@@ -82,6 +82,7 @@ class _ApWhtReportScreenState extends State<ApWhtReportScreen> {
   List<_WhtRow> _data = [];
   String _runCond = '';
   int _version = 0;
+  String _pdfTitle = '';
 
   static const _monthTh = ['', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
   static const _monthEn = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -228,6 +229,7 @@ class _ApWhtReportScreenState extends State<ApWhtReportScreen> {
   }
 
   Widget _result(bool e, String title, bool canPrint, bool canExport) {
+    _pdfTitle = title;
     final list = _shown;
     final base = list.fold(0.0, (s, d) => s + d.base), wht = list.fold(0.0, (s, d) => s + d.wht);
     final byRate = <String, (double, double)>{};
@@ -304,15 +306,14 @@ class _ApWhtReportScreenState extends State<ApWhtReportScreen> {
     final font = pw.Font.ttf(await rootBundle.load('assets/fonts/THSarabun.ttf'));
     final fontBold = pw.Font.ttf(await rootBundle.load('assets/fonts/THSarabun Bold.ttf'));
     final companyName = _company?.displayName(e) ?? (e ? '(No company name)' : '(ไม่ระบุชื่อบริษัท)');
-    final printDate = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
     final fmt = NumberFormat('#,##0.00');
     pw.TextStyle tN(double fs) => pw.TextStyle(font: font, fontSize: fs);
     pw.TextStyle tB(double fs) => pw.TextStyle(font: fontBold, fontSize: fs);
 
-    const mg = 16.0, hp = 3.0, vp = 2.5;
-    const cHdr = PdfColor(0.82, 0.91, 0.96);
+    const mg = 20.0, hp = 3.0, vp = 2.5;
+    const cHdr = PdfColors.grey300;
     const cStripe = PdfColor(0.97, 0.97, 0.97);
-    const cTotal = PdfColor(0.65, 0.81, 0.93);
+    const cTotal = PdfColors.grey200;
     const cBorder = PdfColors.grey400;
     final pageW = PdfPageFormat.a4.landscape.width - mg * 2;
     final wNo = pageW * 0.04, wName = pageW * 0.18, wTaxId = pageW * 0.12, wDate = pageW * 0.08, wIncome = pageW * 0.15;
@@ -378,30 +379,19 @@ class _ApWhtReportScreenState extends State<ApWhtReportScreen> {
       pageFormat: dotMatrixPage(PdfPageFormat.a4.landscape),
       theme: pw.ThemeData.withFont(base: font, bold: fontBold),
       margin: const pw.EdgeInsets.all(mg),
-      header: (ctx) => pw.Column(children: [
-        pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-          pw.Expanded(flex: 3, child: pw.Text(companyName, style: tN(11))),
-          pw.Expanded(
-              flex: 6,
-              child: pw.Text(
-                e
-                    ? 'Withholding Tax Certificate  ${_formTitle(e)}\nMonth: ${_period(e)}'
-                    : 'หนังสือรับรองการหักภาษี ณ ที่จ่าย  ${_formTitle(e)}\nเดือน: ${_period(e)}',
-                textAlign: pw.TextAlign.center,
-                style: tB(13),
-              )),
-          pw.Expanded(
-              flex: 3,
-              child: pw.Text(e ? 'Page ${ctx.pageNumber}/${ctx.pagesCount}' : 'หน้า ${ctx.pageNumber}/${ctx.pagesCount}', textAlign: pw.TextAlign.right, style: tN(10))),
-        ]),
-        pw.SizedBox(height: 2),
-        pw.Row(children: [
-          pw.Expanded(child: pw.Text(_f.label(e), style: tN(9))),
-          pw.Text(e ? 'Printed by $_userName  |  Printed $printDate' : 'พิมพ์โดย $_userName  |  พิมพ์เมื่อ $printDate', style: tN(9)),
-        ]),
-        pw.SizedBox(height: 4),
-        hdrRow(),
-      ]),
+      // หัวกระดาษมาตรฐานเดียวกับรายงานอื่น (sa_report_kit)
+      header: (ctx) => reportPdfHeader(ctx,
+          isEnglish: e,
+          company: companyName,
+          title: '$_pdfTitle  ${_formTitle(e)}',
+          condition: '$_runCond${_rates.isEmpty ? '' : '  |  ${e ? 'Rate' : 'อัตรา'}: ${_rates.join(', ')}'}',
+          summary: e
+              ? '${data.length} lines · paid ${fmt.format(totalBase)} · tax withheld ${fmt.format(totalWht)}'
+              : '${data.length} รายการ · เงินที่จ่าย ${fmt.format(totalBase)} · ภาษีที่หัก ${fmt.format(totalWht)}',
+          userName: _userName,
+          printedAt: reportPrintedAt(),
+          tableHeader: hdrRow()),
+      footer: (ctx) => reportPdfFooter(ctx, isEnglish: e, title: _pdfTitle),
       build: (_) => rows,
     ));
     return doc.save();

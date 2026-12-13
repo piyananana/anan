@@ -196,6 +196,7 @@ List<PrintElement> starterLayoutFor(String source, String Function() newId) => s
       'PURCHASE_RETURN' => _starterPurchaseReturn(_T(newId)),
       'SALES_CN_DN' => _starterSalesCnDn(_T(newId)),
       'STOCK_MOVEMENT' => _starterStockMovement(_T(newId)),
+      'WHT_CERT' => _starterWhtCert(_T(newId)),
       _ => <PrintElement>[],
     };
 
@@ -416,3 +417,155 @@ List<PrintElement> _starterStockMovement(_T k) => [
       ...k.signs(['ผู้ขอเบิก', 'ผู้จ่าย', 'ผู้รับ', 'ผู้อนุมัติ']),
       k.pageNo(),
     ];
+
+// ── หนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ) A4 — แบบของกรมสรรพากร (WHT_CERT, user 2026-12-13) ─────────────────
+// พิมพ์ทั้งแบบฟอร์ม (LASER) — ฟอร์มพิมพ์ทับแบบที่ซื้อมา (PREPRINTED) ให้ลบเส้น/ข้อความคงที่ออก เหลือเฉพาะฟิลด์แล้วเลื่อนตำแหน่ง
+// ตารางเงินได้: ประเภท x10-120 | วันที่ 120-142 | จำนวนเงิน 142-171 (สตางค์ 165) | ภาษี 171-200 (สตางค์ 194)
+List<PrintElement> _starterWhtCert(_T t) {
+  PrintElement vline(double x, double y, double h) => PrintElement(id: t.id(), type: 'line', x: x, y: y, w: 0, h: h, strokeWidth: 0.6);
+  PrintElement hline(double x, double y, double w, {double sw = 0.6}) => PrintElement(id: t.id(), type: 'line', x: x, y: y, w: w, h: 0, strokeWidth: sw);
+  PrintElement cbox(double x, double y) => PrintElement(id: t.id(), type: 'rect', x: x, y: y, w: 3.8, h: 3.8, strokeWidth: 0.5);
+  List<PrintElement> check(String mark, String label, double x, double y, {double lw = 30}) => [
+        cbox(x, y + 0.6),
+        t.fld(mark, x, y + 0.4, 3.8, 4.2, fs: 12, bold: true, align: 'C'),
+        t.txt(label, x + 5, y, lw, 5, fs: 12),
+      ];
+  List<PrintElement> party(double y, String role, String code, String name, String addr, String citizen, String taxId) => [
+        t.box(10, y, 190, 31),
+        t.txt(code.isEmpty ? role : '$role   {$code}', 12, y + 1.2, 90, 5, fs: 12),
+        t.txt('เลขประจำตัวประชาชน', 104, y + 1.2, 44, 5, fs: 12, align: 'R'),
+        PrintElement(id: t.id(), type: 'rect', x: 150, y: y + 1, w: 48, h: 6.5, strokeWidth: 0.6),
+        t.fld(citizen, 151, y + 1.6, 46, 5.5, fs: 14, bold: true),
+        t.txt('ชื่อ', 12, y + 7.5, 8, 6),
+        t.fld(name, 20, y + 7.5, 84, 6),
+        t.txt('เลขประจำตัวผู้เสียภาษีอากร', 104, y + 8.3, 44, 5, fs: 12, align: 'R'),
+        PrintElement(id: t.id(), type: 'rect', x: 150, y: y + 7.8, w: 48, h: 6.5, strokeWidth: 0.6),
+        t.fld(taxId, 151, y + 8.4, 46, 5.5, fs: 14, bold: true),
+        t.txt('(ให้ระบุว่าเป็น บุคคล นิติบุคคล บริษัท สมาคม หรือคณะบุคคล)', 30, y + 14, 74, 4.5, fs: 10),
+        t.txt('(กรอกเฉพาะกรณีเป็นผู้ไม่มีเลขประจำตัวประชาชน)', 128, y + 14.6, 70, 4.5, fs: 10, align: 'R'),
+        t.txt('ที่อยู่', 12, y + 19.5, 10, 6),
+        t.fld(addr, 22, y + 19.5, 176, 6, fs: 13),
+        t.txt('(ให้ระบุ ชื่ออาคาร/หมู่บ้าน ห้องเลขที่ ชั้นที่ เลขที่ ตรอก/ซอย หมู่ที่ ถนน ตำบล/แขวง อำเภอ/เขต จังหวัด)', 30, y + 25.5, 160, 4.5, fs: 10, align: 'C'),
+      ];
+
+  const top = 106.0, rh = 5.2;
+  final income = <(String, double, int?)>[
+    ('1. เงินเดือน ค่าจ้าง เบี้ยเลี้ยง โบนัส ฯลฯ ตามมาตรา 40 (1)', 0, 1),
+    ('2. ค่าธรรมเนียม ค่านายหน้า ฯลฯ ตามมาตรา 40 (2)', 0, 2),
+    ('3. ค่าแห่งลิขสิทธิ์ ฯลฯ ตามมาตรา 40 (3)', 0, 3),
+    ('4. (ก) ค่าดอกเบี้ย ฯลฯ ตามมาตรา 40 (4) (ก)', 0, 4),
+    ('(ข) เงินปันผล เงินส่วนแบ่งกำไร ฯลฯ ตามมาตรา 40 (4) (ข)', 4, null),
+    ('(1) กรณีผู้ได้รับเงินปันผลได้รับเครดิตภาษี โดยจ่ายจาก', 7, null),
+    ('กำไรสุทธิของกิจการที่ต้องเสียภาษีเงินได้นิติบุคคลในอัตราดังนี้', 11, null),
+    ('(1.1) อัตราร้อยละ 30 ของกำไรสุทธิ', 12, null),
+    ('(1.2) อัตราร้อยละ 25 ของกำไรสุทธิ', 12, null),
+    ('(1.3) อัตราร้อยละ 20 ของกำไรสุทธิ', 12, null),
+    ('(1.4) อัตราอื่นๆ (ระบุ)..................ของกำไรสุทธิ', 12, null),
+    ('(2) กรณีผู้ได้รับเงินปันผลไม่ได้รับเครดิตภาษี เนื่องจากจ่ายจาก', 7, null),
+    ('(2.1) กำไรสุทธิของกิจการที่ได้รับยกเว้นภาษีเงินได้นิติบุคคล', 12, null),
+    ('(2.2) เงินปันผลหรือเงินส่วนแบ่งของกำไรที่ได้รับยกเว้นไม่ต้องนำมา', 12, null),
+    ('รวมคำนวณเป็นรายได้เพื่อเสียภาษีเงินได้นิติบุคคล', 21, null),
+    ('(2.3) กำไรสุทธิส่วนที่ได้หักผลขาดทุนสุทธิยกมาไม่เกิน 5 ปี', 12, null),
+    ('ก่อนรอบระยะเวลาบัญชีปีปัจจุบัน', 21, null),
+    ('(2.4) กำไรที่รับรู้ทางบัญชีโดยวิธีส่วนได้เสีย (equity method)', 12, null),
+    ('(2.5) อื่นๆ (ระบุ)....................................', 12, null),
+    ('5. การจ่ายเงินได้ที่ต้องหักภาษี ณ ที่จ่าย ตามคำสั่งกรมสรรพากรที่ออกตาม', 0, null),
+    ('มาตรา 3 เตรส (ระบุ) {row5_desc}', 4, 5),
+    ('(เช่น รางวัล ส่วนลดหรือประโยชน์ใดๆ เนื่องจากการส่งเสริมการขาย', 4, null),
+    ('รางวัลในการประกวด การแข่งขัน การชิงโชค ค่าแสดงของนักแสดงสาธารณะ', 4, null),
+    ('ค่าจ้างทำของ ค่าโฆษณา ค่าเช่า ค่าขนส่ง ค่าบริการ ค่าเบี้ยประกันวินาศภัย ฯลฯ)', 4, null),
+    ('6. อื่นๆ (ระบุ) {row6_desc}', 0, 6),
+  ];
+  final totalY = top + income.length * rh + 1; // 237
+  final rows = <PrintElement>[];
+  for (var i = 0; i < income.length; i++) {
+    final (label, indent, row) = income[i];
+    final y = top + 0.5 + i * rh;
+    rows.add(t.txt(label, 11 + indent, y, 108 - indent, rh, fs: 11));
+    if (row != null) {
+      rows.addAll([
+        t.fld('row${row}_date', 120, y, 22, rh, fs: 12, align: 'C'),
+        t.fld('row${row}_amount_baht', 142, y, 22.3, rh, fs: 12, align: 'R'),
+        t.fld('row${row}_amount_satang', 165, y, 6, rh, fs: 12, align: 'C'),
+        t.fld('row${row}_tax_baht', 171, y, 22.3, rh, fs: 12, align: 'R'),
+        t.fld('row${row}_tax_satang', 194, y, 6, rh, fs: 12, align: 'C'),
+      ]);
+    }
+  }
+
+  return [
+    t.fld('copy_name', 10, 7, 150, 5, fs: 12, bold: true),
+    t.fld('reprint_label', 150, 7, 50, 5, fs: 11, align: 'R'),
+    t.txt('หนังสือรับรองการหักภาษี ณ ที่จ่าย', 10, 12.5, 78, 10, fs: 22, bold: true),
+    t.txt('ตามมาตรา 50 ทวิ แห่งประมวลรัษฎากร', 88, 15.5, 52, 6, fs: 12),
+    t.txt('เลขที่', 138, 15, 11, 7, bold: true),
+    t.fld('cert_no', 148, 15, 26, 7, bold: true),
+    t.txt('วันที่', 174, 15, 9, 7, bold: true),
+    t.fld('cert_date', 182, 15, 18, 7, bold: true),
+    ...party(22.5, 'ผู้มีหน้าที่หักภาษี ณ ที่จ่าย :', '', 'company_name', 'company_address', '', 'payer_tax_id_spaced'),
+    ...party(53.5, 'ผู้ถูกหักภาษี ณ ที่จ่าย :', 'payee_code', 'payee_name', 'payee_address', 'payee_citizen_id_spaced', 'payee_tax_id_spaced'),
+    // ลำดับที่ในแบบ
+    t.box(10, 84.5, 190, 11.5),
+    t.txt('ลำดับที่', 12, 87.5, 12, 6),
+    PrintElement(id: t.id(), type: 'rect', x: 25, y: 86.3, w: 18, h: 8, strokeWidth: 0.6),
+    t.txt('ในแบบ', 45, 87.5, 12, 6),
+    ...check('pnd1_mark', '(1) ภ.ง.ด.1', 60, 85.5),
+    ...check('pnd2_mark', '(2) ภ.ง.ด.1 ก', 95, 85.5),
+    ...check('pnd3_mark', '(3) ภ.ง.ด.2', 130, 85.5),
+    ...check('pnd4_mark', '(4) ภ.ง.ด.3', 165, 85.5),
+    ...check('pnd5_mark', '(5) ภ.ง.ด.2 ก', 60, 90.5),
+    ...check('pnd6_mark', '(6) ภ.ง.ด.3 ก', 95, 90.5),
+    ...check('pnd7_mark', '(7) ภ.ง.ด.53', 130, 90.5),
+    // ตารางเงินได้
+    t.box(10, 96, 190, totalY + 6 - 96),
+    t.txt('ประเภทเงินได้พึงประเมินที่จ่าย', 10, 98, 110, 7, fs: 16, bold: true, align: 'C'),
+    t.txt('วัน เดือน หรือ\nปีภาษี ที่จ่าย', 120, 96.8, 22, 9, fs: 10.5, align: 'C', maxLines: 2),
+    t.txt('จำนวนเงินที่จ่าย', 142, 98.5, 29, 6, fs: 11, align: 'C'),
+    t.txt('ภาษีที่หัก\nและนำส่งไว้', 171, 96.8, 29, 9, fs: 11, align: 'C', maxLines: 2),
+    hline(10, top, 190),
+    vline(120, 96, totalY + 6 - 96),
+    vline(142, 96, totalY + 6 - 96),
+    vline(171, 96, totalY + 6 - 96),
+    vline(165, top, totalY + 6 - top),
+    vline(194, top, totalY + 6 - top),
+    ...rows,
+    hline(10, totalY - 0.5, 190),
+    t.txt('รวมเงินที่จ่ายและภาษีที่หักนำส่ง', 10, totalY, 108, 6, bold: true, align: 'R'),
+    t.fld('total_amount_baht', 142, totalY, 22.3, 6, bold: true, align: 'R'),
+    t.fld('total_amount_satang', 165, totalY, 6, 6, bold: true, align: 'C'),
+    t.fld('total_tax_baht', 171, totalY, 22.3, 6, bold: true, align: 'R'),
+    t.fld('total_tax_satang', 194, totalY, 6, 6, bold: true, align: 'C'),
+    // ตัวอักษร
+    t.box(10, totalY + 6, 190, 7.5),
+    t.txt('รวมเงินภาษีที่หักนำส่ง (ตัวอักษร)', 12, totalY + 6.8, 60, 6, fs: 13, bold: true),
+    vline(72, totalY + 6, 7.5),
+    t.fld('total_tax_text', 74, totalY + 6.8, 124, 6, bold: true),
+    // ผู้จ่ายเงิน + กองทุน
+    t.box(10, totalY + 13.5, 190, 19),
+    t.txt('ผู้จ่ายเงิน', 12, totalY + 14.5, 15, 5, fs: 12),
+    ...check('payer_opt1_mark', '(1) ออกภาษีให้ครั้งเดียว', 28, totalY + 14.5),
+    ...check('payer_opt2_mark', '(2) ออกภาษีให้ตลอดไป', 68, totalY + 14.5),
+    ...check('payer_opt3_mark', '(3) หักภาษี ณ ที่จ่าย', 108, totalY + 14.5),
+    ...check('payer_opt4_mark', '(4) อื่นๆ (ระบุ)..................', 146, totalY + 14.5, lw: 50),
+    t.txt('เงินสะสมจ่ายเข้ากองทุนสำรองเลี้ยงชีพ ใบอนุญาตเลขที่ .................................... จำนวนเงิน .................................... บาท', 12, totalY + 19.5, 186, 4.5, fs: 11),
+    t.txt('เงินสะสมจ่ายเข้ากองทุนประกันสังคม จำนวนเงิน .................................... บาท  เลขบัญชีนายจ้าง ....................................', 12, totalY + 23.8, 186, 4.5, fs: 11),
+    t.txt('เลขบัตรประกันสังคมของผู้ถูกหักภาษี ณ ที่จ่าย ....................................', 12, totalY + 28, 186, 4.5, fs: 11),
+    // คำเตือน + ลงชื่อ
+    t.box(10, totalY + 32.5, 190, 22),
+    vline(70, totalY + 32.5, 22),
+    t.txt('คำเตือน  ผู้มีหน้าที่ออกหนังสือรับรองการหักภาษี ณ ที่จ่าย ฝ่าฝืนไม่ปฏิบัติตามมาตรา 50 ทวิ แห่งประมวลรัษฎากร ต้องรับโทษทางอาญาตามมาตรา 35 แห่งประมวลรัษฎากร',
+        12, totalY + 33.5, 56, 20, fs: 11, maxLines: 4),
+    t.txt('ขอรับรองว่าข้อความและตัวเลขดังกล่าวข้างต้นถูกต้องตรงกับความจริงทุกประการ', 72, totalY + 33.5, 104, 5, fs: 11),
+    t.txt('ลงชื่อ ............................................................ ผู้จ่ายเงิน', 72, totalY + 39.5, 104, 5.5, fs: 12),
+    t.fld('cert_day', 76, totalY + 46, 12, 5.5, align: 'C'),
+    t.txt('/', 88, totalY + 46, 4, 5.5, align: 'C'),
+    t.fld('cert_month', 92, totalY + 46, 12, 5.5, align: 'C'),
+    t.txt('/', 104, totalY + 46, 4, 5.5, align: 'C'),
+    t.fld('cert_year_ce', 108, totalY + 46, 16, 5.5, align: 'C'),
+    hline(76, totalY + 51.5, 48, sw: 0.4),
+    t.txt('(วัน เดือน ปี ที่ออกหนังสือรับรองฯ)', 126, totalY + 46.5, 50, 5, fs: 10),
+    PrintElement(id: t.id(), type: 'rect', x: 178, y: totalY + 35, w: 19, h: 16, strokeWidth: 0.4),
+    t.txt('ประทับตรา\nนิติบุคคล\n(ถ้ามี)', 178, totalY + 36, 19, 14, fs: 9, align: 'C', maxLines: 3),
+    t.txt('เอกสารจ่าย {payment_doc_no}', 10, totalY + 55, 100, 4.5, fs: 9),
+  ];
+}

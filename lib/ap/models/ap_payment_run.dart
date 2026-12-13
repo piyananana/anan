@@ -3,6 +3,7 @@ import '../../utils/date_utils.dart';
 import '../../sa/models/sa_document_reverse_log.dart';
 import '../../sa/models/sa_doc_approval.dart';
 import '../../cd/services/cd_currency_service.dart';
+double _d(dynamic v, [double def = 0]) => v == null ? def : (v is num ? v.toDouble() : double.tryParse(v.toString()) ?? def);
 
 const Map<String, String> apPaymentRunStatusLabels = {
   'Draft':     'ร่าง',
@@ -80,10 +81,10 @@ class ApOpenInvoice {
         vendorCode: json['vendor_code'] ?? '',
         vendorNameTh: json['vendor_name_th'] ?? '',
         vendorNameEn: json['vendor_name_en'],
-        totalAmountLc: (json['total_amount_lc'] as num).toDouble(),
-        balanceAmountLc: (json['balance_amount_lc'] as num).toDouble(),
+        totalAmountLc: _d(json['total_amount_lc']),
+        balanceAmountLc: _d(json['balance_amount_lc']),
         currencyCode: json['currency_code'] ?? CurrencyService.baseCode,
-        exchangeRate: (json['exchange_rate'] as num?)?.toDouble() ?? 1.0,
+        exchangeRate: _d(json['exchange_rate'], 1.0),
         bankName: json['bank_name'],
         bankBranchName: json['bank_branch_name'],
         accountNumber: json['account_number'],
@@ -148,10 +149,10 @@ class ApPaymentRunLine {
         invoiceNo: json['invoice_no'] ?? '',
         invoiceDate: parseLocalDateNullable(json['invoice_date']),
         dueDate: parseLocalDateNullable(json['due_date']),
-        invoiceAmountLc: (json['invoice_amount_lc'] as num).toDouble(),
-        paymentAmountLc: (json['payment_amount_lc'] as num).toDouble(),
+        invoiceAmountLc: _d(json['invoice_amount_lc']),
+        paymentAmountLc: _d(json['payment_amount_lc']),
         currencyCode: json['currency_code'] ?? CurrencyService.baseCode,
-        exchangeRate: (json['exchange_rate'] as num?)?.toDouble() ?? 1.0,
+        exchangeRate: _d(json['exchange_rate'], 1.0),
         sortOrder: json['sort_order'] ?? 0,
       );
 
@@ -271,7 +272,7 @@ class ApPaymentRun {
         paymentMethodCode: json['payment_method_code'],
         paymentMethodName: json['payment_method_name'],
         dueDateFilter: parseLocalDateNullable(json['due_date_filter']),
-        totalAmountLc: (json['total_amount_lc'] as num?)?.toDouble() ?? 0,
+        totalAmountLc: _d(json['total_amount_lc'], 0),
         status: json['status'] ?? 'Draft',
         lines: (json['lines'] as List<dynamic>? ?? [])
             .map((e) => ApPaymentRunLine.fromJson(e as Map<String, dynamic>))

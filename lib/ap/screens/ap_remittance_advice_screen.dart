@@ -466,8 +466,8 @@ class _ApRemittanceAdviceScreenState extends State<ApRemittanceAdviceScreen> wit
                     inv['doc_no'] ?? '',
                     invDate != null ? _dateFmt.format(invDate) : '',
                     dueDate != null ? _dateFmt.format(dueDate) : '',
-                    _fmt.format((inv['total_amount'] as num?)?.toDouble() ?? 0),
-                    _fmt.format((inv['this_payment'] as num?)?.toDouble() ?? 0),
+                    _fmt.format(arNum(inv['total_amount'])),
+                    _fmt.format(arNum(inv['this_payment'])),
                   ].map((v) => pw.Padding(
                       padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 3),
                       child: pw.Text(v.toString(), style: pw.TextStyle(font: font, fontSize: 9)))).toList(),
@@ -488,7 +488,7 @@ class _ApRemittanceAdviceScreenState extends State<ApRemittanceAdviceScreen> wit
                     border: pw.Border.all(color: PdfColors.blue200)),
                 child: pw.Text(
                   '${isEnglish ? 'Total payment' : 'ยอดชำระทั้งสิ้น'}: '
-                  '${_fmt.format((payment['amount_lc'] as num?)?.toDouble() ?? 0)}'
+                  '${_fmt.format(arNum(payment['amount_lc']))}'
                   ' ${CurrencyService.baseCode}',
                   style: pw.TextStyle(font: fontBold, fontSize: 12),
                 ),
