@@ -226,6 +226,7 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> w
       f.paperSize = 'HALF_A4';
       f.paperWidth = 210;
       f.paperHeight = 148.5;
+      f.twoPerSheet = true; // กระดาษต่อเนื่อง A4 แนวตั้ง 1 แผ่น = 2 ใบสำคัญ (user 2026-12-14)
     }
     setState(() {
       _form = f;
@@ -612,7 +613,7 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> w
                 documentVersion: DateTime.now().millisecondsSinceEpoch,
                 printKey: 'print_form_${form.id}',
                 defaultDotMatrixPaper: 'DOC',
-                initialPageFormat: PdfPageFormat(form.paperWidth * PdfPageFormat.mm, form.paperHeight * PdfPageFormat.mm),
+                initialPageFormat: PdfPageFormat(form.sheetWidth * PdfPageFormat.mm, form.sheetHeight * PdfPageFormat.mm),
                 build: (_) => PrintFormPdf.build(form: form, source: src, data: data, printedBy: '', showBackground: true),
                 // พิมพ์จากหน้าจอนี้ได้เฉพาะข้อมูลตัวอย่าง (พิมพ์เอกสารจริงต้องผ่านหน้าจอพิมพ์เพื่อบันทึกประวัติ)
                 allowPrinting: sample,
@@ -1722,6 +1723,17 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> w
           f.paperSize = 'CUSTOM';
         }, min: 20),
       ]),
+      CheckboxListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        controlAffinity: ListTileControlAffinity.leading,
+        value: f.twoPerSheet,
+        title: Text(t('พิมพ์ 2 ใบต่อแผ่น (ครึ่งบน / ครึ่งล่าง)', 'Print 2 per sheet (top / bottom half)')),
+        subtitle: Text(t(
+            'แผ่นที่พิมพ์สูง 2 เท่า = ${f.paperWidth.toStringAsFixed(0)} x ${(f.paperHeight * 2).toStringAsFixed(1)} มม. (ครึ่ง A4 -> A4) ใช้ได้ทั้งเลเซอร์และ dot matrix — จำนวนคี่ ใบสุดท้ายครึ่งล่างว่าง',
+            'Sheet is twice as tall = ${f.paperWidth.toStringAsFixed(0)} x ${(f.paperHeight * 2).toStringAsFixed(1)} mm (half A4 -> A4), laser or dot matrix — an odd count leaves the last bottom half blank')),
+        onChanged: (v) => _changed(() => f.twoPerSheet = v ?? false),
+      ),
       _section(t('ค่าชดเชยตำแหน่งทั้งหน้า', 'Whole-page offset')),
       Text(
         t('ใช้เมื่อพิมพ์ออกมาเหลื่อมจากฟอร์มจริงทั้งแผ่น (เช่น เครื่อง dot-matrix ป้อนกระดาษเหลื่อม) — ค่าบวก = เลื่อนไปทางขวา/ลง',

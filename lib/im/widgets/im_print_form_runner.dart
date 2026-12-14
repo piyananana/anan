@@ -17,7 +17,8 @@ import '../services/im_print_form_service.dart';
 import '../utils/im_print_form_pdf.dart';
 import 'im_master_kit.dart';
 
-PdfPageFormat printFormPageFormat(PrintForm f) => PdfPageFormat(f.paperWidth * PdfPageFormat.mm, f.paperHeight * PdfPageFormat.mm);
+/// ขนาดแผ่นที่ส่งเข้าเครื่องพิมพ์ (2 ใบต่อแผ่น = สูง 2 เท่าของหน้าฟอร์ม)
+PdfPageFormat printFormPageFormat(PrintForm f) => PdfPageFormat(f.sheetWidth * PdfPageFormat.mm, f.sheetHeight * PdfPageFormat.mm);
 
 Future<String> printFormUserName() async => (await AuthService().getCurrentUser())?.userName ?? '';
 
@@ -128,6 +129,14 @@ Future<PrintConfirmResult?> confirmPrintForm(
             const SizedBox(height: 8),
             PrintTargetSelector(value: target, isEnglish: isEnglish, onChanged: (v) => setD(() => target = v)),
             const SizedBox(height: 8),
+            if (form.twoPerSheet)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                    t('2 ใบต่อแผ่น: กระดาษ ${form.sheetWidth.toStringAsFixed(0)} x ${form.sheetHeight.toStringAsFixed(1)} มม. (ครึ่งบน/ครึ่งล่าง)',
+                        '2 per sheet: paper ${form.sheetWidth.toStringAsFixed(0)} x ${form.sheetHeight.toStringAsFixed(1)} mm (top/bottom half)'),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              ),
             Text(t('ในหน้าต่างพิมพ์ให้ตั้งขนาดเป็น "ขนาดจริง / 100%" (ห้ามย่อให้พอดีหน้า)', 'In the print dialog set scale to "Actual size / 100%" (not "Fit to page")'),
                 style: const TextStyle(fontSize: 12)),
           ]),

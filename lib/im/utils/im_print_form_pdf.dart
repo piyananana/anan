@@ -307,6 +307,7 @@ class PrintFormPdf {
         : [for (var i = 1; i <= form.copies.length; i++) if (copyNos == null || copyNos.contains(i)) i];
     if (copyList.isEmpty) copyList.add(1);
 
+    final slots = <pw.Widget>[]; // หน้าฟอร์มทั้งหมดตามลำดับ (เอกสาร > สำเนา > หน้า) — จัดลงแผ่นตอนท้าย
     for (final doc in data.docs) {
       final pages = pageCountFor(form, doc);
       for (final copyNo in copyList) {
@@ -333,20 +334,33 @@ class PrintFormPdf {
           }
           // เอกสารร่าง (header.is_draft) — ลายน้ำ "ร่าง" ทุกหน้า ไม่นับเป็นการพิมพ์
           if (doc.header['is_draft'] == true) children.add(_draftWatermark(pageFormat));
-          pdf.addPage(pw.Page(
-            pageFormat: pageFormat,
-            margin: pw.EdgeInsets.zero,
-            build: (_) => pw.SizedBox(
-              width: pageFormat.width,
-              height: pageFormat.height,
-              child: pw.Stack(overflow: pw.Overflow.clip, children: children),
-            ),
+          slots.add(pw.SizedBox(
+            width: pageFormat.width,
+            height: pageFormat.height,
+            child: pw.Stack(overflow: pw.Overflow.clip, children: children),
           ));
         }
       }
     }
-    if (data.docs.isEmpty) {
-      pdf.addPage(pw.Page(pageFormat: pageFormat, build: (_) => pw.SizedBox()));
+
+    // 1 ใบต่อแผ่น = 1 หน้าฟอร์มต่อหน้า PDF
+    // 2 ใบต่อแผ่น = หน้าฟอร์มเรียงต่อกัน วางครึ่งบน/ครึ่งล่าง (ใบสุดท้ายเลขคี่ ครึ่งล่างว่าง)
+    final sheetFormat = PdfPageFormat(form.sheetWidth * _mm, form.sheetHeight * _mm, marginAll: 0);
+    final perSheet = form.twoPerSheet ? 2 : 1;
+    for (var i = 0; i < slots.length; i += perSheet) {
+      final group = slots.sublist(i, math.min(i + perSheet, slots.length));
+      pdf.addPage(pw.Page(
+        pageFormat: sheetFormat,
+        margin: pw.EdgeInsets.zero,
+        build: (_) => pw.SizedBox(
+          width: sheetFormat.width,
+          height: sheetFormat.height,
+          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: group),
+        ),
+      ));
+    }
+    if (slots.isEmpty) {
+      pdf.addPage(pw.Page(pageFormat: sheetFormat, build: (_) => pw.SizedBox()));
     }
     return pdf.save();
   }

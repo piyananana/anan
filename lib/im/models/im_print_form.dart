@@ -357,6 +357,8 @@ class PrintForm {
   String paperSize;
   double paperWidth, paperHeight;
   double offsetX, offsetY;
+  // 2 ใบต่อแผ่น: วางหน้าฟอร์มซ้อนบน-ล่างบนแผ่นสูง 2 เท่า (ครึ่ง A4 -> A4 แนวตั้ง) — เก็บใน layout_json.two_per_sheet
+  bool twoPerSheet;
   bool isDefault;
   bool isActive;
   String remark;
@@ -380,6 +382,7 @@ class PrintForm {
     this.paperHeight = 297,
     this.offsetX = 0,
     this.offsetY = 0,
+    this.twoPerSheet = false,
     this.isDefault = false,
     this.isActive = true,
     this.remark = '',
@@ -394,6 +397,9 @@ class PrintForm {
         copies = copies ?? [];
 
   bool get isPreprinted => printMode == 'PREPRINTED';
+  /// ขนาดแผ่นที่ส่งเข้าเครื่องพิมพ์ (มม.) — 2 ใบต่อแผ่น = สูง 2 เท่าของหน้าฟอร์ม
+  double get sheetWidth => paperWidth;
+  double get sheetHeight => twoPerSheet ? paperHeight * 2 : paperHeight;
   String name(bool isEnglish) => isEnglish && nameEn.isNotEmpty ? nameEn : nameTh;
 
   factory PrintForm.fromJson(Map<String, dynamic> j) {
@@ -411,6 +417,7 @@ class PrintForm {
       paperHeight: _d(j['paper_height_mm'], 297),
       offsetX: _d(j['offset_x_mm']),
       offsetY: _d(j['offset_y_mm']),
+      twoPerSheet: layout is Map && layout['two_per_sheet'] == true,
       isDefault: j['is_default'] == true,
       isActive: j['is_active'] != false,
       remark: j['remark'] ?? '',
@@ -430,7 +437,7 @@ class PrintForm {
         'print_mode': printMode, 'paper_size': paperSize, 'paper_width_mm': paperWidth, 'paper_height_mm': paperHeight,
         'offset_x_mm': offsetX, 'offset_y_mm': offsetY, 'is_default': isDefault, 'is_active': isActive, 'remark': remark,
         'default_doc_ids': defaultDocIds,
-        'layout_json': {'elements': elements.map((e) => e.toJson()).toList()},
+        'layout_json': {'elements': elements.map((e) => e.toJson()).toList(), if (twoPerSheet) 'two_per_sheet': true},
         'copies': copies.map((c) => c.toJson()).toList(),
       };
 
