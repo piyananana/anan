@@ -445,6 +445,11 @@ class ArCustomer {
   final int? priceListId;
   final String? priceListCode;
   final String? priceListName;
+  // ผู้ขายรายเดียวกัน (ลูกค้าที่เป็นผู้ขายด้วย — ใช้หักกลบลบหนี้ AR/AP) FK → ap_vendor
+  final int? vendorId;
+  final String? linkedVendorCode;
+  final String? linkedVendorNameTh;
+  final String? linkedVendorNameEn;
   // เงื่อนไขเครดิต: due_date = delivery_date + creditTermMonths เดือน + creditTermDays วัน
   final int creditTermMonths;
   final int creditTermDays;
@@ -502,6 +507,10 @@ class ArCustomer {
     this.priceListId,
     this.priceListCode,
     this.priceListName,
+    this.vendorId,
+    this.linkedVendorCode,
+    this.linkedVendorNameTh,
+    this.linkedVendorNameEn,
     this.creditTermMonths = 0,
     this.creditTermDays = 30,
     this.creditLimit = 0,
@@ -554,6 +563,10 @@ class ArCustomer {
         priceListId: json['price_list_id'],
         priceListCode: json['price_list_code'],
         priceListName: json['price_list_name'],
+        vendorId: json['vendor_id'] as int?,
+        linkedVendorCode: json['linked_vendor_code'] as String?,
+        linkedVendorNameTh: json['linked_vendor_name_th'] as String?,
+        linkedVendorNameEn: json['linked_vendor_name_en'] as String?,
         creditTermMonths: json['credit_term_months'] ?? 0,
         creditTermDays: json['credit_term_days'] ?? 30,
         creditLimit:
@@ -616,6 +629,7 @@ class ArCustomer {
         'business_type_id': businessTypeId,
         'customer_group_id': customerGroupId,
         'price_list_id': priceListId,
+        'vendor_id': vendorId,
         'credit_term_months': creditTermMonths,
         'credit_term_days': creditTermDays,
         'credit_limit': creditLimit,

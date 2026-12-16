@@ -944,5 +944,109 @@
  },
  "ArPrintReceiptScreen": {
   "sameAs": "ImPrintSalesInvoiceScreen"
+ },
+ "ArApNettingScreen": {
+  "overview": {
+   "th": "หักกลบลบหนี้: ลูกค้าที่เป็นผู้ขายด้วย ตัดยอดลูกหนี้กับเจ้าหนี้ของบริษัทเดียวกันโดยไม่มีเงินเข้าออก\n\nสถานะ: ร่าง > รออนุมัติ > อนุมัติแล้ว > โพสต์แล้ว (ยกเลิกได้หลังโพสต์)\n- ลูกค้าต้องผูกกับผู้ขายก่อน: ข้อมูลลูกค้า ช่อง \"เป็นผู้ขายรหัส\" หรือปุ่ม \"จับคู่ลูกค้า-ผู้ขาย\" (ผูกหลายรายที่เลขผู้เสียภาษี/ชื่อตรงกันในครั้งเดียว)\n- ยอดฝั่งลูกหนี้และฝั่งเจ้าหนี้ต้องเท่ากัน\n- ต้องได้รับอนุมัติก่อนโพสต์ ผู้อนุมัติต้องมีวงเงินอนุมัติจ่ายพอกับยอดหักกลบ\n- โพสต์แล้วระบบสร้างใบเสร็จรับชำระ (AR) และใบจ่ายชำระ (AP) คู่กัน ไม่สร้างรายการธนาคาร\n- ใบเสร็จ/ใบจ่ายคู่นี้ถอยหรือยกเลิกที่หน้าจอ AR/AP เองไม่ได้ ต้องยกเลิกที่หน้านี้ (ยกเลิกทั้งคู่พร้อมกัน)\n- หักกลบได้เฉพาะเอกสารสกุลเงินหลัก\n- เมนูนี้อยู่ทั้งในโมดูลลูกหนี้และเจ้าหนี้ (หน้าจอเดียวกัน)\n\n## ส่วนประกอบ\n1. แถบบน: รีเฟรช, จับคู่ลูกค้า-ผู้ขาย, ตั้งค่า (บัญชีพักและประเภทเอกสาร), ปุ่ม \"หักกลบใหม่\"\n2. รายการซ้าย: เลขที่ NTปปปปดด-nnnn ลูกค้า ผู้ขาย ยอด และสถานะ กรองตามสถานะได้\n3. หน้าสร้าง: เลือกคู่ลูกค้า-ผู้ขาย (แสดงยอดค้างสองฝั่งและยอดที่หักกลบได้) วันที่ คำอธิบาย ตารางใบแจ้งหนี้และใบตั้งหนี้ที่ค้าง ช่องยอดหักกลบ และการ์ดผลต่าง\n4. หน้ารายละเอียด: แท็บ รายการ / การอนุมัติ / รายการบัญชี และปุ่ม \"พิมพ์หนังสือยืนยัน\" (แบบฟอร์มหนังสือยืนยันการหักกลบลบหนี้ ให้คู่ค้าลงนาม พิมพ์ได้ตั้งแต่ร่างจนโพสต์แล้ว ปรับแบบฟอร์มได้ที่หน้าจอออกแบบฟอร์มของ AR/AP)",
+   "en": "AR/AP netting: for a customer that is also a vendor, offsets what they owe us against what we owe them, with no cash movement.\n\nStatus: Draft > Awaiting approval > Approved > Posted (can be voided after posting).\n- The customer must be linked to the vendor first: customer record field \"Also a vendor\", or the \"Link customers to vendors\" button (links many tax-ID/name matches at once).\n- The AR side and the AP side must be equal.\n- Approval is required before posting; the approver's payment limit must cover the netted amount.\n- Posting creates an AR receipt and an AP payment together, with no bank items.\n- That receipt/payment cannot be reversed or voided on the AR/AP screens; void it here (both together).\n- Base-currency documents only.\n- The menu exists in both AR and AP (same screen).\n\n## Parts\n1. Top bar: refresh, link customers to vendors, settings (clearing account and document types), \"New netting\"\n2. Left list: number NTyyyymm-nnnn, customer, vendor, amount, status; filter by status\n3. New page: customer-vendor pair (shows both open balances and the nettable amount), date, description, open invoices and bills with amount boxes, difference card\n4. Detail page: tabs Items / Approval / Journal and \"Print confirmation\" (netting confirmation letter for the counterparty to sign; printable from draft to posted; adjust the form in the AR/AP form designer)"
+  },
+  "fields": [
+   {
+    "th": "ลูกค้า ↔ ผู้ขาย",
+    "en": "Customer ↔ vendor",
+    "req": true,
+    "d": {
+     "th": "คู่ที่ผูกกันแล้ว เรียงตามยอดที่หักกลบได้ (ยอดค้างฝั่งที่น้อยกว่า)",
+     "en": "A linked pair, sorted by the nettable amount (the smaller open balance)."
+    }
+   },
+   {
+    "th": "วันที่",
+    "en": "Date",
+    "req": true,
+    "d": {
+     "th": "วันที่ของใบเสร็จและใบจ่ายที่สร้าง ต้องอยู่ในงวดที่เปิด",
+     "en": "Date of the receipt and payment created; must be in an open period."
+    }
+   },
+   {
+    "th": "ยอดหักกลบ",
+    "en": "Net off",
+    "req": true,
+    "d": {
+     "th": "ยอดที่ตัดของแต่ละใบ ไม่เกินยอดค้าง ผลรวมสองฝั่งต้องเท่ากัน ปุ่ม \"จับคู่ยอดอัตโนมัติ\" ใช้ยอดฝั่งที่น้อยกว่า ตัดใบที่ครบกำหนดก่อน",
+     "en": "Amount offset per document, not above its balance; both sides must total the same. \"Auto-match\" uses the smaller side, oldest due first."
+    }
+   },
+   {
+    "th": "บัญชีพักหักกลบลบหนี้ (ตั้งค่า)",
+    "en": "Netting clearing account (settings)",
+    "req": true,
+    "d": {
+     "th": "ใบเสร็จ Dr / ใบจ่าย Cr บัญชีนี้ ยอดสุทธิเป็นศูนย์เสมอ ถ้ามียอดค้างแปลว่ามีรายการทำไม่ครบคู่",
+     "en": "Receipt Dr / payment Cr this account; it always nets to zero. A balance means a one-sided entry."
+    }
+   },
+   {
+    "th": "ประเภทเอกสารรับชำระ / จ่ายชำระ (ตั้งค่า)",
+    "en": "Receipt / payment document types (settings)",
+    "req": true,
+    "d": {
+     "th": "ประเภทเอกสาร 80 ของ AR และ AP ที่ใช้สร้างใบเสร็จและใบจ่าย (เช่น PCO จ่ายโดยการหักหนี้)",
+     "en": "AR and AP type-80 documents used for the receipt and payment (e.g. PCO)."
+    }
+   }
+  ],
+  "steps": {
+   "th": "1. ครั้งแรก: กด \"ตั้งค่า\" เลือกบัญชีพักและประเภทเอกสาร แล้วผูกลูกค้ากับผู้ขาย\n2. กด \"หักกลบใหม่\" เลือกคู่ลูกค้า-ผู้ขาย\n3. ติ๊กใบแจ้งหนี้และใบตั้งหนี้ (หรือกด \"จับคู่ยอดอัตโนมัติ\") ให้ผลต่างเป็นศูนย์\n4. กด \"สร้างและส่งขออนุมัติ\" ตรวจรายการบัญชีแล้วยืนยัน\n5. เมื่ออนุมัติแล้ว กด \"โพสต์\"\n\n## ปัญหาที่พบบ่อย\n- ไม่พบคู่ให้เลือก: ลูกค้ายังไม่ได้ผูกกับผู้ขาย\n- เอกสารเลือกไม่ได้: อยู่ในการหักกลบอื่นที่ยังไม่โพสต์ หรือในใบขออนุมัติจ่าย\n- ส่งอนุมัติไม่ได้: ไม่มีผู้อนุมัติที่วงเงินอนุมัติจ่ายพอ (ตั้งที่หน้าตั้งค่าผู้อนุมัติของเมนูนี้)\n- ถอย/ยกเลิกใบเสร็จหรือใบจ่ายไม่ได้: สร้างจากการหักกลบ ให้ยกเลิกที่หน้านี้",
+   "en": "1. First time: press \"Settings\", choose the clearing account and document types, then link customers to vendors.\n2. Press \"New netting\" and pick the pair.\n3. Tick invoices and bills (or press \"Auto-match\") until the difference is zero.\n4. Press \"Create and request approval\", check the journal and confirm.\n5. Once approved, press \"Post\".\n\n## Common problems\n- No pair to pick: the customer is not linked to a vendor.\n- A document cannot be ticked: it is in another unposted netting or a payment run.\n- Cannot submit: no approver has a large enough payment limit (set on the approver setup of this menu).\n- Cannot reverse/void the receipt or payment: it came from netting — void it here."
+  },
+  "gl": {
+   "th": "ใบเสร็จ: Dr บัญชีพักหักกลบ / Cr ลูกหนี้ (บัญชีของใบแจ้งหนี้)\nใบจ่าย: Dr เจ้าหนี้ (บัญชีของใบตั้งหนี้) / Cr บัญชีพักหักกลบ\nบัญชีพักสุทธิเป็นศูนย์ ใบที่มี VAT รอตัดรับรู้ตามสัดส่วนที่ชำระเหมือนรับ/จ่ายชำระปกติ",
+   "en": "Receipt: Dr netting clearing / Cr receivable (the invoice's account)\nPayment: Dr payable (the bill's account) / Cr netting clearing\nThe clearing account nets to zero; deferred VAT is recognized pro rata as with normal receipts/payments."
+  },
+  "related": [
+   "ArCustomerScreen",
+   "ArTransactionScreen",
+   "ApTransactionScreen",
+   "ArApNettingBalanceReportScreen"
+  ]
+ },
+ "ArApNettingBalanceReportScreen": {
+  "overview": {
+   "th": "รายงานยอดคงค้างคู่ค้าที่เป็นทั้งลูกค้าและผู้ขาย: ดูว่าคู่ค้ารายใดมีทั้งยอดที่ค้างเรา (ลูกหนี้) และยอดที่เราค้าง (เจ้าหนี้) เพื่อเลือกหักกลบลบหนี้\n\n- นับเฉพาะลูกค้าที่ผูกกับผู้ขายแล้ว (ข้อมูลลูกค้า ช่อง \"เป็นผู้ขายรหัส\") ติ๊ก \"รวมคู่ที่ยังไม่ผูก\" เพื่อดูคู่ที่เลขภาษี/ชื่อตรงกันแต่ยังไม่ได้ผูกด้วย (สีส้ม)\n- ยอด ณ ปัจจุบัน เฉพาะเอกสารสกุลเงินหลัก\n- รอหักกลบ = อยู่ในเอกสารหักกลบที่ยังไม่โพสต์ (ร่าง/รออนุมัติ/อนุมัติแล้ว)\n- หักกลบได้ = ยอดค้างฝั่งที่น้อยกว่า หักยอดที่รอหักกลบ\n- สุทธิ = ลูกหนี้ − เจ้าหนี้ (บวก = คู่ค้าค้างเราสุทธิ, ลบ = เราค้างคู่ค้าสุทธิ)\n- กดชื่อลูกค้า = รายการเคลื่อนไหวลูกหนี้ · กดการ์ดหักกลบได้/รอหักกลบ = เปิดหน้าหักกลบลบหนี้\n- เมนูนี้อยู่ทั้งในรายงานลูกหนี้และรายงานเจ้าหนี้ (หน้าจอเดียวกัน)",
+   "en": "Customer-vendor balance report: shows counterparties that both owe us (AR) and are owed by us (AP), to pick candidates for netting.\n\n- Counts customers linked to a vendor (customer field \"Also a vendor\"); tick \"Include unlinked matches\" to also see tax-ID/name matches not yet linked (amber).\n- Current balances, base-currency documents only.\n- Awaiting netting = in an unposted netting document (draft/awaiting approval/approved).\n- Nettable = the smaller open side less the amount awaiting netting.\n- Net = AR − AP (positive = they owe us net, negative = we owe them net).\n- Click a customer for AR movements; click the Nettable/Awaiting cards to open the netting screen.\n- The menu is in both AR and AP reports (same screen)."
+  },
+  "fields": [
+   {
+    "th": "เฉพาะคู่ที่มียอดค้างทั้งสองฝั่ง",
+    "en": "Only pairs with balances on both sides",
+    "d": {
+     "th": "ซ่อนคู่ที่ฝั่งใดฝั่งหนึ่งไม่มียอดค้าง (หักกลบไม่ได้)",
+     "en": "Hides pairs with nothing open on one side (nothing to net)."
+    }
+   },
+   {
+    "th": "รวมคู่ที่ยังไม่ผูก",
+    "en": "Include unlinked matches",
+    "d": {
+     "th": "เพิ่มลูกค้าที่ยังไม่ผูก แต่เลขผู้เสียภาษีหรือชื่อตรงกับผู้ขาย — กดประมวลผลใหม่หลังติ๊ก",
+     "en": "Adds unlinked customers whose tax ID or name matches a vendor; press Generate again after ticking."
+    }
+   },
+   {
+    "th": "เรียงตาม",
+    "en": "Sort by",
+    "d": {
+     "th": "ยอดหักกลบได้มากก่อน / ยอดสุทธิมากก่อน / รหัสลูกค้า",
+     "en": "Largest nettable / largest net / customer code."
+    }
+   }
+  ],
+  "related": [
+   "ArApNettingScreen",
+   "ArAgingReportScreen",
+   "ApAgingReportScreen"
+  ]
  }
 }

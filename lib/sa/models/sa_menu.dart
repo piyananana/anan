@@ -46,6 +46,8 @@ import '../../gl/screens/gl_dimension_value_screen.dart';
 import '../../gl/screens/gl_reset_screen.dart';
 
 import '../../ar/screens/ar_customer_screen.dart';
+import '../../ar/screens/ar_ap_netting_screen.dart';
+import '../../ar/screens/ar_ap_netting_balance_report_screen.dart';
 import '../../ar/screens/ar_customer_group_screen.dart';
 import '../../ar/screens/ar_customer_import_screen.dart';
 import '../../ar/screens/ar_customer_balance_import_screen.dart';
@@ -466,6 +468,11 @@ class Menu {
     'ApWhtCertRunningScreen': (context) => const ApWhtCertRunningScreen(),
     'ApWhtFilingScreen': (context) => const ApWhtFilingScreen(),
     'ApBulkPaymentScreen':      (context) => const ApBulkPaymentScreen(),
+    // หักกลบลบหนี้ — หน้าจอเดียวกัน เมนูอยู่ทั้งใน AR และ AP (คิวผู้อนุมัติตามเมนูที่ส่ง)
+    'ArApNettingScreen':        (context) => const ArApNettingScreen(),
+    'ApArNettingScreen':        (context) => const ArApNettingScreen(),
+    'ArApNettingBalanceReportScreen': (context) => const ArApNettingBalanceReportScreen(),
+    'ApArNettingBalanceReportScreen': (context) => const ArApNettingBalanceReportScreen(),
     'CmBankFileFormatScreen': (context) => const CmBankFileFormatScreen(),
     'SaSmtpConfigScreen':        (context) => const SaSmtpConfigScreen(),
     'SaUserAuditLogScreen':      (context) => const SaUserAuditLogScreen(),

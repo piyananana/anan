@@ -115,6 +115,18 @@ class ArCustomerService {
     return ArCustomerSummary.fromJson(json.decode(response.body) as Map<String, dynamic>);
   }
 
+  /// ผู้ขายที่น่าจะเป็นรายเดียวกับลูกค้า (เลขผู้เสียภาษี/ชื่อไทยตรงกัน) — ใช้ผูกหักกลบลบหนี้ (2026-12-16)
+  Future<List<Map<String, dynamic>>> fetchVendorSuggestions({String? taxId, String? nameTh}) async {
+    final headers = await authService.getAuthHeader();
+    final uri = Uri.parse('$baseUrl/ar_customer_vendor_suggestions').replace(queryParameters: {
+      if (taxId != null && taxId.isNotEmpty) 'tax_id': taxId,
+      if (nameTh != null && nameTh.isNotEmpty) 'name_th': nameTh,
+    });
+    final response = await http.get(uri, headers: headers);
+    if (response.statusCode != 200) throw Exception(_err(response, 'Failed to load vendor suggestions'));
+    return (json.decode(response.body) as List).cast<Map<String, dynamic>>();
+  }
+
   String _err(http.Response r, String fallback) {
     try {
       final b = json.decode(r.body);

@@ -72,6 +72,14 @@
     }
    },
    {
+    "th": "เป็นผู้ขายรหัส (หักกลบลบหนี้)",
+    "en": "Also a vendor (AR/AP netting)",
+    "d": {
+     "th": "ผู้ขายที่เป็นบริษัทเดียวกับลูกค้านี้ ใช้หักกลบลบหนี้ ปุ่ม \"หาผู้ขายที่เลขภาษี/ชื่อตรงกัน\" ช่วยค้น ผู้ขาย 1 รายผูกได้หลายรหัสลูกค้า (เช่น ลูกค้าแยกสาขา)",
+     "en": "The vendor that is the same company as this customer, used for AR/AP netting. \"Find vendor with same tax ID / name\" helps search. One vendor can be linked to several customer codes (e.g. branches)."
+    }
+   },
+   {
     "th": "เครดิต (เดือน)",
     "en": "Credit term (months)",
     "d": {

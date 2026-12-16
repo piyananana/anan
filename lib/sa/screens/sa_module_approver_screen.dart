@@ -278,7 +278,8 @@ class _ApproverDetailState extends State<_ApproverDetail> with ImMasterKit {
   int _seq = 0;
 
   static const _creditLimitMenus = {'ArTransactionScreen', 'ImTransactionScreen', 'SoTransactionScreen'};
-  static const _paymentLimitMenus = {'ApTransactionScreen', 'ApPaymentRunScreen', 'ApBulkPaymentScreen', 'CmTransactionScreen'};
+  static const _paymentLimitMenus = {'ApTransactionScreen', 'ApPaymentRunScreen', 'ApBulkPaymentScreen', 'CmTransactionScreen',
+      'ArApNettingScreen', 'ApArNettingScreen'}; // หักกลบลบหนี้: วงเงินอนุมัติจ่ายเทียบยอดหักกลบ
   bool get _showCredit => _creditLimitMenus.contains(widget.menu.targetPath);
   bool get _showPayment => _paymentLimitMenus.contains(widget.menu.targetPath);
 

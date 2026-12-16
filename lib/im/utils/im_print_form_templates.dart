@@ -198,6 +198,7 @@ List<PrintElement> starterLayoutFor(String source, String Function() newId) => s
       'STOCK_MOVEMENT' => _starterStockMovement(_T(newId)),
       'WHT_CERT' => _starterWhtCert(_T(newId)),
       'GL_VOUCHER' => _starterGlVoucher(_T(newId)),
+      'NETTING_CONFIRM' => _starterNettingConfirm(_T(newId)),
       _ => <PrintElement>[],
     };
 
@@ -639,3 +640,52 @@ List<PrintElement> _starterGlVoucher(_T t) {
     ],
   ];
 }
+
+// ── หนังสือยืนยันการหักกลบลบหนี้ A4 (NETTING_CONFIRM, user 2026-12-16) ─────────────────
+// จดหมายถึงคู่ค้า: ข้อความยืนยันสำเร็จรูป {body_text} + ตารางเอกสารสองฝั่ง (ยอดฝั่งลูกหนี้/เจ้าหนี้แยกคอลัมน์)
+// + ลงนามสองฝ่าย (บริษัท / คู่ค้ายืนยันยอด) — ส่งให้คู่ค้าลงนามได้ตั้งแต่ร่าง
+List<PrintElement> _starterNettingConfirm(_T t) => [
+      PrintElement(id: t.id(), type: 'image', field: 'company_logo', x: 10, y: 10, w: 25, h: 22),
+      t.fld('company_name', 38, 10, 110, 8, fs: 18, bold: true),
+      t.fld('company_address', 38, 18, 110, 11, fs: 13, maxLines: 2),
+      t.txt('เลขประจำตัวผู้เสียภาษี {company_tax_id_branch}', 38, 29, 110, 6, fs: 13),
+      t.fld('reprint_label', 150, 10, 50, 6, fs: 12, align: 'R'),
+      t.fld('doc_title', 10, 40, 190, 10, fs: 22, bold: true, align: 'C'),
+      t.txt('เลขที่ {doc_no}', 130, 52, 70, 6, align: 'R'),
+      t.txt('วันที่ {doc_date_long}', 130, 58, 70, 6, align: 'R'),
+      t.txt('เรียน', 10, 66, 14, 6, bold: true),
+      t.fld('customer_name', 24, 66, 176, 6, bold: true),
+      t.fld('customer_address', 24, 72, 176, 11, fs: 13, maxLines: 2),
+      t.txt('เลขประจำตัวผู้เสียภาษี {customer_tax_id_branch}   รหัสลูกค้า {customer_code} / ผู้ขาย {vendor_code}', 24, 83, 176, 6, fs: 13),
+      t.fld('body_text', 10, 92, 190, 22, fs: 14, maxLines: 4),
+      PrintElement(
+        id: t.id(), type: 'table', x: 10, y: 116, w: 190, h: 98,
+        fontSize: 13, rowHeight: 7, headerHeight: 8, border: 'box', strokeWidth: 0.6,
+        columns: [
+          PrintColumn(field: 'line_no', title: 'ลำดับ', w: 11, align: 'C'),
+          PrintColumn(field: 'side_label', title: 'ประเภท', w: 50),
+          PrintColumn(field: 'ref_doc_no', title: 'เลขที่เอกสาร', w: 30),
+          PrintColumn(field: 'ref_doc_date', title: 'ลงวันที่', w: 22, align: 'C', fmt: 'dmy_be'),
+          PrintColumn(field: 'due_date', title: 'ครบกำหนด', w: 21, align: 'C', fmt: 'dmy_be'),
+          PrintColumn(field: 'ar_amount', title: 'ท่านค้างชำระบริษัท', w: 28, align: 'R', blankZero: true),
+          PrintColumn(field: 'ap_amount', title: 'บริษัทค้างชำระท่าน', w: 28, align: 'R', blankZero: true),
+        ],
+      ),
+      t.box(10, 216, 190, 16, pages: 'last'),
+      t.txt('รวม', 12, 217, 120, 6, bold: true, align: 'R', pages: 'last'),
+      t.fld('ar_total', 144, 217, 26, 6, bold: true, align: 'R', pages: 'last'),
+      t.fld('ap_total', 172, 217, 26, 6, bold: true, align: 'R', pages: 'last'),
+      t.txt('ยอดหักกลบลบหนี้ {amount} บาท ({amount_text})', 12, 224, 186, 7, fs: 15, bold: true, pages: 'last'),
+      t.fld('description', 10, 234, 190, 6, fs: 13, prefix: 'หมายเหตุ: ', pages: 'last'),
+      t.txt('ขอแสดงความนับถือ', 14, 244, 80, 6, align: 'C', pages: 'last'),
+      t.txt('ในนาม {company_name}', 10, 250, 90, 6, fs: 13, align: 'C', pages: 'last'),
+      t.line(20, 268, 70),
+      t.txt('ผู้มีอำนาจลงนาม', 20, 269, 70, 6, align: 'C', pages: 'last'),
+      t.txt('วันที่ ____/____/____', 20, 275, 70, 6, align: 'C', pages: 'last'),
+      t.txt('ยืนยันยอดถูกต้อง', 116, 244, 80, 6, align: 'C', pages: 'last'),
+      t.txt('ในนาม {customer_name}', 110, 250, 90, 6, fs: 13, align: 'C', pages: 'last'),
+      t.line(120, 268, 70),
+      t.txt('ผู้มีอำนาจลงนาม (พร้อมประทับตรา)', 120, 269, 70, 6, align: 'C', pages: 'last'),
+      t.txt('วันที่ ____/____/____', 120, 275, 70, 6, align: 'C', pages: 'last'),
+      t.pageNo(),
+    ];

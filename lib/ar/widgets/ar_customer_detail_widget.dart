@@ -31,6 +31,8 @@ import '../../im/widgets/im_master_kit.dart';
 import '../../sa/widgets/sa_doc_appbar_actions.dart';
 import '../models/ar_customer_summary.dart';
 import '../services/ar_customer_service.dart';
+import '../../ap/models/ap_vendor.dart';
+import '../../ap/widgets/ap_vendor_list_widget.dart';
 
 // ---------------------------------------------------------------------------
 // Address Dialog
@@ -1318,6 +1320,10 @@ class ArCustomerDetailWidgetState extends State<ArCustomerDetailWidget> with ImM
   int? _priceListId;
   String? _priceListCode;
   String? _priceListName;
+  // ผู้ขายรายเดียวกัน (ลูกค้าที่เป็นผู้ขายด้วย) — ใช้หักกลบลบหนี้ AR/AP
+  int? _vendorId;
+  String? _vendorCode;
+  String? _vendorName;
 
   bool _isSaving = false;
   bool _isEnglish = false;
@@ -1502,6 +1508,9 @@ class ArCustomerDetailWidgetState extends State<ArCustomerDetailWidget> with ImM
     _priceListId   = c?.priceListId;
     _priceListCode = c?.priceListCode;
     _priceListName = c?.priceListName;
+    _vendorId   = copy ? null : c?.vendorId;
+    _vendorCode = copy ? null : c?.linkedVendorCode;
+    _vendorName = copy ? null : c?.linkedVendorNameTh;
     _requiresBilling    = c?.requiresBilling ?? false;
     _billingConditions  = List.from(c?.billingConditions ?? []);
     _paymentConditions  = List.from(c?.paymentConditions ?? []);
@@ -2249,6 +2258,92 @@ class ArCustomerDetailWidgetState extends State<ArCustomerDetailWidget> with ImM
     });
   }
 
+  // ─── ผู้ขายรายเดียวกัน (หักกลบลบหนี้) ───────────────────────────────────────────
+  void _setVendor(int? id, String? code, String? name) {
+    if (!mounted) return;
+    setState(() {
+      _vendorId = id;
+      _vendorCode = code;
+      _vendorName = name;
+    });
+  }
+
+  Future<void> _pickVendor() async {
+    await ApVendorListWidget.search(context, onSelected: (ApVendor v) => _setVendor(v.id, v.vendorCode, v.vendorNameTh));
+  }
+
+  // ผู้ขายที่เลขผู้เสียภาษีหรือชื่อไทยตรงกับลูกค้า → ให้เลือกผูก
+  Future<void> _suggestVendor() async {
+    final e = _isEnglish;
+    final messenger = ScaffoldMessenger.of(context);
+    List<Map<String, dynamic>> rows;
+    try {
+      rows = await ArCustomerService().fetchVendorSuggestions(taxId: _taxIdCtrl.text.trim(), nameTh: _nameThCtrl.text.trim());
+    } catch (err) {
+      messenger.showSnackBar(SnackBar(content: Text('$err'), backgroundColor: Colors.red));
+      return;
+    }
+    if (!mounted) return;
+    if (rows.isEmpty) {
+      messenger.showSnackBar(SnackBar(content: Text(e
+          ? 'No vendor with the same tax ID or name — use search instead'
+          : 'ไม่พบผู้ขายที่เลขผู้เสียภาษีหรือชื่อตรงกัน — ใช้ปุ่มค้นหาแทน')));
+      return;
+    }
+    String matchLabel(String m) => switch (m) {
+          'TAX_NAME' => e ? 'Tax ID + name' : 'เลขภาษี + ชื่อ',
+          'TAX' => e ? 'Tax ID' : 'เลขผู้เสียภาษี',
+          _ => e ? 'Name' : 'ชื่อ',
+        };
+    final picked = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(e ? 'Matching vendors' : 'ผู้ขายที่น่าจะเป็นรายเดียวกัน'),
+        content: SizedBox(
+          width: 520,
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final r in rows)
+                ListTile(
+                  dense: true,
+                  title: Text('${r['vendor_code']}  ${r['vendor_name_th'] ?? ''}'),
+                  subtitle: Text('${e ? 'Tax ID' : 'เลขผู้เสียภาษี'}: ${r['tax_id'] ?? '-'}'),
+                  trailing: Chip(label: Text(matchLabel('${r['match_by']}'), style: const TextStyle(fontSize: 11))),
+                  onTap: () => Navigator.pop(ctx, r),
+                ),
+            ],
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(e ? 'Cancel' : 'ยกเลิก'))],
+      ),
+    );
+    if (picked != null) _setVendor(picked['id'] as int?, picked['vendor_code'] as String?, picked['vendor_name_th'] as String?);
+  }
+
+  Widget _vendorLinkField(bool e) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          kFk(
+            label: e ? 'Also a vendor (for AR/AP netting)' : 'เป็นผู้ขายรหัส (ใช้หักกลบลบหนี้)',
+            text: '${_vendorCode ?? ''} ${_vendorName ?? ''}'.trim(),
+            hasValue: _vendorId != null,
+            onSearch: _pickVendor,
+            onClear: () => _setVendor(null, null, null),
+          ),
+          if (_vendorId == null && !kitReadOnly)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _suggestVendor,
+                icon: const Icon(Icons.manage_search, size: 16),
+                label: Text(e ? 'Find vendor with same tax ID / name' : 'หาผู้ขายที่เลขภาษี/ชื่อตรงกัน',
+                    style: const TextStyle(fontSize: 12)),
+              ),
+            ),
+        ],
+      );
+
   // ข้อมูลในฟอร์มเป็น ArCustomer (ใช้ทั้งตอนบันทึกและตรวจว่ามีแก้ไขค้าง)
   ArCustomer _buildCustomer() => ArCustomer(
         id: widget.mode == Mode.add ? null : widget.selected?.id,
@@ -2280,6 +2375,7 @@ class ArCustomerDetailWidgetState extends State<ArCustomerDetailWidget> with ImM
         billingCollectorId: _billingCollectorId,
         collectionCollectorId: _collectionCollectorId,
         priceListId: _priceListId,
+        vendorId: _vendorId,
         addresses: List.from(_addresses),
         contacts: List.from(_contacts),
         bankAccounts: List.from(_bankAccounts),
@@ -2425,6 +2521,7 @@ class ArCustomerDetailWidgetState extends State<ArCustomerDetailWidget> with ImM
               onClear: _clearBusinessType,
             ),
           ]),
+          _vendorLinkField(e),
         ]),
         kGroup(2, e ? 'Credit and price' : 'เครดิตและราคา', ImKit.gFin, [
           kRow([
