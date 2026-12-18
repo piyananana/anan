@@ -2,6 +2,7 @@
 import 'package:provider/provider.dart';
 
 import 'sa/screens/sa_home_screen.dart';
+import 'sa/utils/sa_web_file_picker.dart';
 import 'sa/screens/sa_login_screen.dart';
 
 import 'config/api_http.dart';
@@ -46,6 +47,7 @@ import 'cm/services/cm_bank_account_service.dart';
 import 'cm/services/cm_payment_method_service.dart';
 
 void main() {
+  installSafeWebFilePicker(); // เว็บ: ตัวเลือกไฟล์ที่ไม่ตัดว่า "ยกเลิก" ก่อนเบราว์เซอร์ส่งไฟล์มา
   runApp(const MyApp());
 }
 
