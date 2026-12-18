@@ -20,6 +20,7 @@ import '../../im/widgets/im_master_kit.dart';
 import '../services/sa_auth_service.dart';
 import 'sa_kpi_fold.dart';
 import '../services/sa_language_provider.dart';
+import '../utils/sa_menu_scope.dart';
 import '../utils/sa_menu_theme.dart';
 
 // ─── โครงหน้า ────────────────────────────────────────────────────────────────
@@ -32,6 +33,8 @@ class ReportShell extends StatefulWidget {
   final List<Widget> actions;
   final Widget body;
   final double filterWidth;
+  /// ชื่อที่ใช้จำการ์ดที่ย่อไว้ (ค่าตั้งต้น = target_path ของเมนูที่เปิดหน้านี้)
+  final String? foldKey;
   const ReportShell({
     super.key,
     required this.filters,
@@ -42,6 +45,7 @@ class ReportShell extends StatefulWidget {
     this.actions = const [],
     required this.body,
     this.filterWidth = 300,
+    this.foldKey,
   });
 
   @override
@@ -50,6 +54,67 @@ class ReportShell extends StatefulWidget {
 
 class _ReportShellState extends State<ReportShell> {
   bool _open = true;
+  // การ์ดเงื่อนไขที่ย่ออยู่ (ตามเลขการ์ด) — เก็บที่แผง เพื่อไม่หายเมื่อเลื่อนการ์ดออกนอกจอ
+  final _fold = ReportFoldState();
+  final _scroll = ScrollController();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _fold.load(widget.foldKey ?? MenuScope.of(context)?.targetPath);
+  }
+
+  @override
+  void dispose() {
+    _fold.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// เลขการ์ดทั้งหมดที่ลงทะเบียนไว้ (การ์ดลงทะเบียนตอน build)
+  Widget _foldBar(bool e, Color ink) => ListenableBuilder(
+        listenable: _fold,
+        builder: (context, _) {
+          final nos = _fold.numbers;
+          if (nos.length < 2) return const SizedBox.shrink();
+          final allClosed = nos.every(_fold.isClosed);
+          return Container(
+            padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
+            decoration: const BoxDecoration(color: Color(0xFFDCE3E6), border: Border(bottom: BorderSide(color: Color(0xFFC3CED3)))),
+            child: Row(children: [
+              Expanded(
+                child: Wrap(spacing: 4, runSpacing: 4, children: [
+                  for (final n in nos)
+                    Tooltip(
+                      message: _fold.titleOf(n),
+                      child: InkWell(
+                        onTap: () => _fold.toggle(n),
+                        borderRadius: BorderRadius.circular(999),
+                        child: Container(
+                          width: 24,
+                          height: 24,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: _fold.isClosed(n) ? Colors.white : _fold.colorOf(n),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: _fold.colorOf(n), width: 1.5),
+                          ),
+                          child: Text('$n', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _fold.isClosed(n) ? _fold.colorOf(n) : Colors.white)),
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: allClosed ? (e ? 'Expand all' : 'ขยายทั้งหมด') : (e ? 'Collapse all' : 'ย่อทั้งหมด'),
+                icon: Icon(allClosed ? Icons.unfold_more : Icons.unfold_less, size: 20, color: ink),
+                onPressed: () => _fold.setAll(!allClosed),
+              ),
+            ]),
+          );
+        },
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -59,10 +124,19 @@ class _ReportShellState extends State<ReportShell> {
     final panel = Container(
       color: ImKit.listBg,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _foldBar(e, th.bar),
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(10),
-            children: [for (final f in widget.filters) Padding(padding: const EdgeInsets.only(bottom: 10), child: f)],
+          child: ReportFoldScope(
+            state: _fold,
+            // Column ใน SingleChildScrollView: การ์ดทุกใบ build ครบ แถบเลขการ์ดจึงรู้จักทุกใบ
+            child: SingleChildScrollView(
+              controller: _scroll,
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [for (final f in widget.filters) Padding(padding: const EdgeInsets.only(bottom: 10), child: f)],
+              ),
+            ),
           ),
         ),
         Container(
@@ -138,7 +212,90 @@ class ReportBarButton extends StatelessWidget {
 }
 
 // ─── ตัวเลือกบนแผงเงื่อนไข ───────────────────────────────────────────────────────
-class ReportFilterCard extends StatelessWidget {
+/// สถานะย่อ/ขยายของการ์ดเงื่อนไขในแผงเดียวกัน (ตามเลขการ์ด)
+class ReportFoldState extends ChangeNotifier {
+  final Set<int> _closed = {};
+  final Map<int, (String, Color)> _cards = {};
+  bool _pending = false;
+  bool _disposed = false;
+
+  List<int> get numbers => _cards.keys.toList()..sort();
+  bool isClosed(int no) => _closed.contains(no);
+  String titleOf(int no) => _cards[no]?.$1 ?? '';
+  Color colorOf(int no) => _cards[no]?.$2 ?? Colors.blueGrey;
+
+  // จำการ์ดที่ย่อไว้ ต่อผู้ใช้ ต่อหน้าจอ (SharedPreferences ในเครื่อง)
+  String? _store;
+
+  Future<void> load(String? screenKey) async {
+    final k = screenKey == null || screenKey.isEmpty ? null : 'report_fold_${screenKey}_${AuthService().currentUser?.id ?? 0}';
+    if (k == _store) return;
+    _store = k;
+    if (k == null) return;
+    try {
+      final list = (await SharedPreferences.getInstance()).getStringList(k) ?? const [];
+      if (_disposed || k != _store) return;
+      _closed
+        ..clear()
+        ..addAll(list.map(int.tryParse).whereType<int>());
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  void _save() {
+    final k = _store;
+    if (k == null) return;
+    final list = (_closed.toList()..sort()).map((e) => '$e').toList();
+    SharedPreferences.getInstance().then((p) => p.setStringList(k, list)).catchError((_) => false);
+  }
+
+  void toggle(int no) {
+    if (!_closed.remove(no)) _closed.add(no);
+    notifyListeners();
+    _save();
+  }
+
+  void setAll(bool closed) {
+    closed ? _closed.addAll(_cards.keys) : _closed.clear();
+    notifyListeners();
+    _save();
+  }
+
+  // การ์ดลงทะเบียนตอน build — แจ้งแถบเลขการ์ดหลังเฟรม (แจ้งระหว่าง build ไม่ได้)
+  void register(int no, String title, Color color) {
+    final old = _cards[no];
+    if (old != null && old.$1 == title && old.$2 == color) return;
+    _cards[no] = (title, color);
+    _later();
+  }
+
+  void unregister(int no) {
+    if (_cards.remove(no) != null) _later();
+  }
+
+  void _later() {
+    if (_pending) return;
+    _pending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pending = false;
+      if (!_disposed) notifyListeners();
+    });
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}
+
+class ReportFoldScope extends InheritedNotifier<ReportFoldState> {
+  const ReportFoldScope({super.key, required ReportFoldState state, required super.child}) : super(notifier: state);
+  static ReportFoldState? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<ReportFoldScope>()?.notifier;
+}
+
+/// การ์ดเงื่อนไข — กดหัวการ์ด (เลข/ชื่อ) เพื่อย่อ/ขยาย; ในแผงของ ReportShell สถานะเก็บที่แผงตามเลขการ์ด
+class ReportFilterCard extends StatefulWidget {
   final int no;
   final String title;
   final Color color;
@@ -146,28 +303,84 @@ class ReportFilterCard extends StatelessWidget {
   const ReportFilterCard({super.key, required this.no, required this.title, required this.color, required this.children});
 
   @override
-  Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(8),
-          border: Border(top: BorderSide(color: color, width: 3), left: const BorderSide(color: Color(0xFFDDE3EA)), right: const BorderSide(color: Color(0xFFDDE3EA)), bottom: const BorderSide(color: Color(0xFFDDE3EA))),
+  State<ReportFilterCard> createState() => _ReportFilterCardState();
+}
+
+class _ReportFilterCardState extends State<ReportFilterCard> {
+  bool _localClosed = false; // ใช้เมื่อการ์ดอยู่นอก ReportShell
+  ReportFoldState? _fold;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final f = ReportFoldScope.of(context);
+    if (!identical(f, _fold)) {
+      _fold?.unregister(widget.no);
+      _fold = f;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant ReportFilterCard old) {
+    super.didUpdateWidget(old);
+    if (old.no != widget.no) _fold?.unregister(old.no);
+  }
+
+  @override
+  void dispose() {
+    _fold?.unregister(widget.no);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fold = _fold;
+    fold?.register(widget.no, widget.title, widget.color);
+    final closed = fold != null ? fold.isClosed(widget.no) : _localClosed;
+    final e = context.watch<LanguageProvider>().isEnglish;
+    final color = widget.color;
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border(top: BorderSide(color: color, width: 3), left: const BorderSide(color: Color(0xFFDDE3EA)), right: const BorderSide(color: Color(0xFFDDE3EA)), bottom: const BorderSide(color: Color(0xFFDDE3EA))),
+      ),
+      padding: EdgeInsets.fromLTRB(10, 2, 4, closed ? 2 : 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        InkWell(
+          onTap: () => fold != null ? fold.toggle(widget.no) : setState(() => _localClosed = !_localClosed),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(children: [
+              Container(
+                width: 18,
+                height: 18,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                child: Text('${widget.no}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+              ),
+              const SizedBox(width: 6),
+              Expanded(child: Text(widget.title, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600))),
+              Tooltip(
+                message: closed ? (e ? 'Expand' : 'ขยาย') : (e ? 'Collapse' : 'ย่อ'),
+                child: Icon(closed ? Icons.expand_more : Icons.expand_less, size: 18, color: ImKit.ink2),
+              ),
+            ]),
+          ),
         ),
-        padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Container(
-              width: 18,
-              height: 18,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-              child: Text('$no', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
-            ),
-            const SizedBox(width: 6),
-            Expanded(child: Text(title, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600))),
-          ]),
-          for (final c in children) ...[const SizedBox(height: 8), c],
-        ]),
-      );
+        // ย่อแล้วยังคงสร้างตัวเลือกไว้ (Offstage) เพื่อไม่ให้ค่า/ตัวควบคุมในการ์ดหาย
+        Offstage(
+          offstage: closed,
+          child: Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final c in widget.children) ...[const SizedBox(height: 4), c],
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
 }
 
 /// ป้ายเล็กเหนือตัวเลือก
