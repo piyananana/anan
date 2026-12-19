@@ -571,7 +571,8 @@
    "SoSalesGpScreen",
    "SoSalesSalespersonScreen",
    "SoSalesPriceScreen",
-   "SoSalesDiscountScreen"
+   "SoSalesDiscountScreen",
+   "SoSalesAbcScreen"
   ]
  },
  "SoSalesMonthlyScreen": {
@@ -632,7 +633,8 @@
    "VatReportScreen",
    "SoSalesDailyScreen",
    "SoSalesGpScreen",
-   "SoSalesSalespersonScreen"
+   "SoSalesSalespersonScreen",
+   "SoSalesAbcScreen"
   ]
  },
  "SoSalesYoyScreen": {
@@ -797,7 +799,8 @@
    "SoSalesDailyScreen",
    "SoSalesSalespersonScreen",
    "SoSalesPriceScreen",
-   "SoSalesDiscountScreen"
+   "SoSalesDiscountScreen",
+   "SoSalesAbcScreen"
   ]
  },
  "SoSalesSalespersonScreen": {
@@ -932,6 +935,39 @@
    "SoSalesPriceScreen",
    "SoSalesGpScreen",
    "SoSalesAnalysisScreen"
+  ]
+ },
+ "SoSalesAbcScreen": {
+  "overview": {
+   "th": "จัดอันดับลูกค้า สินค้า หรือมิติอื่นตามยอดขาย แล้วแบ่งเป็นกลุ่ม A B C ตามสัดส่วนสะสม เพื่อดูว่ารายการกลุ่มเล็ก ๆ กลุ่มไหนสร้างยอดส่วนใหญ่ และควรดูแลใครก่อน\n- ใช้ข้อมูลชุดเดียวกับรายงานวิเคราะห์การขาย (ตารางไขว้)\n- เรียงจากมากไปน้อย กลุ่ม A = รายการที่สัดส่วนสะสมก่อนนับตัวเองยังไม่ถึงเกณฑ์ A (ค่าเริ่มต้น 80%) รายการที่ทำให้ข้ามเกณฑ์จึงอยู่กลุ่ม A ด้วย กลุ่ม B ถึงเกณฑ์ B (95%) ที่เหลือเป็นกลุ่ม C\n- รายการที่ยอดเป็น 0 หรือติดลบ (เช่น มีแต่ลดหนี้) อยู่กลุ่ม \"ไม่มียอด / ติดลบ\" และไม่นับในสัดส่วน\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ?\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ (ค่าเริ่มต้น 12 เดือนล่าสุด) ลูกค้า/พนักงานขาย ประเภทธุรกิจ/เขตการขาย สินค้า คลัง จัดอันดับ (มิติ แหล่งข้อมูล ของแถม) และเงื่อนไขที่บันทึกไว้\n3. การ์ดตัวเลขสรุป: ยอดรวม และจำนวนรายการกับสัดส่วนยอดของกลุ่ม A B C (กดการ์ดเพื่อแสดงเฉพาะกลุ่ม)\n4. กราฟสัดส่วนสะสม (Pareto): แกนนอน = อันดับ แกนตั้ง = สัดส่วนสะสม แถบเทาคือกลุ่ม B จุดบนเส้นคือรายการสุดท้ายของกลุ่ม A ชี้ที่กราฟเพื่อดูรายการ\n5. แถบเครื่องมือ: ตัววัด เกณฑ์ A/B และกลุ่มที่แสดง เปลี่ยนได้โดยไม่ต้องประมวลผลใหม่\n6. ตาราง: แยกตามกลุ่ม (ย่อ/ขยายได้) ช่องอันดับระบายสีตามกลุ่ม กดชื่อเพื่อดูบรรทัดขาย",
+   "en": "Ranks customers, items or another dimension by sales and splits them into classes A, B and C by cumulative share — which small group makes most of the sales, and who to look after first.\n- Uses the same data as Sales Analysis (Pivot).\n- Sorted from highest; class A = rows whose cumulative share before adding themselves is still below the A threshold (default 80%), so the row that crosses it is also A; class B up to the B threshold (95%); the rest are C.\n- Rows with zero or negative value (e.g. only credit notes) go to \"No sales / negative\" and are not counted in the shares.\n\n## Parts of the screen\n1. Top bar: report name and the ? button\n2. Left condition panel: dates (default last 12 months), customer / salesperson, business type / territory, item, warehouse, ranking (dimension, data sources, free goods) and saved conditions\n3. Summary cards: total, and the number of rows and share of each class A, B, C (click a card to show that class)\n4. Cumulative share chart (Pareto): x = rank, y = cumulative share; the grey band is class B and the dot marks the last class A row; hover to see the row\n5. Toolbar: measure, A/B thresholds and class shown — change without regenerating\n6. Table: grouped by class (collapsible), rank cell coloured by class; click a name for its sales lines"
+  },
+  "fields": [
+   {
+    "th": "ตัววัด",
+    "en": "Measure",
+    "d": {
+     "th": "ยอดขายสุทธิ / กำไรขั้นต้น / จำนวน (หน่วยหลัก เฉพาะจัดอันดับตามสินค้า)",
+     "en": "Net sales / gross profit / quantity (base unit, ranking by item only)"
+    }
+   },
+   {
+    "th": "เกณฑ์ A / B",
+    "en": "A / B thresholds",
+    "d": {
+     "th": "A ถึง 70 80 หรือ 90% · B ถึง 95 หรือ 97% ของยอดสะสม",
+     "en": "A up to 70, 80 or 90% · B up to 95 or 97% of the cumulative total"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. เลือกช่วงวันที่และสิ่งที่จะจัดอันดับในการ์ดจัดอันดับ\n2. กำหนดตัวกรองที่ต้องการ\n3. กด ประมวลผล\n4. เลือกตัววัดและเกณฑ์ที่แถบเหนือตาราง\n5. กดชื่อเพื่อดูบรรทัดขาย\n6. แท็บ ตัวอย่างพิมพ์ (PDF) / Excel ได้ตารางเดียวกับบนจอ\n\n## ตัวอย่างการใช้\n- ลูกค้าหลักที่ต้องดูแล: จัดอันดับ ลูกค้า ดูกลุ่ม A\n- สินค้าที่ควรมีสต็อกเพียงพอเสมอ: จัดอันดับ สินค้า ตัววัด จำนวน ดูกลุ่ม A\n- สินค้าที่สร้างกำไรจริง: ตัววัด กำไรขั้นต้น\n\n## ปัญหาที่พบบ่อย\n- มีรายการกลุ่ม ไม่มียอด / ติดลบ: ในช่วงนั้นมีแต่ใบลดหนี้หรือรับคืน หรือกำไรติดลบเมื่อใช้ตัววัดกำไร\n- จำนวนรวมคนละหน่วย: ตัววัดจำนวนใช้หน่วยหลักของสินค้า จึงเลือกได้เฉพาะจัดอันดับตามสินค้า",
+   "en": "## Run the report\n1. Choose the dates and what to rank in the Ranking card\n2. Set any filters\n3. Press Generate\n4. Pick the measure and thresholds above the table\n5. Click a name for its sales lines\n6. Print preview (PDF) / Excel give the same table as on screen\n\n## Examples\n- Key customers to look after: rank customers, class A\n- Items that must always be in stock: rank items, measure quantity, class A\n- Items that really make profit: measure gross profit\n\n## Common issues\n- Rows in No sales / negative: only credit notes or returns in the period, or negative profit when measuring profit\n- Quantities in different units: the quantity measure uses each item's base unit, so it is only offered when ranking items"
+  },
+  "related": [
+   "SoSalesAnalysisScreen",
+   "SoSalesGpScreen",
+   "SoSalesMonthlyScreen"
   ]
  }
 }
