@@ -572,7 +572,8 @@
    "SoSalesSalespersonScreen",
    "SoSalesPriceScreen",
    "SoSalesDiscountScreen",
-   "SoSalesAbcScreen"
+   "SoSalesAbcScreen",
+   "SoSalesReturnScreen"
   ]
  },
  "SoSalesMonthlyScreen": {
@@ -802,7 +803,8 @@
    "SoSalesSalespersonScreen",
    "SoSalesPriceScreen",
    "SoSalesDiscountScreen",
-   "SoSalesAbcScreen"
+   "SoSalesAbcScreen",
+   "SoSalesReturnScreen"
   ]
  },
  "SoSalesSalespersonScreen": {
@@ -937,7 +939,8 @@
   "related": [
    "SoSalesPriceScreen",
    "SoSalesGpScreen",
-   "SoSalesAnalysisScreen"
+   "SoSalesAnalysisScreen",
+   "SoSalesReturnScreen"
   ]
  },
  "SoSalesAbcScreen": {
@@ -1056,6 +1059,47 @@
    "SoSalesRfmScreen",
    "SoSalesYoyScreen",
    "SoSalesAbcScreen"
+  ]
+ },
+ "SoSalesReturnScreen": {
+  "overview": {
+   "th": "ดูว่าสินค้าหรือลูกค้าใดคืนสินค้าหรือได้ลดหนี้บ่อย และคิดเป็นกี่ % ของยอดขาย\n- ใช้ข้อมูลชุดเดียวกับรายงานวิเคราะห์การขาย (ตารางไขว้)\n- รับคืนสินค้า = ใบลดหนี้รับคืนสินค้าใน IM · ลดหนี้ = ใบลดหนี้ส่วนลดใน IM และใบลดหนี้ที่บันทึกใน AR · เพิ่มหนี้ = ใบเพิ่มหนี้ใน IM และ AR (แยกตามประเภทเอกสารของระบบ ไม่ดูรหัสเอกสาร)\n- % คืน / % ลดหนี้ เทียบกับยอดขาย (ไม่รวมคืน ลดหนี้ และเพิ่มหนี้) · ช่อง % รวม ระบายสีเมื่อสูงกว่าค่าเฉลี่ยรวม 1.5 เท่าขึ้นไป\n- ยังไม่มีรหัสเหตุผลการคืน จึงวิเคราะห์ได้แค่ปริมาณ ยังไม่รู้ว่าคืนเพราะชำรุด ส่งผิด หรือราคา\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ?\n2. แผงเงื่อนไขด้านซ้าย: ช่วงเวลา ลูกค้า/พนักงานขาย ประเภทธุรกิจ/เขตการขาย สินค้า คลัง รูปแบบ (แถวตาม ลูกค้า สินค้า หมวด พนักงานขาย ... เดือน ล็อต และแหล่งข้อมูล) และเงื่อนไขที่บันทึกไว้\n3. การ์ดตัวเลขสรุป: ยอดขาย รับคืนสินค้า ลดหนี้ คืน+ลดหนี้รวม (%) เพิ่มหนี้ ยอดขายสุทธิ\n4. กราฟแท่งซ้อนรายเดือน: รับคืนสินค้าและลดหนี้ ชี้แท่งเพื่อดูยอดและ %\n5. แถบเครื่องมือ: การเรียง และแสดงเฉพาะแถวที่มีคืน/ลดหนี้/เพิ่มหนี้ หรือทั้งหมด\n6. ตาราง: กดแถวเพื่อดูบรรทัดคืน/ลดหนี้/เพิ่มหนี้ พร้อมใบขายที่อ้างถึง และจำนวนวันจากวันขายถึงวันคืน",
+   "en": "Shows which items or customers return goods or get credit notes most often, and what % of sales that is.\n- Uses the same data as Sales Analysis (Pivot).\n- Goods returned = IM sales return notes · Credit notes = IM discount credit notes and credit notes entered in AR · Debit notes = IM and AR debit notes (by system document type, not document code)\n- % returned / % credit compare with sales (excluding returns, credit and debit notes) · the % total cell is shaded when at least 1.5x the overall rate\n- There is no return reason code yet, so the report shows amounts only, not whether goods came back damaged, wrong, or for price.\n\n## Parts of the screen\n1. Top bar: report name and the ? button\n2. Left condition panel: period, customer / salesperson, business type / territory, item, warehouse, layout (rows by customer, item, category, salesperson ... month, lot, and data sources) and saved conditions\n3. Summary cards: sales, goods returned, credit notes, returns + credit notes (%), debit notes, net sales\n4. Monthly stacked bars: goods returned and credit notes; point at a bar for amounts and %\n5. Toolbar: sort, and show rows with returns / notes or all rows\n6. Table: click a row for the return / credit / debit lines with the sale document they refer to and days from sale to return"
+  },
+  "fields": [
+   {
+    "th": "% คืน / % ลดหนี้ / % รวม",
+    "en": "% returned / % credit / % total",
+    "d": {
+     "th": "ยอดคืนหรือลดหนี้ หารยอดขายของแถวเดียวกัน เช่น ขาย 10,000 คืน 200 = 2%",
+     "en": "Returned or credited amount divided by the row's sales, e.g. sales 10,000 with 200 returned = 2%"
+    }
+   },
+   {
+    "th": "ต้นทุนของที่รับคืน",
+    "en": "Cost of returned goods",
+    "d": {
+     "th": "ต้นทุนที่กลับเข้าคลังจากการรับคืน",
+     "en": "Cost that came back into stock from returns"
+    }
+   },
+   {
+    "th": "ใบขายที่อ้างถึง / ห่าง (วัน)",
+    "en": "Sale document / days",
+    "d": {
+     "th": "ในหน้าต่างรายละเอียด: ใบขายที่ใบคืนอ้างถึง และจำนวนวันจากวันขายถึงวันคืน ใช้ดูว่าคืนเร็วหรือช้าหลังส่งของ",
+     "en": "In the detail window: the sale document the return refers to and days from sale to return — shows how soon goods come back"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. เลือกช่วงเวลา (ค่าเริ่มต้น ต้นปีถึงวันนี้)\n2. เลือกแถวตาม เช่น สินค้า หรือ ลูกค้า\n3. กำหนดตัวกรองที่ต้องการ แล้วกด ประมวลผล\n4. เรียง % ของยอดขายมากไปน้อย เพื่อหาแถวที่คืนผิดปกติ\n5. กดแถวเพื่อดูใบคืนและใบขายที่อ้างถึง\n\n## ตัวอย่างการใช้\n- สินค้าที่คืนบ่อย: แถวตาม สินค้า เรียง % ของยอดขาย\n- ล็อตที่มีปัญหา: แถวตาม ล็อต\n- ลูกค้าที่ขอลดหนี้บ่อย: แถวตาม ลูกค้า ดูช่อง ลดหนี้\n\n## ปัญหาที่พบบ่อย\n- % สูงผิดปกติ: ยอดขายของแถวนั้นอยู่นอกช่วงวันที่ (ขายปีก่อน คืนปีนี้) ลองขยายช่วงเวลา\n- ไม่เห็นจำนวนในใบลดหนี้ AR: ใบที่บันทึกใน AR เป็นยอดเงิน ไม่มีจำนวนสินค้า\n- ไม่มีใบขายที่อ้างถึง: ใบคืนไม่ได้อ้างเอกสารขายตอนบันทึก",
+   "en": "## Run the report\n1. Choose the period (default year to date)\n2. Choose rows, e.g. item or customer\n3. Set any filters and press Generate\n4. Sort by % of sales to find unusual rows\n5. Click a row for the return notes and the sale documents they refer to\n\n## Examples\n- Items returned often: rows by item, sort % of sales\n- Problem lots: rows by lot\n- Customers asking for credit often: rows by customer, check Credit notes\n\n## Common issues\n- % unusually high: the row's sales were outside the period (sold last year, returned this year) — widen the period\n- No quantity on AR credit notes: notes entered in AR are amounts only\n- No sale document shown: the return did not reference a sale document when it was entered"
+  },
+  "related": [
+   "SoSalesDiscountScreen",
+   "SoSalesGpScreen",
+   "SoSalesAnalysisScreen"
   ]
  }
 }
