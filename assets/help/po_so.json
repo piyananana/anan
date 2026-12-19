@@ -570,7 +570,8 @@
    "SoSalesDailyScreen",
    "SoSalesGpScreen",
    "SoSalesSalespersonScreen",
-   "SoSalesPriceScreen"
+   "SoSalesPriceScreen",
+   "SoSalesDiscountScreen"
   ]
  },
  "SoSalesMonthlyScreen": {
@@ -795,7 +796,8 @@
    "SoSalesYoyScreen",
    "SoSalesDailyScreen",
    "SoSalesSalespersonScreen",
-   "SoSalesPriceScreen"
+   "SoSalesPriceScreen",
+   "SoSalesDiscountScreen"
   ]
  },
  "SoSalesSalespersonScreen": {
@@ -887,7 +889,49 @@
   "related": [
    "SoSalesSalespersonScreen",
    "SoSalesGpScreen",
-   "ImPriceListScreen"
+   "ImPriceListScreen",
+   "SoSalesDiscountScreen"
+  ]
+ },
+ "SoSalesDiscountScreen": {
+  "overview": {
+   "th": "ดูว่าให้ส่วนลดและของแถมไปเท่าไร แยกตามชนิด และกินกำไรไปเท่าไร แยกตามลูกค้า กลุ่มลูกค้า พนักงานขาย สินค้า หรือมิติอื่น\n- ใช้ข้อมูลชุดเดียวกับรายงานวิเคราะห์การขาย (ตารางไขว้): บรรทัดใบแจ้งหนี้/เพิ่มหนี้/ลดหนี้ที่ Posted ต้นทุนจากบรรทัดสินค้าใน IM\n- ชนิดที่ให้ไป: ส่วนลดบรรทัด (ขั้นส่วนลด % และส่วนลดบาทของบรรทัด) · ส่วนลดท้ายบิล % · ส่วนลดเงินสด · ลดหนี้ภายหลัง (ใบลดหนี้ที่ไม่มีรับคืนสินค้า) · ต้นทุนของแถม\n- ส่วนลดเงินสดที่ปันส่วนลงบรรทัด แยกออกจากส่วนลดท้ายบิลตามยอดส่วนลดเงินสดของเอกสาร\n- กำไรถ้าไม่ให้ = กำไรขั้นต้น + รวมที่ให้ไป · % กำไรที่เสียไป = รวมที่ให้ไป ÷ กำไรถ้าไม่ให้\n- ส่วนลดของสินค้าที่รับคืนลดยอดส่วนลดลงตามใบรับคืน\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ?\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ ลูกค้า/พนักงานขาย ประเภทธุรกิจ/เขตการขาย สินค้า คลัง รูปแบบ (แถวตาม แหล่งข้อมูล) และเงื่อนไขที่บันทึกไว้\n3. การ์ดตัวเลขสรุป: รวมที่ให้ไป ส่วนลด (บรรทัด ท้ายบิล เงินสด) ลดหนี้ภายหลัง ต้นทุนของแถม กำไรที่เสียไป\n4. กราฟแท่งซ้อนรายเดือน: สีแยกตามชนิดที่ให้ไป ชี้แท่งเพื่อดูยอดแต่ละชนิด\n5. แถบเครื่องมือ: การเรียง และแสดงเฉพาะแถวที่มีส่วนลด/ของแถม\n6. ตาราง: ช่อง % ของก่อนส่วนลดระบายเหลืองเมื่อสูงกว่าค่าเฉลี่ยรวม 1.5 เท่าขึ้นไป กดชื่อแถวหรือช่องตัวเลขเพื่อดูบรรทัดขาย",
+   "en": "How much was given away in discounts and free goods, by kind, and how much profit it cost — by customer, customer group, salesperson, item or another dimension.\n- Uses the same data as Sales Analysis (Pivot): posted invoice / debit / credit note lines, cost from IM item lines.\n- Kinds: line discount (step % and baht discount on the line) · bill discount % · cash discount · credit notes (price credit notes without goods returned) · free goods cost\n- The cash discount allocated to lines is separated from the bill discount using the document's cash discount amount.\n- GP if none given = gross profit + total given · % of GP given = total given / GP if none given\n- Discounts on returned goods reduce the discount totals through the return document.\n\n## Parts of the screen\n1. Top bar: report name and the ? button\n2. Left condition panel: dates, customer / salesperson, business type / territory, item, warehouse, layout (rows by, data sources) and saved conditions\n3. Summary cards: total given, discounts (line, bill, cash), credit notes, free goods cost, GP given up\n4. Stacked monthly bars: one colour per kind; hover for amounts\n5. Toolbar: sort, and show only rows with discounts / free goods\n6. Table: % of gross is yellow at 1.5x the overall rate or more. Click a row name or number for its sales lines"
+  },
+  "fields": [
+   {
+    "th": "ลดหนี้ภายหลัง",
+    "en": "Credit notes (price)",
+    "d": {
+     "th": "ใบลดหนี้ที่บันทึกใน AR และใบลดหนี้ราคาใน IM (ไม่มีรับคืนสินค้า) แสดงเป็นบวก ใบรับคืนสินค้าไม่นับในช่องนี้",
+     "en": "Credit notes entered in AR and IM price credit notes (no goods returned), shown as positive. Goods returns are not counted here"
+    }
+   },
+   {
+    "th": "ใบที่มีส่วนลด",
+    "en": "Docs w/ discount",
+    "d": {
+     "th": "จำนวนเอกสารขายที่มีส่วนลดบรรทัดหรือท้ายบิล / จำนวนเอกสารขายทั้งหมด",
+     "en": "Sales documents with a line or bill discount / all sales documents"
+    }
+   },
+   {
+    "th": "% กำไรที่เสียไป",
+    "en": "% of GP given",
+    "d": {
+     "th": "รวมที่ให้ไป ÷ (กำไรขั้นต้น + รวมที่ให้ไป) × 100 เช่น 40% = ถ้าไม่ให้ส่วนลดและของแถม กำไรจะสูงกว่านี้ 40% ของกำไรเต็ม",
+     "en": "Total given / (gross profit + total given) x 100, e.g. 40% = without discounts and free goods, profit would be higher by 40% of the full profit"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. เลือกช่วงวันที่ (ค่าเริ่มต้น ต้นปีถึงวันนี้) และแถวตาม\n2. กำหนดตัวกรองที่ต้องการ\n3. กด ประมวลผล\n4. เลือกการเรียงและการแสดงที่แถบเหนือตาราง\n5. กดชื่อแถวเพื่อดูบรรทัดขาย (มีช่องส่วนลด)\n6. แท็บ ตัวอย่างพิมพ์ (PDF) / Excel ได้ตารางเดียวกับบนจอ\n\n## ตัวอย่างการใช้\n- ลูกค้ารายใดได้ส่วนลดมากเกินไป: แถว = ลูกค้า, เรียง % ของยอดขายมากไปน้อย\n- พนักงานขายคนใดให้ส่วนลดมาก: แถว = พนักงานขาย\n- ของแถมกินต้นทุนเท่าไร: แถว = สินค้า, เรียง ต้นทุนของแถมมากไปน้อย\n\n## ปัญหาที่พบบ่อย\n- ส่วนลดเป็น 0 ทั้งหมด: เอกสารขายไม่ได้ใช้ส่วนลด หรือให้ราคาต่ำแทนส่วนลด (ดูรายงานขายตรงตามรายการราคาหรือไม่)\n- ต้นทุนของแถมเป็น 0: ของแถมที่บันทึกในใบแจ้งหนี้ AR ไม่มีต้นทุน ต้องบันทึกในเอกสารขายสินค้าใน IM",
+   "en": "## Run the report\n1. Choose the dates (default: year to date) and Rows by\n2. Set any filters\n3. Press Generate\n4. Pick sort and show options above the table\n5. Click a row name for its sales lines (with the discount column)\n6. Print preview (PDF) / Excel give the same table as on screen\n\n## Examples\n- Customers getting too much discount: rows = customer, sort highest % of sales\n- Salespeople giving big discounts: rows = salesperson\n- Cost of free goods: rows = item, sort free goods cost\n\n## Common issues\n- All discounts are 0: documents do not use discounts, or low prices are used instead (see Selling Price vs Price List)\n- Free goods cost is 0: free goods entered on AR invoices have no cost; enter them on IM sales documents"
+  },
+  "related": [
+   "SoSalesPriceScreen",
+   "SoSalesGpScreen",
+   "SoSalesAnalysisScreen"
   ]
  }
 }
