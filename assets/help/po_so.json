@@ -563,6 +563,7 @@
   },
   "related": [
    "SoSalesMonthlyScreen",
+   "SoSalesYoyScreen",
    "SoPendingDeliveryReportScreen",
    "SoQuoteSoStatusReportScreen",
    "VatReportScreen"
@@ -621,7 +622,57 @@
   },
   "related": [
    "SoSalesAnalysisScreen",
+   "SoSalesYoyScreen",
    "SoPendingDeliveryReportScreen",
+   "VatReportScreen"
+  ]
+ },
+ "SoSalesYoyScreen": {
+  "overview": {
+   "th": "เทียบยอดขายช่วงวันที่ที่เลือกของปีนี้กับช่วงวันที่เดียวกันของปีก่อน แยกตามลูกค้า สินค้า พนักงานขาย หรือมิติอื่น เพื่อดูว่าโตหรือหดเท่าไร และมาจากรายใด\n- ใช้ข้อมูลชุดเดียวกับรายงานวิเคราะห์การขาย (ตารางไขว้): ยอดขายจากบรรทัดใบแจ้งหนี้/เพิ่มหนี้/ลดหนี้ที่ Posted ต้นทุนจากบรรทัดสินค้าใน IM\n- ปีก่อน = วันที่เดียวกันย้อนไป 1 ปี เช่น 01/01/2569 - 19/12/2569 เทียบ 01/01/2568 - 19/12/2568 (29 ก.พ. เทียบ 28 ก.พ.)\n- สถานะ: ใหม่ = ปีก่อนไม่มียอด, หายไป = ปีนี้ไม่มียอด, โต / ลด = มียอดทั้งสองปี\n- ส่วนในผลต่างรวม = ผลต่างของแถว ÷ ผลต่างรวมทั้งหมด บอกว่าการโต/หดมาจากรายใดมากที่สุด\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ?\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ปีนี้ ลูกค้า ประเภทธุรกิจ/เขตการขาย สินค้า คลัง รูปแบบ (แถวตาม แหล่งข้อมูล ของแถม) และเงื่อนไขที่บันทึกไว้\n3. การ์ดตัวเลขสรุป: ยอดปีนี้ ผลต่าง รายใหม่ รายที่หายไป จำนวนลูกค้าที่ซื้อ\n4. กราฟแท่งคู่รายเดือน: เทา = ปีก่อน, สีธีม = ปีนี้ ชี้กลุ่มแท่งเพื่อดูยอด\n5. แถบเครื่องมือ: ตัววัด การเรียง และกรองสถานะ (ทั้งหมด โต ลด ใหม่ หายไป พร้อมจำนวน)\n6. ตาราง: % เปลี่ยนแปลงระบายเขียวเมื่อเพิ่ม 10% ขึ้นไป แดงเมื่อลด 10% ขึ้นไปหรือหายไป กดชื่อแถว = บรรทัดขายปีนี้ กดช่องปีก่อน = บรรทัดขายปีก่อน",
+   "en": "Compares the chosen date range this year with the same dates last year, by customer, item, salesperson or another dimension — how much sales grew or shrank, and who drove it.\n- Uses the same data as Sales Analysis (Pivot): sales from posted invoice / debit / credit note lines, cost from IM item lines.\n- Last year = the same dates one year back, e.g. 01/01/2026 - 19/12/2026 vs 01/01/2025 - 19/12/2025 (29 Feb compares with 28 Feb).\n- Status: New = no sales last year, Lost = no sales this year, Up / Down = sales in both years.\n- Share of total change = the row's change / the total change; shows who drove the growth or decline most.\n\n## Parts of the screen\n1. Top bar: report name and the ? button\n2. Left condition panel: this year's date range, customer, business type / territory, item, warehouse, layout (rows by, data sources, free goods) and saved conditions\n3. Summary cards: this year, change, new rows, lost rows, customers buying\n4. Paired monthly bars: grey = last year, theme colour = this year; hover for values\n5. Toolbar: measure, sort, and status filter (all, up, down, new, lost with counts)\n6. Table: % change is green at +10% or more, red at -10% or less or lost. Click a row name for this year's lines, the last-year cell for last year's lines"
+  },
+  "fields": [
+   {
+    "th": "ช่วงวันที่ปีนี้",
+    "en": "This year's dates",
+    "d": {
+     "th": "ไม่เกิน 1 ปี ปุ่มลัด: ต้นปีถึงวันนี้ ต้นเดือนถึงวันนี้ เดือนก่อน ไตรมาสนี้ ทั้งปีก่อน (เทียบกับปีก่อนหน้านั้น)",
+     "en": "Up to 1 year. Shortcuts: year to date, month to date, last month, this quarter, last full year (vs the year before)"
+    }
+   },
+   {
+    "th": "แถวตาม",
+    "en": "Rows by",
+    "d": {
+     "th": "ลูกค้า สินค้า พนักงานขาย หมวดสินค้า กลุ่มลูกค้า ประเภทธุรกิจ เขตการขาย จังหวัด สาขา คลัง ประเภทเอกสาร",
+     "en": "Customer, item, salesperson, item category, customer group, business type, territory, province, branch, warehouse, document type"
+    }
+   },
+   {
+    "th": "% เปลี่ยนแปลง",
+    "en": "% change",
+    "d": {
+     "th": "ผลต่าง ÷ ยอดปีก่อน × 100 ว่างเมื่อปีก่อนไม่มียอด (สถานะ ใหม่)",
+     "en": "Change / last year x 100; blank when last year had no sales (status New)"
+    }
+   },
+   {
+    "th": "สถานะ",
+    "en": "Status",
+    "d": {
+     "th": "กรองได้ที่แถบเหนือตาราง เมื่อกรองจะมีแถว \"รวมแถวที่แสดง\" ก่อนแถวรวมทั้งสิ้น",
+     "en": "Filter above the table; when filtered, a \"Total of rows shown\" line appears before the grand total"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. เลือกช่วงวันที่ปีนี้ (หรือกดปุ่มลัด) ระบบแสดงช่วงของปีก่อนให้ใต้ช่องวันที่\n2. กำหนดตัวกรองและเลือกแถวตามในการ์ดรูปแบบ\n3. กด ประมวลผล\n4. เลือกตัววัด การเรียง และสถานะที่แถบเหนือตาราง ไม่ต้องประมวลผลใหม่\n5. กดชื่อแถวหรือช่องยอดเพื่อดูบรรทัดขาย\n6. แท็บ ตัวอย่างพิมพ์ (PDF) / Excel ได้ตารางเดียวกับบนจอ (ไม่มีสีระบาย)\n\n## ตัวอย่างการใช้\n- ยอดหายไปจากลูกค้ารายใด: แถว = ลูกค้า, เรียง ลดลงมากก่อน\n- ลูกค้าที่เลิกซื้อ: สถานะ = หายไป\n- สินค้าที่โตเร็ว: แถว = สินค้า, เรียง เพิ่มขึ้นมากก่อน\n\n## ปัญหาที่พบบ่อย\n- ทุกแถวเป็น \"ใหม่\": ปีก่อนยังไม่มีข้อมูลในระบบ (เช่น เพิ่งเริ่มใช้ระบบ)\n- ตัวเลขไม่ตรงรายงานภาษีขาย: ไม่รวมใบรับเงินมัดจำ/คืนมัดจำ และเอกสารที่ยกเลิก",
+   "en": "## Run the report\n1. Choose this year's date range (or a shortcut); last year's range shows under the dates\n2. Set filters and pick Rows by in the Layout card\n3. Press Generate\n4. Pick measure, sort and status above the table — no need to regenerate\n5. Click a row name or an amount cell to see sales lines\n6. Print preview (PDF) / Excel give the same table as on screen (without highlighting)\n\n## Examples\n- Which customers lost the most: rows = customer, sort biggest drop\n- Customers who stopped buying: status = Lost\n- Fast-growing items: rows = item, sort biggest gain\n\n## Common issues\n- Every row is \"New\": last year's data is not in the system (e.g. recently started using it)\n- Does not match the output VAT report: deposits / deposit refunds and voided documents are excluded"
+  },
+  "related": [
+   "SoSalesAnalysisScreen",
+   "SoSalesMonthlyScreen",
    "VatReportScreen"
   ]
  }
