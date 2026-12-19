@@ -567,7 +567,8 @@
    "SoPendingDeliveryReportScreen",
    "SoQuoteSoStatusReportScreen",
    "VatReportScreen",
-   "SoSalesDailyScreen"
+   "SoSalesDailyScreen",
+   "SoSalesGpScreen"
   ]
  },
  "SoSalesMonthlyScreen": {
@@ -626,7 +627,8 @@
    "SoSalesYoyScreen",
    "SoPendingDeliveryReportScreen",
    "VatReportScreen",
-   "SoSalesDailyScreen"
+   "SoSalesDailyScreen",
+   "SoSalesGpScreen"
   ]
  },
  "SoSalesYoyScreen": {
@@ -676,7 +678,8 @@
    "SoSalesAnalysisScreen",
    "SoSalesMonthlyScreen",
    "VatReportScreen",
-   "SoSalesDailyScreen"
+   "SoSalesDailyScreen",
+   "SoSalesGpScreen"
   ]
  },
  "SoSalesDailyScreen": {
@@ -734,7 +737,58 @@
    "SoSalesAnalysisScreen",
    "SoSalesMonthlyScreen",
    "SoSalesYoyScreen",
-   "VatReportScreen"
+   "VatReportScreen",
+   "SoSalesGpScreen"
+  ]
+ },
+ "SoSalesGpScreen": {
+  "overview": {
+   "th": "กำไรขั้นต้นแยกตามสินค้า ลูกค้า พนักงานขาย หรือมิติอื่น เพื่อดูว่ารายใดทำกำไรจริง รายใดขาดทุน และบรรทัดใดขายต่ำกว่าทุน ใช้แทนรายงานกำไร/ขาดทุนขั้นต้นของระบบเดิม\n- ใช้ข้อมูลชุดเดียวกับรายงานวิเคราะห์การขาย (ตารางไขว้): ยอดขายจากบรรทัดใบแจ้งหนี้/เพิ่มหนี้/ลดหนี้ที่ Posted ต้นทุนจากบรรทัดสินค้าใน IM\n- กำไรขั้นต้น = ยอดขายสุทธิ - ต้นทุน · % กำไร = กำไร ÷ ยอดขายสุทธิ × 100\n- บรรทัดต่ำกว่าทุน = บรรทัดขาย (ไม่ใช่คืน/ลดหนี้) ที่ไม่ใช่ของแถม มีต้นทุนจาก IM และยอดสุทธิน้อยกว่าต้นทุน\n- ของแถมไม่นับเป็นบรรทัดต่ำกว่าทุน แต่ต้นทุนของแถมลดกำไรของแถวนั้น (ดูการ์ดต้นทุนของแถม)\n- งานบริการที่บันทึกใน AR ไม่มีต้นทุน แสดงสถานะ ไม่มีต้นทุน\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ?\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ ลูกค้า ประเภทธุรกิจ/เขตการขาย สินค้า คลัง รูปแบบ (แถวตาม แหล่งข้อมูล ของแถม) และเงื่อนไขที่บันทึกไว้\n3. การ์ดตัวเลขสรุป: ยอดขาย กำไรขั้นต้น แถวที่ขาดทุน บรรทัดขายต่ำกว่าทุน ต้นทุนของแถม ยอดขายที่ไม่มีต้นทุน (กดการ์ดเพื่อกรองหรือดูบรรทัด)\n4. กราฟแท่งซ้อนรายเดือน: เทา = ต้นทุน สีธีม = กำไร แดงอ่อน = ขาดทุน ตัวเลขบนแท่ง = % กำไร\n5. แถบเครื่องมือ: เกณฑ์ % กำไร การเรียง และกรองแถว (ขาดทุน ต่ำกว่าเกณฑ์ มีบรรทัดต่ำกว่าทุน ไม่มีต้นทุน)\n6. ตาราง: ช่อง % กำไรระบายแดงเมื่อขาดทุน เหลืองเมื่อต่ำกว่าเกณฑ์ กดชื่อแถว = บรรทัดขายของแถว กดช่องบรรทัดต่ำกว่าทุน = เฉพาะบรรทัดที่ขายต่ำกว่าทุน",
+   "en": "Gross profit by item, customer, salesperson or another dimension — who really makes money, who loses, and which lines were sold below cost. Replaces the legacy gross profit / loss reports.\n- Uses the same data as Sales Analysis (Pivot): sales from posted invoice / debit / credit note lines, cost from IM item lines.\n- Gross profit = net sales - cost · Margin % = gross profit / net sales x 100\n- Line below cost = a sales line (not a return / credit note), not free goods, with IM cost, whose net is less than its cost.\n- Free goods are not counted as below cost, but their cost lowers the row's profit (see the free goods cost card).\n- Services entered in AR have no cost and show status No cost.\n\n## Parts of the screen\n1. Top bar: report name and the ? button\n2. Left condition panel: dates, customer, business type / territory, item, warehouse, layout (rows by, data sources, free goods) and saved conditions\n3. Summary cards: sales, gross profit, rows at a loss, lines sold below cost, free goods cost, sales without cost (click a card to filter or see lines)\n4. Stacked monthly bars: grey = cost, theme colour = profit, light red = loss; the number above is the margin %\n5. Toolbar: margin threshold, sort, and row filter (loss, below threshold, has lines below cost, no cost)\n6. Table: margin % is red for a loss, yellow below the threshold. Click a row name for its sales lines, the lines-below-cost cell for those lines only"
+  },
+  "fields": [
+   {
+    "th": "แถวตาม",
+    "en": "Rows by",
+    "d": {
+     "th": "สินค้า ลูกค้า พนักงานขาย หมวดสินค้า กลุ่มลูกค้า ประเภทธุรกิจ เขตการขาย จังหวัด สาขา คลัง ประเภทเอกสาร · แถวตามสินค้ามีจำนวน ราคาเฉลี่ย และทุนเฉลี่ยต่อหน่วยหลักเพิ่ม",
+     "en": "Item, customer, salesperson, item category, customer group, business type, territory, province, branch, warehouse, document type · Rows by item add quantity, average price and average cost per base unit"
+    }
+   },
+   {
+    "th": "เกณฑ์ % กำไร",
+    "en": "Margin threshold",
+    "d": {
+     "th": "0 5 10 15 20 30% แถวที่มีกำไรแต่ % กำไรต่ำกว่าเกณฑ์ได้สถานะ ต่ำกว่าเกณฑ์",
+     "en": "0 5 10 15 20 30%. Profitable rows with a margin below it get the status Below threshold"
+    }
+   },
+   {
+    "th": "ส่วนในกำไรรวม",
+    "en": "Share of total GP",
+    "d": {
+     "th": "กำไรของแถว ÷ กำไรรวมทั้งหมด × 100 บอกว่ากำไรมาจากรายใดมากที่สุด",
+     "en": "Row profit / total profit x 100 — shows where the profit comes from"
+    }
+   },
+   {
+    "th": "บรรทัดต่ำกว่าทุน / ขาดทุนจากบรรทัดนั้น",
+    "en": "Lines below cost / Loss on those lines",
+    "d": {
+     "th": "จำนวนบรรทัดขายที่ยอดสุทธิน้อยกว่าต้นทุน และผลรวมส่วนที่ขาดทุน แถวที่กำไรรวมยังบวกก็อาจมีบรรทัดที่ขายต่ำกว่าทุนได้",
+     "en": "Number of sales lines whose net is below cost and the total shortfall. A row that is profitable overall can still have lines sold below cost"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. เลือกช่วงวันที่ (หรือกดปุ่มลัด)\n2. กำหนดตัวกรองและเลือกแถวตามในการ์ดรูปแบบ\n3. กด ประมวลผล\n4. เลือกเกณฑ์ % กำไร การเรียง และกรองแถวที่แถบเหนือตาราง ไม่ต้องประมวลผลใหม่\n5. กดชื่อแถวหรือช่องตัวเลขเพื่อดูบรรทัดขาย\n6. แท็บ ตัวอย่างพิมพ์ (PDF) / Excel ได้ตารางเดียวกับบนจอ (ไม่มีสีระบาย)\n\n## ตัวอย่างการใช้\n- สินค้าที่ขาดทุน: แถว = สินค้า, แสดง ขาดทุน\n- ลูกค้าที่ได้ราคาต่ำ: แถว = ลูกค้า, เรียง % กำไรน้อยไปมาก\n- ใครขายต่ำกว่าทุน: แถว = พนักงานขาย, แสดง มีบรรทัดขายต่ำกว่าทุน แล้วกดช่องบรรทัดต่ำกว่าทุน\n\n## ปัญหาที่พบบ่อย\n- กำไร 100% ไม่มีต้นทุน: เป็นงานบริการที่บันทึกใน AR หรือวางบิลจากใบส่งของ (ต้นทุนลงตอนส่งของ) เลือกแหล่งข้อมูล ส่งของแล้วยังไม่วางบิล เพื่อดูต้นทุนที่ยังไม่มีใบแจ้งหนี้\n- ต้นทุนไม่ตรงต้นทุนขายใน GL: เลือกแหล่งข้อมูล ส่งของแล้วยังไม่วางบิล ด้วย\n- ตัวเลขไม่ตรงรายงานภาษีขาย: ไม่รวมใบรับเงินมัดจำ/คืนมัดจำ และเอกสารที่ยกเลิก",
+   "en": "## Run the report\n1. Choose the dates (or a shortcut)\n2. Set filters and pick Rows by in the Layout card\n3. Press Generate\n4. Pick the margin threshold, sort and row filter above the table — no need to regenerate\n5. Click a row name or a number cell to see sales lines\n6. Print preview (PDF) / Excel give the same table as on screen (without highlighting)\n\n## Examples\n- Items sold at a loss: rows = item, show Loss\n- Customers with thin margins: rows = customer, sort lowest margin %\n- Who sells below cost: rows = salesperson, show Has lines below cost, then click the lines-below-cost cell\n\n## Common issues\n- 100% margin with no cost: services entered in AR, or billing of delivery notes (cost is posted at delivery). Tick the data source Shipped, not yet invoiced to see cost not yet invoiced\n- Cost does not match cost of sales in GL: also tick Shipped, not yet invoiced\n- Does not match the output VAT report: deposits / deposit refunds and voided documents are excluded"
+  },
+  "related": [
+   "SoSalesAnalysisScreen",
+   "SoSalesMonthlyScreen",
+   "SoSalesYoyScreen",
+   "SoSalesDailyScreen"
   ]
  }
 }
