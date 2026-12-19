@@ -635,7 +635,8 @@
    "SoSalesDailyScreen",
    "SoSalesGpScreen",
    "SoSalesSalespersonScreen",
-   "SoSalesAbcScreen"
+   "SoSalesAbcScreen",
+   "SoSalesTargetReportScreen"
   ]
  },
  "SoSalesYoyScreen": {
@@ -857,7 +858,8 @@
    "SalespersonScreen",
    "SoSalesPriceScreen",
    "SoSalesRfmScreen",
-   "SoSalesCollectionScreen"
+   "SoSalesCollectionScreen",
+   "SoSalesTargetReportScreen"
   ]
  },
  "SoSalesPriceScreen": {
@@ -1143,6 +1145,79 @@
    "SoSalesSalespersonScreen",
    "SoSalesRfmScreen",
    "SoSalesAnalysisScreen"
+  ]
+ },
+ "SoSalesTargetScreen": {
+  "overview": {
+   "th": "ตั้งเป้ายอดขายรายเดือนของแต่ละปี ใช้คู่กับรายงานยอดขายเทียบเป้า\n- เป้าเป็นยอดขายสุทธิ ไม่รวม VAT สกุลเงินหลัก (ชุดเดียวกับรายงานวิเคราะห์การขาย)\n- ตั้งเป้าได้ 6 แบบ: ทั้งบริษัท พนักงานขาย เขตการขาย หมวดสินค้า สาขา กลุ่มลูกค้า แต่ละแบบเป็นชุดแยกกัน ไม่ต้องรวมกันได้เท่ากัน\n- เขตการขายและหมวดสินค้ามีลำดับชั้น: ยอดของรหัสย่อยนับเข้ารหัสแม่ที่ใกล้ที่สุดที่มีเป้า ถ้ารหัสย่อยมีเป้าเอง ยอดนับที่รหัสย่อย รหัสแม่นับเฉพาะส่วนที่เหลือ\n- พนักงานขาย: ยอดจริงแบ่งตามสัดส่วนพนักงานขายในเอกสาร\n- บันทึกแล้วแทนที่เป้าทั้งชุดของปีและแบบที่เลือก\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อเมนูและปุ่ม ?\n2. แถบเครื่องมือ: ปี ตั้งเป้าตาม คัดลอกยอดขายปีก่อน คัดลอกเป้าปีก่อน ล้างทั้งหมด บันทึก และผู้บันทึกล่าสุด\n3. ตาราง: หนึ่งแถวต่อรหัส ช่องเป้า 12 เดือน รวมทั้งปี ยอดขายปีก่อน (ชี้เพื่อดูรายเดือน) และปุ่มเครื่องมือแถว\n4. แถวรวมด้านล่าง: รวมเป้าแต่ละเดือน",
+   "en": "Set monthly sales targets for each year, used by the Sales vs Target report.\n- Targets are net sales excluding VAT, in base currency (the same figures as Sales Analysis)\n- Six kinds of targets: whole company, salesperson, sales territory, item category, branch, customer group; each kind is a separate set and they need not add up to each other\n- Territories and item categories are hierarchical: sales of a sub-level count toward its nearest level that has a target; if the sub-level has its own target, its sales count there and the parent counts only the rest\n- Salesperson: actual sales are split by the salesperson shares on the documents\n- Saving replaces the whole set of targets for the chosen year and kind\n\n## Parts of the screen\n1. Top bar: menu name and the ? button\n2. Toolbar: year, target by, copy last year's sales, copy last year's targets, clear all, save, and who saved last\n3. Table: one row per code, target cells for 12 months, year total, last year's sales (point at it for months) and a row tools button\n4. Total row at the bottom: total target per month"
+  },
+  "fields": [
+   {
+    "th": "ยอดขายปีก่อน",
+    "en": "Sales last year",
+    "d": {
+     "th": "ยอดขายสุทธิของปีก่อนที่จะนับเข้าแถวนี้ ถ้าแถวนี้มีเป้า (รวมรหัสย่อยที่ยังไม่มีเป้าเอง)",
+     "en": "Last year's net sales that would count toward this row if it has a target (including sub-levels without their own target)"
+    }
+   },
+   {
+    "th": "กระจายเป้าทั้งปี",
+    "en": "Spread an annual target",
+    "d": {
+     "th": "ใส่ยอดทั้งปีแล้วแบ่งเป็น 12 เดือน เท่ากันทุกเดือน หรือตามสัดส่วนยอดขายรายเดือนปีก่อน ปัดเป็นจำนวนเต็ม เศษไปเดือนสุดท้าย",
+     "en": "Enter a yearly amount and split it into 12 months, evenly or by last year's monthly sales pattern; rounded to whole units, the remainder goes to the last month"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ตั้งเป้า\n1. เลือกปี และเลือกตั้งเป้าตาม เช่น พนักงานขาย\n2. พิมพ์เป้าในช่องแต่ละเดือน หรือใช้ปุ่มคัดลอกยอดขายปีก่อน / เป้าปีก่อน แล้วใส่ % ที่ต้องการเพิ่มหรือลด\n3. ใช้ปุ่มเครื่องมือท้ายแถวเพื่อกระจายเป้าทั้งปีของแถวนั้น\n4. กด บันทึก\n\n## ตัวอย่างการใช้\n- เป้าโตจากปีก่อน 10%: คัดลอกยอดขายปีก่อน ใส่ 10\n- เป้าพนักงานใหม่: กระจายเป้าทั้งปีแบบเท่ากันทุกเดือน\n\n## ปัญหาที่พบบ่อย\n- เปลี่ยนปีหรือแบบแล้วถามทิ้งการแก้ไข: ยังไม่ได้กดบันทึก\n- ไม่มีปุ่มบันทึก: ไม่มีสิทธิ์แก้ไขของเมนูนี้\n- รหัสที่เลิกใช้: แสดงเฉพาะเมื่อมีเป้าหรือยอดขายปีก่อน",
+   "en": "## Set targets\n1. Choose the year and the kind of target, e.g. salesperson\n2. Type a target in each month, or use Copy last year's sales / targets and enter a % to raise or lower them\n3. Use the row tools button to spread an annual target for that row\n4. Press Save\n\n## Examples\n- Grow 10% on last year: Copy last year's sales, enter 10\n- New salesperson: spread an annual target evenly\n\n## Common issues\n- Changing year or kind asks to discard: you have not saved yet\n- No Save button: you lack edit rights on this menu\n- Inactive codes appear only when they have targets or sales last year"
+  },
+  "related": [
+   "SoSalesTargetReportScreen",
+   "SoSalesSalespersonScreen"
+  ]
+ },
+ "SoSalesTargetReportScreen": {
+  "overview": {
+   "th": "ดูว่ายอดขายทำได้กี่ % ของเป้า รายเดือน รายพนักงาน รายเขต และคาดว่าสิ้นเดือนจะถึงเป้าหรือไม่\n- ยอดจริง = ยอดขายสุทธิ ไม่รวม VAT ชุดเดียวกับรายงานวิเคราะห์การขาย · เป้ามาจากเมนูตั้งเป้าการขาย\n- เดือนนี้ = เดือนของวันที่ที่เลือก: เป้า ยอดจริงถึงวันที่ % คาดการณ์สิ้นเดือน (ยอดจริง / วันที่ผ่านไป x วันในเดือน) และต้องขายอีกต่อวันจึงถึงเป้า\n- สะสม: เป้าถึงวันที่ (เดือนก่อนหน้าเต็มเดือน เดือนนี้ตามสัดส่วนวัน) ยอดจริงสะสม % เป้าทั้งปี และ % ของทั้งปี\n- เทียบช่วงเดียวกันของปีก่อน (ถึงวันเดียวกัน) และ % เติบโต\n- แถวที่มีแต่ยอดจริงแสดงเป็น (ไม่มีเป้า) · เขตและหมวดสินค้า: ยอดรหัสย่อยนับเข้ารหัสแม่ที่ใกล้ที่สุดที่มีเป้า\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ?\n2. แผงเงื่อนไขด้านซ้าย: ปี ยอดขายถึงวันที่ และเทียบเป้าตาม\n3. การ์ดตัวเลขสรุป: เดือนนี้ คาดการณ์สิ้นเดือน สะสมถึงวันที่ เป้าทั้งปี เทียบปีก่อน จำนวนแถวที่ต่ำกว่า 80%\n4. กราฟรายเดือน: แท่ง = ยอดจริง ขีด = เป้า ของแถวรวมหรือแถวที่กด ชี้เพื่อดูตัวเลข\n5. แถบเครื่องมือ: การเรียง และคำอธิบายสี\n6. ตาราง: ช่อง % ต่ำกว่า 80 ระบายแดงอ่อน ถึง 100 ระบายเขียวอ่อน กดแถวเพื่อดูกราฟของแถวนั้น",
+   "en": "Shows what % of target sales have reached, by month, salesperson or territory, and whether the month will reach target.\n- Actual = net sales excluding VAT, the same figures as Sales Analysis · targets come from the Sales Targets menu\n- This month = the month of the chosen date: target, actual to date, %, month-end forecast (actual / days passed x days in month) and the amount needed per day to reach target\n- To date: target to date (earlier months in full, this month pro rata by day), actual to date, %, full-year target and % of year\n- Same period last year (to the same day) and growth %\n- Rows with sales but no target show (no target) · territories and categories: sub-level sales count toward the nearest level with a target\n\n## Parts of the screen\n1. Top bar: report name and the ? button\n2. Left condition panel: year, sales up to date, and compare targets by\n3. Summary cards: this month, month-end forecast, to date, full-year target, vs last year, rows below 80%\n4. Monthly chart: bars = actual, ticks = target, for the total or the clicked row; point for figures\n5. Toolbar: sort and colour legend\n6. Table: % cells below 80 are light red, 100 or more light green; click a row to chart it"
+  },
+  "fields": [
+   {
+    "th": "คาดการณ์สิ้นเดือน",
+    "en": "Month-end forecast",
+    "d": {
+     "th": "ยอดจริงของเดือนนี้ / จำนวนวันที่ผ่านไป x จำนวนวันในเดือน (เดือนที่ครบแล้ว = ยอดจริง)",
+     "en": "This month's actual / days passed x days in the month (a completed month = actual)"
+    }
+   },
+   {
+    "th": "เป้าถึงวันที่",
+    "en": "Target to date",
+    "d": {
+     "th": "เป้าเดือนก่อนหน้าทั้งหมด + เป้าเดือนนี้ x วันที่ผ่านไป / วันในเดือน",
+     "en": "Targets of earlier months + this month's target x days passed / days in the month"
+    }
+   },
+   {
+    "th": "ต้องขายอีก/วัน",
+    "en": "Needed per day",
+    "d": {
+     "th": "(เป้าเดือนนี้ - ยอดจริง) / จำนวนวันที่เหลือในเดือน ว่างเมื่อถึงเป้าแล้วหรือครบเดือน",
+     "en": "(This month's target - actual) / days left in the month; blank once reached or the month is over"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. เลือกปี และวันที่ (ค่าเริ่มต้น วันนี้)\n2. เลือกเทียบเป้าตาม ให้ตรงกับแบบที่ตั้งเป้าไว้\n3. กด ประมวลผล\n4. เรียง % สะสมน้อยไปมาก เพื่อหาแถวที่ต้องเร่ง\n5. กดแถวเพื่อดูกราฟรายเดือนของแถวนั้น\n\n## ตัวอย่างการใช้\n- ประชุมยอดประจำเดือน: วันที่ = สิ้นเดือนก่อน เทียบเป้าตามพนักงานขาย\n- ติดตามระหว่างเดือน: วันที่ = วันนี้ ดูคาดการณ์สิ้นเดือนและต้องขายอีกต่อวัน\n\n## ปัญหาที่พบบ่อย\n- ขึ้นว่ายังไม่ได้ตั้งเป้า: ตั้งเป้าตามแบบนั้นของปีนั้นที่เมนูตั้งเป้าการขายก่อน\n- ยอดจริงไม่ตรงกับรายงานเก็บเงิน: รายงานนี้ไม่รวม VAT\n- แถว (ไม่ระบุ): ยอดขายที่ไม่มีพนักงานขาย หมวดสินค้า หรือเขต",
+   "en": "## Run the report\n1. Choose the year and date (default today)\n2. Choose Compare targets by, matching how targets were set\n3. Press Generate\n4. Sort by lowest % to date to find rows that need a push\n5. Click a row to chart it by month\n\n## Examples\n- Monthly sales meeting: date = end of last month, targets by salesperson\n- Mid-month check: date = today; look at the forecast and amount needed per day\n\n## Common issues\n- Says no targets: set targets of that kind for that year in the Sales Targets menu first\n- Actual differs from the collection report: this report excludes VAT\n- (not specified) row: sales with no salesperson, category or territory"
+  },
+  "related": [
+   "SoSalesTargetScreen",
+   "SoSalesSalespersonScreen",
+   "SoSalesMonthlyScreen"
   ]
  }
 }
