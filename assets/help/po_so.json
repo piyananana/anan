@@ -856,7 +856,8 @@
    "SoSalesDailyScreen",
    "SalespersonScreen",
    "SoSalesPriceScreen",
-   "SoSalesRfmScreen"
+   "SoSalesRfmScreen",
+   "SoSalesCollectionScreen"
   ]
  },
  "SoSalesPriceScreen": {
@@ -1017,7 +1018,8 @@
    "SoSalesAbcScreen",
    "SoSalesSalespersonScreen",
    "SoSalesYoyScreen",
-   "SoSalesActivityScreen"
+   "SoSalesActivityScreen",
+   "SoSalesCollectionScreen"
   ]
  },
  "SoSalesActivityScreen": {
@@ -1099,6 +1101,47 @@
   "related": [
    "SoSalesDiscountScreen",
    "SoSalesGpScreen",
+   "SoSalesAnalysisScreen"
+  ]
+ },
+ "SoSalesCollectionScreen": {
+  "overview": {
+   "th": "ดูว่าขายได้แล้วเก็บเงินได้เร็วแค่ไหน และลูกค้าหรือพนักงานขายคนใดเก็บเงินช้า\n- ใช้ใบแจ้งหนี้/เพิ่มหนี้และใบรับชำระที่ผ่านรายการแล้วใน AR ยอดเงินรวม VAT เป็นสกุลเงินหลัก\n- ยอดขาย = ใบแจ้งหนี้/เพิ่มหนี้ในช่วง · เก็บได้แล้ว = รับชำระถึงวันสิ้นสุดของใบในช่วง · % เก็บได้ นับมัดจำที่หักในใบด้วย\n- รับชำระในช่วง = ใบรับชำระที่ลงวันที่ในช่วง (ตัดใบแจ้งหนี้วันที่ใดก็ได้) ใช้คิดระยะเก็บเงินเฉลี่ย (วันรับชำระ - วันที่ใบแจ้งหนี้) % ชำระตรงเวลา และช้ากว่ากำหนดเฉลี่ย ถ่วงด้วยยอดเงิน\n- ค้างชำระ เกินกำหนด และเกิน 90 วัน คิด ณ วันสิ้นสุดของช่วง · DSO = ค้างชำระ / ยอดขาย x จำนวนวันของช่วง\n- แยกตามพนักงานขาย: แบ่งยอดตามสัดส่วนพนักงานขายของใบแจ้งหนี้ (ไม่มีใช้พนักงานขายประจำลูกค้า)\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ?\n2. แผงเงื่อนไขด้านซ้าย: ช่วงเวลา ลูกค้า/พนักงานขาย/สกุลเงิน ประเภทธุรกิจ/เขตการขาย แถวตาม (ลูกค้า พนักงานขาย เขต กลุ่มลูกค้า ประเภทธุรกิจ สาขา เดือน) และเงื่อนไขที่บันทึกไว้\n3. การ์ดตัวเลขสรุป: ยอดขาย รับชำระในช่วง % ที่เก็บได้แล้ว ระยะเก็บเงินเฉลี่ย ค้างชำระ ณ วันสิ้นสุด DSO\n4. กราฟแท่งคู่รายเดือน: ยอดขายและรับชำระ ชี้แท่งเพื่อดูยอด\n5. แถบเครื่องมือ: การเรียง และแสดงเฉพาะแถวที่มียอดค้าง\n6. ตาราง: ช่องเก็บเงินเฉลี่ยและ DSO ระบายสีเมื่อสูงกว่าค่ารวม 1.5 เท่าขึ้นไป แถวที่มียอดเกิน 90 วันเป็นตัวอักษรสีแดง กดแถวเพื่อดูใบแจ้งหนี้",
+   "en": "Shows how fast sales turn into cash, and which customers or salespeople collect slowly.\n- Uses posted AR invoices / debit notes and receipts; amounts include VAT, in base currency.\n- Sales = invoices / debit notes in the period · Collected = receipts up to the end date against those invoices · % collected also counts deposits deducted on the invoice\n- Receipts in period = receipts dated in the period (against invoices of any date); used for average days to collect (receipt date - invoice date), % paid on time and average days late, all weighted by amount\n- Balance, overdue and over 90 days are as of the period end date · DSO = balance / sales x days in the period\n- By salesperson: amounts split by the invoice's salesperson shares (or the customer's salesperson)\n\n## Parts of the screen\n1. Top bar: report name and the ? button\n2. Left condition panel: period, customer / salesperson / currency, business type / territory, rows by (customer, salesperson, territory, customer group, business type, branch, month) and saved conditions\n3. Summary cards: sales, receipts in period, % of period sales collected, average days to collect, balance at end date, DSO\n4. Monthly paired bars: sales and receipts; point at a bar for amounts\n5. Toolbar: sort, and show only rows with a balance due\n6. Table: average days and DSO cells are shaded when at least 1.5x the overall figure; rows with balances over 90 days are red; click a row for its invoices"
+  },
+  "fields": [
+   {
+    "th": "เก็บเงินเฉลี่ย (วัน)",
+    "en": "Avg days to collect",
+    "d": {
+     "th": "จำนวนวันจากวันที่ใบแจ้งหนี้ถึงวันรับชำระ เฉลี่ยถ่วงด้วยยอดเงิน ของใบรับชำระในช่วง",
+     "en": "Days from invoice date to receipt date, weighted by amount, for receipts in the period"
+    }
+   },
+   {
+    "th": "ช้ากว่ากำหนด (วัน)",
+    "en": "Avg days late",
+    "d": {
+     "th": "วันรับชำระ - วันครบกำหนด เฉลี่ยถ่วงยอดเงิน ค่าติดลบ = ชำระก่อนกำหนด",
+     "en": "Receipt date - due date, weighted by amount; negative = paid early"
+    }
+   },
+   {
+    "th": "DSO",
+    "en": "DSO",
+    "d": {
+     "th": "จำนวนวันขายที่ยังเก็บเงินไม่ได้ = ค้างชำระ ณ วันสิ้นสุด / ยอดขายในช่วง x จำนวนวันของช่วง",
+     "en": "Days of sales still uncollected = balance at end date / sales in the period x days in the period"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. เลือกช่วงเวลา (ค่าเริ่มต้น ต้นปีถึงวันนี้) ยอดค้างคิด ณ วันสิ้นสุด\n2. เลือกแถวตาม เช่น ลูกค้า หรือ พนักงานขาย\n3. กำหนดตัวกรองที่ต้องการ แล้วกด ประมวลผล\n4. เรียงเกินกำหนด หรือ DSO มากไปน้อย เพื่อหาคนที่ต้องติดตาม\n5. กดแถวเพื่อดูใบแจ้งหนี้ ยอดรับ และยอดคงเหลือ\n\n## ตัวอย่างการใช้\n- ลูกค้าที่เก็บเงินช้า: แถวตาม ลูกค้า เรียง เก็บเงินช้าสุด\n- พนักงานขายที่มียอดค้างมาก: แถวตาม พนักงานขาย เรียง เกินกำหนดมากไปน้อย\n- แนวโน้มการเก็บเงิน: แถวตาม เดือน ดูยอดขายเทียบรับชำระรายเดือน\n\n## ปัญหาที่พบบ่อย\n- ยอดไม่ตรงกับรายงานวิเคราะห์การขาย: รายงานนี้รวม VAT และใช้ใบแจ้งหนี้ AR\n- แถวมีแต่ยอดค้าง ไม่มียอดขาย: ยอดค้างมาจากใบแจ้งหนี้ก่อนช่วง\n- แถวเดือนไม่มียอดค้าง: ยอดค้างเป็นยอด ณ วันสิ้นสุด แสดงเฉพาะแถวรวม",
+   "en": "## Run the report\n1. Choose the period (default year to date); balances are as of the end date\n2. Choose rows, e.g. customer or salesperson\n3. Set any filters and press Generate\n4. Sort by overdue or DSO to find who to follow up\n5. Click a row for its invoices, amounts collected and balances\n\n## Examples\n- Slow-paying customers: rows by customer, sort Slowest to pay\n- Salespeople with large balances: rows by salesperson, sort Most overdue\n- Collection trend: rows by month, compare sales and receipts per month\n\n## Common issues\n- Totals differ from Sales Analysis: this report includes VAT and uses AR invoices\n- A row has a balance but no sales: the balance comes from invoices before the period\n- Month rows show no balance: balances are as of the end date and shown in the total only"
+  },
+  "related": [
+   "SoSalesSalespersonScreen",
+   "SoSalesRfmScreen",
    "SoSalesAnalysisScreen"
   ]
  }
