@@ -568,7 +568,8 @@
    "SoQuoteSoStatusReportScreen",
    "VatReportScreen",
    "SoSalesDailyScreen",
-   "SoSalesGpScreen"
+   "SoSalesGpScreen",
+   "SoSalesSalespersonScreen"
   ]
  },
  "SoSalesMonthlyScreen": {
@@ -628,7 +629,8 @@
    "SoPendingDeliveryReportScreen",
    "VatReportScreen",
    "SoSalesDailyScreen",
-   "SoSalesGpScreen"
+   "SoSalesGpScreen",
+   "SoSalesSalespersonScreen"
   ]
  },
  "SoSalesYoyScreen": {
@@ -679,7 +681,8 @@
    "SoSalesMonthlyScreen",
    "VatReportScreen",
    "SoSalesDailyScreen",
-   "SoSalesGpScreen"
+   "SoSalesGpScreen",
+   "SoSalesSalespersonScreen"
   ]
  },
  "SoSalesDailyScreen": {
@@ -738,7 +741,8 @@
    "SoSalesMonthlyScreen",
    "SoSalesYoyScreen",
    "VatReportScreen",
-   "SoSalesGpScreen"
+   "SoSalesGpScreen",
+   "SoSalesSalespersonScreen"
   ]
  },
  "SoSalesGpScreen": {
@@ -788,7 +792,58 @@
    "SoSalesAnalysisScreen",
    "SoSalesMonthlyScreen",
    "SoSalesYoyScreen",
-   "SoSalesDailyScreen"
+   "SoSalesDailyScreen",
+   "SoSalesSalespersonScreen"
+  ]
+ },
+ "SoSalesSalespersonScreen": {
+  "overview": {
+   "th": "ผลงานพนักงานขายแต่ละคนในช่วงวันที่ที่เลือก: ขายได้เท่าไร กำไรเท่าไร เก็บเงินได้เท่าไร ยังค้างเท่าไร และค่าคอมมิชชั่นตามอัตราในทะเบียนพนักงานขาย ใช้แทนรายงานวิเคราะห์การขายตามพนักงานขายของระบบเดิม\n- ยอดขาย: บรรทัดใบแจ้งหนี้/เพิ่มหนี้/ลดหนี้ที่ Posted ตามวันที่เอกสาร (ข้อมูลชุดเดียวกับรายงานวิเคราะห์การขาย)\n- เก็บเงิน: ใบรับชำระที่ Posted ตามวันที่ใบรับ × ยอดที่ตัดใบแจ้งหนี้ ไม่รวม VAT คิดตามสัดส่วนยอดก่อน VAT ของใบแจ้งหนี้\n- ค้างชำระ / เกินกำหนด: ยอดคงเหลือของใบแจ้งหนี้ ณ วันนี้ (ไม่ขึ้นกับช่วงวันที่)\n- ทุกยอดแบ่งตามสัดส่วนพนักงานขายในเอกสาร (เอกสารขายสินค้าใน IM ก่อน แล้วใบแจ้งหนี้) เอกสารที่ไม่ระบุใช้พนักงานขายประจำลูกค้า รวมทุกคนเท่ายอดจริง\n- ค่าคอมมิชชั่น = ฐานค่าคอม × อัตรา % ในทะเบียนพนักงานขาย ถ้าช่วงมีผลของอัตราไม่ทับช่วงรายงานจะไม่คิดค่าคอม\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ?\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ ลูกค้า/สาขา/พนักงานขาย ประเภทธุรกิจ/เขตการขาย ยอดขาย (แหล่งข้อมูล ของแถม) และเงื่อนไขที่บันทึกไว้\n3. การ์ดตัวเลขสรุป: ยอดขาย เก็บเงินได้ ค่าคอมมิชชั่น ค้างชำระ/เกินกำหนด ยอดขายไม่ระบุพนักงานขาย\n4. แท่งแนวนอน: ยอดขายสุทธิเทียบเก็บเงินไม่รวม VAT ของ 10 คนที่ขายมากที่สุด\n5. แถบเครื่องมือ: ฐานค่าคอม และการเรียง\n6. ตาราง: ช่องอัตราระบายเหลืองเมื่อไม่มีอัตราหรืออัตราไม่มีผลในช่วงนี้ ช่องเกินกำหนดระบายแดง กดชื่อ = บรรทัดขาย กดช่องเก็บเงิน = รายการรับชำระ",
+   "en": "Each salesperson's performance in the chosen dates: sales, profit, collections, what is still owed, and commission at the rate in the salesperson master. Replaces the legacy sales analysis by salesperson.\n- Sales: posted invoice / debit / credit note lines by document date (same data as Sales Analysis).\n- Collections: posted receipts by receipt date x the amount applied to invoices; excl. VAT uses the invoice's before-VAT share.\n- Outstanding / overdue: invoice balances as of today (not limited by the dates).\n- Every amount is split by the salesperson shares on the document (the IM sales document first, then the invoice); documents without one use the customer's salesperson. The total of everyone equals the real total.\n- Commission = basis x the rate % in the salesperson master. No commission when the rate's effective dates do not overlap the report dates.\n\n## Parts of the screen\n1. Top bar: report name and the ? button\n2. Left condition panel: dates, customer / branch / salesperson, business type / territory, sales figures (data sources, free goods) and saved conditions\n3. Summary cards: sales, collected, commission, outstanding / overdue, sales without a salesperson\n4. Horizontal bars: net sales vs collections excl. VAT for the top 10 by sales\n5. Toolbar: commission basis and sort\n6. Table: the rate cell is yellow when there is no rate or it is not in effect; overdue is red. Click a name for sales lines, a collection cell for the receipts"
+  },
+  "fields": [
+   {
+    "th": "คิดค่าคอมจาก",
+    "en": "Commission on",
+    "d": {
+     "th": "ยอดขายสุทธิ / กำไรขั้นต้น / ยอดเก็บเงินไม่รวม VAT เปลี่ยนได้โดยไม่ต้องประมวลผลใหม่",
+     "en": "Net sales / gross profit / collections excl. VAT — change without regenerating"
+    }
+   },
+   {
+    "th": "อัตรา %",
+    "en": "Rate %",
+    "d": {
+     "th": "จากทะเบียนพนักงานขาย (ข้อมูลกลาง > พนักงานขาย) แก้อัตราหรือช่วงวันที่มีผลที่หน้านั้น",
+     "en": "From the salesperson master (Common Data > Salesperson); change the rate or its effective dates there"
+    }
+   },
+   {
+    "th": "เก็บเงิน รวม / ไม่รวม VAT",
+    "en": "Collected incl. / excl. VAT",
+    "d": {
+     "th": "ยอดที่ใบรับชำระตัดใบแจ้งหนี้ในช่วงวันที่ ตัวกรองสินค้าไม่มีผลกับยอดนี้ ส่วนเงินมัดจำที่หักในใบแจ้งหนี้ไม่นับเป็นยอดเก็บเงิน",
+     "en": "Amounts receipts applied to invoices in the dates. Item filters do not apply; deposits deducted on invoices are not counted as collections"
+    }
+   },
+   {
+    "th": "สัดส่วน %",
+    "en": "Share %",
+    "d": {
+     "th": "ในหน้าต่างรายการรับชำระ: สัดส่วนของพนักงานขายในใบแจ้งหนี้นั้น ช้า (วัน) = วันที่รับ - วันครบกำหนด",
+     "en": "In the receipts window: the salesperson's share of that invoice. Days late = receipt date - due date"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. เลือกช่วงวันที่ (ค่าเริ่มต้น เดือนก่อน)\n2. กำหนดตัวกรองที่ต้องการ\n3. กด ประมวลผล\n4. เลือกฐานค่าคอมและการเรียงที่แถบเหนือตาราง\n5. กดชื่อพนักงานขายเพื่อดูบรรทัดขาย หรือกดช่องเก็บเงินเพื่อดูใบรับชำระที่ใช้คิด\n6. แท็บ ตัวอย่างพิมพ์ (PDF) / Excel ได้ตารางเดียวกับบนจอ\n\n## ตัวอย่างการใช้\n- ค่าคอมประจำเดือน: ปุ่มลัด เดือนก่อน คิดค่าคอมจากยอดเก็บเงินไม่รวม VAT\n- ใครขายได้แต่เก็บเงินไม่ได้: เรียงยอดขาย แล้วดูช่องค้างชำระ/เกินกำหนด\n- ใครให้ราคาต่ำ: เรียง % กำไรน้อยไปมาก\n\n## ปัญหาที่พบบ่อย\n- ยอดอยู่แถว ไม่ระบุพนักงานขาย: เอกสารไม่ได้ระบุพนักงานขายและลูกค้าไม่มีพนักงานขายประจำ\n- ค่าคอมเป็น 0: ยังไม่กำหนดอัตราในทะเบียนพนักงานขาย หรือช่วงวันที่มีผลของอัตราหมดแล้ว (ช่องอัตราระบายเหลือง)\n- ยอดเอกสาร/ลูกค้ารวมกันมากกว่าจริง: เอกสารที่มีพนักงานขายหลายคนนับให้ทุกคน (ยอดเงินแบ่งตามสัดส่วนไม่ซ้ำ)",
+   "en": "## Run the report\n1. Choose the dates (default: last month)\n2. Set any filters\n3. Press Generate\n4. Pick the commission basis and sort above the table\n5. Click a salesperson for sales lines, or a collection cell for the receipts used\n6. Print preview (PDF) / Excel give the same table as on screen\n\n## Examples\n- Monthly commission: shortcut Last month, commission on collections excl. VAT\n- Who sells but does not collect: sort by sales and check outstanding / overdue\n- Who gives low prices: sort lowest margin %\n\n## Common issues\n- Amounts in the no-salesperson row: the document has no salesperson and the customer has none\n- Commission is 0: no rate in the salesperson master, or its effective dates have ended (rate cell is yellow)\n- Documents / customers add up to more than the real count: a document with several salespeople counts for each (amounts are split, not duplicated)"
+  },
+  "related": [
+   "SoSalesAnalysisScreen",
+   "SoSalesGpScreen",
+   "SoSalesDailyScreen",
+   "SalespersonScreen"
   ]
  }
 }
