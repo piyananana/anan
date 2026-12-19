@@ -686,7 +686,8 @@
    "VatReportScreen",
    "SoSalesDailyScreen",
    "SoSalesGpScreen",
-   "SoSalesSalespersonScreen"
+   "SoSalesSalespersonScreen",
+   "SoSalesRfmScreen"
   ]
  },
  "SoSalesDailyScreen": {
@@ -851,7 +852,8 @@
    "SoSalesGpScreen",
    "SoSalesDailyScreen",
    "SalespersonScreen",
-   "SoSalesPriceScreen"
+   "SoSalesPriceScreen",
+   "SoSalesRfmScreen"
   ]
  },
  "SoSalesPriceScreen": {
@@ -967,7 +969,49 @@
   "related": [
    "SoSalesAnalysisScreen",
    "SoSalesGpScreen",
-   "SoSalesMonthlyScreen"
+   "SoSalesMonthlyScreen",
+   "SoSalesRfmScreen"
+  ]
+ },
+ "SoSalesRfmScreen": {
+  "overview": {
+   "th": "แบ่งลูกค้าที่เคยซื้อเป็นกลุ่มตามพฤติกรรม เพื่อดูว่าใครเป็นลูกค้าหลัก ใครเริ่มห่าง และใครหยุดซื้อ พร้อมสิ่งที่ควรทำกับแต่ละกลุ่ม\n- ใช้ข้อมูลชุดเดียวกับรายงานวิเคราะห์การขาย (ตารางไขว้)\n- คะแนน 1-5 เทียบกันในกลุ่มลูกค้าที่ได้: R = ซื้อล่าสุดผ่านมากี่วัน (ยิ่งน้อยยิ่งดี) · F = จำนวนเอกสารขายในช่วงคิดคะแนน · M = ยอดซื้อสุทธิในช่วงคิดคะแนน\n- กลุ่ม (ตรวจตามลำดับ): หยุดซื้อ = ไม่ซื้อเกินเกณฑ์หยุดซื้อ · เริ่มห่าง = ไม่ซื้อเกินเกณฑ์เริ่มห่าง · ลูกค้าใหม่ = ซื้อครั้งแรกภายในเกณฑ์เริ่มห่าง · ลูกค้าหลัก = F และ M ตั้งแต่ 4 · ลูกค้าประจำ = F ตั้งแต่ 3 หรือ M ตั้งแต่ 4 · ซื้อนาน ๆ ครั้ง = ที่เหลือ\n- ลูกค้าสำคัญ = ยอดซื้อสะสมทั้งประวัติอยู่ใน 40% บน ถ้าเริ่มห่างหรือหยุดซื้อจะเป็นตัวอักษรสีแดง\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ?\n2. แผงเงื่อนไขด้านซ้าย: วันที่ประเมินและช่วงคิดคะแนน ลูกค้า/พนักงานขาย ประเภทธุรกิจ/เขตการขาย สินค้า คลัง แหล่งข้อมูล และเงื่อนไขที่บันทึกไว้\n3. การ์ดตัวเลขสรุป: ลูกค้าที่เคยซื้อ ลูกค้าหลัก ลูกค้าใหม่ เริ่มห่าง หยุดซื้อ ลูกค้าสำคัญที่เริ่มห่าง/หยุดซื้อ (กดการ์ดเพื่อกรอง)\n4. ตารางสรุปกลุ่ม: จำนวนลูกค้า ยอดซื้อ และสิ่งที่ควรทำ กดแถวเพื่อแสดงเฉพาะกลุ่ม\n5. แถบเครื่องมือ: เกณฑ์วันเริ่มห่าง/หยุดซื้อ และการเรียง เปลี่ยนได้โดยไม่ต้องประมวลผลใหม่\n6. ตาราง: ลูกค้าแยกตามกลุ่ม (ย่อ/ขยายได้) ช่อง R-F-M ระบายสีตามกลุ่ม กดชื่อลูกค้าเพื่อดูบรรทัดขายในช่วงคิดคะแนน",
+   "en": "Splits customers who have bought into behaviour segments — who the key customers are, who is drifting away and who has stopped buying — with what to do for each segment.\n- Uses the same data as Sales Analysis (Pivot).\n- Scores 1-5 relative to the customers shown: R = days since the last purchase (fewer is better) · F = sales documents in the scoring window · M = net sales in the scoring window\n- Segments (checked in order): Stopped buying = no purchase beyond the stopped threshold · Drifting away = beyond the drifting threshold · New = first purchase within the drifting threshold · Key customers = F and M of 4 or more · Regulars = F of 3+ or M of 4+ · Occasional = the rest\n- Key customer = lifetime sales in the top 40%; shown in red when drifting away or stopped.\n\n## Parts of the screen\n1. Top bar: report name and the ? button\n2. Left condition panel: as-of date and scoring window, customer / salesperson, business type / territory, item, warehouse, data sources and saved conditions\n3. Summary cards: customers who bought, key customers, new, drifting, stopped, key customers slipping (click a card to filter)\n4. Segment summary: customers, sales and what to do; click a row to show that segment\n5. Toolbar: drifting / stopped thresholds and sort — change without regenerating\n6. Table: customers grouped by segment (collapsible), R-F-M cell coloured by segment; click a customer for sales lines in the scoring window"
+  },
+  "fields": [
+   {
+    "th": "ณ วันที่ / ช่วงคิดคะแนน",
+    "en": "As of / scoring window",
+    "d": {
+     "th": "ซื้อล่าสุดนับจากประวัติทั้งหมดจนถึงวันที่ประเมิน ความถี่และยอดซื้อนับเฉพาะ 3 6 12 หรือ 24 เดือนก่อนวันที่ประเมิน",
+     "en": "Recency uses the whole history up to the as-of date; frequency and sales count only the 3, 6, 12 or 24 months before it"
+    }
+   },
+   {
+    "th": "R-F-M",
+    "en": "R-F-M",
+    "d": {
+     "th": "คะแนน 1-5 ของแต่ละด้าน เช่น 5-4-5 = เพิ่งซื้อ ซื้อบ่อย ยอดสูง",
+     "en": "1-5 score for each, e.g. 5-4-5 = bought recently, often, and a lot"
+    }
+   },
+   {
+    "th": "เกณฑ์เริ่มห่าง / หยุดซื้อ",
+    "en": "Drifting / stopped thresholds",
+    "d": {
+     "th": "เริ่มห่าง 30 60 หรือ 90 วัน · หยุดซื้อ 90 180 หรือ 365 วัน ตั้งตามรอบการสั่งซื้อปกติของลูกค้า",
+     "en": "Drifting 30, 60 or 90 days · stopped 90, 180 or 365 days; set them to the customers' normal buying cycle"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. เลือกวันที่ประเมิน (ค่าเริ่มต้น วันนี้) และช่วงคิดคะแนน\n2. กำหนดตัวกรองที่ต้องการ\n3. กด ประมวลผล\n4. ปรับเกณฑ์วันที่แถบเหนือตารางให้ตรงกับรอบการซื้อของลูกค้า\n5. กดกลุ่มในตารางสรุปหรือการ์ดเพื่อดูรายชื่อ แล้วส่งให้พนักงานขายติดตาม (ตัวอย่างพิมพ์ / Excel)\n\n## ตัวอย่างการใช้\n- ลูกค้าที่ต้องโทรหาสัปดาห์นี้: กลุ่ม เริ่มห่าง เรียง ยอดสะสมมากไปน้อย\n- ลูกค้าของพนักงานขายแต่ละคน: กรองพนักงานขายในการ์ดลูกค้า\n- ลูกค้าใหม่ที่ยังไม่ซื้อซ้ำ: กลุ่ม ลูกค้าใหม่ ดูช่องจำนวนใบ\n\n## ปัญหาที่พบบ่อย\n- ทุกคนเป็นลูกค้าใหม่: เพิ่งเริ่มใช้ระบบ ประวัติการซื้อยังสั้นกว่าเกณฑ์เริ่มห่าง\n- ลูกค้าที่ไม่เคยซื้อไม่อยู่ในรายงาน: รายงานนี้ดูเฉพาะลูกค้าที่มีเอกสารขายแล้ว",
+   "en": "## Run the report\n1. Choose the as-of date (default today) and scoring window\n2. Set any filters\n3. Press Generate\n4. Adjust the day thresholds above the table to the customers' buying cycle\n5. Click a segment row or card to list its customers, then hand the list to salespeople (print preview / Excel)\n\n## Examples\n- Customers to call this week: segment Drifting away, sort Lifetime sales\n- Each salesperson's customers: filter the salesperson in the customer card\n- New customers who have not reordered: segment New, check the docs column\n\n## Common issues\n- Everyone is New: the system is new and purchase history is shorter than the drifting threshold\n- Customers who never bought are missing: the report covers customers with sales documents only"
+  },
+  "related": [
+   "SoSalesAbcScreen",
+   "SoSalesSalespersonScreen",
+   "SoSalesYoyScreen"
   ]
  }
 }
