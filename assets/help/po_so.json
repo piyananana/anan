@@ -566,7 +566,8 @@
    "SoSalesYoyScreen",
    "SoPendingDeliveryReportScreen",
    "SoQuoteSoStatusReportScreen",
-   "VatReportScreen"
+   "VatReportScreen",
+   "SoSalesDailyScreen"
   ]
  },
  "SoSalesMonthlyScreen": {
@@ -624,7 +625,8 @@
    "SoSalesAnalysisScreen",
    "SoSalesYoyScreen",
    "SoPendingDeliveryReportScreen",
-   "VatReportScreen"
+   "VatReportScreen",
+   "SoSalesDailyScreen"
   ]
  },
  "SoSalesYoyScreen": {
@@ -673,6 +675,65 @@
   "related": [
    "SoSalesAnalysisScreen",
    "SoSalesMonthlyScreen",
+   "VatReportScreen",
+   "SoSalesDailyScreen"
+  ]
+ },
+ "SoSalesDailyScreen": {
+  "overview": {
+   "th": "รายการขายทุกบรรทัดในช่วงวันที่ที่เลือก: ขายอะไรให้ใคร จำนวน ราคาต่อหน่วย ส่วนลด ยอดสุทธิ รวมของแถม ใช้แทนรายวันขายและประวัติการขายสินค้าของระบบเดิม\n- ใช้ข้อมูลชุดเดียวกับรายงานวิเคราะห์การขาย (ตารางไขว้): ยอดขายจากบรรทัดใบแจ้งหนี้/เพิ่มหนี้/ลดหนี้ที่ Posted ต้นทุนจากบรรทัดสินค้าใน IM\n- ราคาต่อหน่วย = ยอดก่อนส่วนลด ÷ จำนวนตามหน่วยในเอกสาร\n- แถวรวมของกลุ่มแสดงจำนวนและราคาเฉลี่ยเฉพาะเมื่อทุกบรรทัดในกลุ่มใช้หน่วยเดียวกัน\n- สีตัวอักษร: แดง = รับคืน/ลดหนี้ (ยอดติดลบ), น้ำตาล = ของแถม\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ?\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ ลูกค้า ประเภทธุรกิจ/เขตการขาย สินค้า คลัง แหล่งข้อมูล และเงื่อนไขที่บันทึกไว้\n3. การ์ดตัวเลขสรุป: ยอดขายสุทธิ เอกสาร/บรรทัด ลูกค้า ส่วนลด ของแถม และรับคืน/ลดหนี้ (หรือกำไรขั้นต้นเมื่อแสดงต้นทุน)\n4. แถบเครื่องมือ: รูปแบบ ของแถม แสดงต้นทุนและกำไร และช่องค้นหา เปลี่ยนได้โดยไม่ต้องประมวลผลใหม่\n5. ตาราง: แถวกลุ่มกดย่อ/ขยายได้ มีแถวรวมทั้งสิ้นท้ายตาราง",
+   "en": "Every sales line in the chosen dates: what was sold to whom, quantity, unit price, discount, net, including free goods. Replaces the legacy daily sales and item sales history reports.\n- Uses the same data as Sales Analysis (Pivot): sales from posted invoice / debit / credit note lines, cost from IM item lines.\n- Unit price = amount before discount / quantity in the document unit.\n- Group totals show quantity and average price only when every line in the group uses the same unit.\n- Text colour: red = return / credit note (negative), brown = free goods.\n\n## Parts of the screen\n1. Top bar: report name and the ? button\n2. Left condition panel: dates, customer, business type / territory, item, warehouse, data sources and saved conditions\n3. Summary cards: net sales, documents / lines, customers, discount, free goods, and returns / credit notes (or gross profit when cost is shown)\n4. Toolbar: layout, free goods, show cost & gross profit, and search — change without regenerating\n5. Table: group rows collapse / expand; grand total at the end"
+  },
+  "fields": [
+   {
+    "th": "รูปแบบ",
+    "en": "Layout",
+    "d": {
+     "th": "รายวัน = วันที่ > บรรทัดขาย (แทนรายวันขาย) · ตามเอกสาร = วันที่ > ใบละแถว มียอดก่อนส่วนลด ส่วนลด สุทธิ ภาษี รวมเงิน · ประวัติตามสินค้า = สินค้า > บรรทัดขายเรียงตามวันที่ · ประวัติตามลูกค้า = ลูกค้า > บรรทัดขาย",
+     "en": "Daily = date > sales lines (daily sales journal) · By document = date > one row per document with gross, discount, net, VAT, total · Sales history by item = item > lines by date · Sales history by customer = customer > lines"
+    }
+   },
+   {
+    "th": "ของแถม",
+    "en": "Free goods",
+    "d": {
+     "th": "รวม / ไม่รวม / เฉพาะของแถม บรรทัดของแถมมีคำว่า [แถม] ต่อท้ายชื่อสินค้า การ์ดของแถมแสดงจำนวนบรรทัดและต้นทุน กดการ์ดเพื่อดูเฉพาะของแถม",
+     "en": "Include / exclude / free goods only. Free lines show [free] after the item name. The free goods card shows lines and cost; click it to show free goods only"
+    }
+   },
+   {
+    "th": "แสดงต้นทุนและกำไร",
+    "en": "Show cost & gross profit",
+    "d": {
+     "th": "เพิ่มคอลัมน์ต้นทุน กำไรขั้นต้น และ % งานบริการที่บันทึกใน AR ไม่มีต้นทุน",
+     "en": "Adds cost, gross profit and % columns. Services entered in AR have no cost"
+    }
+   },
+   {
+    "th": "ค้นหา",
+    "en": "Search",
+    "d": {
+     "th": "กรองบรรทัดที่เลขที่เอกสาร รหัส/ชื่อลูกค้า รหัส/ชื่อสินค้า หรือรหัสพนักงานขายมีคำที่พิมพ์",
+     "en": "Keeps lines whose document no., customer code / name, item code / name or salesperson code contains the text"
+    }
+   },
+   {
+    "th": "พนักงานขาย",
+    "en": "Salesperson",
+    "d": {
+     "th": "รหัสพนักงานขายของเอกสาร (หลายคนคั่นด้วยจุลภาค) ไม่ได้ระบุในเอกสารใช้พนักงานขายประจำลูกค้า ถ้ากรองพนักงานขาย ยอดของแต่ละบรรทัดคูณสัดส่วนของพนักงานคนนั้น",
+     "en": "Salesperson codes of the document (comma separated); the customer's salesperson when the document has none. When filtered by salesperson, each line is multiplied by that person's share"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. เลือกช่วงวันที่ (หรือกดปุ่มลัด วันนี้ เมื่อวาน สัปดาห์นี้ ต้นเดือนถึงวันนี้ เดือนก่อน ต้นปีถึงวันนี้)\n2. กำหนดตัวกรองที่ต้องการ\n3. กด ประมวลผล\n4. เลือกรูปแบบ ของแถม ต้นทุน และค้นหาที่แถบเหนือตาราง\n5. รูปแบบตามเอกสาร: กดเลขที่เอกสารเพื่อดูบรรทัดของเอกสารนั้นในรูปแบบรายวัน\n6. แท็บ ตัวอย่างพิมพ์ (PDF) / Excel ได้ตารางเดียวกับบนจอ\n\n## ตัวอย่างการใช้\n- รายวันขายประจำวัน: ปุ่มลัด วันนี้ รูปแบบรายวัน\n- เคยขายสินค้านี้ให้ใคร ราคาเท่าไร: กรองสินค้า รูปแบบประวัติตามสินค้า\n- ลูกค้ารายนี้เคยซื้ออะไร: กรองลูกค้า รูปแบบประวัติตามลูกค้า\n- ตรวจของแถมที่ให้ไป: ของแถม = เฉพาะของแถม แสดงต้นทุน\n\n## ปัญหาที่พบบ่อย\n- ขึ้นข้อความแสดงเพียง 20,000 บรรทัดแรก: ลดช่วงวันที่หรือเพิ่มตัวกรอง\n- ใบส่งของที่ยังไม่ออกใบแจ้งหนี้ไม่แสดง: เลือกแหล่งข้อมูล ส่งของแล้วยังไม่วางบิล (ยอดขาย 0 มีแต่จำนวนและต้นทุน)\n- ตัวเลขไม่ตรงรายงานภาษีขาย: ไม่รวมใบรับเงินมัดจำ/คืนมัดจำ และเอกสารที่ยกเลิก",
+   "en": "## Run the report\n1. Choose the dates (or a shortcut: today, yesterday, this week, month to date, last month, year to date)\n2. Set any filters\n3. Press Generate\n4. Pick layout, free goods, cost and search above the table\n5. By document layout: click a document no. to see its lines in the daily layout\n6. Print preview (PDF) / Excel give the same table as on screen\n\n## Examples\n- Today's sales journal: shortcut Today, Daily layout\n- Who bought this item and at what price: filter the item, Sales history by item\n- What has this customer bought: filter the customer, Sales history by customer\n- Review free goods given: Free goods only, show cost\n\n## Common issues\n- \"First 20,000 lines only\" message: narrow the dates or add filters\n- Delivery notes not yet invoiced are missing: tick the data source Shipped, not yet invoiced (sales 0, quantity and cost only)\n- Does not match the output VAT report: deposits / deposit refunds and voided documents are excluded"
+  },
+  "related": [
+   "SoSalesAnalysisScreen",
+   "SoSalesMonthlyScreen",
+   "SoSalesYoyScreen",
    "VatReportScreen"
   ]
  }
