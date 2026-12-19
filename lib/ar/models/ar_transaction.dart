@@ -62,6 +62,7 @@ class ArTransactionHeader {
   final DateTime? billingDate;
   final DateTime? expectedPaymentDate;
   final String? customerPoNo; // ใบแจ้งหนี้: เลขที่ใบสั่งซื้อของลูกค้า
+  final int? returnReasonId; // ลดหนี้ '50'/'55' — เหตุผลการคืน/ลดหนี้ (so_return_reason)
   // ระยะเครดิตของเอกสาร (ค่าเริ่มต้นจากลูกค้า แก้ได้) — ใช้คำนวณวันครบกำหนด (แบบธุรกรรม IM)
   final int? creditTermMonths;
   final int? creditTermDays;
@@ -143,6 +144,7 @@ class ArTransactionHeader {
     this.billingDate,
     this.expectedPaymentDate,
     this.customerPoNo,
+    this.returnReasonId,
     this.customerPoDate,
     this.creditTermMonths,
     this.creditTermDays,
@@ -215,6 +217,7 @@ class ArTransactionHeader {
       billingDate: parseLocalDateNullable(j['billing_date']),
       expectedPaymentDate: parseLocalDateNullable(j['expected_payment_date']),
       customerPoNo: j['customer_po_no'] as String?,
+      returnReasonId: (j['return_reason_id'] as num?)?.toInt(),
       creditTermMonths: j['credit_term_months'] == null ? null : int.tryParse(j['credit_term_months'].toString()),
       creditTermDays: j['credit_term_days'] == null ? null : int.tryParse(j['credit_term_days'].toString()),
       customerPoDate: parseLocalDateNullable(j['customer_po_date']),
@@ -287,6 +290,7 @@ class ArTransactionHeader {
         'billing_date': billingDate != null ? formatLocalDate(billingDate!) : null,
         'expected_payment_date': expectedPaymentDate != null ? formatLocalDate(expectedPaymentDate!) : null,
         'customer_po_no': customerPoNo,
+        'return_reason_id': returnReasonId,
         'credit_term_months': creditTermMonths,
         'credit_term_days': creditTermDays,
         'customer_po_date': customerPoDate != null ? formatLocalDate(customerPoDate!) : null,

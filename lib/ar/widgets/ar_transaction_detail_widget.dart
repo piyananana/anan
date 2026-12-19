@@ -46,6 +46,7 @@ import '../../sa/widgets/sa_doc_list_kit.dart';
 import '../../so/services/so_transaction_service.dart';
 import '../../utils/order_ref_picker.dart';
 import '../../sa/widgets/sa_doc_appbar_actions.dart';
+import '../../so/widgets/so_return_reason.dart';
 
 class ArTransactionDetailWidget extends StatefulWidget {
   final int? transactionId;
@@ -132,6 +133,8 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
   double _exchangeRate = 1.0;
   final _refNoCtrl = TextEditingController();
   final _poNoCtrl = TextEditingController(); // ใบแจ้งหนี้: เลขที่ใบสั่งซื้อของลูกค้า
+  int? _returnReasonId; // ลดหนี้ '50'/'55' — เหตุผลการคืน/ลดหนี้ (บังคับตอน Post)
+  bool get _hasReturnReason => _isCreditNote || _isCreditNoteWithBill;
   // ระยะเครดิต (เดือน/วัน) ของเอกสาร — ค่าเริ่มต้นจากลูกค้า แก้ได้ แล้วคำนวณวันครบกำหนดใหม่ (แบบธุรกรรม IM)
   final _creditMonthsCtrl = TextEditingController();
   final _creditDaysCtrl = TextEditingController();
@@ -363,6 +366,7 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
         _exchangeRate = h.exchangeRate;
         _refNoCtrl.text = h.refNo ?? '';
         _poNoCtrl.text = h.customerPoNo ?? '';
+        _returnReasonId = h.returnReasonId;
         _creditMonthsCtrl.text = h.creditTermMonths?.toString() ?? '';
         _creditDaysCtrl.text = h.creditTermDays?.toString() ?? '';
         _priceIncludesVat = h.priceIncludesVat;
@@ -531,6 +535,7 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
       _exchangeRate = 1.0;
       _refNoCtrl.clear();
       _poNoCtrl.clear();
+      _returnReasonId = null;
       _creditMonthsCtrl.clear();
       _creditDaysCtrl.clear();
       _poDate = null;
@@ -1401,6 +1406,7 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
       totalAmountLc: _totalAmountFc * lc,
       refNo: _refNoCtrl.text.isEmpty ? null : _refNoCtrl.text,
       customerPoNo: _isInvoice && _poNoCtrl.text.trim().isNotEmpty ? _poNoCtrl.text.trim() : null,
+      returnReasonId: _hasReturnReason ? _returnReasonId : null,
       creditTermMonths: _isInvoice && _creditMonthsCtrl.text.trim().isNotEmpty ? _creditMonths : null,
       creditTermDays: _isInvoice && _creditDaysCtrl.text.trim().isNotEmpty ? _creditDays : null,
       customerPoDate: _isInvoice ? _poDate : null,
@@ -1546,6 +1552,10 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
     }
     if (_selectedCustomer == null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_isEnglish ? 'Please select a customer' : 'กรุณาเลือกลูกค้า')));
+      return;
+    }
+    if (action == 'Post' && _hasReturnReason && _returnReasonId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_isEnglish ? 'Please select a return reason' : 'กรุณาเลือกเหตุผลการคืน/ลดหนี้')));
       return;
     }
     // BC ไม่ลงบัญชี จึงไม่ต้องตรวจสอบงวดบัญชี
@@ -2552,6 +2562,14 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
             if (picked != null) setState(() => _poDate = picked);
           }, onClear: () => setState(() => _poDate = null)),
         ]),
+      if (_hasReturnReason)
+        ReturnReasonField(
+          value: _returnReasonId,
+          editable: !_isReadOnly,
+          isEnglish: isEnglish,
+          decoration: _hDec(isEnglish ? 'Return reason' : 'เหตุผลการคืน/ลดหนี้', req: true),
+          onChanged: (v) => setState(() => _returnReasonId = v),
+        ),
       if (_isAdvanceReceipt)
         OrderRefField(
           docNo: _refSoDocNo,

@@ -1067,8 +1067,8 @@
  },
  "SoSalesReturnScreen": {
   "overview": {
-   "th": "ดูว่าสินค้าหรือลูกค้าใดคืนสินค้าหรือได้ลดหนี้บ่อย และคิดเป็นกี่ % ของยอดขาย\n- ใช้ข้อมูลชุดเดียวกับรายงานวิเคราะห์การขาย (ตารางไขว้)\n- รับคืนสินค้า = ใบลดหนี้รับคืนสินค้าใน IM · ลดหนี้ = ใบลดหนี้ส่วนลดใน IM และใบลดหนี้ที่บันทึกใน AR · เพิ่มหนี้ = ใบเพิ่มหนี้ใน IM และ AR (แยกตามประเภทเอกสารของระบบ ไม่ดูรหัสเอกสาร)\n- % คืน / % ลดหนี้ เทียบกับยอดขาย (ไม่รวมคืน ลดหนี้ และเพิ่มหนี้) · ช่อง % รวม ระบายสีเมื่อสูงกว่าค่าเฉลี่ยรวม 1.5 เท่าขึ้นไป\n- ยังไม่มีรหัสเหตุผลการคืน จึงวิเคราะห์ได้แค่ปริมาณ ยังไม่รู้ว่าคืนเพราะชำรุด ส่งผิด หรือราคา\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ?\n2. แผงเงื่อนไขด้านซ้าย: ช่วงเวลา ลูกค้า/พนักงานขาย ประเภทธุรกิจ/เขตการขาย สินค้า คลัง รูปแบบ (แถวตาม ลูกค้า สินค้า หมวด พนักงานขาย ... เดือน ล็อต และแหล่งข้อมูล) และเงื่อนไขที่บันทึกไว้\n3. การ์ดตัวเลขสรุป: ยอดขาย รับคืนสินค้า ลดหนี้ คืน+ลดหนี้รวม (%) เพิ่มหนี้ ยอดขายสุทธิ\n4. กราฟแท่งซ้อนรายเดือน: รับคืนสินค้าและลดหนี้ ชี้แท่งเพื่อดูยอดและ %\n5. แถบเครื่องมือ: การเรียง และแสดงเฉพาะแถวที่มีคืน/ลดหนี้/เพิ่มหนี้ หรือทั้งหมด\n6. ตาราง: กดแถวเพื่อดูบรรทัดคืน/ลดหนี้/เพิ่มหนี้ พร้อมใบขายที่อ้างถึง และจำนวนวันจากวันขายถึงวันคืน",
-   "en": "Shows which items or customers return goods or get credit notes most often, and what % of sales that is.\n- Uses the same data as Sales Analysis (Pivot).\n- Goods returned = IM sales return notes · Credit notes = IM discount credit notes and credit notes entered in AR · Debit notes = IM and AR debit notes (by system document type, not document code)\n- % returned / % credit compare with sales (excluding returns, credit and debit notes) · the % total cell is shaded when at least 1.5x the overall rate\n- There is no return reason code yet, so the report shows amounts only, not whether goods came back damaged, wrong, or for price.\n\n## Parts of the screen\n1. Top bar: report name and the ? button\n2. Left condition panel: period, customer / salesperson, business type / territory, item, warehouse, layout (rows by customer, item, category, salesperson ... month, lot, and data sources) and saved conditions\n3. Summary cards: sales, goods returned, credit notes, returns + credit notes (%), debit notes, net sales\n4. Monthly stacked bars: goods returned and credit notes; point at a bar for amounts and %\n5. Toolbar: sort, and show rows with returns / notes or all rows\n6. Table: click a row for the return / credit / debit lines with the sale document they refer to and days from sale to return"
+   "th": "ดูว่าสินค้าหรือลูกค้าใดคืนสินค้าหรือได้ลดหนี้บ่อย และคิดเป็นกี่ % ของยอดขาย\n- ใช้ข้อมูลชุดเดียวกับรายงานวิเคราะห์การขาย (ตารางไขว้)\n- รับคืนสินค้า = ใบลดหนี้รับคืนสินค้าใน IM · ลดหนี้ = ใบลดหนี้ส่วนลดใน IM และใบลดหนี้ที่บันทึกใน AR · เพิ่มหนี้ = ใบเพิ่มหนี้ใน IM และ AR (แยกตามประเภทเอกสารของระบบ ไม่ดูรหัสเอกสาร)\n- % คืน / % ลดหนี้ เทียบกับยอดขาย (ไม่รวมคืน ลดหนี้ และเพิ่มหนี้) · ช่อง % รวม ระบายสีเมื่อสูงกว่าค่าเฉลี่ยรวม 1.5 เท่าขึ้นไป\n- แถวตามเหตุผลการคืน หรือกลุ่มสาเหตุ (จากเมนูเหตุผลการคืนสินค้า ที่เลือกในใบคืน/ลดหนี้) ดูว่าคืนเพราะอะไร · ยอดขายและเพิ่มหนี้รวมอยู่แถว \"ไม่ใช่การคืน\" · คืน/ลดหนี้ที่ไม่ได้เลือกเหตุผลอยู่แถว \"ไม่ได้ระบุเหตุผล\"\n- กรองเหตุผลได้ (เฉพาะคืน/ลดหนี้ ยอดขายไม่ถูกนับ ช่อง % จึงว่าง)\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ?\n2. แผงเงื่อนไขด้านซ้าย: ช่วงเวลา ลูกค้า/พนักงานขาย ประเภทธุรกิจ/เขตการขาย สินค้า คลัง รูปแบบ (แถวตาม ลูกค้า สินค้า หมวด พนักงานขาย ... เดือน ล็อต เหตุผลการคืน กลุ่มสาเหตุ ตัวกรองเหตุผล และแหล่งข้อมูล) และเงื่อนไขที่บันทึกไว้\n3. การ์ดตัวเลขสรุป: ยอดขาย รับคืนสินค้า ลดหนี้ คืน+ลดหนี้รวม (%) เพิ่มหนี้ ยอดขายสุทธิ\n4. กราฟแท่งซ้อนรายเดือน: รับคืนสินค้าและลดหนี้ ชี้แท่งเพื่อดูยอดและ %\n5. แถบเครื่องมือ: การเรียง และแสดงเฉพาะแถวที่มีคืน/ลดหนี้/เพิ่มหนี้ หรือทั้งหมด\n6. ตาราง: กดแถวเพื่อดูบรรทัดคืน/ลดหนี้/เพิ่มหนี้ พร้อมใบขายที่อ้างถึง และจำนวนวันจากวันขายถึงวันคืน",
+   "en": "Shows which items or customers return goods or get credit notes most often, and what % of sales that is.\n- Uses the same data as Sales Analysis (Pivot).\n- Goods returned = IM sales return notes · Credit notes = IM discount credit notes and credit notes entered in AR · Debit notes = IM and AR debit notes (by system document type, not document code)\n- % returned / % credit compare with sales (excluding returns, credit and debit notes) · the % total cell is shaded when at least 1.5x the overall rate\n- Rows by return reason or cause group (from the Return Reasons menu, chosen on return / credit documents) show why goods came back · sales and debit notes sit in the \"not returns\" row · returns without a reason sit in \"no reason given\"\n- You can filter by reason (returns / credit notes only; sales are not counted, so % is blank)\n\n## Parts of the screen\n1. Top bar: report name and the ? button\n2. Left condition panel: period, customer / salesperson, business type / territory, item, warehouse, layout (rows by customer, item, category, salesperson ... month, lot, return reason, cause group, reason filter and data sources) and saved conditions\n3. Summary cards: sales, goods returned, credit notes, returns + credit notes (%), debit notes, net sales\n4. Monthly stacked bars: goods returned and credit notes; point at a bar for amounts and %\n5. Toolbar: sort, and show rows with returns / notes or all rows\n6. Table: click a row for the return / credit / debit lines with the sale document they refer to and days from sale to return"
   },
   "fields": [
    {
@@ -1097,13 +1097,14 @@
    }
   ],
   "steps": {
-   "th": "## ออกรายงาน\n1. เลือกช่วงเวลา (ค่าเริ่มต้น ต้นปีถึงวันนี้)\n2. เลือกแถวตาม เช่น สินค้า หรือ ลูกค้า\n3. กำหนดตัวกรองที่ต้องการ แล้วกด ประมวลผล\n4. เรียง % ของยอดขายมากไปน้อย เพื่อหาแถวที่คืนผิดปกติ\n5. กดแถวเพื่อดูใบคืนและใบขายที่อ้างถึง\n\n## ตัวอย่างการใช้\n- สินค้าที่คืนบ่อย: แถวตาม สินค้า เรียง % ของยอดขาย\n- ล็อตที่มีปัญหา: แถวตาม ล็อต\n- ลูกค้าที่ขอลดหนี้บ่อย: แถวตาม ลูกค้า ดูช่อง ลดหนี้\n\n## ปัญหาที่พบบ่อย\n- % สูงผิดปกติ: ยอดขายของแถวนั้นอยู่นอกช่วงวันที่ (ขายปีก่อน คืนปีนี้) ลองขยายช่วงเวลา\n- ไม่เห็นจำนวนในใบลดหนี้ AR: ใบที่บันทึกใน AR เป็นยอดเงิน ไม่มีจำนวนสินค้า\n- ไม่มีใบขายที่อ้างถึง: ใบคืนไม่ได้อ้างเอกสารขายตอนบันทึก",
-   "en": "## Run the report\n1. Choose the period (default year to date)\n2. Choose rows, e.g. item or customer\n3. Set any filters and press Generate\n4. Sort by % of sales to find unusual rows\n5. Click a row for the return notes and the sale documents they refer to\n\n## Examples\n- Items returned often: rows by item, sort % of sales\n- Problem lots: rows by lot\n- Customers asking for credit often: rows by customer, check Credit notes\n\n## Common issues\n- % unusually high: the row's sales were outside the period (sold last year, returned this year) — widen the period\n- No quantity on AR credit notes: notes entered in AR are amounts only\n- No sale document shown: the return did not reference a sale document when it was entered"
+   "th": "## ออกรายงาน\n1. เลือกช่วงเวลา (ค่าเริ่มต้น ต้นปีถึงวันนี้)\n2. เลือกแถวตาม เช่น สินค้า หรือ ลูกค้า\n3. กำหนดตัวกรองที่ต้องการ แล้วกด ประมวลผล\n4. เรียง % ของยอดขายมากไปน้อย เพื่อหาแถวที่คืนผิดปกติ\n5. กดแถวเพื่อดูใบคืนและใบขายที่อ้างถึง\n\n## ตัวอย่างการใช้\n- สินค้าที่คืนบ่อย: แถวตาม สินค้า เรียง % ของยอดขาย\n- ล็อตที่มีปัญหา: แถวตาม ล็อต\n- คืนเพราะอะไรมากที่สุด: แถวตาม เหตุผลการคืน หรือ กลุ่มสาเหตุ\n- สินค้าที่คืนเพราะชำรุด: กรองเหตุผล สินค้าชำรุด แถวตาม สินค้า\n- ลูกค้าที่ขอลดหนี้บ่อย: แถวตาม ลูกค้า ดูช่อง ลดหนี้\n\n## ปัญหาที่พบบ่อย\n- % สูงผิดปกติ: ยอดขายของแถวนั้นอยู่นอกช่วงวันที่ (ขายปีก่อน คืนปีนี้) ลองขยายช่วงเวลา\n- ไม่เห็นจำนวนในใบลดหนี้ AR: ใบที่บันทึกใน AR เป็นยอดเงิน ไม่มีจำนวนสินค้า\n- ไม่มีใบขายที่อ้างถึง: ใบคืนไม่ได้อ้างเอกสารขายตอนบันทึก",
+   "en": "## Run the report\n1. Choose the period (default year to date)\n2. Choose rows, e.g. item or customer\n3. Set any filters and press Generate\n4. Sort by % of sales to find unusual rows\n5. Click a row for the return notes and the sale documents they refer to\n\n## Examples\n- Items returned often: rows by item, sort % of sales\n- Problem lots: rows by lot\n- Main causes of returns: rows by return reason or cause group\n- Items returned as damaged: filter reason Damaged, rows by item\n- Customers asking for credit often: rows by customer, check Credit notes\n\n## Common issues\n- % unusually high: the row's sales were outside the period (sold last year, returned this year) — widen the period\n- No quantity on AR credit notes: notes entered in AR are amounts only\n- No sale document shown: the return did not reference a sale document when it was entered"
   },
   "related": [
    "SoSalesDiscountScreen",
    "SoSalesGpScreen",
-   "SoSalesAnalysisScreen"
+   "SoSalesAnalysisScreen",
+   "SoReturnReasonScreen"
   ]
  },
  "SoSalesCollectionScreen": {
@@ -1218,6 +1219,39 @@
    "SoSalesTargetScreen",
    "SoSalesSalespersonScreen",
    "SoSalesMonthlyScreen"
+  ]
+ },
+ "SoReturnReasonScreen": {
+  "overview": {
+   "th": "ข้อมูลหลักเหตุผลการคืนสินค้าและลดหนี้ฝั่งขาย ใช้เลือกในเอกสารและวิเคราะห์ในรายงานการคืนสินค้าและลดหนี้\n- ใช้ในใบรับคืนสินค้าและใบลดหนี้ส่วนลดของ IM และใบลดหนี้ที่บันทึกใน AR (หนึ่งเหตุผลต่อเอกสาร) บังคับเลือกตอน Post\n- ใบลดหนี้ AR ที่ระบบสร้างจากเอกสาร IM ได้เหตุผลเดียวกับเอกสาร IM\n- แต่ละเหตุผลอยู่ในกลุ่มสาเหตุ: สินค้าชำรุด/คุณภาพ · การจัดส่ง · ราคา/เอกสาร · ลูกค้า · อื่น ๆ ใช้สรุปในรายงาน\n- ระบบสร้างเหตุผลตั้งต้น 10 รายการให้ครั้งแรก แก้ชื่อ เพิ่ม หรือปิดการใช้งานได้\n- รหัสแก้ไม่ได้หลังบันทึก · เหตุผลที่มีเอกสารใช้แล้วลบไม่ได้ ให้ปิดการใช้งานแทน (เอกสารเดิมยังแสดงเหตุผลนั้น)\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อเมนู ปุ่มเพิ่มเหตุผล รีเฟรช และปุ่ม ?\n2. รายการด้านซ้าย: ค้นหา กรองตามกลุ่มสาเหตุหรือหยุดใช้ การ์ดแสดงกลุ่มและจำนวนเอกสารที่ใช้\n3. รายละเอียดด้านขวา: ตัวเลขจำนวนเอกสาร IM และ AR ที่ใช้ และข้อมูลเหตุผล",
+   "en": "Master list of sales return and credit note reasons, chosen on documents and analysed in the Sales Returns and Credit Notes report.\n- Used on IM sales return notes and discount credit notes, and on credit notes entered in AR (one reason per document); required on Post\n- AR credit notes created from IM documents get the same reason as the IM document\n- Each reason belongs to a cause group: quality / damage, delivery, price / document, customer, other; the report can summarise by group\n- The system creates 10 starter reasons the first time; you can rename, add or deactivate them\n- The code cannot be changed after saving; a reason already used on documents cannot be deleted, make it inactive instead (old documents still show it)\n\n## Parts of the screen\n1. Top bar: menu name, Add reason, Refresh and the ? button\n2. Left list: search, filter by cause group or inactive; cards show the group and how many documents use it\n3. Right detail: counts of IM and AR documents using it, and the reason details"
+  },
+  "fields": [
+   {
+    "th": "กลุ่มสาเหตุ",
+    "en": "Cause group",
+    "d": {
+     "th": "จัดกลุ่มเหตุผลเพื่อสรุปในรายงาน: สินค้าชำรุด/คุณภาพ การจัดส่ง ราคา/เอกสาร ลูกค้า อื่น ๆ",
+     "en": "Groups reasons for report summaries: quality / damage, delivery, price / document, customer, other"
+    }
+   },
+   {
+    "th": "ลำดับในรายการ",
+    "en": "Sort order",
+    "d": {
+     "th": "ลำดับที่แสดงในช่องเลือกเหตุผลของเอกสาร (น้อยขึ้นก่อน)",
+     "en": "Order in the document's reason drop-down (lower first)"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## เพิ่มเหตุผล\n1. กด เพิ่มเหตุผล\n2. ใส่รหัส ชื่อไทย ชื่ออังกฤษ และเลือกกลุ่มสาเหตุ\n3. กด บันทึก\n\n## เลิกใช้เหตุผล\n1. เลือกเหตุผลจากรายการ กด แก้ไข\n2. เอาเครื่องหมายใช้งานออก แล้วบันทึก เหตุผลจะไม่แสดงให้เลือกในเอกสารใหม่\n\n## ปัญหาที่พบบ่อย\n- ไม่มีปุ่มลบ: มีเอกสารใช้เหตุผลนี้แล้ว\n- เพิ่มแล้วไม่เห็นในเอกสาร: ปิดหน้าเอกสารแล้วเปิดใหม่",
+   "en": "## Add a reason\n1. Press Add reason\n2. Enter the code, Thai and English names, and choose the cause group\n3. Press Save\n\n## Retire a reason\n1. Select it in the list and press Edit\n2. Untick Active and save; it no longer appears on new documents\n\n## Common issues\n- No Delete button: documents already use this reason\n- A new reason does not appear on a document: close and reopen the document screen"
+  },
+  "related": [
+   "SoSalesReturnScreen",
+   "ImTransactionScreen",
+   "ArTransactionScreen"
   ]
  }
 }

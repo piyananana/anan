@@ -208,6 +208,14 @@
      "th": "ใบรับชำระ: จำนวนที่ตัดหนี้ของเอกสารแต่ละใบ (ชำระบางส่วนได้)",
      "en": "Receipts: amount applied to each open document (partial payments allowed)."
     }
+   },
+   {
+    "th": "เหตุผลการคืน/ลดหนี้",
+    "en": "Return reason",
+    "d": {
+     "th": "ใบลดหนี้: เหตุผลที่ลดหนี้ (จากเมนูเหตุผลการคืนสินค้า) บังคับเลือกก่อน Post ใช้วิเคราะห์ในรายงานการคืนสินค้าและลดหนี้",
+     "en": "Credit notes: why the credit was given (from the Return Reasons menu); required before Post and analysed in the Sales Returns and Credit Notes report."
+    }
    }
   ],
   "steps": {
@@ -223,7 +231,8 @@
    "ArGlAccountSetupScreen",
    "ArBulkBillingScreen",
    "ArAgingReportScreen",
-   "ArTransactionReportScreen"
+   "ArTransactionReportScreen",
+   "SoReturnReasonScreen"
   ]
  },
  "ArBulkBillingScreen": {

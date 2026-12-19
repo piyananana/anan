@@ -62,6 +62,7 @@ import '../../cd/services/cd_wht_type_service.dart';
 import 'im_cash_sale_panel.dart';
 import '../../sa/widgets/sa_doc_appbar_actions.dart';
 import 'im_print_form_runner.dart';
+import '../../so/widgets/so_return_reason.dart';
 
 double _parseNum(String s) => double.tryParse(s.trim()) ?? 0;
 
@@ -345,6 +346,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
   String? _refSoDocNoLabel;
   final _refNoCtrl = TextEditingController();
   final _poNoCtrl = TextEditingController(); // '30'/'31'/'32' — เลขที่ใบสั่งซื้อของลูกค้า
+  int? _returnReasonId; // '35'/'40' — เหตุผลการคืน/ลดหนี้ (บังคับตอน Post)
   // ส่วนลดท้ายบิลของเอกสารขาย (% แล้วตามด้วยเงินสด) — ปันส่วนเข้าแต่ละรายการ
   final _billDiscPctCtrl = TextEditingController();
   final _cashDiscCtrl = TextEditingController();
@@ -759,6 +761,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
     _refDims = null;
     _refNoCtrl.clear();
     _poNoCtrl.clear();
+    _returnReasonId = null;
     _billDiscPctCtrl.clear();
     _cashDiscCtrl.clear();
     _poDate = null;
@@ -881,6 +884,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
     _branchId = h.branchId;
     _refNoCtrl.text = h.refNo ?? '';
     _poNoCtrl.text = h.customerPoNo ?? '';
+    _returnReasonId = h.returnReasonId;
     _billDiscPctCtrl.text = h.billDiscountPercent != 0 ? _CountLine._fmtInput(h.billDiscountPercent) : '';
     _cashDiscCtrl.text = h.cashDiscountAmount != 0 ? _CountLine._fmtInput(h.cashDiscountAmount) : '';
     _poDate = h.customerPoDate;
@@ -2543,6 +2547,10 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
       warn(isEnglish ? 'Please select a source document' : 'กรุณาเลือกเอกสารต้นฉบับ');
       return;
     }
+    if (action == 'Post' && _isArReturnCnMode && _returnReasonId == null) {
+      warn(isEnglish ? 'Please select a return reason' : 'กรุณาเลือกเหตุผลการคืน/ลดหนี้');
+      return;
+    }
     if (_lines.isEmpty) {
       warn(_isTransferMode
           ? (isEnglish ? 'Please add at least one transfer line' : 'กรุณาเพิ่มรายการโอนสินค้าอย่างน้อย 1 รายการ')
@@ -2653,6 +2661,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
         refSoId: _isDeliverMode ? _refSoId : null,
         customerPoNo: _isDeliverMode && _poNoCtrl.text.trim().isNotEmpty ? _poNoCtrl.text.trim() : null,
         customerPoDate: _isDeliverMode ? _poDate : null,
+        returnReasonId: _isArReturnCnMode ? _returnReasonId : null,
         currencyId: (_isApVendorMode || _isArCustomerMode) ? _currency?.id : null,
         currencyCode: (_isApVendorMode || _isArCustomerMode) ? (_currency?.currencyCode ?? CurrencyService.baseCode) : null,
         exchangeRate: (_isApVendorMode || _isArCustomerMode) ? _exchangeRate : 1,
@@ -3564,6 +3573,15 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
                 ? null
                 : IconButton(icon: const Icon(Icons.clear, size: 18), onPressed: () => setState(() => _poDate = null)),
           );
+    final reasonW = !_isArReturnCnMode
+        ? null
+        : ReturnReasonField(
+            value: _returnReasonId,
+            editable: !_isReadOnly,
+            isEnglish: isEnglish,
+            decoration: _hDec(isEnglish ? 'Return reason *' : 'เหตุผลการคืน *', editable: !_isReadOnly),
+            onChanged: (v) => setState(() => _returnReasonId = v),
+          );
     final hasCurrency = _isApVendorMode || _isArCustomerMode;
     final rateEditable = !_isReadOnly || (_isDlnDeferredMode && _status == 'Delivered' && _canEditBilling && _isForeignCurrency);
 
@@ -3636,7 +3654,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
           ? null
           : _hGroup(2, _isApVendorMode ? (isEnglish ? 'Vendor / Reference' : 'ผู้ขาย / อ้างอิง') : (isEnglish ? 'Customer / Reference' : 'ลูกค้า / อ้างอิง'), _gParty, [
               _hRow(partyRow1, partyW != null && partyRow1.length > 1 ? [2, for (var i = 1; i < partyRow1.length; i++) 1] : null),
-              _hRow([if (custPoNoW != null) custPoNoW, if (custPoDateW != null) custPoDateW, refNoW, if (invDateW != null) invDateW]),
+              _hRow([if (custPoNoW != null) custPoNoW, if (custPoDateW != null) custPoDateW, if (reasonW != null) reasonW, refNoW, if (invDateW != null) invDateW]),
             ]);
       // ③ เงื่อนไขการเงิน
       final g3 = !finMode

@@ -304,6 +304,14 @@
      "th": "มิติบัญชี (โครงการ แผนก ฯลฯ) ของบรรทัด ช่องที่ผังบัญชีบังคับต้องกรอกก่อน Post",
      "en": "GL dimensions (project, department, ...) of the line; those required by the chart must be filled before Post."
     }
+   },
+   {
+    "th": "เหตุผลการคืน",
+    "en": "Return reason",
+    "d": {
+     "th": "ใบรับคืนสินค้าจากลูกค้าและใบลดหนี้ลูกค้า: เหตุผลที่คืนหรือลดหนี้ (จากเมนูเหตุผลการคืนสินค้า) บังคับเลือกก่อน Post ใบลดหนี้ AR ที่สร้างให้ได้เหตุผลเดียวกัน",
+     "en": "Customer returns and customer credit notes: why goods came back or were credited (from the Return Reasons menu); required before Post, and the AR credit note created gets the same reason."
+    }
    }
   ],
   "steps": {
@@ -321,7 +329,8 @@
    "ImStockMovementReportScreen",
    "ImPeriodClosingScreen",
    "ImLotScreen",
-   "ImSerialScreen"
+   "ImSerialScreen",
+   "SoReturnReasonScreen"
   ]
  }
 }

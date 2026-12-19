@@ -23,9 +23,10 @@ import '../../sa/utils/sa_menu_scope.dart';
 import '../../sa/utils/sa_menu_theme.dart';
 import '../../sa/widgets/sa_report_kit.dart';
 import '../widgets/so_report_kit.dart';
+import '../widgets/so_return_reason.dart';
 import '../widgets/so_sales_lines_dialog.dart';
 
-const _rowDims = ['customer', 'item', 'category', 'salesperson', 'customer_group', 'territory', 'branch', 'warehouse', 'doc_type', 'month', 'lot'];
+const _rowDims = ['customer', 'item', 'category', 'salesperson', 'customer_group', 'territory', 'branch', 'warehouse', 'doc_type', 'month', 'lot', 'reason', 'reason_cat'];
 const _thMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const _enMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const _highBg = Color(0xFFFFF1D6);
@@ -33,7 +34,12 @@ const _highBg = Color(0xFFFFF1D6);
 const _retColor = Color(0xFFD9577A), _cnColor = Color(0xFF2A78D6);
 
 String _ymd(DateTime d, bool e) => e ? arDmy.format(d) : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year + 543}';
-String _dimName(String d, bool e) => d == 'lot' ? (e ? 'Lot' : 'ล็อต') : salesDimName(d, e);
+String _dimName(String d, bool e) => switch (d) {
+      'lot' => e ? 'Lot' : 'ล็อต',
+      'reason' => e ? 'Return reason' : 'เหตุผลการคืน',
+      'reason_cat' => e ? 'Cause group' : 'กลุ่มสาเหตุ',
+      _ => salesDimName(d, e),
+    };
 String _kindName(String k, bool e) => switch (k) {
       'ret' => e ? 'Goods returned' : 'รับคืนสินค้า',
       'cn' => e ? 'Credit notes' : 'ลดหนี้',
@@ -74,8 +80,9 @@ class SoSalesReturnScreen extends StatefulWidget {
 class _State extends State<SoSalesReturnScreen> {
   final _ar = ArFilter();
   final _im = ImFilter()..types.clear();
-  final Set<int> _wh = {}, _bt = {}, _tr = {};
+  final Set<int> _wh = {}, _bt = {}, _tr = {}, _rs = {};
   static List<ArLookup> _btList = [], _trList = [];
+  List<ReturnReason> _reasons = [];
   Company? _company;
   String _userName = '';
   bool _loading = true, _generating = false, _generated = false;
@@ -128,6 +135,9 @@ class _State extends State<SoSalesReturnScreen> {
           ];
         } catch (_) {}
       }
+      try {
+        _reasons = await ReturnReasonService().fetchAll();
+      } catch (_) {}
     } catch (ex) {
       _error = ex.toString().replaceFirst('Exception: ', '');
     }
@@ -140,6 +150,7 @@ class _State extends State<SoSalesReturnScreen> {
         if (_wh.isNotEmpty) 'warehouse_ids': _wh.join(','),
         if (_bt.isNotEmpty) 'business_type_ids': _bt.join(','),
         if (_tr.isNotEmpty) 'territory_ids': _tr.join(','),
+        if (_rs.isNotEmpty) 'reason_ids': _rs.join(','),
         'sources': [if (_srcIm) 'IM', if (_srcAr) 'AR'].join(','),
         'date_from': arYmd.format(_from),
         'date_to': arYmd.format(_to),
@@ -181,6 +192,7 @@ class _State extends State<SoSalesReturnScreen> {
           _ar.label(e, currency: false),
           _lookupLabel('ประเภทธุรกิจ', 'Business type', _btList, _bt, e),
           _lookupLabel('เขตการขาย', 'Territory', _trList, _tr, e),
+          if (_rs.isNotEmpty) '${e ? 'Reason' : 'เหตุผล'}: ${_reasons.where((x) => _rs.contains(x.id)).map((x) => x.code).join(', ')}',
           _im.label(e, warehouse: false),
           PoWarehouseCard.label2(_wh, e),
           if (!(_srcIm && _srcAr)) '${e ? 'Source' : 'แหล่งข้อมูล'}: ${_srcIm ? (e ? 'stock sales' : 'ขายสินค้า') : (e ? 'AR invoices' : 'ใบแจ้งหนี้ AR')}',
@@ -200,6 +212,7 @@ class _State extends State<SoSalesReturnScreen> {
         'wh': _wh.toList(),
         'bt': _bt.toList(),
         'tr': _tr.toList(),
+        'rs': _rs.toList(),
         'r': _rowDim,
         's': _sort,
         'src': [_srcIm, _srcAr],
@@ -218,6 +231,9 @@ class _State extends State<SoSalesReturnScreen> {
       _tr
         ..clear()
         ..addAll(ints(p['tr']));
+      _rs
+        ..clear()
+        ..addAll(ints(p['rs']));
       _rowDim = _rowDims.contains(p['r']) ? '${p['r']}' : 'customer';
       _sort = const ['amt', 'pct', 'qty', 'sale', 'code'].contains(p['s']) ? '${p['s']}' : 'amt';
       final src = (p['src'] as List?) ?? const [true, true];
@@ -283,6 +299,14 @@ class _State extends State<SoSalesReturnScreen> {
           ]),
           ReportLabel(e ? 'Data sources' : 'แหล่งข้อมูล'),
           ReportCheck(e ? 'Stock documents (IM)' : 'เอกสารสินค้า (IM)', _srcIm, (v) => setState(() => _srcIm = v), hint: e ? 'sales, returns, credit / debit notes with cost' : 'ขาย รับคืน ลดหนี้ เพิ่มหนี้ มีต้นทุน'),
+          ReportLabel(e ? 'Return reason (returns / credit notes only)' : 'เหตุผลการคืน (เฉพาะคืน/ลดหนี้)'),
+          _reasons.isEmpty
+              ? Text(e ? '(none set up)' : '(ยังไม่ได้ตั้งค่า)', style: const TextStyle(fontSize: 12, color: ImKit.ink3))
+              : Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final x in _reasons)
+                    if (x.id != null) ReportChip(x.label(e), _rs.contains(x.id), () => setState(() => _rs.contains(x.id) ? _rs.remove(x.id) : _rs.add(x.id!))),
+                ]),
+          if (_rs.isNotEmpty) Text(e ? 'Sales are excluded when filtering by reason, so % of sales is blank' : 'เมื่อกรองเหตุผล ยอดขายจะไม่ถูกนับ ช่อง % ของยอดขายจึงว่าง', style: const TextStyle(fontSize: 11.5, color: ImKit.amber)),
           ReportCheck(e ? 'Invoices / notes entered in AR' : 'ใบแจ้งหนี้/เพิ่มหนี้/ลดหนี้ที่บันทึกใน AR', _srcAr, (v) => setState(() => _srcAr = v), hint: e ? 'services — no quantity or cost' : 'งานบริการ — ไม่มีจำนวนและต้นทุน'),
         ]),
         ReportFilterCard(no: 7, title: e ? 'Saved conditions' : 'เงื่อนไขที่บันทึกไว้', color: ImKit.gMore, children: [
@@ -314,7 +338,15 @@ class _State extends State<SoSalesReturnScreen> {
   }
 
   String _rowLabel(Map<String, dynamic> r, bool e) {
-    if (r['rk'] == null) return _runRow == 'lot' ? (e ? '(no lot)' : '(ไม่มีล็อต)') : (e ? '(not specified)' : '(ไม่ระบุ)');
+    if (r['rk'] == null) {
+      return switch (_runRow) {
+        'lot' => e ? '(no lot)' : '(ไม่มีล็อต)',
+        'reason' || 'reason_cat' => e ? '(no reason given)' : '(ไม่ได้ระบุเหตุผล)',
+        _ => e ? '(not specified)' : '(ไม่ระบุ)',
+      };
+    }
+    if ((_runRow == 'reason' || _runRow == 'reason_cat') && r['rk'] == '-') return e ? 'Sales / debit notes (not returns)' : 'ยอดขาย / เพิ่มหนี้ (ไม่ใช่การคืน)';
+    if (_runRow == 'reason_cat') return returnReasonCategoryName('${r['rk']}', e);
     if (_runRow == 'month') {
       final s = '${r['rk']}';
       final y = int.tryParse(s.substring(0, 4)) ?? 0, m = int.tryParse(s.substring(5, 7)) ?? 1;
@@ -512,11 +544,12 @@ class _State extends State<SoSalesReturnScreen> {
     }
     if (!mounted) return;
     final th = ScreenTheme.of(context);
-    const w = [80.0, 150.0, 96.0, 190.0, 220.0, 80.0, 80.0, 100.0, 110.0, 80.0, 56.0];
+    const w = [80.0, 150.0, 96.0, 170.0, 190.0, 220.0, 80.0, 80.0, 100.0, 110.0, 80.0, 56.0];
     final heads = [
       e ? 'Date' : 'วันที่',
       e ? 'Document' : 'เอกสาร',
       e ? 'Type' : 'ประเภท',
+      e ? 'Reason' : 'เหตุผล',
       e ? 'Customer' : 'ลูกค้า',
       e ? 'Item' : 'สินค้า',
       e ? 'Lot' : 'ล็อต',
@@ -560,7 +593,7 @@ class _State extends State<SoSalesReturnScreen> {
                         Container(
                           color: const Color(0xFFF6F8FA),
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                          child: Row(children: [for (var i = 0; i < w.length; i++) cell(heads[i], w[i], right: i == 6 || i == 7 || i == 10, bold: true)]),
+                          child: Row(children: [for (var i = 0; i < w.length; i++) cell(heads[i], w[i], right: i == 7 || i == 8 || i == 11, bold: true)]),
                         ),
                         Expanded(
                           child: ListView.builder(
@@ -580,14 +613,17 @@ class _State extends State<SoSalesReturnScreen> {
                                   cell(arDate(r['doc_date']), w[0]),
                                   Tooltip(message: imName(r, 'doc_name_thai', 'doc_name_eng', e), child: cell(doc, w[1])),
                                   cell(_kindName(kind, e), w[2], color: kind == 'ret' ? _retColor : (kind == 'cn' ? _cnColor : null)),
-                                  cell(cust.trim(), w[3]),
-                                  cell(item.trim(), w[4]),
-                                  cell('${r['lot_no'] ?? ''}', w[5]),
-                                  cell(arNum(r['qty']) == 0 ? '' : arFmt(arNum(r['qty']), const ArCol('', 1, fmt: ArFmt.qty)), w[6], right: true),
-                                  cell(money(arNum(r['net'])), w[7], right: true),
-                                  cell('${r['ref_doc_no'] ?? ''}', w[8]),
-                                  cell(r['ref_doc_date'] == null ? '' : arDate(r['ref_doc_date']), w[9]),
-                                  cell(r['days_after_sale'] == null ? '' : '${r['days_after_sale']}', w[10], right: true),
+                                  Tooltip(
+                                      message: imName(r, 'reason_name_thai', 'reason_name_eng', e),
+                                      child: cell(r['reason_code'] == null ? '' : '${r['reason_code']}  ${imName(r, 'reason_name_thai', 'reason_name_eng', e)}', w[3])),
+                                  cell(cust.trim(), w[4]),
+                                  cell(item.trim(), w[5]),
+                                  cell('${r['lot_no'] ?? ''}', w[6]),
+                                  cell(arNum(r['qty']) == 0 ? '' : arFmt(arNum(r['qty']), const ArCol('', 1, fmt: ArFmt.qty)), w[7], right: true),
+                                  cell(money(arNum(r['net'])), w[8], right: true),
+                                  cell('${r['ref_doc_no'] ?? ''}', w[9]),
+                                  cell(r['ref_doc_date'] == null ? '' : arDate(r['ref_doc_date']), w[10]),
+                                  cell(r['days_after_sale'] == null ? '' : '${r['days_after_sale']}', w[11], right: true),
                                 ]),
                               );
                             },
@@ -597,13 +633,13 @@ class _State extends State<SoSalesReturnScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                           decoration: const BoxDecoration(border: Border(top: BorderSide(color: ImKit.ink3))),
                           child: Row(children: [
-                            cell('${e ? 'Total' : 'รวม'} ${ls.length} ${e ? 'lines' : 'บรรทัด'}${ls.length >= 2000 ? (e ? ' (first 2,000)' : ' (แสดง 2,000 บรรทัดแรก)') : ''}', w.take(7).fold<double>(0, (a, b) => a + b), bold: true),
-                            cell(money(sum), w[7], right: true, bold: true),
+                            cell('${e ? 'Total' : 'รวม'} ${ls.length} ${e ? 'lines' : 'บรรทัด'}${ls.length >= 2000 ? (e ? ' (first 2,000)' : ' (แสดง 2,000 บรรทัดแรก)') : ''}', w.take(8).fold<double>(0, (a, b) => a + b), bold: true),
+                            cell(money(sum), w[8], right: true, bold: true),
                             cell(
                                 daysList.isEmpty
                                     ? ''
                                     : '${e ? 'avg days sale to return' : 'คืนหลังขายเฉลี่ย'} ${(daysList.fold<double>(0, (a, b) => a + b) / daysList.length).toStringAsFixed(1)} ${e ? 'days' : 'วัน'}',
-                                w[8] + w[9] + w[10],
+                                w[9] + w[10] + w[11],
                                 bold: true),
                           ]),
                         ),
