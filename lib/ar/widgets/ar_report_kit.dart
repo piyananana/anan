@@ -460,6 +460,10 @@ class ArReportResult extends StatefulWidget {
   final bool isEnglish;
   final Widget? toolbar;
   final void Function(String code, String name)? onCustomer;
+  /// สีพื้นของช่องบนจอ (index แถวใน rows, index คอลัมน์) — null = ไม่ระบาย; PDF/Excel ไม่ใช้
+  final Color? Function(int row, int col)? cellBg;
+  /// กดช่องตัวเลขของแถวรายละเอียด (คอลัมน์ที่ 2 เป็นต้นไป) เช่น ดูบรรทัดของเดือนนั้น
+  final void Function(int row, int col)? onCell;
   final String emptyText;
   final bool groupsCollapsible;
   final int version; // เปลี่ยนเมื่อข้อมูลเปลี่ยน (สร้าง PDF ใหม่)
@@ -486,6 +490,8 @@ class ArReportResult extends StatefulWidget {
     this.canExport = true,
     this.toolbar,
     this.onCustomer,
+    this.cellBg,
+    this.onCell,
     this.emptyText = '',
     this.groupsCollapsible = true,
     this.pdfBuilder,
@@ -725,6 +731,16 @@ class ArReportResultState extends State<ArReportResult> {
                     w = InkWell(
                       onTap: () => widget.onCustomer!(r.customerCode!, r.customerName ?? ''),
                       child: DefaultTextStyle.merge(style: TextStyle(color: th.ink, decoration: TextDecoration.underline), child: w),
+                    );
+                  }
+                  if (widget.onCell != null && i > 0 && r.kind == ArRowKind.detail && text.isNotEmpty) {
+                    w = InkWell(onTap: () => widget.onCell!(idx, i), child: w);
+                  }
+                  final bg = widget.cellBg?.call(idx, i);
+                  if (bg != null) {
+                    w = DecoratedBox(
+                      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(3)),
+                      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1), child: w),
                     );
                   }
                   cells.add(SizedBox(width: widths[i], child: Tooltip(message: text.length > 30 ? text : '', waitDuration: const Duration(milliseconds: 600), child: w)));

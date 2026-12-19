@@ -562,8 +562,66 @@
    "en": "## Run the report\n1. Set the sales date range and any filters\n2. Pick Rows by and Columns by in the Layout card\n3. Press Generate\n4. With split columns, choose the measure above the table (net sales, quantity, gross profit, GP %, gross sales, documents) — no need to regenerate\n5. Click a row to see its sales lines (up to 2,000)\n6. Print preview (PDF) / Download Excel give the same table as on screen\n\n## Examples\n- Best-selling items: rows = item, columns = none, highest first\n- Monthly sales per customer: rows = customer, columns = month\n- Profit by salesperson: rows = salesperson, columns = quarter, show gross profit\n\n## Common problems\n- Does not match the output VAT report: this report leaves out deposit receipts/refunds and voided documents\n- Gross profit unusually high: invoices entered in AR carry no cost (e.g. billing of delivery notes); tick \"Shipped, not yet invoiced\" or look at stock sales (IM) only\n- (not specified) rows: the customer/item has no value for that dimension, or service lines without an item code"
   },
   "related": [
+   "SoSalesMonthlyScreen",
    "SoPendingDeliveryReportScreen",
    "SoQuoteSoStatusReportScreen",
+   "VatReportScreen"
+  ]
+ },
+ "SoSalesMonthlyScreen": {
+  "overview": {
+   "th": "ยอดขายรายเดือนย้อนหลัง 12 เดือน แยกตามลูกค้า สินค้า พนักงานขาย หรือมิติอื่น เพื่อดูว่าแต่ละรายขายได้เดือนละเท่าไร และเดือนไหนตก\n- ใช้ข้อมูลชุดเดียวกับรายงานวิเคราะห์การขาย (ตารางไขว้): ยอดขายจากบรรทัดใบแจ้งหนี้/เพิ่มหนี้/ลดหนี้ที่ Posted ต้นทุนจากบรรทัดสินค้าใน IM\n- 12 เดือนนับย้อนจากเดือนสุดท้ายที่เลือก เช่น เลือก ธ.ค. 69 = ม.ค. 69 ถึง ธ.ค. 69\n- ช่องสีแดงอ่อน = เดือนที่ยอดต่ำกว่าครึ่งหนึ่งของค่าเฉลี่ยต่อเดือนของแถวนั้น นับตั้งแต่เดือนแรกที่แถวนั้นมียอด (ลูกค้าใหม่ไม่ถูกระบายเดือนก่อนเริ่มซื้อ)\n- 3 เดือนล่าสุด เทียบเฉลี่ย = ค่าเฉลี่ยของ 3 เดือนสุดท้ายเทียบค่าเฉลี่ย 12 เดือน ติดลบมากคือกำลังลดลง\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ?\n2. แผงเงื่อนไขด้านซ้าย: เดือนสุดท้าย ลูกค้า ประเภทธุรกิจ/เขตการขาย สินค้า คลัง รูปแบบ (แถวตาม แหล่งข้อมูล ของแถม) และเงื่อนไขที่บันทึกไว้ กดเลขการ์ดเพื่อย่อ/ขยาย\n3. การ์ดตัวเลขสรุป: ยอดรวม 12 เดือน เฉลี่ยต่อเดือน เดือนสูงสุด เดือนต่ำสุด จำนวนรายที่มียอดและที่ลดลง 30% ขึ้นไป\n4. กราฟแท่งยอดรวมรายเดือน: แท่งสีจางคือเดือนที่ต่ำกว่าครึ่งหนึ่งของค่าเฉลี่ย ชี้แท่งเพื่อดูยอด\n5. แถบเครื่องมือ: ตัววัด (ยอดขายสุทธิ จำนวน กำไรขั้นต้น) การเรียง และซ่อนแถวที่ไม่มียอด\n6. ตาราง: กดชื่อแถว = บรรทัดขายทั้ง 12 เดือน กดช่องเดือน = บรรทัดขายของเดือนนั้น",
+   "en": "Monthly sales for the last 12 months by customer, item, salesperson or another dimension — how much each sells per month and which months dropped.\n- Uses the same data as Sales Analysis (Pivot): sales from posted invoice / debit / credit note lines, cost from IM item lines.\n- The 12 months end at the month you choose, e.g. Dec 26 = Jan 26 to Dec 26.\n- Light red cells = months below half the row's monthly average, counted from the row's first month with sales (new customers are not flagged before they start buying).\n- Last 3 vs avg = the average of the last 3 months against the 12-month average; a large negative means declining.\n\n## Parts of the screen\n1. Top bar: report name and the ? button\n2. Left condition panel: last month, customer, business type / territory, item, warehouse, layout (rows by, data sources, free goods) and saved conditions. Click a card number to collapse / expand\n3. Summary cards: 12-month total, average per month, best month, lowest month, rows with sales and rows down 30% or more\n4. Monthly bar chart: faded bars are months below half the average; hover a bar for its value\n5. Toolbar: measure (net sales, quantity, gross profit), sort, hide rows with no sales\n6. Table: click a row name for its sales lines over 12 months, click a month cell for that month's lines"
+  },
+  "fields": [
+   {
+    "th": "เดือนสุดท้าย",
+    "en": "Last month",
+    "d": {
+     "th": "เดือนสุดท้ายของช่วง 12 เดือน ปุ่มลัด: ถึงเดือนนี้ ถึงเดือนก่อน ปีนี้ (ม.ค.-ธ.ค.) ปีก่อน (ม.ค.-ธ.ค.)",
+     "en": "The last of the 12 months. Shortcuts: to this month, to last month, this year (Jan-Dec), last year (Jan-Dec)"
+    }
+   },
+   {
+    "th": "แถวตาม",
+    "en": "Rows by",
+    "d": {
+     "th": "ลูกค้า สินค้า พนักงานขาย หมวดสินค้า กลุ่มลูกค้า ประเภทธุรกิจ เขตการขาย จังหวัด สาขา คลัง",
+     "en": "Customer, item, salesperson, item category, customer group, business type, territory, province, branch, warehouse"
+    }
+   },
+   {
+    "th": "ตัววัด",
+    "en": "Measure",
+    "d": {
+     "th": "ยอดขายสุทธิ (ก่อน VAT หลังส่วนลดและรับคืน) จำนวนในหน่วยหลัก หรือกำไรขั้นต้น เปลี่ยนได้โดยไม่ต้องประมวลผลใหม่ — จำนวนเหมาะกับแถวตามสินค้า เพราะสินค้าต่างหน่วยรวมกันไม่มีความหมาย",
+     "en": "Net sales (before VAT, after discounts and returns), quantity in base unit, or gross profit; switch without regenerating — quantity makes sense with item rows, since different units don't add up"
+    }
+   },
+   {
+    "th": "เดือนที่มียอด",
+    "en": "Months sold",
+    "d": {
+     "th": "จำนวนเดือนใน 12 เดือนที่แถวนั้นมียอด ใช้ดูความสม่ำเสมอของลูกค้า/สินค้า",
+     "en": "How many of the 12 months had sales — shows how regular a customer / item is"
+    }
+   },
+   {
+    "th": "3 เดือนล่าสุด เทียบเฉลี่ย",
+    "en": "Last 3 vs avg",
+    "d": {
+     "th": "(ค่าเฉลี่ย 3 เดือนสุดท้าย ÷ ค่าเฉลี่ย 12 เดือน − 1) × 100 เรียง \"ลดลงมากก่อน\" เพื่อหารายที่กำลังหาย",
+     "en": "(average of last 3 months / 12-month average - 1) x 100. Sort \"biggest drop first\" to find who is fading"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. เลือกเดือนสุดท้าย (หรือกดปุ่มลัด)\n2. กำหนดตัวกรองและเลือกแถวตามในการ์ดรูปแบบ\n3. กด ประมวลผล\n4. เลือกตัววัดและการเรียงที่แถบเหนือตาราง ไม่ต้องประมวลผลใหม่\n5. กดชื่อแถวหรือช่องเดือนเพื่อดูบรรทัดขาย (สูงสุด 2,000 บรรทัด)\n6. แท็บ ตัวอย่างพิมพ์ (PDF) / Excel ได้ตารางเดียวกับบนจอ (ไม่มีสีระบาย)\n\n## ตัวอย่างการใช้\n- ลูกค้าที่ซื้อน้อยลง: แถว = ลูกค้า, เรียง ลดลงมากก่อน\n- สินค้าขายตามฤดูกาล: แถว = สินค้า, ตัววัด = จำนวน, ดูช่องสีแดงที่ซ้ำเดือนเดิม\n- ผลงานรายเดือนของพนักงานขาย: แถว = พนักงานขาย\n\n## ปัญหาที่พบบ่อย\n- เดือนล่าสุดยังไม่จบ ทำให้ 3 เดือนล่าสุดดูลดลง: เลือก \"ถึงเดือนก่อน\"\n- ยอดไม่ตรงรายงานภาษีขาย: ไม่รวมใบรับเงินมัดจำ/คืนมัดจำ และเอกสารที่ยกเลิก\n- ยอดติดลบในบางเดือน: เดือนนั้นมีรับคืน/ลดหนี้มากกว่ายอดขาย",
+   "en": "## Run the report\n1. Choose the last month (or a shortcut)\n2. Set filters and pick Rows by in the Layout card\n3. Press Generate\n4. Pick the measure and sort above the table — no need to regenerate\n5. Click a row name or a month cell to see sales lines (up to 2,000)\n6. Print preview (PDF) / Excel give the same table as on screen (without highlighting)\n\n## Examples\n- Customers buying less: rows = customer, sort biggest drop first\n- Seasonal items: rows = item, measure = quantity, look for red cells in the same months\n- Salesperson monthly performance: rows = salesperson\n\n## Common issues\n- The current month is not over, so the last 3 months look low: choose \"to last month\"\n- Does not match the output VAT report: deposits / deposit refunds and voided documents are excluded\n- Negative month: returns / credit notes exceeded sales that month"
+  },
+  "related": [
+   "SoSalesAnalysisScreen",
+   "SoPendingDeliveryReportScreen",
    "VatReportScreen"
   ]
  }
