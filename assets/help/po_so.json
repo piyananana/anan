@@ -569,7 +569,8 @@
    "VatReportScreen",
    "SoSalesDailyScreen",
    "SoSalesGpScreen",
-   "SoSalesSalespersonScreen"
+   "SoSalesSalespersonScreen",
+   "SoSalesPriceScreen"
   ]
  },
  "SoSalesMonthlyScreen": {
@@ -793,7 +794,8 @@
    "SoSalesMonthlyScreen",
    "SoSalesYoyScreen",
    "SoSalesDailyScreen",
-   "SoSalesSalespersonScreen"
+   "SoSalesSalespersonScreen",
+   "SoSalesPriceScreen"
   ]
  },
  "SoSalesSalespersonScreen": {
@@ -843,7 +845,49 @@
    "SoSalesAnalysisScreen",
    "SoSalesGpScreen",
    "SoSalesDailyScreen",
-   "SalespersonScreen"
+   "SalespersonScreen",
+   "SoSalesPriceScreen"
+  ]
+ },
+ "SoSalesPriceScreen": {
+  "overview": {
+   "th": "เทียบราคาที่ขายจริงกับราคาตามตารางราคาของลูกค้า ณ วันที่เอกสาร เพื่อดูว่าขายต่ำหรือสูงกว่าตารางเท่าไร และพนักงานขายคนใดให้ราคาต่ำบ่อย ใช้แทนรายงานการเปลี่ยนแปลงราคาขายของระบบเดิม\n- ตรวจเฉพาะบรรทัดขายสินค้าใน IM (ขายเชื่อ ส่งของ ขายสด) ไม่รวมของแถม รับคืน/ลดหนี้ และงานบริการที่บันทึกใน AR\n- ราคาตามตาราง = ราคาที่ระบบจะเสนอให้ ณ วันที่เอกสาร: ตารางราคาของลูกค้า ถ้าไม่มีใช้ตารางราคาหลัก รวมโปรโมชั่น ขั้นจำนวน หน่วยนับ และแปลงรวม/ไม่รวม VAT ให้ตรงกับเอกสาร\n- เทียบได้ 2 แบบ: ราคาหลังส่วนลด (ส่วนลดบรรทัดและท้ายบิล) หรือราคาก่อนส่วนลด (ราคาที่กรอก)\n- ผลต่างมูลค่า = (ราคาจริง - ราคาตามตาราง) × จำนวน เป็นเงินบาทไม่รวม VAT ติดลบ = ขายต่ำกว่าตาราง\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ?\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ ลูกค้า/พนักงานขาย ประเภทธุรกิจ/เขตการขาย สินค้า คลัง ตัวเลือก และเงื่อนไขที่บันทึกไว้\n3. การ์ดตัวเลขสรุป: บรรทัดที่ตรวจ ต่ำกว่าตาราง สูงกว่าตาราง ไม่มีราคาในตาราง พนักงานขายที่ให้ราคาต่ำ (กดการ์ดเพื่อกรอง)\n4. แถบเครื่องมือ: จัดกลุ่ม การเทียบ การเรียง และสถานะบรรทัด เปลี่ยนได้โดยไม่ต้องประมวลผลใหม่\n5. ตาราง: กดชื่อแถวกลุ่มเพื่อดูรายบรรทัดของกลุ่มนั้น (กดกากบาทที่ป้ายเพื่อกลับ) ช่องต่าง % ระบายแดงเมื่อต่ำกว่าตาราง เขียวเมื่อสูงกว่า",
+   "en": "Compares the actual selling price with the customer's price list on the document date — how far below or above the list sales were, and which salespeople often sell below it. Replaces the legacy selling price change report.\n- Checks stock sales lines in IM (credit sale, delivery, cash sale) only; free goods, returns / credit notes and services entered in AR are excluded.\n- List price = the price the system would offer on the document date: the customer's price list, else the default list, with promotions, quantity breaks, units and VAT-inclusive conversion to match the document.\n- Two comparisons: price after discounts (line and bill discount) or price before discount (the entered price).\n- Variance = (actual - list price) x quantity, in base currency excl. VAT; negative = sold below the list.\n\n## Parts of the screen\n1. Top bar: report name and the ? button\n2. Left condition panel: dates, customer / salesperson, business type / territory, item, warehouse, options and saved conditions\n3. Summary cards: lines checked, below list, above list, no list price, salespeople below list (click a card to filter)\n4. Toolbar: grouping, comparison, sort and line status — change without regenerating\n5. Table: click a group row for its lines (clear the tag to go back). Diff % is red below the list, green above"
+  },
+  "fields": [
+   {
+    "th": "จัดกลุ่ม",
+    "en": "Group",
+    "d": {
+     "th": "ตามพนักงานขาย (ยอดแบ่งตามสัดส่วนในเอกสาร) / ตามสินค้า / ตามลูกค้า / รายบรรทัด",
+     "en": "By salesperson (amounts split by the document shares) / by item / by customer / line detail"
+    }
+   },
+   {
+    "th": "ไม่มีราคาในตาราง",
+    "en": "No list price",
+    "d": {
+     "th": "สินค้าไม่อยู่ในตารางราคาของลูกค้าและตารางราคาหลัก หรือราคาในตารางยังไม่มีผล ณ วันที่เอกสาร — ตรวจไม่ได้ ควรเพิ่มราคาในตาราง",
+     "en": "The item is not in the customer's or the default list, or its list price was not yet in effect on the document date — cannot be checked; consider adding it"
+    }
+   },
+   {
+    "th": "ตารางราคา",
+    "en": "Price list",
+    "d": {
+     "th": "รหัสตารางที่ใช้เทียบ \"โปร\" = ราคาโปรโมชั่น \"(SO)\" = บรรทัดดึงราคามาจากใบสั่งขาย",
+     "en": "The list used. \"promo\" = promotion price, \"(SO)\" = the line took its price from a sales order"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. เลือกช่วงวันที่และตัวกรอง\n2. กด ประมวลผล\n3. เลือกจัดกลุ่ม การเทียบ และสถานะที่แถบเหนือตาราง\n4. กดชื่อแถวกลุ่มเพื่อดูบรรทัดที่อยู่ในกลุ่ม\n5. แท็บ ตัวอย่างพิมพ์ (PDF) / Excel ได้ตารางเดียวกับบนจอ\n\n## ตัวอย่างการใช้\n- ใครให้ราคาต่ำบ่อย: จัดกลุ่มตามพนักงานขาย เรียง ต่ำกว่าตารางบ่อยสุด\n- สินค้าที่มักขายต่ำกว่าตาราง: จัดกลุ่มตามสินค้า สถานะ ต่ำกว่าตาราง\n- ส่วนลดกินราคาเท่าไร: เทียบราคาหลังส่วนลด เทียบกับราคาก่อนส่วนลด\n\n## ปัญหาที่พบบ่อย\n- บรรทัดเป็น ไม่มีราคาในตาราง จำนวนมาก: ตารางราคายังไม่ครบสินค้า หรือวันที่มีผลของราคาเริ่มหลังวันที่ขาย\n- ราคาขายสูงกว่าตาราง: ราคามาจากใบสั่งขาย ผู้ดูแลระบบแก้ราคา หรือตารางราคาเปลี่ยนภายหลัง (เทียบกับราคา ณ วันที่เอกสารเสมอ)",
+   "en": "## Run the report\n1. Choose the dates and filters\n2. Press Generate\n3. Pick grouping, comparison and status above the table\n4. Click a group row to see its lines\n5. Print preview (PDF) / Excel give the same table as on screen\n\n## Examples\n- Who often sells below the list: group by salesperson, sort Most often below\n- Items often sold below the list: group by item, status Below list\n- How much discounts take off the price: compare after discounts vs before discount\n\n## Common issues\n- Many lines with No list price: the price list does not cover every item, or the price became effective after the sale\n- Price above the list: the price came from a sales order, an administrator changed it, or the list changed later (the report always compares with the price on the document date)"
+  },
+  "related": [
+   "SoSalesSalespersonScreen",
+   "SoSalesGpScreen",
+   "ImPriceListScreen"
   ]
  }
 }
