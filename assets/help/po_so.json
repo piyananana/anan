@@ -687,7 +687,8 @@
    "SoSalesDailyScreen",
    "SoSalesGpScreen",
    "SoSalesSalespersonScreen",
-   "SoSalesRfmScreen"
+   "SoSalesRfmScreen",
+   "SoSalesActivityScreen"
   ]
  },
  "SoSalesDailyScreen": {
@@ -970,7 +971,8 @@
    "SoSalesAnalysisScreen",
    "SoSalesGpScreen",
    "SoSalesMonthlyScreen",
-   "SoSalesRfmScreen"
+   "SoSalesRfmScreen",
+   "SoSalesActivityScreen"
   ]
  },
  "SoSalesRfmScreen": {
@@ -1011,7 +1013,49 @@
   "related": [
    "SoSalesAbcScreen",
    "SoSalesSalespersonScreen",
-   "SoSalesYoyScreen"
+   "SoSalesYoyScreen",
+   "SoSalesActivityScreen"
+  ]
+ },
+ "SoSalesActivityScreen": {
+  "overview": {
+   "th": "ตอบ 3 คำถามในรายงานเดียว: ช่วงนี้ได้ลูกค้าใหม่กี่ราย ลูกค้ารายใดไม่ซื้อเกินจำนวนวันที่กำหนด และสินค้าใดไม่มีขาย\n- ใช้ข้อมูลชุดเดียวกับรายงานวิเคราะห์การขาย (ตารางไขว้) ดูประวัติทั้งหมดจนถึงวันที่สิ้นสุด\n- ลูกค้าใหม่ = ซื้อครั้งแรกในช่วงเวลาที่เลือก · ซื้อซ้ำแล้ว = มีเอกสารขายตั้งแต่ 2 ใบ\n- ลูกค้าหยุดซื้อ = ไม่ซื้อเกินเกณฑ์วัน นับถึงวันที่สิ้นสุด · ยอด 12 เดือนก่อนหยุด = ยอดซื้อ 12 เดือนจนถึงวันที่ซื้อล่าสุด (ยอดต่อปีที่หายไป)\n- สินค้าไม่เคลื่อนไหว = ไม่มีขายเกินเกณฑ์วัน หรือไม่เคยขาย · คงเหลือ = ยอดคงเหลือปัจจุบันของคลังที่เลือก\n- ตัวกรองลูกค้า พนักงานขาย และสาขา มีผลกับการขาย สินค้าที่ไม่มีขายภายใต้ตัวกรองนั้นจึงนับว่าไม่เคลื่อนไหว\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ?\n2. แผงเงื่อนไขด้านซ้าย: ช่วงเวลา ลูกค้า/พนักงานขาย ประเภทธุรกิจ/เขตการขาย สินค้า คลัง แหล่งข้อมูล และเงื่อนไขที่บันทึกไว้\n3. ปุ่มมุมมอง: ลูกค้าใหม่ ลูกค้าหยุดซื้อ สินค้าไม่เคลื่อนไหว (สลับได้โดยไม่ต้องประมวลผลใหม่)\n4. การ์ดตัวเลขสรุป: ลูกค้าใหม่ ลูกค้าใหม่ที่ซื้อซ้ำแล้ว ลูกค้าหยุดซื้อ ลูกค้าที่ยังซื้ออยู่ สินค้าไม่เคลื่อนไหว มูลค่าคงเหลือสินค้าไม่เคลื่อนไหว (กดการ์ดเพื่อสลับมุมมอง)\n5. กราฟลูกค้าใหม่รายเดือน 12 เดือน (มุมมองลูกค้าใหม่)\n6. แถบเครื่องมือ: เกณฑ์วัน 30 60 90 180 365 วัน การจัดกลุ่ม การเรียง และตัวเลือกสินค้า\n7. ตาราง: กดชื่อลูกค้าหรือสินค้าเพื่อดูบรรทัดขาย",
+   "en": "Answers three questions in one report: how many new customers came in, which customers have not bought for a set number of days, and which items are not selling.\n- Uses the same data as Sales Analysis (Pivot), looking at the whole history up to the end date.\n- New customer = first purchase in the chosen period · Repeat order = 2 or more sales documents\n- Lapsed customer = no purchase beyond the day threshold, counted to the end date · 12 months before stopping = purchases in the 12 months up to the last purchase (the yearly sales at risk)\n- Idle item = no sales beyond the day threshold, or never sold · On hand = current balance of the selected warehouses\n- Customer, salesperson and branch filters apply to sales, so an item with no sales under those filters counts as idle.\n\n## Parts of the screen\n1. Top bar: report name and the ? button\n2. Left condition panel: period, customer / salesperson, business type / territory, item, warehouse, data sources and saved conditions\n3. View buttons: new customers, lapsed customers, idle items (switch without regenerating)\n4. Summary cards: new customers, new with a repeat order, lapsed, active, idle items, stock value of idle items (click a card to switch view)\n5. New customers per month chart, 12 months (new customers view)\n6. Toolbar: day threshold 30 / 60 / 90 / 180 / 365, grouping, sort and item options\n7. Table: click a customer or item for its sales lines"
+  },
+  "fields": [
+   {
+    "th": "ช่วงเวลา",
+    "en": "Period",
+    "d": {
+     "th": "ลูกค้าใหม่ = ซื้อครั้งแรกในช่วงนี้ · จำนวนวันที่ไม่ซื้อ/ไม่มีขายนับถึงวันที่สิ้นสุด",
+     "en": "New customers = first purchase in this period · days without purchase / sales count to the end date"
+    }
+   },
+   {
+    "th": "ยอด 12 เดือนก่อนหยุด / ยอดช่วงเดียวกันปีก่อน",
+    "en": "12 mo. before stopping / same period last year",
+    "d": {
+     "th": "ยอดก่อนหยุดบอกว่าลูกค้ารายนั้นเคยซื้อปีละเท่าไร · ยอดปีก่อนคือช่วงวันที่เดียวกันของปีที่แล้ว",
+     "en": "Before stopping shows how much the customer used to buy per year · last year is the same dates one year earlier"
+    }
+   },
+   {
+    "th": "ไม่นับสินค้าที่สร้างภายในเกณฑ์วัน",
+    "en": "Skip items created within the threshold",
+    "d": {
+     "th": "สินค้าที่เพิ่งสร้างและยังไม่เคยขาย ยังไม่ถือว่าไม่เคลื่อนไหว",
+     "en": "Newly created items that have never been sold are not counted as idle yet"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. เลือกช่วงเวลา (ค่าเริ่มต้น เดือนนี้)\n2. กำหนดตัวกรองที่ต้องการ\n3. กด ประมวลผล\n4. เลือกมุมมอง และเกณฑ์วันที่แถบเหนือตาราง\n5. ส่งรายชื่อให้พนักงานขายติดตาม (ตัวอย่างพิมพ์ / Excel)\n\n## ตัวอย่างการใช้\n- ลูกค้าใหม่เดือนนี้ที่ยังไม่ซื้อซ้ำ: มุมมองลูกค้าใหม่ ดูช่องซื้อซ้ำแล้ว\n- ลูกค้าที่หายไปของพนักงานขายแต่ละคน: มุมมองลูกค้าหยุดซื้อ จัดกลุ่มตามพนักงานขายประจำ\n- สินค้าค้างสต็อก: มุมมองสินค้าไม่เคลื่อนไหว เลือก เฉพาะที่มีของคงเหลือ เรียงมูลค่าคงเหลือ\n\n## ปัญหาที่พบบ่อย\n- ลูกค้าเก่าแสดงเป็นลูกค้าใหม่: ประวัติขายก่อนเริ่มใช้ระบบไม่ได้นำเข้า\n- สินค้าบริการแสดงเป็นไม่เคลื่อนไหว: กรองประเภทสินค้าเป็น สินค้าสต็อก\n- คงเหลือไม่ตรงกับวันที่สิ้นสุด: คงเหลือเป็นยอดปัจจุบันเสมอ",
+   "en": "## Run the report\n1. Choose the period (default this month)\n2. Set any filters\n3. Press Generate\n4. Pick a view and the day threshold above the table\n5. Hand the list to salespeople (print preview / Excel)\n\n## Examples\n- New customers this month without a second order: new customers view, check Repeat order\n- Each salesperson's lost customers: lapsed view, group by salesperson\n- Dead stock: idle items view, Only items with stock, sort by stock value\n\n## Common issues\n- Old customers shown as new: sales history before go-live was not imported\n- Service items listed as idle: filter item type to stock items\n- On hand differs from the end date: on hand is always the current balance"
+  },
+  "related": [
+   "SoSalesRfmScreen",
+   "SoSalesYoyScreen",
+   "SoSalesAbcScreen"
   ]
  }
 }

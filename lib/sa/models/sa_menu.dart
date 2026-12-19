@@ -172,6 +172,7 @@ import '../../so/screens/so_sales_price_screen.dart';
 import '../../so/screens/so_sales_discount_screen.dart';
 import '../../so/screens/so_sales_abc_screen.dart';
 import '../../so/screens/so_sales_rfm_screen.dart';
+import '../../so/screens/so_sales_activity_screen.dart';
 import '../../so/screens/so_bulk_close_screen.dart';
 
 import '../../ap/screens/ap_vendor_screen.dart';
@@ -457,6 +458,7 @@ class Menu {
     'SoSalesDiscountScreen': (context) => const SoSalesDiscountScreen(),
     'SoSalesAbcScreen': (context) => const SoSalesAbcScreen(),
     'SoSalesRfmScreen': (context) => const SoSalesRfmScreen(),
+    'SoSalesActivityScreen': (context) => const SoSalesActivityScreen(),
     'SoBulkCloseScreen': (context) => const SoBulkCloseScreen(),
     'PoBulkCloseScreen': (context) => const PoBulkCloseScreen(),
 
