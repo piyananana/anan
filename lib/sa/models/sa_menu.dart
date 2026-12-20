@@ -469,6 +469,7 @@ class Menu {
     'SoSalesTargetScreen': (context) => const SoSalesTargetScreen(),
     'SoSalesTargetReportScreen': (context) => const SoSalesTargetReportScreen(),
     'SoReturnReasonScreen': (context) => const SoReturnReasonScreen(),
+    'SoLostReasonScreen': (context) => const SoLostReasonScreen(),
     'SoBulkCloseScreen': (context) => const SoBulkCloseScreen(),
     'PoBulkCloseScreen': (context) => const PoBulkCloseScreen(),
 

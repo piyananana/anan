@@ -42,6 +42,7 @@ import '../../cd/widgets/cd_user_branch_picker.dart';
 import '../../sa/widgets/sa_doc_appbar_actions.dart';
 import '../../sa/widgets/sa_doc_list_kit.dart';
 import '../../gl/widgets/gl_dimension_picker_field.dart';
+import 'so_return_reason.dart';
 
 class QuoteTransactionDetailWidget extends StatefulWidget {
   final int? transactionId;
@@ -151,6 +152,7 @@ class _QuoteTransactionDetailWidgetState extends State<QuoteTransactionDetailWid
   final _cashDiscCtrl = TextEditingController();
   String _status = 'Draft';
   String? _voidReason;
+  int? _lostReasonId; // เหตุผลที่ไม่ได้งาน (ใบที่ปิดโดยยังสั่งไม่ครบ) — แสดงอย่างเดียว
   DocActions _actions = const DocActions();
   List<DocApprovalStep> _approvals = [];
   String? _approvalMode;
@@ -287,6 +289,7 @@ class _QuoteTransactionDetailWidgetState extends State<QuoteTransactionDetailWid
     _branchId = defaultDocBranchId();
     _status = 'Draft';
     _voidReason = null;
+    _lostReasonId = null;
     _actions = const DocActions();
     _salespersons = const [];
     _approvals = [];
@@ -371,6 +374,7 @@ class _QuoteTransactionDetailWidgetState extends State<QuoteTransactionDetailWid
         _branchId = h.branchId;
         _status = 'Draft';
         _voidReason = null;
+        _lostReasonId = null;
         _actions = const DocActions();
         _salespersons = const [];
         _approvals = [];
@@ -427,6 +431,7 @@ class _QuoteTransactionDetailWidgetState extends State<QuoteTransactionDetailWid
         _branchId = h.branchId;
         _status = h.status;
         _voidReason = h.voidReason;
+        _lostReasonId = h.lostReasonId;
         _actions = h.actions;
         _salespersons = h.salespersons;
         _approvals = h.approvals;
@@ -807,6 +812,34 @@ class _QuoteTransactionDetailWidgetState extends State<QuoteTransactionDetailWid
     );
   }
 
+  // ปิดใบที่ยังสั่งไม่ครบ: เลือกเหตุผลที่ไม่ได้งาน (so_lost_reason) + หมายเหตุ
+  Future<void> _closeLost() async {
+    final isEnglish = _isEnglish;
+    final pick = await showLostReasonDialog(context,
+        isEnglish: isEnglish,
+        title: isEnglish ? 'Close Sale Quote' : 'ปิดใบเสนอราคา',
+        message: isEnglish
+            ? 'Not all of this quote has been ordered. Closing ends the rest as not won; choose why it was lost.'
+            : 'ใบเสนอราคานี้ยังออกใบสั่งขายไม่ครบ การปิดคือส่วนที่เหลือไม่ได้งาน กรุณาเลือกเหตุผลที่ไม่ได้งาน',
+        confirmLabel: isEnglish ? 'Close' : 'ปิดใบเสนอราคา',
+        confirmColor: DocBarColors.post);
+    if (pick == null || !mounted) return;
+    setState(() => _isSaving = true);
+    try {
+      await _service.closeTransaction(_id!, reason: pick.note, lostReasonId: pick.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isEnglish ? 'Done' : 'สำเร็จ')));
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(e.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
   void _voidDoc() {
     final isEnglish = _isEnglish;
     _reasonAction(
@@ -866,17 +899,10 @@ class _QuoteTransactionDetailWidgetState extends State<QuoteTransactionDetailWid
       a.add(DocBarAction.primary(en ? 'Submit' : 'ส่งอนุมัติ', busy ? null : _submit, DocBarColors.submit));
     }
     if (['Approved', 'PartiallyConverted', 'FullyConverted'].contains(_status) && canApprove && !widget.viewOnly) {
-      // ยังออกใบสั่งขายไม่ครบ = ต้องใส่เหตุผล (บันทึกในประวัติเอกสาร) · ครบแล้วยืนยันอย่างเดียว
+      // ยังออกใบสั่งขายไม่ครบ = ต้องเลือกเหตุผลที่ไม่ได้งาน (+ หมายเหตุ บันทึกในประวัติเอกสาร) · ครบแล้วยืนยันอย่างเดียว
       final open = _lines.any((l) => l.qtyQuoted - l.qtyConverted > 0.0000001);
       a.add(DocBarAction.primary(en ? 'Close' : 'ปิดใบเสนอราคา', busy ? null : open
-          ? () => _reasonAction(
-              title: en ? 'Close Sale Quote' : 'ปิดใบเสนอราคา',
-              message: en
-                  ? 'Not all of this quote has been ordered. Closing ends the rest; please give a reason (e.g. expired, customer declined).'
-                  : 'ใบเสนอราคานี้ยังออกใบสั่งขายไม่ครบ การปิดคือยุติส่วนที่เหลือ กรุณาระบุเหตุผล (เช่น หมดอายุ ลูกค้าไม่ตอบรับ)',
-              confirmLabel: en ? 'Close' : 'ปิดใบเสนอราคา',
-              color: DocBarColors.post,
-              action: (r) => _service.closeTransaction(_id!, reason: r))
+          ? _closeLost
           : () => _confirmAction(
               'ยืนยันปิดใบเสนอราคา', 'Close Sale Quote',
               'ปิดใบเสนอราคานี้? ออกใบสั่งขายครบแล้ว',
@@ -1816,6 +1842,17 @@ class _QuoteTransactionDetailWidgetState extends State<QuoteTransactionDetailWid
             if (_status == 'Void' && (_voidReason ?? '').isNotEmpty) ...[
               Text('${isEnglish ? 'Void reason' : 'เหตุผลการยกเลิก'}: $_voidReason',
                   style: TextStyle(color: Colors.red[700], fontWeight: FontWeight.w600)),
+              const SizedBox(height: 12),
+            ],
+            if (_status == 'Closed' && _lostReasonId != null) ...[
+              ReturnReasonField(
+                kind: SoReasonKind.lost,
+                value: _lostReasonId,
+                editable: false,
+                isEnglish: isEnglish,
+                decoration: InputDecoration(labelText: isEnglish ? 'Lost reason (closed before fully ordered)' : 'เหตุผลที่ไม่ได้งาน (ปิดก่อนสั่งครบ)', border: const OutlineInputBorder()),
+                onChanged: (_) {},
+              ),
               const SizedBox(height: 12),
             ],
             // แผงอนุมัติกลาง (ตามลำดับ / คนใดคนหนึ่ง) — ปฏิเสธ = เอกสารกลับเป็นร่าง

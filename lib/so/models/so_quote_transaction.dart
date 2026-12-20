@@ -55,6 +55,8 @@ class QuoteTransactionHeader {
   final String status;
   final String approvalMode;
   final String? voidReason;
+  /// เหตุผลที่ไม่ได้งาน (so_lost_reason) — ตั้งตอนปิดใบที่ยังสั่งไม่ครบ · backend จัดการเอง ไม่ส่งกลับตอนบันทึก
+  final int? lostReasonId;
   // ถอย / ยกเลิก / ลบ + ประวัติ (เฉพาะ fetchRow)
   final DocActions actions;
   final double totalQty;
@@ -107,6 +109,7 @@ class QuoteTransactionHeader {
     this.status = 'Draft',
     this.approvalMode = 'ALL',
     this.voidReason,
+    this.lostReasonId,
     this.actions = const DocActions(),
     this.totalQty = 0,
     this.totalValueLc = 0,
@@ -156,6 +159,7 @@ class QuoteTransactionHeader {
       status: json['status'] ?? 'Draft',
       approvalMode: json['approval_mode'] ?? 'ALL',
       voidReason: json['void_reason'],
+      lostReasonId: (json['lost_reason_id'] as num?)?.toInt(),
       actions: DocActions.fromJson(json),
       totalQty: toDouble(json['total_qty']),
       totalValueLc: toDouble(json['total_value_lc']),

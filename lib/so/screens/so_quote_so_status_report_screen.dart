@@ -4,6 +4,7 @@
 //         (+ ใบสั่งขายที่ไม่มีใบเสนอราคา) · เงื่อนไขที่บันทึกไว้
 //   ขวา: ตัวเลขสรุป (ใบเสนอราคา+มูลค่า อัตราปิดการขาย หมดอายุยังไม่สั่ง หมดอายุใน 7 วัน รอบเวลาเฉลี่ย) + ตาราง/PDF/Excel
 //        จัดกลุ่มตามใบเสนอราคา · กดแถวเพื่อเปิดใบเสนอราคา/ใบสั่งขาย
+//   + เหตุผลที่ไม่ได้งาน (ใบที่ปิดก่อนสั่งครบ): ตัวกรอง · แสดงที่หัวใบ · ตัวเลขสรุปมูลค่าที่ไม่ได้งาน + เหตุผลหลัก (user 2026-12-20)
 //   backend: GET /quote_so_status_report
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -18,6 +19,7 @@ import '../../sa/utils/sa_menu_scope.dart';
 import '../../sa/utils/sa_menu_theme.dart';
 import '../../sa/widgets/sa_report_kit.dart';
 import '../widgets/so_report_kit.dart';
+import '../widgets/so_return_reason.dart';
 
 class QuoteSoStatusReportScreen extends StatefulWidget {
   const QuoteSoStatusReportScreen({super.key});
@@ -34,6 +36,8 @@ class _State extends State<QuoteSoStatusReportScreen> {
   final Set<int> _wh = {};
   final Set<String> _st = {};
   final Set<String> _pg = {};
+  final Set<int> _lr = {}; // เหตุผลที่ไม่ได้งาน
+  List<ReturnReason> _lost = [];
   Company? _company;
   String _userName = '';
   bool _loading = true, _generating = false, _generated = false;
@@ -67,6 +71,9 @@ class _State extends State<QuoteSoStatusReportScreen> {
       _userName = (await AuthService().getAuthHeader())['UserName'] ?? '';
       _company = await CompanyService().fetchCompany();
       await Future.wait([ArFilter.loadLookups(), ImFilter.loadLookups()]);
+      try {
+        _lost = await ReturnReasonService(SoReasonKind.lost).fetchAll();
+      } catch (_) {}
     } catch (ex) {
       _error = ex.toString().replaceFirst('Exception: ', '');
     }
@@ -86,6 +93,7 @@ class _State extends State<QuoteSoStatusReportScreen> {
         ..._im.params(branch: false, uom: false, warehouse: false),
         if (_wh.isNotEmpty) 'warehouse_ids': _wh.join(','),
         if (_withSo) 'include_so': '1',
+        if (_lr.isNotEmpty) 'lost_reason_ids': _lr.join(','),
       });
       if (!mounted) return;
       final e = _isEnglish;
@@ -97,10 +105,11 @@ class _State extends State<QuoteSoStatusReportScreen> {
           '${e ? 'as of' : 'ณ'} ${arDmy.format(_asOf)}',
           if (_st.isNotEmpty) '${e ? 'Status' : 'สถานะ'}: ${_st.map((s) => soStatusName(s, e)).join(', ')}',
           if (_pg.isNotEmpty) '${e ? 'Progress' : 'ความคืบหน้า'}: ${_pg.map((s) => soProgressName(s, e)).join(', ')}',
+          if (_lr.isNotEmpty) '${e ? 'Lost reason' : 'เหตุผลที่ไม่ได้งาน'}: ${_lost.where((r) => _lr.contains(r.id)).map((r) => r.code).join(', ')}',
           _ar.label(e),
           _im.label(e, warehouse: false),
           PoWarehouseCard.label2(_wh, e),
-          if (_withSo) e ? 'incl. SOs without quote' : 'รวมใบสั่งขายที่ไม่มีใบเสนอราคา',
+          if (_withSo && _lr.isEmpty) e ? 'incl. SOs without quote' : 'รวมใบสั่งขายที่ไม่มีใบเสนอราคา',
         ].where((s) => s.isNotEmpty).join('  |  ');
         _version++;
       });
@@ -111,7 +120,7 @@ class _State extends State<QuoteSoStatusReportScreen> {
     }
   }
 
-  Map<String, dynamic> _presetNow() => {'ar': _ar.toPreset(), 'im': _im.toPreset(), 'wh': _wh.toList(), 'st': _st.toList(), 'pg': _pg.toList(), 'so': _withSo};
+  Map<String, dynamic> _presetNow() => {'ar': _ar.toPreset(), 'im': _im.toPreset(), 'wh': _wh.toList(), 'st': _st.toList(), 'pg': _pg.toList(), 'lr': _lr.toList(), 'so': _withSo};
   void _applyPreset(Map<String, dynamic> p) {
     setState(() {
       if (p['ar'] is Map) _ar.applyPreset(Map<String, dynamic>.from(p['ar'] as Map));
@@ -125,6 +134,9 @@ class _State extends State<QuoteSoStatusReportScreen> {
       _pg
         ..clear()
         ..addAll(((p['pg'] as List?) ?? const []).map((x) => '$x'));
+      _lr
+        ..clear()
+        ..addAll(((p['lr'] as List?) ?? const []).map((x) => (x as num).toInt()));
       _withSo = p['so'] != false;
     });
     _generate();
@@ -157,6 +169,15 @@ class _State extends State<QuoteSoStatusReportScreen> {
           _chips(e, _st, _quoteStatuses, soStatusName),
           ReportLabel(e ? 'Line progress' : 'ความคืบหน้าของบรรทัด'),
           _chips(e, _pg, _progresses, soProgressName),
+          if (_lost.isNotEmpty) ...[
+            ReportLabel(e ? 'Lost reason (quotes closed before fully ordered)' : 'เหตุผลที่ไม่ได้งาน (ใบที่ปิดก่อนสั่งครบ)'),
+            Wrap(spacing: 4, runSpacing: 4, children: [
+              ReportChip(e ? 'All' : 'ทั้งหมด', _lr.isEmpty, () => setState(_lr.clear)),
+              for (final r in _lost)
+                if (r.isActive || _lr.contains(r.id))
+                  ReportChip(r.label(e), _lr.contains(r.id), () => setState(() => _lr.contains(r.id) ? _lr.remove(r.id) : _lr.add(r.id!))),
+            ]),
+          ],
         ]),
         ArFilterCard(filter: _ar, no: 3, isEnglish: e, onChanged: () => setState(() {}), salespersonLabel: e ? 'Salesperson of the document' : 'พนักงานขายของเอกสาร'),
         ImItemFilterCard(filter: _im, no: 4, isEnglish: e, onChanged: () => setState(() {}), showType: false, showCosting: false),
@@ -204,7 +225,9 @@ class _State extends State<QuoteSoStatusReportScreen> {
     }
     final rows = <ArRow>[];
     final quotes = <dynamic>{}, expiredQ = <dynamic>{}, soonQ = <dynamic>{};
-    double quoteV = 0, orderedV = 0, expiredV = 0, soonV = 0;
+    double quoteV = 0, orderedV = 0, expiredV = 0, soonV = 0, lostV = 0;
+    final lostQ = <dynamic>{};
+    final lostBy = <String, double>{}; // เหตุผล -> มูลค่าที่ไม่ได้งาน
     final cycles = <int>[];
     for (final g in groups.entries) {
       final f = g.value.first;
@@ -227,6 +250,7 @@ class _State extends State<QuoteSoStatusReportScreen> {
             if ('${f['salesperson_names'] ?? ''}'.isNotEmpty) '${f['salesperson_names']}'.split(', ').first,
             if (f['valid_until_date'] != null) '${e ? 'valid until' : 'ใช้ได้ถึง'} ${arDate(f['valid_until_date'])}${exp ? (e ? ' (expired)' : ' (หมดอายุ)') : ''}',
             soStatusName('${f['status']}', e),
+            if (f['lost_reason_code'] != null) '${e ? 'lost' : 'ไม่ได้งาน'}: ${f['lost_reason_code']} ${e && '${f['lost_reason_name_en'] ?? ''}'.isNotEmpty ? f['lost_reason_name_en'] : f['lost_reason_name_th'] ?? ''}',
             if (f['approved_date'] != null) '${e ? 'approved' : 'อนุมัติ'} ${arDate(f['approved_date'])}${appr.isEmpty ? '' : ' ${e ? 'by' : 'โดย'} $appr'}',
           ].join(' · '),
           null, null, '', null, '', '', g.value.fold<double>(0, (s, r) => s + arNum(r['quote_value_lc'])), '',
@@ -248,6 +272,12 @@ class _State extends State<QuoteSoStatusReportScreen> {
           if (r['expired'] == true && p != 'closed') {
             expiredQ.add(r['quote_id']);
             expiredV += qv * openShare;
+          }
+          if (p == 'closed' && openShare > 0) {
+            lostQ.add(r['quote_id']);
+            lostV += qv * openShare;
+            final code = '${r['lost_reason_code'] ?? (e ? '(no reason)' : '(ไม่ระบุ)')}';
+            lostBy[code] = (lostBy[code] ?? 0) + qv * openShare;
           }
           if (ein != null && ein <= 7) {
             soonQ.add(r['quote_id']);
@@ -279,11 +309,15 @@ class _State extends State<QuoteSoStatusReportScreen> {
     }
     final win = quoteV > 0 ? orderedV / quoteV * 100 : null;
     final avgCycle = cycles.isEmpty ? null : cycles.reduce((a, b) => a + b) / cycles.length;
+    final top = lostBy.entries.isEmpty ? null : lostBy.entries.reduce((a, b) => b.value > a.value ? b : a);
     final kpis = [
       ImKpi(e ? 'Quotes in range' : 'ใบเสนอราคาในช่วง', '${quotes.length}', '${e ? 'value' : 'มูลค่า'} ${arMoney.format(quoteV)} $base'),
       ImKpi(e ? 'Win rate' : 'อัตราปิดการขาย', win == null ? '-' : '${win.toStringAsFixed(0)}%', e ? 'by value ordered' : 'ตามมูลค่าที่ออกใบสั่งขาย'),
       ImKpi(e ? 'Expired, not ordered' : 'หมดอายุยังไม่สั่ง', e ? '${expiredQ.length} quotes' : '${expiredQ.length} ใบ', '${arMoney.format(expiredV)} $base', warn: expiredQ.isNotEmpty),
       ImKpi(e ? 'Expiring in 7 days' : 'หมดอายุใน 7 วัน', e ? '${soonQ.length} quotes' : '${soonQ.length} ใบ', '${arMoney.format(soonV)} $base · ${e ? 'follow up' : 'ควรติดตามลูกค้า'}', warn: soonQ.isNotEmpty),
+      ImKpi(e ? 'Not won (closed)' : 'ไม่ได้งาน (ปิดก่อนสั่งครบ)', e ? '${lostQ.length} quotes' : '${lostQ.length} ใบ',
+          '${arMoney.format(lostV)} $base${top == null ? '' : ' · ${e ? 'top' : 'หลัก'} ${top.key} ${lostV > 0 ? (top.value / lostV * 100).toStringAsFixed(0) : 0}%'}',
+          warn: lostQ.isNotEmpty),
       ImKpi(e ? 'Average quote -> SO' : 'รอบเวลาเฉลี่ย ใบเสนอ -> สั่งขาย', avgCycle == null ? '-' : '${avgCycle.toStringAsFixed(1)} ${e ? 'days' : 'วัน'}', e ? 'approval to first SO' : 'วันอนุมัติ ถึงใบสั่งขายแรก'),
     ];
     return ArReportResult(

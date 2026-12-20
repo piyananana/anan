@@ -247,8 +247,8 @@
  },
  "QuoteTransactionScreen": {
   "overview": {
-   "th": "ใบเสนอราคา: เสนอราคาให้ลูกค้า ไม่มีผลทางบัญชีหรือสต็อก\n\nสถานะ: ร่าง > รออนุมัติ > อนุมัติ > สั่งขาย (บางส่วน/ครบ) > ปิด\n- \"ใช้ได้ถึง\" เลยวันแล้วเป็น หมดอายุ\n- ดึงไปทำใบสั่งขายได้\n- ปิดใบที่ยังสั่งขายไม่ครบต้องระบุเหตุผล ปิดใบหมดอายุหลายใบได้ที่หน้าปิดใบสั่งขาย\n\n## ส่วนประกอบ: หน้ารายการ\n1. แถบบน: ชื่อเมนู ปุ่ม ? และปุ่ม \"เพิ่มเอกสาร\"\n2. การ์ดเงื่อนไขการค้นหา: ช่วงวันที่ ลูกค้า พนักงานขาย สถานะ (รวมหมดอายุ) คำค้น ย่อเป็นแถบสรุปได้ มีปุ่ม ล้างเงื่อนไข สถานะไม่เลือก = ทุกสถานะยกเว้นลบแล้ว (เลือกได้หลายสถานะ)\n3. การ์ดรายการเอกสาร: เลขที่ วันที่ ลูกค้า ยืนราคาถึง ยอดรวม สถานะ พร้อมจำนวนเอกสาร กดแถวเพื่อเปิดเอกสาร\n\n## ส่วนประกอบ: หน้ารายละเอียด\n4. แถบบน: ลูกศรย้อนกลับ (ถ้ามีการแก้ไขที่ยังไม่บันทึก ระบบถามก่อน) ชื่อ \"เมนู > รายละเอียด\" และปุ่มคำสั่งของเอกสาร (บันทึกร่าง, ส่งขออนุมัติ, อนุมัติ/ไม่อนุมัติ, พิมพ์, ถอยเป็นร่าง, ปิดเอกสาร (พร้อมเหตุผล), ยกเลิก, ลบ, ไฟล์แนบ ตามสถานะ) จอแคบปุ่มรองอยู่ในเมนู ⋮\n5. การ์ดหัวเอกสาร: เอกสาร (เลขที่ วันที่ ยืนราคาถึง สาขา) ลูกค้า พนักงานขาย และการ์ดยอดรวม แต่ละกลุ่มย่อเป็นแถบสรุปได้\n6. ตารางบรรทัด: สินค้า จำนวน ราคา (ตามตารางราคา) ส่วนลด VAT",
-   "en": "Quotation: prices offered to a customer; no accounting or stock effect.\n\nStatus: Draft > Waiting approval > Approved > Ordered (partly/fully) > Closed.\n- Past \"Valid until\" it is Expired.\n- Pull it into a sales order.\n- Closing a quote not fully ordered needs a reason; expired quotes can be closed in bulk on the bulk close screen.\n\n## Parts: list page\n1. Top bar: menu name, ? button and \"Add Document\"\n2. Search criteria card: date range, customer, salesperson, status (incl. expired), search; collapses to a summary bar; Clear filters. No status selected = every status except deleted (several allowed)\n3. Document list card: number, date, customer, valid until, total, status with the count; click a row to open it\n\n## Parts: detail page\n4. Top bar: back arrow (asks first if there are unsaved changes), \"menu > details\" and the document buttons (Save draft, Submit for approval, Approve/Reject, Print, Reverse to draft, Close (with reason), Void, Delete, Attachments depending on status); on narrow screens secondary buttons move to the ⋮ menu\n5. Header cards: document (number, date, valid until, branch), customer, salespersons and the totals card; each group collapses to a summary line\n6. Lines table: item, quantity, price (from price lists), discount, VAT"
+   "th": "ใบเสนอราคา: เสนอราคาให้ลูกค้า ไม่มีผลทางบัญชีหรือสต็อก\n\nสถานะ: ร่าง > รออนุมัติ > อนุมัติ > สั่งขาย (บางส่วน/ครบ) > ปิด\n- \"ใช้ได้ถึง\" เลยวันแล้วเป็น หมดอายุ\n- ดึงไปทำใบสั่งขายได้\n- ปิดใบที่ยังสั่งขายไม่ครบต้องเลือกเหตุผลที่ไม่ได้งาน (จากเมนูเหตุผลที่ไม่ได้งาน) พิมพ์หมายเหตุเพิ่มได้ ใบที่ปิดแล้วแสดงเหตุผลใต้หัวเอกสาร · ถอยการปิดแล้วเหตุผลถูกล้าง · ปิดใบหมดอายุหลายใบได้ที่หน้าปิดใบสั่งขาย\n\n## ส่วนประกอบ: หน้ารายการ\n1. แถบบน: ชื่อเมนู ปุ่ม ? และปุ่ม \"เพิ่มเอกสาร\"\n2. การ์ดเงื่อนไขการค้นหา: ช่วงวันที่ ลูกค้า พนักงานขาย สถานะ (รวมหมดอายุ) คำค้น ย่อเป็นแถบสรุปได้ มีปุ่ม ล้างเงื่อนไข สถานะไม่เลือก = ทุกสถานะยกเว้นลบแล้ว (เลือกได้หลายสถานะ)\n3. การ์ดรายการเอกสาร: เลขที่ วันที่ ลูกค้า ยืนราคาถึง ยอดรวม สถานะ พร้อมจำนวนเอกสาร กดแถวเพื่อเปิดเอกสาร\n\n## ส่วนประกอบ: หน้ารายละเอียด\n4. แถบบน: ลูกศรย้อนกลับ (ถ้ามีการแก้ไขที่ยังไม่บันทึก ระบบถามก่อน) ชื่อ \"เมนู > รายละเอียด\" และปุ่มคำสั่งของเอกสาร (บันทึกร่าง, ส่งขออนุมัติ, อนุมัติ/ไม่อนุมัติ, พิมพ์, ถอยเป็นร่าง, ปิดเอกสาร (เลือกเหตุผลที่ไม่ได้งานถ้ายังสั่งไม่ครบ), ยกเลิก, ลบ, ไฟล์แนบ ตามสถานะ) จอแคบปุ่มรองอยู่ในเมนู ⋮\n5. การ์ดหัวเอกสาร: เอกสาร (เลขที่ วันที่ ยืนราคาถึง สาขา) ลูกค้า พนักงานขาย และการ์ดยอดรวม แต่ละกลุ่มย่อเป็นแถบสรุปได้\n6. ตารางบรรทัด: สินค้า จำนวน ราคา (ตามตารางราคา) ส่วนลด VAT",
+   "en": "Quotation: prices offered to a customer; no accounting or stock effect.\n\nStatus: Draft > Waiting approval > Approved > Ordered (partly/fully) > Closed.\n- Past \"Valid until\" it is Expired.\n- Pull it into a sales order.\n- Closing a quote not fully ordered needs a lost reason (from the Lost Reasons menu) plus an optional note; a closed quote shows its reason below the header; reopening clears it. Expired quotes can be closed in bulk on the bulk close screen.\n\n## Parts: list page\n1. Top bar: menu name, ? button and \"Add Document\"\n2. Search criteria card: date range, customer, salesperson, status (incl. expired), search; collapses to a summary bar; Clear filters. No status selected = every status except deleted (several allowed)\n3. Document list card: number, date, customer, valid until, total, status with the count; click a row to open it\n\n## Parts: detail page\n4. Top bar: back arrow (asks first if there are unsaved changes), \"menu > details\" and the document buttons (Save draft, Submit for approval, Approve/Reject, Print, Reverse to draft, Close (lost reason if not fully ordered), Void, Delete, Attachments depending on status); on narrow screens secondary buttons move to the ⋮ menu\n5. Header cards: document (number, date, valid until, branch), customer, salespersons and the totals card; each group collapses to a summary line\n6. Lines table: item, quantity, price (from price lists), discount, VAT"
   },
   "fields": [
    {
@@ -331,12 +331,21 @@
      "th": "ติ๊กเมื่อราคารวม VAT แล้ว",
      "en": "Tick when prices include VAT."
     }
+   },
+   {
+    "th": "เหตุผลที่ไม่ได้งาน",
+    "en": "Lost reason",
+    "d": {
+     "th": "เลือกตอนปิดใบเสนอราคาที่ยังออกใบสั่งขายไม่ครบ (บังคับ) ใช้วิเคราะห์ในรายงานสถานะใบเสนอราคา/ใบสั่งขาย แสดงอย่างเดียวหลังปิด",
+     "en": "Chosen when closing a quotation not fully ordered (required); used in the Quote / SO Status report; read-only after closing"
+    }
    }
   ],
   "related": [
    "SoTransactionScreen",
    "QuoteSoStatusReportScreen",
-   "SoBulkCloseScreen"
+   "SoBulkCloseScreen",
+   "SoLostReasonScreen"
   ],
   "steps": {
    "th": "## สร้างใบเสนอราคา\n1. กด เพิ่มเอกสาร เลือกลูกค้า วันที่ยืนราคา\n2. เพิ่มสินค้า ระบบเติมราคาตามตารางราคา ใส่ส่วนลด\n3. บันทึก ส่งขออนุมัติ (ถ้ามี) แล้วพิมพ์ส่งลูกค้า\n4. ลูกค้าตกลง: สร้างใบสั่งขายอ้างอิงใบเสนอราคา\n\n## ปัญหาที่พบบ่อย\n- ใบเสนอราคาหมดอายุ: ใช้หน้าปิดเอกสารขายหลายใบเพื่อปิดใบที่หมดอายุ\n- ราคาแก้ไม่ได้: ราคาถูกล็อกตามตารางราคา เว้นผู้ดูแลระบบ",
@@ -475,12 +484,13 @@
  },
  "QuoteSoStatusReportScreen": {
   "overview": {
-   "th": "ติดตามระดับบรรทัด ใบเสนอราคา > ใบสั่งขาย > ส่งของ ณ วันที่ กรองสถานะ ความคืบหน้า (รวมหมดอายุ) ลูกค้า พนักงานขาย แสดงมูลค่าเสนอเทียบสั่งขาย (อัตราปิดการขาย) และรอบเวลา เลือกรวมใบสั่งขายที่ไม่มีใบเสนอราคาได้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ณ วันที่ สถานะ ความคืบหน้า (รวมหมดอายุ) ลูกค้า พนักงานขาย ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ใบเสนอราคา ได้รับคำสั่งซื้อ อัตราสำเร็จ หมดอายุ (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: บรรทัดใบเสนอราคา > ใบสั่งขาย > ส่งของ เลื่อนได้ทั้งแนวตั้งและแนวนอน",
-   "en": "Line-level tracking quote > SO > delivery as of a date; filter by status, progress (incl. expired), customer and salesperson. Shows quoted vs ordered value (win rate) and cycle days. SOs without a quote can be included.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: as-of date, status, progress (incl. expired), customer, salesperson. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: quotations, won, win rate, expired (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: quotation line > SO > delivery; scrolls both ways"
+   "th": "ติดตามระดับบรรทัด ใบเสนอราคา > ใบสั่งขาย > ส่งของ ณ วันที่ กรองสถานะ ความคืบหน้า (รวมหมดอายุ) ลูกค้า พนักงานขาย แสดงมูลค่าเสนอเทียบสั่งขาย (อัตราปิดการขาย) และรอบเวลา เลือกรวมใบสั่งขายที่ไม่มีใบเสนอราคาได้\n- ใบที่ปิดก่อนสั่งครบแสดงเหตุผลที่ไม่ได้งานที่หัวใบ การ์ด ไม่ได้งาน แสดงจำนวนใบ มูลค่าส่วนที่ไม่ได้สั่ง และเหตุผลหลัก กรองเฉพาะเหตุผลที่สนใจได้ (เมื่อกรองเหตุผล ไม่รวมใบสั่งขายที่ไม่มีใบเสนอราคา)\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ณ วันที่ สถานะ ความคืบหน้า (รวมหมดอายุ) เหตุผลที่ไม่ได้งาน ลูกค้า พนักงานขาย ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ใบเสนอราคา ได้รับคำสั่งซื้อ อัตราสำเร็จ หมดอายุ ไม่ได้งาน (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: บรรทัดใบเสนอราคา > ใบสั่งขาย > ส่งของ เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Line-level tracking quote > SO > delivery as of a date; filter by status, progress (incl. expired), customer and salesperson. Shows quoted vs ordered value (win rate) and cycle days. SOs without a quote can be included.\n- Quotations closed before being fully ordered show their lost reason on the quotation line; the Not won card shows how many, the value not ordered and the top reason; you can filter by lost reason (SOs without a quotation are then left out)\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: as-of date, status, progress (incl. expired), lost reason, customer, salesperson. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: quotations, won, win rate, expired, not won (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: quotation line > SO > delivery; scrolls both ways"
   },
   "related": [
    "QuoteTransactionScreen",
-   "SoTransactionScreen"
+   "SoTransactionScreen",
+   "SoLostReasonScreen"
   ],
   "steps": {
    "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
@@ -489,17 +499,18 @@
  },
  "SoBulkCloseScreen": {
   "overview": {
-   "th": "ปิดเอกสารขายหลายใบพร้อมกัน เลือกว่าจะปิด ใบสั่งขาย หรือ ใบเสนอราคาหมดอายุ กรองวันที่และลูกค้า\n- ใบสั่งขายที่มีใบส่งสินค้าร่างอ้างอิงเลือกไม่ได้\n- ใบที่ยังค้างส่ง/ยังสั่งขายไม่ครบต้องใส่เหตุผล\n- ใบสั่งขายที่มีเงินมัดจำคงเหลือแสดงเตือน แต่ปิดได้\n- ผลแสดงทีละใบ และเก็บประวัติการปิด\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ชนิดที่จะปิด (ใบสั่งขาย / ใบเสนอราคาหมดอายุ) วันที่ ลูกค้า ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ใบเสนอราคาหมดอายุ, มูลค่าที่ยังไม่สั่ง, เลือกปิด, มูลค่าที่ยุติ, มูลค่าที่จะไม่ส่ง (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: เอกสารที่ปิดได้ ติ๊กเลือก และเหตุผลการปิด เลื่อนได้ทั้งแนวตั้งและแนวนอน",
-   "en": "Closes many sales documents at once: choose sales orders or expired quotations; filter by date and customer.\n- SOs with a draft delivery cannot be selected.\n- Documents with outstanding quantity need a reason.\n- SOs with an open deposit are warned about but can be closed.\n- Results are shown per document and the close is logged.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: what to close (sales orders / expired quotations), dates, customer. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: expired quotations, value not ordered, selected, value ended, value not delivered (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: documents that can close, tick boxes and a close reason; scrolls both ways"
+   "th": "ปิดเอกสารขายหลายใบพร้อมกัน เลือกว่าจะปิด ใบสั่งขาย หรือ ใบเสนอราคาหมดอายุ กรองวันที่และลูกค้า\n- ใบสั่งขายที่มีใบส่งสินค้าร่างอ้างอิงเลือกไม่ได้\n- ใบสั่งขายที่ยังค้างส่งต้องใส่เหตุผล · ใบเสนอราคาที่ยังสั่งไม่ครบต้องเลือกเหตุผลที่ไม่ได้งาน (ใช้กับทุกใบที่เลือก) หมายเหตุไม่บังคับ\n- ใบสั่งขายที่มีเงินมัดจำคงเหลือแสดงเตือน แต่ปิดได้\n- ผลแสดงทีละใบ และเก็บประวัติการปิด\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ชนิดที่จะปิด (ใบสั่งขาย / ใบเสนอราคาหมดอายุ) วันที่ ลูกค้า ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ใบเสนอราคาหมดอายุ, มูลค่าที่ยังไม่สั่ง, เลือกปิด, มูลค่าที่ยุติ, มูลค่าที่จะไม่ส่ง (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: เอกสารที่ปิดได้ ติ๊กเลือก และเหตุผลการปิด เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Closes many sales documents at once: choose sales orders or expired quotations; filter by date and customer.\n- SOs with a draft delivery cannot be selected.\n- Sales orders with quantity still to deliver need a reason; quotations not fully ordered need a lost reason (applied to all selected), with an optional note.\n- SOs with an open deposit are warned about but can be closed.\n- Results are shown per document and the close is logged.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: what to close (sales orders / expired quotations), dates, customer. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: expired quotations, value not ordered, selected, value ended, value not delivered (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: documents that can close, tick boxes and a close reason; scrolls both ways"
   },
   "related": [
    "SoTransactionScreen",
    "QuoteTransactionScreen",
-   "SoPendingDeliveryReportScreen"
+   "SoPendingDeliveryReportScreen",
+   "SoLostReasonScreen"
   ],
   "steps": {
-   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n5. ใส่เหตุผล แล้วกดปิดเอกสารที่เลือก\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
-   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n5. Enter a reason and close the selected documents\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
+   "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n5. ใส่เหตุผล (ใบเสนอราคา: เลือกเหตุผลที่ไม่ได้งาน) แล้วกดปิดเอกสารที่เลือก\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
+   "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n5. Enter a reason (quotations: choose a lost reason) and close the selected documents\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
   }
  },
  "SoSalesAnalysisScreen": {
@@ -1252,6 +1263,48 @@
    "SoSalesReturnScreen",
    "ImTransactionScreen",
    "ArTransactionScreen"
+  ]
+ },
+ "SoLostReasonScreen": {
+  "overview": {
+   "th": "ข้อมูลหลักเหตุผลที่ไม่ได้งาน ใช้เลือกตอนปิดใบเสนอราคาที่ยังออกใบสั่งขายไม่ครบ และวิเคราะห์ในรายงานสถานะใบเสนอราคา/ใบสั่งขาย\n- ปิดใบเสนอราคาที่ยังสั่งไม่ครบ (ทีละใบที่หน้าใบเสนอราคา หรือหลายใบที่หน้าปิดเอกสารขาย) ต้องเลือกเหตุผล หนึ่งเหตุผลต่อใบ หมายเหตุพิมพ์เพิ่มได้\n- ใบที่ออกใบสั่งขายครบแล้วปิดได้โดยไม่ต้องมีเหตุผล · ถอยการปิดแล้วเหตุผลถูกล้าง\n- แต่ละเหตุผลอยู่ในกลุ่มสาเหตุ: ราคา/เงื่อนไข · คู่แข่ง · ระยะเวลา · สินค้า/สเปก · ลูกค้า · อื่น ๆ\n- ระบบสร้างเหตุผลตั้งต้น 10 รายการให้ครั้งแรก แก้ชื่อ เพิ่ม หรือปิดการใช้งานได้\n- รหัสแก้ไม่ได้หลังบันทึก · เหตุผลที่มีใบเสนอราคาใช้แล้วลบไม่ได้ ให้ปิดการใช้งานแทน\n- ใบเสนอราคาที่ปิดก่อนมีเมนูนี้ไม่มีเหตุผล\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อเมนู ปุ่มเพิ่มเหตุผล รีเฟรช และปุ่ม ?\n2. รายการด้านซ้าย: ค้นหา กรองตามกลุ่มสาเหตุหรือหยุดใช้ การ์ดแสดงกลุ่มและจำนวนใบเสนอราคาที่ใช้\n3. รายละเอียดด้านขวา: จำนวนใบเสนอราคาที่ปิดด้วยเหตุผลนี้ มูลค่าที่ไม่ได้งาน และข้อมูลเหตุผล",
+   "en": "Master list of reasons a quotation was lost, chosen when closing a quotation that was not fully ordered and analysed in the Quote / SO Status report.\n- Closing a quotation that is not fully ordered (one at a time on the quotation, or several on the bulk close screen) needs a reason, one per quotation; a free-text note is optional\n- Fully ordered quotations close without a reason; reopening a closed quotation clears its reason\n- Each reason belongs to a cause group: price / terms, competitor, timing, product / spec, customer, other\n- The system creates 10 starter reasons the first time; you can rename, add or deactivate them\n- The code cannot be changed after saving; a reason already used on quotations cannot be deleted, make it inactive instead\n- Quotations closed before this menu existed have no reason\n\n## Parts of the screen\n1. Top bar: menu name, Add reason, Refresh and the ? button\n2. Left list: search, filter by cause group or inactive; cards show the group and how many quotations use it\n3. Right detail: quotations closed with this reason, value not won, and the reason details"
+  },
+  "fields": [
+   {
+    "th": "กลุ่มสาเหตุ",
+    "en": "Cause group",
+    "d": {
+     "th": "จัดกลุ่มเหตุผล: ราคา/เงื่อนไข คู่แข่ง ระยะเวลา สินค้า/สเปก ลูกค้า อื่น ๆ",
+     "en": "Groups reasons: price / terms, competitor, timing, product / spec, customer, other"
+    }
+   },
+   {
+    "th": "ลำดับในรายการ",
+    "en": "Sort order",
+    "d": {
+     "th": "ลำดับที่แสดงในช่องเลือกเหตุผลตอนปิดใบเสนอราคา (น้อยขึ้นก่อน)",
+     "en": "Order in the reason drop-down when closing a quotation (lower first)"
+    }
+   },
+   {
+    "th": "มูลค่าที่ไม่ได้งาน",
+    "en": "Value not won",
+    "d": {
+     "th": "มูลค่าบรรทัดใบเสนอราคา (สกุลเงินหลัก) ส่วนที่ไม่ได้ออกใบสั่งขาย ของใบที่ปิดด้วยเหตุผลนี้",
+     "en": "Quotation line value (base currency) not converted to sales orders, for quotations closed with this reason"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## เพิ่มเหตุผล\n1. กด เพิ่มเหตุผล\n2. ใส่รหัส ชื่อไทย ชื่ออังกฤษ และเลือกกลุ่มสาเหตุ\n3. กด บันทึก\n\n## เลิกใช้เหตุผล\n1. เลือกเหตุผลจากรายการ กด แก้ไข\n2. เอาเครื่องหมายใช้งานออก แล้วบันทึก เหตุผลจะไม่แสดงให้เลือกตอนปิดใบเสนอราคา\n\n## ดูว่าแพ้งานเพราะอะไร\n1. เปิดรายงานสถานะใบเสนอราคา / ใบสั่งขาย\n2. ดูการ์ด ไม่ได้งาน (มูลค่าและเหตุผลหลัก) หรือเลือกเหตุผลในเงื่อนไขเพื่อดูเฉพาะใบเหล่านั้น\n\n## ปัญหาที่พบบ่อย\n- ไม่มีปุ่มลบ: มีใบเสนอราคาใช้เหตุผลนี้แล้ว\n- เพิ่มแล้วไม่เห็นตอนปิดใบเสนอราคา: ปิดหน้าใบเสนอราคาแล้วเปิดใหม่",
+   "en": "## Add a reason\n1. Press Add reason\n2. Enter the code, Thai and English names, and choose the cause group\n3. Press Save\n\n## Retire a reason\n1. Select it in the list and press Edit\n2. Untick Active and save; it no longer appears when closing quotations\n\n## See why quotations are lost\n1. Open the Quote / SO Status report\n2. Check the Not won card (value and top reason), or pick reasons in the conditions to see only those quotations\n\n## Common issues\n- No Delete button: quotations already use this reason\n- A new reason does not appear when closing: close and reopen the quotation screen"
+  },
+  "related": [
+   "QuoteTransactionScreen",
+   "SoBulkCloseScreen",
+   "QuoteSoStatusReportScreen",
+   "SoReturnReasonScreen"
   ]
  }
 }

@@ -15,6 +15,7 @@ import '../../sa/utils/sa_menu_scope.dart';
 import '../../sa/utils/sa_menu_theme.dart';
 import '../../sa/widgets/sa_report_kit.dart';
 import '../widgets/so_report_kit.dart';
+import '../widgets/so_return_reason.dart';
 
 class SoBulkCloseScreen extends StatefulWidget {
   const SoBulkCloseScreen({super.key});
@@ -47,6 +48,7 @@ class _SoBulkCloseScreenState extends State<SoBulkCloseScreen> {
   final Set<int> _wh = {};
   final Set<String> _st = {};
   final _reason = TextEditingController();
+  int? _lostId; // ใบเสนอราคาที่ยังสั่งไม่ครบ: เหตุผลที่ไม่ได้งาน (บังคับ) — ข้อความ _reason เป็นหมายเหตุ
   bool _loading = true, _generating = false, _generated = false, _closing = false, _confirming = false;
   String? _error;
   bool _isEnglish = false;
@@ -142,21 +144,24 @@ class _SoBulkCloseScreenState extends State<SoBulkCloseScreen> {
   bool get _quoteRows => _rowsMode == 'QUOTE';
   List<_Doc> get _selected => _rows.where((r) => r.sel && !r.blocked).toList();
   bool get _needReason => _selected.any((r) => r.outstanding);
-  bool get _reasonOk => !_needReason || _reason.text.trim().isNotEmpty;
+  bool get _reasonOk => !_needReason || (_quoteRows ? _lostId != null : _reason.text.trim().isNotEmpty);
 
   Future<void> _close() async {
     final ids = [for (final r in _selected) r.id];
     if (ids.isEmpty || !_reasonOk) return;
     setState(() => _closing = true);
     try {
-      final j = await soPost('so_transaction/bulk_close', {'kind': _rowsMode, 'ids': ids, 'reason': _reason.text.trim()});
+      final j = await soPost('so_transaction/bulk_close', {'kind': _rowsMode, 'ids': ids, 'reason': _reason.text.trim(), if (_quoteRows && _lostId != null) 'lost_reason_id': _lostId});
       final res = [for (final x in ((j as Map)['results'] as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
       await _loadLog();
       if (!mounted) return;
       setState(() {
         _results = res;
         _confirming = false;
-        if (res.every((r) => r['ok'] == true)) _reason.clear();
+        if (res.every((r) => r['ok'] == true)) {
+          _reason.clear();
+          _lostId = null;
+        }
       });
       await _generate(keepResults: true);
     } catch (ex) {
@@ -313,12 +318,30 @@ class _SoBulkCloseScreenState extends State<SoBulkCloseScreen> {
                 if (_needReason) ...[
                   Text(
                       q
-                          ? (e ? 'Reason for closing (applies to all selected quotes; kept in each document history)' : 'เหตุผลการปิด (ใช้กับทุกใบที่เลือก · บันทึกในประวัติเอกสาร)')
+                          ? (e
+                              ? 'Lost reason for quotes not fully ordered (applies to all selected; a note is optional and kept in each document history)'
+                              : 'เหตุผลที่ไม่ได้งานของใบที่ยังสั่งไม่ครบ (ใช้กับทุกใบที่เลือก · หมายเหตุไม่บังคับ บันทึกในประวัติเอกสาร)')
                           : (e
                               ? 'Reason for closing (applies to the ${selOpen.length} SOs still pending; kept in each document history)'
                               : 'เหตุผลการปิด (ใช้กับ ${selOpen.length} ใบที่ยังค้างส่ง · บันทึกในประวัติเอกสาร)'),
                       style: const TextStyle(fontSize: 12.5, color: ImKit.ink2)),
                   const SizedBox(height: 6),
+                  if (q) ...[
+                    ReturnReasonField(
+                      kind: SoReasonKind.lost,
+                      value: _lostId,
+                      editable: true,
+                      isEnglish: e,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        border: const OutlineInputBorder(),
+                        labelText: e ? 'Lost reason *' : 'เหตุผลที่ไม่ได้งาน *',
+                        errorText: _confirming && !_reasonOk ? (e ? 'Choose a lost reason' : 'ต้องเลือกเหตุผลที่ไม่ได้งาน') : null,
+                      ),
+                      onChanged: (v) => setState(() => _lostId = v),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   TextField(
                     controller: _reason,
                     maxLength: 500,
@@ -329,9 +352,9 @@ class _SoBulkCloseScreenState extends State<SoBulkCloseScreen> {
                       border: const OutlineInputBorder(),
                       counterText: '',
                       hintText: q
-                          ? (e ? 'e.g. expired, customer declined' : 'เช่น หมดอายุ ลูกค้าไม่ตอบรับ')
+                          ? (e ? 'Note (optional), e.g. competitor 5% cheaper' : 'หมายเหตุ (ไม่บังคับ) เช่น คู่แข่งถูกกว่า 5%')
                           : (e ? 'e.g. customer cancelled the remaining quantity' : 'เช่น ลูกค้ายกเลิกยอดคงเหลือ'),
-                      errorText: _confirming && !_reasonOk ? (e ? 'Reason required' : 'ต้องระบุเหตุผล') : null,
+                      errorText: !q && _confirming && !_reasonOk ? (e ? 'Reason required' : 'ต้องระบุเหตุผล') : null,
                     ),
                   ),
                 ],

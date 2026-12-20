@@ -152,11 +152,11 @@ class QuoteTransactionService {
     throw Exception(err['message'] ?? 'ปฏิเสธล้มเหลว');
   }
 
-  /// ปิดเอกสาร — ใบที่ยังค้างต้องมีเหตุผล (backend REASON_REQUIRED)
-  Future<QuoteTransactionHeader> closeTransaction(int id, {String? reason}) async {
+  /// ปิดเอกสาร — ใบที่ยังสั่งไม่ครบต้องมีเหตุผลที่ไม่ได้งาน (backend LOST_REASON_REQUIRED) · reason = หมายเหตุ
+  Future<QuoteTransactionHeader> closeTransaction(int id, {String? reason, int? lostReasonId}) async {
     final headers = await authService.getAuthHeader();
     final response = await http.put(Uri.parse('$baseUrl/quote_transaction/$id/close'),
-        headers: {...headers, 'Content-Type': 'application/json'}, body: jsonEncode({'reason': reason ?? ''}));
+        headers: {...headers, 'Content-Type': 'application/json'}, body: jsonEncode({'reason': reason ?? '', if (lostReasonId != null) 'lost_reason_id': lostReasonId}));
     if (response.statusCode == 200) {
       return QuoteTransactionHeader.fromJson(json.decode(response.body));
     }

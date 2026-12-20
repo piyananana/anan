@@ -1,12 +1,14 @@
-// lib/so/screens/so_return_reason_screen.dart — เหตุผลการคืนสินค้า/ลดหนี้ แบบ B ของ IM (user 2026-12-19 รายงานวิเคราะห์การขาย ระยะ 3)
+// lib/so/screens/so_return_reason_screen.dart — รหัสเหตุผลฝั่งขาย แบบ B ของ IM (user 2026-12-19/20 รายงานวิเคราะห์การขาย ระยะ 3)
+//   SoReturnReasonScreen = เหตุผลการคืนสินค้า/ลดหนี้ · SoLostReasonScreen = เหตุผลที่ไม่ได้งาน (ใบเสนอราคา) — หน้าจอเดียวกัน ต่างที่ SoReasonKind
 //   ซ้าย: การ์ดเหตุผล (กลุ่มสาเหตุ + จำนวนเอกสารที่ใช้) + ตัวกรอง / ขวา: โหมดดู → แก้ไข / ลบ ที่แถบหัว
 //   รหัสแก้ไม่ได้หลังสร้าง · ลบได้เฉพาะที่ยังไม่มีเอกสารใช้ (ที่ใช้แล้วให้ปิดการใช้งาน)
-//   ใช้ในใบรับคืน/ลดหนี้ IM '35'/'40' และใบลดหนี้ AR '50'/'55' · backend: /so/return_reason (utils/returnReason.js)
+//   คืน: ใบรับคืน/ลดหนี้ IM '35'/'40' และใบลดหนี้ AR '50'/'55' · backend: /so/return_reason (utils/returnReason.js)
+//   ไม่ได้งาน: ปิดใบเสนอราคาที่ยังสั่งไม่ครบ · backend: /so/lost_reason (utils/lostReason.js)
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:anan/config/api_http.dart' as http;
-import '../../config/app_config.dart';
 import '../../sa/services/sa_auth_service.dart';
 import '../../cd/widgets/cd_master_base.dart';
 import '../../im/widgets/im_master_kit.dart';
@@ -15,26 +17,35 @@ import '../../sa/services/sa_language_provider.dart';
 import '../../sa/utils/sa_menu_scope.dart';
 import '../widgets/so_return_reason.dart';
 
-// เพิ่ม/แก้/ลบ อยู่ในไฟล์นี้เท่านั้น — หน้าเอกสาร IM/AR ใช้ไฟล์ร่วมเฉพาะอ่าน (ตารางสิทธิ์ผูก POST/PUT/DELETE กับเมนูนี้)
-Future<ReturnReason> _saveReason(ReturnReason r) async {
+// เพิ่ม/แก้/ลบ อยู่ในไฟล์นี้เท่านั้น — หน้าเอกสารใช้ไฟล์ร่วมเฉพาะอ่าน
+// (url มาจาก SoReasonKind ตัวสร้างตารางสิทธิ์อ่านไม่ออก — ผูกกับเมนูด้วย EXTRA ใน anan_backend/config/permRules.js)
+Future<ReturnReason> _saveReason(SoReasonKind k, ReturnReason r) async {
   final h = {...await AuthService().getAuthHeader(), 'Content-Type': 'application/json'};
   final res = r.id == null
-      ? await http.post(Uri.parse('${AppConfig.apiSo}/return_reason'), headers: h, body: jsonEncode(r.toJson()))
-      : await http.put(Uri.parse('${AppConfig.apiSo}/return_reason/${r.id}'), headers: h, body: jsonEncode(r.toJson()));
+      ? await http.post(Uri.parse(k.url), headers: h, body: jsonEncode(r.toJson()))
+      : await http.put(Uri.parse('${k.url}/${r.id}'), headers: h, body: jsonEncode(r.toJson()));
   if (res.statusCode != 200 && res.statusCode != 201) throw Exception(ReturnReasonService().err(res));
   ReturnReasonService.clearCache();
   return ReturnReason.fromJson(Map<String, dynamic>.from(jsonDecode(res.body) as Map));
 }
 
-Future<void> _deleteReason(int id) async {
+Future<void> _deleteReason(SoReasonKind k, int id) async {
   final h = await AuthService().getAuthHeader();
-  final res = await http.delete(Uri.parse('${AppConfig.apiSo}/return_reason/$id'), headers: h);
+  final res = await http.delete(Uri.parse('${k.url}/$id'), headers: h);
   if (res.statusCode != 204 && res.statusCode != 200) throw Exception(ReturnReasonService().err(res));
   ReturnReasonService.clearCache();
 }
 
+/// ข้อความต่างตามชนิด: คืน / ไม่ได้งาน
+String _kt(SoReasonKind k, bool e, String retTh, String retEn, String lostTh, String lostEn) => k.isLost ? (e ? lostEn : lostTh) : (e ? retEn : retTh);
+
+class SoLostReasonScreen extends SoReturnReasonScreen {
+  const SoLostReasonScreen({super.key}) : super(kind: SoReasonKind.lost);
+}
+
 class SoReturnReasonScreen extends StatefulWidget {
-  const SoReturnReasonScreen({super.key});
+  final SoReasonKind kind;
+  const SoReturnReasonScreen({super.key, this.kind = SoReasonKind.ret});
   @override
   State<SoReturnReasonScreen> createState() => _State();
 }
@@ -52,7 +63,7 @@ class _State extends State<SoReturnReasonScreen> with AutomaticKeepAliveClientMi
 
   Future<void> _onSubmit(ReturnReason row) async {
     final add = mode == Mode.add;
-    final saved = await _saveReason(row);
+    final saved = await _saveReason(widget.kind, row);
     savedSnack(add);
     showFresh(await _listKey.currentState?.refresh(), saved);
   }
@@ -60,7 +71,7 @@ class _State extends State<SoReturnReasonScreen> with AutomaticKeepAliveClientMi
   void _onDelete() {
     final r = selected;
     if (r?.id == null) return;
-    confirmDelete(isEn ? 'Delete return reason "${r!.code} ${r.name(true)}"?' : 'ลบเหตุผล "${r!.code} ${r.nameTh}" ?', () => _deleteReason(r.id!), after: () => _listKey.currentState?.refresh());
+    confirmDelete(isEn ? 'Delete reason "${r!.code} ${r.name(true)}"?' : 'ลบเหตุผล "${r!.code} ${r.nameTh}" ?', () => _deleteReason(widget.kind, r.id!), after: () => _listKey.currentState?.refresh());
   }
 
   @override
@@ -85,11 +96,12 @@ class _State extends State<SoReturnReasonScreen> with AutomaticKeepAliveClientMi
           },
         ),
       ],
-      list: _List(key: _listKey, selectedId: mode == Mode.view || mode == Mode.edit ? selected?.id : null, onTap: onView),
+      list: _List(key: _listKey, kind: widget.kind, selectedId: mode == Mode.view || mode == Mode.edit ? selected?.id : null, onTap: onView),
       detail: mode == Mode.none
-          ? _Detail(key: _detailKey, mode: Mode.none, onSubmit: (_) async {}, onCancel: close, isPlaceholder: true, requestSeq: requestSeq)
+          ? _Detail(key: _detailKey, kind: widget.kind, mode: Mode.none, onSubmit: (_) async {}, onCancel: close, isPlaceholder: true, requestSeq: requestSeq)
           : _Detail(
               key: _detailKey,
+              kind: widget.kind,
               mode: mode,
               selected: mode == Mode.add ? null : selected,
               onSubmit: _onSubmit,
@@ -103,9 +115,10 @@ class _State extends State<SoReturnReasonScreen> with AutomaticKeepAliveClientMi
 }
 
 class _List extends StatefulWidget {
+  final SoReasonKind kind;
   final int? selectedId;
   final ValueChanged<ReturnReason> onTap;
-  const _List({super.key, required this.selectedId, required this.onTap});
+  const _List({super.key, required this.kind, required this.selectedId, required this.onTap});
   @override
   State<_List> createState() => _ListState();
 }
@@ -132,7 +145,7 @@ class _ListState extends State<_List> {
     setState(() => _loading = true);
     List<ReturnReason>? out;
     try {
-      out = await ReturnReasonService().fetchAll();
+      out = await ReturnReasonService(widget.kind).fetchAll();
       if (mounted) setState(() => _rows = out!);
     } catch (ex) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', ''))));
@@ -144,6 +157,7 @@ class _ListState extends State<_List> {
   @override
   Widget build(BuildContext context) {
     final e = context.watch<LanguageProvider>().isEnglish;
+    final k = widget.kind;
     final q = _search.text.trim().toLowerCase();
     final base = _rows.where((r) => q.isEmpty || r.code.toLowerCase().contains(q) || r.nameTh.toLowerCase().contains(q) || r.nameEn.toLowerCase().contains(q)).toList();
     final shown = base.where((r) => (_cat == null || r.category == _cat) && (!_inactiveOnly || !r.isActive)).toList();
@@ -158,9 +172,9 @@ class _ListState extends State<_List> {
             _cat = null;
             _inactiveOnly = false;
           })),
-          for (final c in returnReasonCategories)
+          for (final c in k.categories)
             if (base.any((r) => r.category == c))
-              ImMasterFilterChip(label: '${returnReasonCategoryName(c, e)} ${base.where((r) => r.category == c).length}', on: _cat == c, onTap: () => setState(() => _cat = _cat == c ? null : c)),
+              ImMasterFilterChip(label: '${k.categoryName(c, e)} ${base.where((r) => r.category == c).length}', on: _cat == c, onTap: () => setState(() => _cat = _cat == c ? null : c)),
           ImMasterFilterChip(label: '${e ? 'Inactive' : 'หยุดใช้'} ${base.where((r) => !r.isActive).length}', on: _inactiveOnly, onTap: () => setState(() => _inactiveOnly = !_inactiveOnly)),
         ],
       ),
@@ -168,7 +182,7 @@ class _ListState extends State<_List> {
         child: _loading && _rows.isEmpty
             ? const Center(child: CircularProgressIndicator())
             : shown.isEmpty
-                ? Center(child: Text(e ? 'No return reasons found' : 'ไม่พบเหตุผลการคืน', style: const TextStyle(color: ImKit.ink2)))
+                ? Center(child: Text(_kt(k, e, 'ไม่พบเหตุผลการคืน', 'No return reasons found', 'ไม่พบเหตุผลที่ไม่ได้งาน', 'No lost reasons found'), style: const TextStyle(color: ImKit.ink2)))
                 : ListView.builder(
                     padding: const EdgeInsets.only(top: 2, bottom: 12),
                     itemCount: shown.length,
@@ -177,7 +191,7 @@ class _ListState extends State<_List> {
                       return ImMasterListCard(
                         code: r.code,
                         chips: [
-                          ImKit.chip(returnReasonCategoryName(r.category, e), ImKit.blueSoft, ImKit.blue),
+                          ImKit.chip(k.categoryName(r.category, e), ImKit.blueSoft, ImKit.blue),
                           if (!r.isActive) ImKit.chip(e ? 'Inactive' : 'หยุดใช้', ImKit.ro, ImKit.ink2),
                         ],
                         name: r.name(e),
@@ -194,6 +208,7 @@ class _ListState extends State<_List> {
 }
 
 class _Detail extends StatefulWidget {
+  final SoReasonKind kind;
   final Mode mode;
   final ReturnReason? selected;
   final Future<void> Function(ReturnReason) onSubmit;
@@ -201,7 +216,7 @@ class _Detail extends StatefulWidget {
   final bool isPlaceholder;
   final int requestSeq;
   final VoidCallback? onEdit, onDelete;
-  const _Detail({super.key, required this.mode, this.selected, required this.onSubmit, required this.onCancel, this.isPlaceholder = false, this.requestSeq = 0, this.onEdit, this.onDelete});
+  const _Detail({super.key, required this.kind, required this.mode, this.selected, required this.onSubmit, required this.onCancel, this.isPlaceholder = false, this.requestSeq = 0, this.onEdit, this.onDelete});
   @override
   State<_Detail> createState() => _DetailState();
 }
@@ -293,8 +308,9 @@ class _DetailState extends State<_Detail> with ImMasterKit implements CdDirtyChe
   Widget build(BuildContext context) {
     final e = context.watch<LanguageProvider>().isEnglish;
     _isEnglish = e;
+    final k = widget.kind;
     if (widget.isPlaceholder) {
-      return kPlaceholder(Icons.assignment_return_outlined, e ? 'Select a reason on the left, or press "Add reason"' : 'เลือกเหตุผลจากรายการด้านซ้าย หรือกด "เพิ่มเหตุผล"');
+      return kPlaceholder(k.isLost ? Icons.thumb_down_alt_outlined : Icons.assignment_return_outlined, e ? 'Select a reason on the left, or press "Add reason"' : 'เลือกเหตุผลจากรายการด้านซ้าย หรือกด "เพิ่มเหตุผล"');
     }
     final ro = kitReadOnly;
     final isAdd = widget.mode == Mode.add;
@@ -302,30 +318,35 @@ class _DetailState extends State<_Detail> with ImMasterKit implements CdDirtyChe
     return kPage(
       header: kHeaderBar(
         code: isAdd ? null : s?.code,
-        title: isAdd ? (e ? 'New return reason' : 'เหตุผลการคืนใหม่') : cdName(_nameTh.text, _nameEn.text, e),
+        title: isAdd ? _kt(k, e, 'เหตุผลการคืนใหม่', 'New return reason', 'เหตุผลที่ไม่ได้งานใหม่', 'New lost reason') : cdName(_nameTh.text, _nameEn.text, e),
         badges: [if (!isAdd) ImKit.activeChip(_active, e), if (!ro) kEditingBadge()],
         busy: _saving,
         acts: kStdActs(saving: _saving, onEdit: widget.onEdit, onDelete: widget.onDelete, onClose: widget.onCancel, onCancel: widget.onCancel, onSave: _submit),
       ),
       top: isAdd || s == null
           ? null
-          : kKpis([
-              ImKpi(e ? 'Stock returns / credit notes (IM)' : 'ใบรับคืน/ลดหนี้ (IM)', '${s.imDocs}', e ? 'documents' : 'ใบ'),
-              ImKpi(e ? 'AR credit notes' : 'ใบลดหนี้ (AR)', '${s.arDocs}', e ? 'incl. those created from IM' : 'รวมที่สร้างจาก IM'),
-            ]),
+          : kKpis(k.isLost
+              ? [
+                  ImKpi(e ? 'Closed quotes' : 'ใบเสนอราคาที่ปิด', '${s.quoteDocs}', e ? 'not fully ordered' : 'ยังสั่งไม่ครบ'),
+                  ImKpi(e ? 'Value not won' : 'มูลค่าที่ไม่ได้งาน', NumberFormat('#,##0.00').format(s.lostValue), e ? 'part not ordered (base currency)' : 'ส่วนที่ไม่ได้ออกใบสั่งขาย (สกุลเงินหลัก)'),
+                ]
+              : [
+                  ImKpi(e ? 'Stock returns / credit notes (IM)' : 'ใบรับคืน/ลดหนี้ (IM)', '${s.imDocs}', e ? 'documents' : 'ใบ'),
+                  ImKpi(e ? 'AR credit notes' : 'ใบลดหนี้ (AR)', '${s.arDocs}', e ? 'incl. those created from IM' : 'รวมที่สร้างจาก IM'),
+                ]),
       sections: [
         (
           0,
           e ? 'Main' : 'ข้อมูลหลัก',
           kCard(
-            title: e ? 'Return reason details' : 'ข้อมูลเหตุผลการคืน',
+            title: _kt(k, e, 'ข้อมูลเหตุผลการคืน', 'Return reason details', 'ข้อมูลเหตุผลที่ไม่ได้งาน', 'Lost reason details'),
             trailing: kLegend(withAuto: false),
             child: kGroups([
               kGroup(1, e ? 'Main' : 'ข้อมูลหลัก', ImKit.gDoc, [
                 kTxt(e ? 'Code *' : 'รหัส *', _code, editable: isAdd, cap: TextCapitalization.characters),
                 kTxt(e ? 'Name (TH) *' : 'ชื่อ (ไทย) *', _nameTh),
                 kTxt(e ? 'Name (EN)' : 'ชื่อ (อังกฤษ)', _nameEn),
-                kDd<String>(e ? 'Cause group' : 'กลุ่มสาเหตุ', _cat, [for (final c in returnReasonCategories) DropdownMenuItem(value: c, child: Text(returnReasonCategoryName(c, e)))],
+                kDd<String>(e ? 'Cause group' : 'กลุ่มสาเหตุ', _cat, [for (final c in k.categories) DropdownMenuItem(value: c, child: Text(k.categoryName(c, e)))],
                     ro ? null : (v) => setState(() => _cat = v ?? 'other'),
                     auto: false),
                 kTxt(e ? 'Sort order' : 'ลำดับในรายการ', _sort, digitsOnly: true),
