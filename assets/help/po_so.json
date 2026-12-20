@@ -320,7 +320,8 @@
    "PrPoStatusReportScreen",
    "VatReportScreen",
    "SoSalesAnalysisScreen",
-   "PoPurchaseMonthlyScreen"
+   "PoPurchaseMonthlyScreen",
+   "PoPurchaseDailyScreen"
   ]
  },
  "PoPurchaseMonthlyScreen": {
@@ -369,7 +370,58 @@
   "related": [
    "PoPurchaseAnalysisScreen",
    "PoTransactionScreen",
-   "SoSalesMonthlyScreen"
+   "SoSalesMonthlyScreen",
+   "PoPurchaseDailyScreen"
+  ]
+ },
+ "PoPurchaseDailyScreen": {
+  "overview": {
+   "th": "รายการซื้อทุกบรรทัดในช่วงวันที่ที่เลือก ดูได้ 4 รูปแบบโดยไม่ต้องประมวลผลใหม่: รายวัน (รายบรรทัด) · ตามเอกสาร (ใบละแถว) · ประวัติตามสินค้า · ประวัติตามผู้ขาย\n- ข้อมูลชุดเดียวกับรายงานวิเคราะห์การซื้อ (ตารางไขว้): ใบตั้งหนี้/ลดหนี้ AP ที่ Posted และรับของที่ยังไม่ตั้งหนี้ ไม่นับซ้ำระหว่าง IM กับ AP\n- ราคาต่อหน่วย = ยอดก่อนส่วนลด หารจำนวนตามหน่วยในเอกสาร แถวรวมกลุ่มแสดงจำนวนและราคาเฉลี่ยเมื่อทุกบรรทัดใช้หน่วยเดียวกัน\n- ประวัติตามสินค้ามีคอลัมน์ \"เทียบครั้งก่อน\" = % ราคาต่อหน่วยเทียบกับการซื้อครั้งก่อนของสินค้าเดียวกัน หน่วยเดียวกัน ภายในช่วงที่เลือก\n- สีตัวอักษร: แดง = ส่งคืน/ลดหนี้ · น้ำตาล = ของแถม · เทา = รับของแล้วยังไม่ตั้งหนี้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ?\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ (มีปุ่มลัด) ผู้ขาย ประเภทธุรกิจ สินค้า คลัง รายการ/ใบสั่งซื้อ/แหล่งข้อมูล และเงื่อนไขที่บันทึกไว้ ปุ่ม \"ประมวลผล\" อยู่ด้านล่าง\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้\n4. การ์ดตัวเลขสรุป: ยอดซื้อสุทธิ เอกสาร/บรรทัด ผู้ขาย ไม่ผ่านใบสั่งซื้อ รับของรอใบแจ้งหนี้ (และจำนวนบรรทัดที่ราคาสูงกว่าครั้งก่อนในรูปแบบตามสินค้า)\n5. แถบเครื่องมือ: รูปแบบ ของแถม และช่องค้นหาเลขที่เอกสาร/PO/ผู้ขาย/สินค้า\n6. ตาราง: ตามรูปแบบที่เลือก",
+   "en": "Every purchase line in the chosen date range, in 4 layouts without regenerating: daily (line detail) · by document (one row per document) · purchase history by item · purchase history by vendor.\n- Same data as Purchase Analysis (Pivot): posted AP bills / credit notes plus goods received not yet billed, with no double counting between IM and AP\n- Unit price = amount before discount divided by the document quantity; group rows show quantity and average price when all lines use the same unit\n- History by item has a \"vs previous\" column = % change of unit price against the previous purchase of the same item and unit within the period\n- Text colours: red = returns / credit notes · brown = free goods · grey = received, not yet billed\n\n## Parts of the screen\n1. Top bar: report name and the ? button\n2. Left condition panel: date range (with shortcuts), vendor, business type, item, warehouse, lines / purchase order / data sources and saved conditions. Generate is at the bottom\n3. Condition line: summary of the conditions used\n4. Summary cards: net purchases, documents / lines, vendors, without PO, received not billed (plus lines priced above the previous purchase in the by-item layout)\n5. Toolbar: layout, free goods and search by document no. / PO / vendor / item\n6. Table: in the chosen layout"
+  },
+  "fields": [
+   {
+    "th": "ช่วงวันที่",
+    "en": "Date range",
+    "d": {
+     "th": "วันที่ตั้งหนี้/ลดหนี้ รับของที่ยังไม่ตั้งหนี้ใช้วันที่รับของ · แสดงสูงสุด 20,000 บรรทัด",
+     "en": "Bill / credit note date; goods not yet billed use the receipt date · up to 20,000 lines"
+    }
+   },
+   {
+    "th": "รูปแบบ",
+    "en": "Layout",
+    "d": {
+     "th": "รายวัน · ตามเอกสาร (กดเลขที่เพื่อดูบรรทัดของเอกสารนั้น) · ประวัติตามสินค้า (มีราคาเทียบครั้งก่อน) · ประวัติตามผู้ขาย",
+     "en": "Daily · By document (click a number to see its lines) · History by item (with price vs previous) · History by vendor"
+    }
+   },
+   {
+    "th": "เทียบครั้งก่อน",
+    "en": "vs previous",
+    "d": {
+     "th": "% ราคาต่อหน่วยเทียบการซื้อครั้งก่อนของสินค้าเดียวกัน หน่วยเดียวกัน ในช่วงที่เลือก ไม่นับส่งคืนและของแถม · บรรทัดแรกของช่วงว่างไว้",
+     "en": "% unit price change against the previous purchase of the same item and unit in the period, ignoring returns and free goods · blank for the first line"
+    }
+   },
+   {
+    "th": "ใบสั่งซื้อ",
+    "en": "PO",
+    "d": {
+     "th": "เลขที่ใบสั่งซื้อที่บรรทัดรับสินค้าอ้างถึง หรือที่ใบตั้งหนี้อ้างถึง ว่าง = ซื้อไม่ผ่านใบสั่งซื้อ",
+     "en": "PO referenced by the receipt line or by the AP bill; blank = bought without a PO"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดช่วงวันที่ (หรือกดปุ่มลัด) และตัวกรองที่ต้องการ\n2. กด ประมวลผล\n3. เลือกรูปแบบ ของแถม และค้นหาที่แถบเหนือตาราง ไม่ต้องประมวลผลใหม่\n4. แท็บ ตัวอย่างพิมพ์ (PDF) / ดาวน์โหลด Excel ได้ตารางตามรูปแบบที่เลือก\n\n## ตัวอย่างการใช้\n- ประวัติราคาซื้อสินค้า: ใส่รหัสสินค้าในการ์ดสินค้า ช่วงวันที่ต้นปีถึงวันนี้ รูปแบบ ประวัติตามสินค้า\n- ซื้ออะไรจากผู้ขายรายหนึ่ง: ใส่รหัสผู้ขาย รูปแบบ ประวัติตามผู้ขาย\n- ตรวจเอกสารซื้อประจำวัน: ปุ่มลัด วันนี้ รูปแบบ ตามเอกสาร\n\n## ปัญหาที่พบบ่อย\n- ราคาต่อหน่วยว่าง: แถวรวมที่มีหลายหน่วย หรือบรรทัดยอด 0 (ของแถม)\n- เอกสารปรากฏเป็นสีเทา: รับของแล้วยังไม่ตั้งหนี้ เมื่อตั้งหนี้แล้วจะย้ายไปวันที่ตั้งหนี้และแสดงเลขที่ใบตั้งหนี้คู่กัน",
+   "en": "## Run the report\n1. Set the date range (or a shortcut) and any filters\n2. Press Generate\n3. Pick the layout, free goods and search above the table — no need to regenerate\n4. Print preview (PDF) / Download Excel give the table in the chosen layout\n\n## Examples\n- Purchase price history of an item: enter the item code in the Items card, year to date, layout history by item\n- What we buy from one vendor: enter the vendor code, layout history by vendor\n- Check today's purchase documents: shortcut Today, layout by document\n\n## Common problems\n- Unit price is blank: group rows with several units, or zero-amount lines (free goods)\n- A document shows in grey: goods received but not yet billed; once billed it moves to the bill date and shows the bill number alongside"
+  },
+  "related": [
+   "PoPurchaseAnalysisScreen",
+   "PoPurchaseMonthlyScreen",
+   "PoTransactionScreen",
+   "SoSalesDailyScreen"
   ]
  },
  "QuoteTransactionScreen": {

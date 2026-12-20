@@ -166,6 +166,7 @@ import '../../so/screens/so_pending_delivery_report_screen.dart';
 import '../../so/screens/so_sales_analysis_screen.dart';
 import '../../po/screens/po_purchase_analysis_screen.dart';
 import '../../po/screens/po_purchase_monthly_screen.dart';
+import '../../po/screens/po_purchase_daily_screen.dart';
 import '../../so/screens/so_sales_monthly_screen.dart';
 import '../../so/screens/so_sales_yoy_screen.dart';
 import '../../so/screens/so_sales_daily_screen.dart';
@@ -460,6 +461,7 @@ class Menu {
     'SoSalesAnalysisScreen': (context) => const SoSalesAnalysisScreen(),
     'PoPurchaseAnalysisScreen': (context) => const PoPurchaseAnalysisScreen(),
     'PoPurchaseMonthlyScreen': (context) => const PoPurchaseMonthlyScreen(),
+    'PoPurchaseDailyScreen': (context) => const PoPurchaseDailyScreen(),
     'SoSalesMonthlyScreen': (context) => const SoSalesMonthlyScreen(),
     'SoSalesYoyScreen': (context) => const SoSalesYoyScreen(),
     'SoSalesDailyScreen': (context) => const SoSalesDailyScreen(),
