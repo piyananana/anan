@@ -33,6 +33,12 @@ class AuthService with ChangeNotifier {
   bool get isDeveloper => _currentUser?.isDeveloper ?? false;
   bool get isAdmin => _currentUser?.isAdmin ?? false;
   Company? get company => _company;
+
+  /// ข้อมูลบริษัทหลังบันทึกหน้าองค์กร/บริษัท — แถบเตือนสัญญาบำรุงรักษาหน้า Home ใช้ค่านี้ (user 2026-12-20)
+  void setCompany(Company? c) {
+    _company = c;
+    notifyListeners();
+  }
   List<Menu> get userMenus => _userMenus;
   String? get selectedDatabase => _selectedDatabase;
   List<UserBranch> get allowedBranches => _allowedBranches;

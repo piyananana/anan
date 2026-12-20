@@ -780,8 +780,8 @@
  },
  "CompanyProfileScreen": {
   "overview": {
-   "th": "ข้อมูลบริษัท: ชื่อไทย/อังกฤษ เลขประจำตัวผู้เสียภาษี ที่อยู่ การติดต่อ โลโก้ ฟอนต์ของระบบ และสัญญา ข้อมูลนี้พิมพ์บนหัวเอกสาร ใบกำกับภาษี และรายงานทุกฉบับ\n\n## ส่วนประกอบของหน้าจอ\n1. แถบหัวสีเข้ม: ชื่อบริษัท เลขภาษี ป้าย \"ข้อมูลครบ\" หรือ \"ยังไม่ครบ N ช่อง\" และปุ่ม แก้ไข (ระหว่างแก้ไขเป็น บันทึก / ยกเลิก)\n2. การ์ดตัวเลข: สาขา (ใช้งาน), ผู้ใช้ (เข้าใช้ใน 30 วัน), สกุลเงินหลัก, สัญญาบำรุงรักษา (เหลือกี่วัน), ข้อมูลที่ยังไม่ครบ การ์ดสาขาและผู้ใช้กดเพื่อเปิดหน้าจอนั้น\n3. ส่วน บริษัท: ชื่อและภาษี และโลโก้\n4. ส่วน ที่อยู่: ที่อยู่และการติดต่อ มีปุ่ม \"เลือกจากรหัสไปรษณีย์\"\n5. ส่วน ระบบ: สัญญา และ ฟอนต์ของระบบ (มีตัวอย่างข้อความ)\n\n## ข้อควรรู้\n- เปิดมาเป็นโหมดดู ถ้ายังไม่มีข้อมูลบริษัทระบบเปิดโหมดแก้ไขให้ทันที\n- ช่องสำคัญที่ยังว่าง (ชื่ออังกฤษ เลขภาษี เลขที่ จังหวัด รหัสไปรษณีย์ โทรศัพท์ อีเมล) แสดงกรอบสีแดง และนับในการ์ด \"ข้อมูลที่ยังไม่ครบ\"\n- ฟอนต์ของระบบมีผลกับทุกหน้าจอของผู้ใช้ทุกคนในบริษัทนี้ รายงาน PDF ใช้ฟอนต์ของตัวเอง\n- สกุลเงินหลักแสดงตามที่ตั้งในหน้าสกุลเงิน",
-   "en": "Company details: Thai/English name, tax ID, address, contact, logo, system font and licence. Printed on document headers, tax invoices and every report.\n\n## Parts of the screen\n1. Dark header: company name, tax ID, a \"Complete\" or \"N missing\" badge and the Edit button (Save / Cancel while editing)\n2. Summary cards: branches (active), users (logged in within 30 days), base currency, maintenance contract (days left), missing fields. The branch and user cards open those screens\n3. Company section: name and tax, and logo\n4. Address section: address and contact, with \"Pick from zip code\"\n5. System section: licence and system font (with a sample text)\n\n## Good to know\n- It opens in view mode; with no company data yet it opens in edit mode\n- Important empty fields (English name, tax ID, address no., province, zip code, phone, email) have a red border and are counted in \"Missing fields\"\n- The system font applies to every screen of every user of this company; PDF reports use their own fonts\n- The base currency shown comes from the Currency screen"
+   "th": "ข้อมูลบริษัท: ชื่อไทย/อังกฤษ เลขประจำตัวผู้เสียภาษี ที่อยู่ การติดต่อ โลโก้ ฟอนต์ของระบบ และสัญญา ข้อมูลนี้พิมพ์บนหัวเอกสาร ใบกำกับภาษี และรายงานทุกฉบับ\n\n## ส่วนประกอบของหน้าจอ\n1. แถบหัวสีเข้ม: ชื่อบริษัท เลขภาษี ป้าย \"ข้อมูลครบ\" หรือ \"ยังไม่ครบ N ช่อง\" และปุ่ม แก้ไข (ระหว่างแก้ไขเป็น บันทึก / ยกเลิก)\n2. การ์ดตัวเลข: สาขา (ใช้งาน), ผู้ใช้ (เข้าใช้ใน 30 วัน), สกุลเงินหลัก, สัญญาบำรุงรักษา (เหลือกี่วัน และตรวจสอบแล้วหรือยัง), ข้อมูลที่ยังไม่ครบ การ์ดสาขาและผู้ใช้กดเพื่อเปิดหน้าจอนั้น\n3. ส่วน บริษัท: ชื่อและภาษี และโลโก้\n4. ส่วน ที่อยู่: ที่อยู่และการติดต่อ มีปุ่ม \"เลือกจากรหัสไปรษณีย์\"\n5. ส่วน ระบบ: หมายเลขเครื่อง (ปุ่ม \"ตรวจสอบ\" และกล่องผลการตรวจ), สัญญาบำรุงรักษา (วันที่คำนวณจากหมายเลขเครื่อง แก้เองไม่ได้) และ ฟอนต์ของระบบ (มีตัวอย่างข้อความ)\n6. ส่วน ประวัติหมายเลขเครื่อง: วันที่บันทึก ผู้บันทึก ครั้งที่ สัญญาถึงเดิม/ใหม่\n\n## ข้อควรรู้\n- เปิดมาเป็นโหมดดู ถ้ายังไม่มีข้อมูลบริษัทระบบเปิดโหมดแก้ไขให้ทันที\n- ช่องสำคัญที่ยังว่าง (ชื่ออังกฤษ เลขภาษี เลขที่ จังหวัด รหัสไปรษณีย์ โทรศัพท์ อีเมล) แสดงกรอบสีแดง และนับในการ์ด \"ข้อมูลที่ยังไม่ครบ\"\n- ฟอนต์ของระบบมีผลกับทุกหน้าจอของผู้ใช้ทุกคนในบริษัทนี้ รายงาน PDF ใช้ฟอนต์ของตัวเอง\n- สกุลเงินหลักแสดงตามที่ตั้งในหน้าสกุลเงิน\n- หมายเลขเครื่องออกโดยผู้ให้บริการ ANAN ผูกกับเลขประจำตัวผู้เสียภาษีของบริษัท และมีวันเริ่ม/วันสิ้นสุดสัญญาบำรุงรักษาอยู่ในรหัส ระบบตรวจลายเซ็นทุกครั้งที่อ่าน จึงแก้วันหมดอายุเองไม่ได้\n- ผลการตรวจ: ถูกต้อง (สีเขียว) · ออกให้บริษัทอื่น หรือ รหัสไม่ถูกต้อง (สีแดง บันทึกไม่ได้) · ยังไม่มีหมายเลขเครื่องที่ตรวจสอบได้ (สีเหลือง ใช้วันที่ที่บันทึกไว้เดิมไปก่อน)\n- เหลือไม่เกิน 30 วันหรือหมดอายุแล้ว ผู้ใช้ทุกคนเห็นแถบเตือนที่หน้า Home ระบบยังใช้งานได้ตามปกติ",
+   "en": "Company details: Thai/English name, tax ID, address, contact, logo, system font and licence. Printed on document headers, tax invoices and every report.\n\n## Parts of the screen\n1. Dark header: company name, tax ID, a \"Complete\" or \"N missing\" badge and the Edit button (Save / Cancel while editing)\n2. Summary cards: branches (active), users (logged in within 30 days), base currency, maintenance contract (days left and whether it is verified), missing fields. The branch and user cards open those screens\n3. Company section: name and tax, and logo\n4. Address section: address and contact, with \"Pick from zip code\"\n5. System section: serial number (Verify button and a result box), maintenance contract (dates calculated from the serial number, not editable) and system font (with a sample text)\n6. Serial number history: saved at, by, issue no., old/new contract end\n\n## Good to know\n- It opens in view mode; with no company data yet it opens in edit mode\n- Important empty fields (English name, tax ID, address no., province, zip code, phone, email) have a red border and are counted in \"Missing fields\"\n- The system font applies to every screen of every user of this company; PDF reports use their own fonts\n- The base currency shown comes from the Currency screen\n- The serial number is issued by the ANAN provider, bound to the company tax ID, and carries the maintenance contract start/end dates. The signature is checked on every read, so the end date cannot be edited by hand\n- Verify results: valid (green) · issued to another company or invalid code (red, cannot be saved) · no verified serial yet (yellow, the previously recorded date is used for now)\n- With 30 days or less left, or after expiry, every user sees a banner on Home; the system keeps working normally"
   },
   "fields": [
    {
@@ -934,24 +934,24 @@
     "th": "วันที่เริ่มใช้งาน",
     "en": "Start date",
     "d": {
-     "th": "วันที่เริ่มใช้ระบบ",
-     "en": "Date the system went live."
+     "th": "วันที่เริ่มใช้ระบบ (แก้ไขได้)",
+     "en": "Date the system went live (editable)."
     }
    },
    {
-    "th": "สัญญาบำรุงรักษาถึง",
-    "en": "Maintenance contract until",
+    "th": "สัญญาบำรุงรักษาเริ่ม / ถึง",
+    "en": "Maintenance contract from / until",
     "d": {
-     "th": "วันหมดสัญญาบำรุงรักษา การ์ดแสดงจำนวนวันที่เหลือ",
-     "en": "Maintenance contract end date; the card shows the days left."
+     "th": "คำนวณจากหมายเลขเครื่อง แก้เองไม่ได้ เปลี่ยนเมื่อบันทึกหมายเลขเครื่องใหม่ การ์ดแสดงจำนวนวันที่เหลือ",
+     "en": "Calculated from the serial number and not editable; changes when a new serial number is saved. The card shows the days left."
     }
    },
    {
-    "th": "หมายเลขเครื่อง (Serial)",
+    "th": "หมายเลขเครื่อง",
     "en": "Serial number",
     "d": {
-     "th": "หมายเลขลิขสิทธิ์ของระบบ",
-     "en": "System licence serial."
+     "th": "รหัสจากผู้ให้บริการ ANAN ขึ้นต้นด้วย ANAN1- คัดลอกมาวางทั้งชุด (ตัวพิมพ์เล็ก/ใหญ่ ช่องว่าง ขีด ไม่มีผล) กด \"ตรวจสอบ\" ก่อนบันทึก",
+     "en": "Code from the ANAN provider starting with ANAN1-; paste the whole code (case, spaces and dashes do not matter). Press Verify before saving."
     }
    },
    {
@@ -964,8 +964,8 @@
    }
   ],
   "steps": {
-   "th": "## กรอกข้อมูลบริษัทครั้งแรก\n1. กด แก้ไข\n2. กรอกชื่อภาษาไทย และเลขประจำตัวผู้เสียภาษี (ต้องกรอก)\n3. ในส่วนที่อยู่ กด \"เลือกจากรหัสไปรษณีย์\" ค้นหาแล้วเลือก ระบบเติมตำบล อำเภอ จังหวัด และรหัสไปรษณีย์ แล้วกรอกเลขที่ ถนน\n4. กรอกโทรศัพท์และอีเมล\n5. กด \"เลือกโลโก้\" เลือกไฟล์รูป\n6. กด บันทึก ตรวจว่าป้ายแถบหัวเป็น \"ข้อมูลครบ\"\n\n## เปลี่ยนฟอนต์ของระบบ\n1. กด แก้ไข ไปที่ส่วน ระบบ เลือกฟอนต์ ดูตัวอย่าง\n2. บันทึก ผู้ใช้คนอื่นเห็นฟอนต์ใหม่เมื่อเข้าระบบครั้งถัดไป\n\n## ปัญหาที่พบบ่อย\n- บันทึกไม่ได้: ยังไม่กรอกชื่อภาษาไทยหรือเลขภาษี หรืออีเมลรูปแบบไม่ถูก\n- โลโก้ไม่ขึ้นบนเอกสาร: ยังไม่ได้กดบันทึกหลังเลือกโลโก้ หรือแบบฟอร์มพิมพ์นั้นไม่ได้วางโลโก้\n- ไม่เห็นปุ่มแก้ไข: ไม่มีสิทธิ์แก้ไขในเมนูนี้",
-   "en": "## First-time setup\n1. Press Edit\n2. Enter the Thai name and tax ID (required)\n3. In Address press \"Pick from zip code\", search and choose; sub-district, district, province and zip are filled. Then enter number and road\n4. Enter phone and email\n5. Press \"Choose logo\" and pick an image\n6. Press Save and check the header badge says \"Complete\"\n\n## Change the system font\n1. Press Edit, go to System, choose the font and check the sample\n2. Save; other users see it the next time they log in\n\n## Common problems\n- Save fails: Thai name or tax ID missing, or invalid email\n- Logo not on documents: not saved after choosing, or the print form has no logo element\n- No Edit button: no edit right on this menu"
+   "th": "## กรอกข้อมูลบริษัทครั้งแรก\n1. กด แก้ไข\n2. กรอกชื่อภาษาไทย และเลขประจำตัวผู้เสียภาษี (ต้องกรอก)\n3. ในส่วนที่อยู่ กด \"เลือกจากรหัสไปรษณีย์\" ค้นหาแล้วเลือก ระบบเติมตำบล อำเภอ จังหวัด และรหัสไปรษณีย์ แล้วกรอกเลขที่ ถนน\n4. กรอกโทรศัพท์และอีเมล\n5. กด \"เลือกโลโก้\" เลือกไฟล์รูป\n6. กด บันทึก ตรวจว่าป้ายแถบหัวเป็น \"ข้อมูลครบ\"\n\n## เปลี่ยนฟอนต์ของระบบ\n1. กด แก้ไข ไปที่ส่วน ระบบ เลือกฟอนต์ ดูตัวอย่าง\n2. บันทึก ผู้ใช้คนอื่นเห็นฟอนต์ใหม่เมื่อเข้าระบบครั้งถัดไป\n\n## ใส่หมายเลขเครื่องหรือต่ออายุสัญญา\n1. กด แก้ไข ไปที่ส่วน ระบบ\n2. ลบหมายเลขเครื่องเดิม วางหมายเลขเครื่องใหม่ที่ได้รับจากผู้ให้บริการ\n3. กด \"ตรวจสอบ\" ดูว่ากล่องผลเป็นสีเขียว เลขผู้เสียภาษีตรงกับบริษัท และวันที่สัญญาถูกต้อง\n4. กด บันทึก วันที่สัญญาบำรุงรักษาเปลี่ยนตามรหัส และมีแถวใหม่ในประวัติหมายเลขเครื่อง\n\n## ปัญหาที่พบบ่อย\n- หมายเลขเครื่องตรวจไม่ผ่าน \"ออกให้บริษัทอื่น\": รหัสนั้นออกให้เลขผู้เสียภาษีอื่น หรือเลขภาษีของบริษัทถูกแก้หลังใส่รหัส ติดต่อผู้ให้บริการ\n- หมายเลขเครื่อง \"ไม่ถูกต้อง\": คัดลอกมาไม่ครบหรือมีตัวอักษรผิด ให้คัดลอกใหม่ทั้งชุด\n- บันทึกไม่ได้: ยังไม่กรอกชื่อภาษาไทยหรือเลขภาษี หรืออีเมลรูปแบบไม่ถูก\n- โลโก้ไม่ขึ้นบนเอกสาร: ยังไม่ได้กดบันทึกหลังเลือกโลโก้ หรือแบบฟอร์มพิมพ์นั้นไม่ได้วางโลโก้\n- ไม่เห็นปุ่มแก้ไข: ไม่มีสิทธิ์แก้ไขในเมนูนี้",
+   "en": "## First-time setup\n1. Press Edit\n2. Enter the Thai name and tax ID (required)\n3. In Address press \"Pick from zip code\", search and choose; sub-district, district, province and zip are filled. Then enter number and road\n4. Enter phone and email\n5. Press \"Choose logo\" and pick an image\n6. Press Save and check the header badge says \"Complete\"\n\n## Change the system font\n1. Press Edit, go to System, choose the font and check the sample\n2. Save; other users see it the next time they log in\n\n## Enter a serial number or renew the contract\n1. Press Edit and go to System\n2. Replace the serial number with the new one from the provider\n3. Press Verify and check the result box is green, the tax ID matches and the contract dates are right\n4. Press Save; the contract dates follow the code and a new row appears in the serial number history\n\n## Common problems\n- Serial \"issued to another company\": the code was issued for another tax ID, or the company tax ID was changed after the code was entered; contact the provider\n- Serial \"invalid\": copied incompletely or a character is wrong; copy the whole code again\n- Save fails: Thai name or tax ID missing, or invalid email\n- Logo not on documents: not saved after choosing, or the print form has no logo element\n- No Edit button: no edit right on this menu"
   },
   "related": [
    "BranchScreen",

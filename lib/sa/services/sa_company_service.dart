@@ -97,6 +97,24 @@ class CompanyService {
     }
   }
 
+  /// ตรวจหมายเลขเครื่อง (ไม่บันทึก) — { status: verified|mismatch|invalid, tax_id, start_date, end_date, issue_no, serial_number }
+  Future<Map<String, dynamic>> verifySerial(String serial, String taxId) async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.post(Uri.parse('$baseUrl/sa_company/serial/verify'),
+        headers: {...headers, 'Content-Type': 'application/json'}, body: jsonEncode({'serial_number': serial, 'tax_id_number': taxId}));
+    final body = jsonDecode(res.body);
+    if (res.statusCode == 200) return Map<String, dynamic>.from(body as Map);
+    throw Exception((body is Map ? body['message'] : null) ?? 'Failed to verify serial: ${res.statusCode}');
+  }
+
+  /// ประวัติการใส่หมายเลขเครื่อง (ล่าสุดก่อน)
+  Future<List<Map<String, dynamic>>> fetchSerialLog() async {
+    final headers = await authService.getAuthHeader();
+    final res = await http.get(Uri.parse('$baseUrl/sa_company/serial_log'), headers: headers);
+    if (res.statusCode == 200) return [for (final x in jsonDecode(res.body) as List) Map<String, dynamic>.from(x as Map)];
+    throw Exception('Failed to load serial log: ${res.statusCode}');
+  }
+
   /// สาขา ผู้ใช้ สกุลเงินหลัก (หน้าองค์กรแบบ B, user 2026-11-29)
   Future<Map<String, dynamic>> fetchSummary() async {
     final headers = await authService.getAuthHeader();

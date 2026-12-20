@@ -17,8 +17,13 @@ class Company {
   String? taxIdNumber;
   String? logoUrl; // URL ของรูปโลโก้
   DateTime? startDate;
-  DateTime? maintenanceContractDate;
+  DateTime? maintenanceContractDate; // วันสิ้นสุดสัญญาบำรุงรักษา — backend คำนวณจากหมายเลขเครื่อง (แก้เองไม่ได้)
   String? serialNumber;
+  // หมายเลขเครื่อง → สัญญาบำรุงรักษา (user 2026-12-20) — มาจาก GET เท่านั้น ไม่ส่งกลับ
+  DateTime? maintenanceStartDate;
+  String serialStatus; // verified | mismatch | invalid | none (ยังไม่มีหมายเลขเครื่อง → ใช้วันที่ที่บันทึกไว้เดิม)
+  String? serialTaxId;
+  int? serialIssueNo;
   String? phoneNumber;
   String? faxNumber;
   String? email;
@@ -45,6 +50,10 @@ class Company {
     this.startDate,
     this.maintenanceContractDate,
     this.serialNumber,
+    this.maintenanceStartDate,
+    this.serialStatus = 'none',
+    this.serialTaxId,
+    this.serialIssueNo,
     this.phoneNumber,
     this.faxNumber,
     this.email,
@@ -73,6 +82,10 @@ class Company {
       startDate: json['start_date'] != null ? parseLocalDate(json['start_date']) : null,
       maintenanceContractDate: json['maintenance_contract_date'] != null ? parseLocalDate(json['maintenance_contract_date']) : null,
       serialNumber: json['serial_number'] as String?,
+      maintenanceStartDate: json['maintenance_start_date'] != null ? parseLocalDate(json['maintenance_start_date']) : null,
+      serialStatus: (json['serial_status'] as String?) ?? 'none',
+      serialTaxId: json['serial_tax_id'] as String?,
+      serialIssueNo: (json['serial_issue_no'] as num?)?.toInt(),
       phoneNumber: json['phone_number'] as String?,
       faxNumber: json['fax_number'] as String?,
       email: json['email'] as String?,
@@ -82,6 +95,17 @@ class Company {
       uiFont: (json['ui_font'] as String?) ?? 'tahoma',
     );
   }
+
+  /// วันที่เหลือของสัญญาบำรุงรักษา (ติดลบ = หมดอายุแล้ว) · null = ไม่มีวันที่ที่ใช้ได้
+  int? get maintenanceDaysLeft {
+    final d = maintenanceContractDate;
+    if (d == null) return null;
+    final now = DateTime.now();
+    return DateTime(d.year, d.month, d.day).difference(DateTime(now.year, now.month, now.day)).inDays;
+  }
+
+  /// หมายเลขเครื่องตรวจไม่ผ่าน (ออกให้บริษัทอื่น / ถูกแก้ไข)
+  bool get serialBroken => serialStatus == 'mismatch' || serialStatus == 'invalid';
 
   String displayName(bool isEnglish) =>
       isEnglish && englishName != null && englishName!.isNotEmpty
@@ -104,7 +128,6 @@ class Company {
       'address_zip_code': addressZipCode ?? '',
       'tax_id_number': taxIdNumber ?? '',
       'start_date': startDate != null ? formatLocalDate(startDate!) : '',
-      'maintenance_contract_date': maintenanceContractDate != null ? formatLocalDate(maintenanceContractDate!) : '',
       'serial_number': serialNumber ?? '',
       'phone_number': phoneNumber ?? '',
       'fax_number': faxNumber ?? '',

@@ -11,6 +11,7 @@ import '../../cd/models/cd_zipcode.dart';
 import '../../cd/widgets/cd_zipcode_list_widget.dart';
 import '../../im/widgets/im_master_kit.dart';
 import '../models/sa_company.dart';
+import '../services/sa_auth_service.dart';
 import '../services/sa_company_service.dart';
 import '../services/sa_font_provider.dart';
 import '../services/sa_language_provider.dart';
@@ -65,8 +66,12 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> with Automa
   final _contact = TextEditingController();
   final _serial = TextEditingController();
   DateTime? _startDate;
-  DateTime? _maintDate;
   String _uiFont = FontProvider.defaultFont;
+  // หมายเลขเครื่อง → สัญญาบำรุงรักษา (user 2026-12-20): ผลปุ่ม "ตรวจสอบ" ของข้อความใน _serial ณ ตอนกด
+  Map<String, dynamic>? _verify;
+  String? _verifiedText;
+  bool _verifying = false;
+  List<Map<String, dynamic>> _serialLog = const [];
 
   List<TextEditingController> get _ctrls =>
       [_thai, _eng, _taxId, _no, _building, _alley, _road, _subDistrict, _district, _province, _country, _zip, _phone, _fax, _email, _website, _contact, _serial];
@@ -88,7 +93,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> with Automa
     super.dispose();
   }
 
-  String _fp() => jsonEncode([for (final c in _ctrls) c.text.trim(), _startDate?.toIso8601String(), _maintDate?.toIso8601String(), _uiFont]);
+  String _fp() => jsonEncode([for (final c in _ctrls) c.text.trim(), _startDate?.toIso8601String(), _uiFont]);
 
   void _apply(Company? c) {
     _thai.text = c?.thaiName ?? '';
@@ -110,7 +115,8 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> with Automa
     _contact.text = c?.primaryContactPerson ?? '';
     _serial.text = c?.serialNumber ?? '';
     _startDate = c?.startDate;
-    _maintDate = c?.maintenanceContractDate;
+    _verify = null;
+    _verifiedText = null;
     _uiFont = FontProvider.normalize(c?.uiFont ?? FontProvider.defaultFont);
     _logo = null;
     _logoBytes = null;
@@ -135,7 +141,35 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> with Automa
       final s = await _svc.fetchSummary();
       if (mounted) setState(() => _summary = s);
     } catch (_) {}
+    try {
+      final log = await _svc.fetchSerialLog();
+      if (mounted) setState(() => _serialLog = log);
+    } catch (_) {}
     if (mounted) setState(() => _loading = false);
+  }
+
+  /// หมายเลขเครื่องในช่องต่างจากที่บันทึกไว้ (ตัดช่องว่าง/ขีด ไม่สนตัวพิมพ์)
+  static String _snKey(String? s) => (s ?? '').toUpperCase().replaceAll(RegExp(r'[\s-]'), '');
+  bool get _serialChanged => _serial.text.trim().isNotEmpty && _snKey(_serial.text) != _snKey(_company?.serialNumber);
+
+  Future<bool> _verifySerial() async {
+    final text = _serial.text.trim();
+    if (text.isEmpty) return false;
+    setState(() => _verifying = true);
+    try {
+      final r = await _svc.verifySerial(text, _taxId.text.trim());
+      if (!mounted) return false;
+      setState(() {
+        _verify = r;
+        _verifiedText = text;
+      });
+      return r['status'] == 'verified';
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
+      return false;
+    } finally {
+      if (mounted) setState(() => _verifying = false);
+    }
   }
 
   Future<void> _pickLogo() async {
@@ -169,6 +203,16 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> with Automa
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: Colors.red));
       return;
     }
+    // หมายเลขเครื่องใหม่ต้องตรวจผ่านก่อนบันทึก (backend ตรวจซ้ำ)
+    if (_serialChanged && !await _verifySerial()) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(e ? 'The serial number did not pass verification — see the result under the field' : 'หมายเลขเครื่องตรวจสอบไม่ผ่าน — ดูผลใต้ช่องหมายเลขเครื่อง'),
+            backgroundColor: Colors.red));
+      }
+      return;
+    }
+    if (!mounted) return;
     setState(() => _saving = true);
     try {
       final c = Company(
@@ -187,7 +231,6 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> with Automa
         taxIdNumber: _nz(_taxId),
         logoUrl: _company?.logoUrl,
         startDate: _startDate,
-        maintenanceContractDate: _maintDate,
         serialNumber: _nz(_serial),
         phoneNumber: _nz(_phone),
         faxNumber: _nz(_fax),
@@ -207,6 +250,8 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> with Automa
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e ? 'Saved successfully' : 'บันทึกสำเร็จ')));
       _editing = false;
       await _load();
+      // แถบเตือนสัญญาบำรุงรักษาหน้า Home ใช้ข้อมูลบริษัทใน AuthService
+      if (mounted) context.read<AuthService>().setCompany(_company);
     } catch (ex) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -338,17 +383,54 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> with Automa
     final e = _isEnglish;
     final ro = kitReadOnly;
     const sample = 'ข้อมูลเอกสาร 1,234,567.89  ABC abc';
+    final c = _company;
+    final days = c?.maintenanceDaysLeft;
     return kCard(
       title: e ? 'System and license' : 'ระบบและสัญญา',
+      trailing: _taxId.text.trim().isEmpty
+          ? null
+          : Text('${e ? 'Tax ID of this company' : 'เลขประจำตัวผู้เสียภาษีของบริษัทนี้'}: ${_taxId.text.trim()}', style: const TextStyle(fontSize: 12, color: ImKit.ink2)),
       child: kGroups([
-        kGroup(1, e ? 'License' : 'สัญญา', ImKit.gDoc, [
-          kRow([
-            kDate(e ? 'Start date' : 'วันที่เริ่มใช้งาน', _startDate, ro ? null : (d) => setState(() => _startDate = d)),
-            kDate(e ? 'Maintenance contract until' : 'สัญญาบำรุงรักษาถึง', _maintDate, ro ? null : (d) => setState(() => _maintDate = d)),
-          ]),
-          kTxt(e ? 'Serial number' : 'หมายเลขเครื่อง (Serial)', _serial),
+        kGroup(1, e ? 'Serial number' : 'หมายเลขเครื่อง', ImKit.gDoc, [
+          TextField(
+            controller: _serial,
+            readOnly: ro,
+            minLines: 2,
+            maxLines: 4,
+            style: const TextStyle(fontSize: 13.5, fontFamily: 'monospace', height: 1.5),
+            decoration: kDec(e ? 'Serial number (from the ANAN provider — paste the whole code)' : 'หมายเลขเครื่อง (ได้รับจากผู้ให้บริการ ANAN — คัดลอกมาวางทั้งชุด)', editable: !ro),
+            onChanged: (_) => setState(() {}),
+          ),
+          if (!ro)
+            Row(children: [
+              FilledButton.icon(
+                onPressed: _verifying || _serial.text.trim().isEmpty ? null : _verifySerial,
+                icon: _verifying
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Icon(Icons.verified_user_outlined, size: 18),
+                label: Text(e ? 'Verify' : 'ตรวจสอบ'),
+                style: FilledButton.styleFrom(backgroundColor: ImKit.bar),
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: kNote(e ? 'A new serial number can be saved only after it passes verification' : 'หมายเลขเครื่องใหม่บันทึกได้เมื่อตรวจสอบผ่านเท่านั้น')),
+            ]),
+          _serialResult(),
         ]),
-        kGroup(2, e ? 'System font' : 'ฟอนต์ของระบบ', ImKit.gMore, [
+        kGroup(2, e ? 'Maintenance contract' : 'สัญญาบำรุงรักษา', ImKit.gMore, [
+          kDate(e ? 'System start date' : 'วันที่เริ่มใช้งานระบบ', _startDate, ro ? null : (d) => setState(() => _startDate = d)),
+          kRow([
+            kDate(e ? 'Contract from' : 'สัญญาบำรุงรักษาเริ่ม', c?.maintenanceStartDate, null),
+            kDate(e ? 'Contract until' : 'สัญญาบำรุงรักษาถึง', c?.maintenanceContractDate, null),
+          ]),
+          kNote(
+            days == null
+                ? (e ? 'Calculated from the serial number — cannot be edited' : 'คำนวณจากหมายเลขเครื่อง — แก้ไขเองไม่ได้')
+                : '${days < 0 ? (e ? 'Expired ${-days} days ago' : 'หมดอายุแล้ว ${-days} วัน') : (e ? '$days days left' : 'เหลือ $days วัน')} · '
+                    '${e ? 'calculated from the serial number — cannot be edited' : 'คำนวณจากหมายเลขเครื่อง — แก้ไขเองไม่ได้'}',
+            color: days != null && days <= 30 ? ImKit.red : ImKit.ink3,
+          ),
+        ]),
+        kGroup(3, e ? 'System font' : 'ฟอนต์ของระบบ', ImKit.gFin, [
           for (final f in FontProvider.fonts.entries)
             RadioListTile<String>(
               dense: true,
@@ -367,12 +449,135 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> with Automa
     );
   }
 
+  static String _ymd(dynamic s) {
+    final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch('${s ?? ''}');
+    return m == null ? '' : '${m[3]}/${m[2]}/${m[1]}';
+  }
+
+  /// กล่องผลการตรวจหมายเลขเครื่อง — ผลปุ่ม "ตรวจสอบ" ของข้อความในช่อง หรือสถานะของหมายเลขที่บันทึกไว้
+  Widget _serialResult() {
+    final e = _isEnglish;
+    final c = _company;
+    final text = _serial.text.trim();
+    final fresh = _verify != null && _verifiedText == text;
+    String status;
+    String? snTax, start, end;
+    int? issue;
+    if (fresh) {
+      status = '${_verify!['status']}';
+      snTax = _verify!['tax_id'] as String?;
+      start = _ymd(_verify!['start_date']);
+      end = _ymd(_verify!['end_date']);
+      issue = (_verify!['issue_no'] as num?)?.toInt();
+    } else if (_serialChanged) {
+      return kNote(e ? 'New serial number — press Verify to check it' : 'หมายเลขเครื่องใหม่ — กด "ตรวจสอบ" เพื่อดูผล', color: ImKit.blue);
+    } else if (c == null) {
+      return const SizedBox.shrink();
+    } else {
+      status = c.serialStatus;
+      snTax = c.serialTaxId;
+      start = c.maintenanceStartDate == null ? null : DateFormat('dd/MM/yyyy').format(c.maintenanceStartDate!);
+      end = c.maintenanceContractDate == null ? null : DateFormat('dd/MM/yyyy').format(c.maintenanceContractDate!);
+      issue = c.serialIssueNo;
+    }
+    final ownTax = _taxId.text.trim().replaceAll(RegExp(r'\D'), '');
+    late final Color bg, fg, line;
+    late final IconData icon;
+    late final String title;
+    String detail;
+    switch (status) {
+      case 'verified':
+        (bg, fg, line, icon) = (ImKit.okSoft, ImKit.ok, const Color(0xFFB7DCC3), Icons.check_circle_outline);
+        title = e ? 'Valid serial number — issued by the ANAN provider' : 'หมายเลขเครื่องถูกต้อง — ออกโดยผู้ให้บริการ ANAN';
+        detail = e
+            ? 'Tax ID $snTax matches this company · contract $start – $end · issue $issue'
+            : 'เลขผู้เสียภาษี $snTax ตรงกับบริษัท · สัญญา $start – $end · ออกรหัสครั้งที่ $issue';
+      case 'mismatch':
+        (bg, fg, line, icon) = (ImKit.redSoft, ImKit.red, const Color(0xFFF1C0BA), Icons.highlight_off);
+        title = e ? 'This serial number was issued to another company' : 'หมายเลขเครื่องนี้ออกให้บริษัทอื่น';
+        detail = e
+            ? 'In the code: $snTax · this company: $ownTax — ask the provider for this company\'s code'
+            : 'ในรหัส: $snTax · บริษัทนี้: $ownTax — ติดต่อผู้ให้บริการเพื่อขอรหัสของบริษัทนี้';
+      case 'invalid':
+        (bg, fg, line, icon) = (ImKit.redSoft, ImKit.red, const Color(0xFFF1C0BA), Icons.highlight_off);
+        title = e ? 'Invalid serial number' : 'หมายเลขเครื่องไม่ถูกต้อง';
+        detail = e
+            ? 'Wrong format or the signature does not match (copied incompletely or a character was changed) — copy the whole code again'
+            : 'รูปแบบไม่ถูกต้อง หรือลายเซ็นไม่ตรง (คัดลอกมาไม่ครบ หรือมีการแก้ตัวอักษร) — คัดลอกใหม่ทั้งชุด';
+      default:
+        (bg, fg, line, icon) = (ImKit.goldSoft, ImKit.amber, const Color(0xFFF0D68E), Icons.warning_amber_rounded);
+        title = e ? 'No verified serial number yet' : 'ยังไม่มีหมายเลขเครื่องที่ตรวจสอบได้';
+        detail = end == null
+            ? (e ? 'Enter the serial number from the ANAN provider' : 'ใส่หมายเลขเครื่องที่ได้รับจากผู้ให้บริการ ANAN')
+            : (e ? 'Using the previously recorded date $end for now — enter a serial number to update it' : 'ใช้วันที่ที่บันทึกไว้เดิม $end ไปก่อน — ใส่หมายเลขเครื่องเพื่อปรับปรุง');
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(color: bg, border: Border.all(color: line), borderRadius: BorderRadius.circular(8)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, color: fg, size: 20),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: TextStyle(fontWeight: FontWeight.w600, color: fg, fontSize: 13.5)),
+            const SizedBox(height: 2),
+            Text(detail, style: const TextStyle(fontSize: 12.5, color: Colors.black87)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _serialLogCard() {
+    final e = _isEnglish;
+    String short(dynamic s) {
+      final t = '${s ?? ''}';
+      return t.length <= 24 ? t : '${t.substring(0, 12)}…${t.substring(t.length - 5)}';
+    }
+
+    String at(dynamic s) {
+      final d = DateTime.tryParse('${s ?? ''}');
+      return d == null ? '' : DateFormat('dd/MM/yyyy HH:mm').format(d.toLocal());
+    }
+
+    return kCard(
+      title: e ? 'Serial number history' : 'ประวัติหมายเลขเครื่อง',
+      count: '${_serialLog.length}',
+      child: kTable(
+        [
+          KCol(e ? 'Saved at' : 'วันที่บันทึก', 3),
+          KCol(e ? 'By' : 'ผู้บันทึก', 2),
+          KCol(e ? 'Issue' : 'ครั้งที่', 1, num: true),
+          KCol(e ? 'Until (old)' : 'สัญญาถึง (เดิม)', 2),
+          KCol(e ? 'Until (new)' : 'สัญญาถึง (ใหม่)', 2),
+          KCol(e ? 'Serial number' : 'หมายเลขเครื่อง', 4),
+        ],
+        [
+          for (final r in _serialLog)
+            [
+              kCell(at(r['created_at'])),
+              kCell('${r['created_by'] ?? ''}'),
+              kCell('${r['issue_no'] ?? ''}', mono: true),
+              kCell(r['old_end_date'] == null ? (e ? '(entered manually / none)' : '(ใส่วันที่เอง / ไม่มี)') : _ymd(r['old_end_date']),
+                  color: r['old_end_date'] == null ? ImKit.ink3 : null),
+              kCell(_ymd(r['new_end_date']), bold: true),
+              Tooltip(message: '${r['serial_number'] ?? ''}', child: kCell(short(r['serial_number']), color: ImKit.ink2)),
+            ],
+        ],
+        minWidth: 760,
+        empty: e ? 'No serial number entered yet' : 'ยังไม่มีการใส่หมายเลขเครื่อง',
+      ),
+    );
+  }
+
   Widget _kpis() {
     final e = _isEnglish;
     final s = _summary;
     int n(String k) => (s?[k] as num?)?.toInt() ?? 0;
-    final maint = _company?.maintenanceContractDate;
-    final days = maint == null ? null : maint.difference(DateTime.now()).inDays;
+    final c = _company;
+    final maint = c?.maintenanceContractDate;
+    final days = c?.maintenanceDaysLeft;
+    final verified = c?.serialStatus == 'verified';
     final miss = _missing(e);
     return kKpis([
       ImKpi(e ? 'Branches' : 'สาขา', '${n('branch_count')}', e ? '${n('active_branch_count')} active' : 'ใช้งาน ${n('active_branch_count')}',
@@ -383,8 +588,11 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> with Automa
       ImKpi(
         e ? 'Maintenance contract' : 'สัญญาบำรุงรักษา',
         maint == null ? '—' : DateFormat('dd/MM/yyyy').format(maint),
-        days == null ? (e ? 'not set' : 'ยังไม่ได้ระบุ') : (days < 0 ? (e ? 'expired' : 'หมดอายุแล้ว') : (e ? '$days days left' : 'เหลือ $days วัน')),
-        warn: days == null || days <= 30,
+        c?.serialBroken == true
+            ? (e ? 'serial number invalid' : 'หมายเลขเครื่องไม่ถูกต้อง')
+            : '${days == null ? (e ? 'not set' : 'ยังไม่ได้ระบุ') : (days < 0 ? (e ? 'expired' : 'หมดอายุแล้ว') : (e ? '$days days left' : 'เหลือ $days วัน'))}'
+                ' · ${verified ? (e ? 'verified' : 'ตรวจสอบแล้ว') : (e ? 'not verified' : 'ยังไม่ตรวจสอบ')}',
+        warn: !verified || days == null || days <= 30,
       ),
       ImKpi(e ? 'Missing fields' : 'ข้อมูลที่ยังไม่ครบ', '${miss.length}', miss.isEmpty ? (e ? 'complete' : 'ครบแล้ว') : miss.take(3).join(' · '), warn: miss.isNotEmpty),
     ]);
@@ -427,6 +635,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> with Automa
           (0, e ? 'Company' : 'บริษัท', _mainCard()),
           (1, e ? 'Address' : 'ที่อยู่', _addressCard()),
           (2, e ? 'System' : 'ระบบ', _systemCard()),
+          if (!_isNew) (3, e ? 'Serial history' : 'ประวัติหมายเลขเครื่อง', _serialLogCard()),
         ],
       );
     }

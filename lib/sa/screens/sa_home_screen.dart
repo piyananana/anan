@@ -21,6 +21,7 @@ import '../widgets/sa_change_password_dialog.dart';
 import '../widgets/sa_confirm_logout_dialog.dart';
 import '../widgets/sa_inactivity_detector.dart';
 import '../widgets/sa_font_size_button.dart';
+import '../widgets/sa_maintenance_banner.dart';
 import 'sa_login_screen.dart';
 import 'sa_menu_screen.dart';
 import 'sa_user_screen.dart';
@@ -807,6 +808,17 @@ class HomeScreenState extends State<HomeScreen> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 _buildTopBar(isEnglish, showSidebar),
+                // เตือนสัญญาบำรุงรักษาใกล้หมด/หมดอายุ — ผู้ใช้ทุกคน (user 2026-12-20)
+                if (showSidebar)
+                  MaintenanceBanner(
+                    isEnglish: isEnglish,
+                    onOpenCompany: _findMenuByTargetPath(_allMenus, 'CompanyProfileScreen') == null
+                        ? null
+                        : () {
+                            final m = _findMenuByTargetPath(_allMenus, 'CompanyProfileScreen');
+                            if (m != null) _onMenuSelected(m);
+                          },
+                  ),
                 Expanded(child: content),
               ]),
             ),
