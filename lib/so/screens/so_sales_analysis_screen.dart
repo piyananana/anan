@@ -23,7 +23,7 @@ import '../widgets/so_report_kit.dart';
 import '../widgets/so_sales_lines_dialog.dart';
 
 /// มิติของแถว (ต้องตรงกับ DIMS ใน soSalesAnalysisController.js)
-const _rowDims = ['customer', 'customer_group', 'business_type', 'territory', 'province', 'salesperson', 'item', 'category', 'branch', 'warehouse', 'doc_type', 'month'];
+const _rowDims = ['customer', 'customer_group', 'business_type', 'territory', 'province', 'salesperson', 'item', 'category', 'brand', 'branch', 'warehouse', 'doc_type', 'month'];
 String _dimName(String d, bool e) => salesDimName(d, e);
 String _colName(String d, bool e) => switch (d) {
       'none' => e ? 'None' : 'ไม่แยก',
@@ -243,7 +243,7 @@ class _State extends State<SoSalesAnalysisScreen> {
           ReportLabel(e ? 'Sales territory (includes sub-territories)' : 'เขตการขาย (รวมเขตย่อย)'),
           _chips(_trList, _tr, e),
         ]),
-        ImItemFilterCard(filter: _im, no: 4, isEnglish: e, onChanged: () => setState(() {}), showCosting: false),
+        ImItemFilterCard(filter: _im, no: 4, isEnglish: e, onChanged: () => setState(() {}), showCosting: false, showBrand: true),
         PoWarehouseCard(no: 5, isEnglish: e, selected: _wh, onChanged: () => setState(() {}), label: e ? 'Warehouse (stock sales only)' : 'คลัง (เฉพาะขายสินค้า)'),
         ReportFilterCard(no: 6, title: e ? 'Layout' : 'รูปแบบ', color: ImKit.gMore, children: [
           ReportLabel(e ? 'Rows by' : 'แถวตาม'),

@@ -19,7 +19,7 @@ import '../../sa/utils/sa_menu_theme.dart';
 import '../../sa/widgets/sa_report_kit.dart';
 import '../widgets/so_report_kit.dart';
 
-const salesTargetDims = ['company', 'salesperson', 'territory', 'category', 'branch', 'customer_group'];
+const salesTargetDims = ['company', 'salesperson', 'territory', 'category', 'brand', 'branch', 'customer_group'];
 const _thMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const _enMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 final _amt = NumberFormat('#,##0.##');
@@ -29,6 +29,7 @@ String salesTargetDimName(String d, bool e) => switch (d) {
       'salesperson' => e ? 'Salesperson' : 'พนักงานขาย',
       'territory' => e ? 'Sales territory' : 'เขตการขาย',
       'category' => e ? 'Item category' : 'หมวดสินค้า',
+      'brand' => e ? 'Brand' : 'ยี่ห้อสินค้า',
       'branch' => e ? 'Branch' : 'สาขา',
       'customer_group' => e ? 'Customer group' : 'กลุ่มลูกค้า',
       _ => d,

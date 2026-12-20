@@ -25,7 +25,7 @@ import '../../sa/widgets/sa_report_kit.dart';
 import '../widgets/so_report_kit.dart';
 import '../widgets/so_sales_lines_dialog.dart';
 
-const _rowDims = ['customer', 'item', 'category', 'customer_group', 'salesperson', 'territory', 'business_type'];
+const _rowDims = ['customer', 'item', 'category', 'brand', 'customer_group', 'salesperson', 'territory', 'business_type'];
 const _classBg = {'A': Color(0xFFE2F2E5), 'B': Color(0xFFFFF1D6), 'C': Color(0xFFF1F3F5)};
 const _bandB = Color(0xFFF3F5F6);
 
@@ -266,7 +266,7 @@ class _State extends State<SoSalesAbcScreen> {
           ReportLabel(e ? 'Sales territory (includes sub-territories)' : 'เขตการขาย (รวมเขตย่อย)'),
           _chips(_trList, _tr, e),
         ]),
-        ImItemFilterCard(filter: _im, no: 4, isEnglish: e, onChanged: () => setState(() {}), showCosting: false),
+        ImItemFilterCard(filter: _im, no: 4, isEnglish: e, onChanged: () => setState(() {}), showCosting: false, showBrand: true),
         PoWarehouseCard(no: 5, isEnglish: e, selected: _wh, onChanged: () => setState(() {}), label: e ? 'Warehouse (stock sales only)' : 'คลัง (เฉพาะขายสินค้า)'),
         ReportFilterCard(no: 6, title: e ? 'Ranking' : 'จัดอันดับ', color: ImKit.gMore, children: [
           ReportLabel(e ? 'Rank' : 'จัดอันดับ'),

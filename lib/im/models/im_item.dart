@@ -183,6 +183,11 @@ class ImItem {
   final int? categoryId;
   final String? categoryCode;
   final String? categoryName;
+  // ยี่ห้อ (2026-12-20) — มิติยี่ห้อของรายงานวิเคราะห์การขาย
+  final int? brandId;
+  final String? brandCode;
+  final String? brandNameTh;
+  final String? brandNameEn;
   final String itemType;
   final int? baseUomId;
   final String? baseUomCode;
@@ -246,6 +251,10 @@ class ImItem {
     this.categoryId,
     this.categoryCode,
     this.categoryName,
+    this.brandId,
+    this.brandCode,
+    this.brandNameTh,
+    this.brandNameEn,
     this.itemType = 'STOCK',
     this.baseUomId,
     this.baseUomCode,
@@ -297,6 +306,10 @@ class ImItem {
         categoryId: json['category_id'],
         categoryCode: json['category_code'],
         categoryName: json['category_name'],
+        brandId: (json['brand_id'] as num?)?.toInt(),
+        brandCode: json['brand_code'],
+        brandNameTh: json['brand_name_th'],
+        brandNameEn: json['brand_name_en'],
         itemType: json['item_type'] ?? 'STOCK',
         baseUomId: json['base_uom_id'],
         baseUomCode: json['base_uom_code'],
@@ -356,6 +369,7 @@ class ImItem {
         'item_name_en': itemNameEn,
         'description': description,
         'category_id': categoryId,
+        'brand_id': brandId,
         'item_type': itemType,
         'base_uom_id': baseUomId,
         'costing_method': costingMethod,

@@ -394,6 +394,7 @@ class _State extends State<ImItemImportScreen> with ImMasterKit {
               (e ? 'Name (Thai)' : 'ชื่อ (ไทย)', r['item_name_th']),
               (e ? 'Name (English)' : 'ชื่อ (อังกฤษ)', r['item_name_en']),
               (e ? 'Category' : 'หมวด', r['category_code']),
+              (e ? 'Brand' : 'ยี่ห้อ', r['brand_code']),
               (e ? 'Barcode' : 'บาร์โค้ด', r['barcode']),
               (e ? 'Item type' : 'ประเภทสินค้า', imItemTypeName('${r['item_type'] ?? 'STOCK'}', e)),
               (e ? 'Costing' : 'วิธีคิดต้นทุน', imCostingName('${r['costing_method'] ?? ''}', e)),
@@ -550,6 +551,7 @@ class _State extends State<ImItemImportScreen> with ImMasterKit {
         ],
         refs: [
           ImportRefGroup(e ? 'Item category' : 'หมวดสินค้า', _ref('categories')),
+          ImportRefGroup(e ? 'Brand' : 'ยี่ห้อสินค้า', _ref('brands')),
           ImportRefGroup(e ? 'Unit' : 'หน่วยนับ', _ref('uoms')),
           ImportRefGroup(e ? 'Warehouse' : 'คลังสินค้า', _ref('warehouses')),
           ImportRefGroup('VAT', _ref('vat_codes')),

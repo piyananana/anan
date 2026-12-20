@@ -267,7 +267,7 @@ class _State extends State<SoSalesActivityScreen> {
           ReportLabel(e ? 'Sales territory (includes sub-territories)' : 'เขตการขาย (รวมเขตย่อย)'),
           _chips(_trList, _tr, e),
         ]),
-        ImItemFilterCard(filter: _im, no: 4, isEnglish: e, onChanged: () => setState(() {}), showCosting: false),
+        ImItemFilterCard(filter: _im, no: 4, isEnglish: e, onChanged: () => setState(() {}), showCosting: false, showBrand: true),
         PoWarehouseCard(no: 5, isEnglish: e, selected: _wh, onChanged: () => setState(() {}), label: e ? 'Warehouse (stock sales and stock on hand)' : 'คลัง (ขายสินค้าและยอดคงเหลือ)'),
         ReportFilterCard(no: 6, title: e ? 'Data sources' : 'แหล่งข้อมูล', color: ImKit.gMore, children: [
           ReportCheck(e ? 'Stock sales (IM, with cost)' : 'ขายสินค้า (IM มีต้นทุน)', _srcIm, (v) => setState(() => _srcIm = v)),

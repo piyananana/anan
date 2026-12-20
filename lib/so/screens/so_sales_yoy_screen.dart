@@ -22,7 +22,7 @@ import '../../sa/widgets/sa_report_kit.dart';
 import '../widgets/so_report_kit.dart';
 import '../widgets/so_sales_lines_dialog.dart';
 
-const _rowDims = ['customer', 'item', 'salesperson', 'category', 'customer_group', 'business_type', 'territory', 'province', 'branch', 'warehouse', 'doc_type'];
+const _rowDims = ['customer', 'item', 'salesperson', 'category', 'brand', 'customer_group', 'business_type', 'territory', 'province', 'branch', 'warehouse', 'doc_type'];
 const _thMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const _enMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const _upBg = Color(0xFFE2F2E5), _downBg = Color(0xFFFBE3E1); // % เปลี่ยนแปลง ≥ +10% / ≤ -10%
@@ -299,7 +299,7 @@ class _State extends State<SoSalesYoyScreen> {
           ReportLabel(e ? 'Sales territory (includes sub-territories)' : 'เขตการขาย (รวมเขตย่อย)'),
           _chips(_trList, _tr, e),
         ]),
-        ImItemFilterCard(filter: _im, no: 4, isEnglish: e, onChanged: () => setState(() {}), showCosting: false),
+        ImItemFilterCard(filter: _im, no: 4, isEnglish: e, onChanged: () => setState(() {}), showCosting: false, showBrand: true),
         PoWarehouseCard(no: 5, isEnglish: e, selected: _wh, onChanged: () => setState(() {}), label: e ? 'Warehouse (stock sales only)' : 'คลัง (เฉพาะขายสินค้า)'),
         ReportFilterCard(no: 6, title: e ? 'Layout' : 'รูปแบบ', color: ImKit.gMore, children: [
           ReportLabel(e ? 'Rows by' : 'แถวตาม'),

@@ -123,7 +123,8 @@
    "ImItemScreen",
    "ImItemRunningScreen",
    "ImLocationScreen",
-   "ImGlAccountSetupScreen"
+   "ImGlAccountSetupScreen",
+   "ImItemBrandScreen"
   ]
  },
  "ImItemRunningScreen": {
@@ -642,6 +643,66 @@
   "steps": {
    "th": "## เพิ่มกลุ่มราคา\n1. กด เพิ่มกลุ่มราคา กรอกรหัส ชื่อ คำอธิบาย แล้วบันทึก\n2. ที่หน้าตารางราคา เลือกกลุ่มนี้ให้ตารางที่เกี่ยวข้อง\n\n## ปัญหาที่พบบ่อย\n- ลบไม่ได้: มีตารางราคาอยู่ในกลุ่ม",
    "en": "## Add a price group\n1. Press Add price group, enter code, name and description, then save\n2. On Price lists choose this group for the related lists\n\n## Common problems\n- Cannot delete: price lists belong to it"
+  }
+ },
+ "ImItemBrandScreen": {
+  "overview": {
+   "th": "ข้อมูลหลักยี่ห้อสินค้า หนึ่งสินค้ามีได้หนึ่งยี่ห้อ (ไม่บังคับ) ใช้วิเคราะห์ยอดขายตามยี่ห้อ\n- กำหนดยี่ห้อให้สินค้าที่หน้าข้อมูลสินค้า (ช่องยี่ห้อ) หรือคอลัมน์ brand_code ในไฟล์นำเข้าสินค้า\n- รายงานวิเคราะห์การขาย (ตารางไขว้ รายเดือน เทียบปีก่อน กำไรขั้นต้น ส่วนลด ABC การคืนสินค้า) จัดแถวตามยี่ห้อได้ และทุกรายงานวิเคราะห์การขายกรองยี่ห้อได้ในการ์ดสินค้า\n- ตั้งเป้าการขายตามยี่ห้อได้ที่หน้าเป้าการขาย\n- ยี่ห้อไม่มีผลต่อบัญชี ต้นทุน หรือราคา\n- รหัสแก้ไม่ได้หลังบันทึก · ยี่ห้อที่มีสินค้าใช้แล้วลบไม่ได้ ให้ปิดการใช้งานแทน (สินค้าเดิมยังเก็บยี่ห้อไว้ แต่เลือกให้สินค้าอื่นไม่ได้)\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อเมนูและปุ่ม ? (คู่มือนี้), ปุ่ม \"เพิ่มยี่ห้อ\", ปุ่มรีเฟรชรายการ\n2. แผงรายการด้านซ้าย: ปุ่มย่อ/ขยายรายการ, ช่องค้นหา (รหัส ชื่อยี่ห้อ), ปุ่มกรอง (ทั้งหมด, ยังไม่ใช้, หยุดใช้) และจำนวนรายการที่แสดง\n3. การ์ดแต่ละรายการ: รหัส ชื่อยี่ห้อ และจำนวนสินค้า กดการ์ดเพื่อเปิดรายละเอียดด้านขวา\n4. เส้นแบ่งระหว่างแผง: ลากเพื่อปรับความกว้างของรายการ\n5. แผงรายละเอียดด้านขวา: แถบหัวพร้อมปุ่ม แก้ไข / ลบ / ปิด (ระหว่างแก้ไขเป็น บันทึก / ยกเลิก) และส่วนข้อมูล: ข้อมูลหลัก และ สินค้าของยี่ห้อนี้ (รหัส ชื่อ หมวดหมู่ สถานะ)\n\n## สีของช่องกรอก\n- ช่องสีขาว: กรอกหรือแก้ได้\n- ช่องสีเทา: อ่านอย่างเดียว (เช่น รหัสหลังบันทึกแล้ว)\n- เครื่องหมาย * สีแดง: ต้องกรอก",
+   "en": "Master list of item brands. An item can have one brand (optional), used to analyse sales by brand.\n- Set an item's brand on the Items screen (Brand field) or in the brand_code column of the item import file\n- Sales analysis reports (pivot, monthly, year on year, gross profit, discount, ABC, sales returns) can group rows by brand, and every sales analysis report can filter by brand in the Items card\n- Sales targets can be set by brand on the Sales Targets screen\n- Brands do not affect accounting, cost or prices\n- The code cannot be changed after saving; a brand used by items cannot be deleted, make it inactive instead (existing items keep it, but it cannot be chosen for other items)\n\n## Parts of the screen\n1. Top bar: menu name and the ? button (this help), the \"Add brand\" button, refresh button\n2. Left list panel: collapse/expand list button, search box (code, name), filter buttons (All, Not used, Inactive) and the number of rows shown\n3. Each list card: code, brand name and number of items. Click a card to open its details on the right\n4. Divider between the panels: drag to resize the list\n5. Right detail panel: header with Edit / Delete / Close buttons (Save / Cancel while editing) and the sections: Main and Items of this brand (code, name, category, status)\n\n## Field colours\n- White: you can type or edit\n- Grey: read-only (e.g. the code after saving)\n- Red *: required"
+  },
+  "fields": [
+   {
+    "th": "รหัสยี่ห้อ",
+    "en": "Brand Code",
+    "req": true,
+    "d": {
+     "th": "รหัสไม่ซ้ำ ระบบแปลงเป็นตัวพิมพ์ใหญ่ แก้ไม่ได้หลังบันทึก ใช้ในคอลัมน์ brand_code ของไฟล์นำเข้าสินค้า",
+     "en": "Unique code, converted to upper case and fixed after saving. Used in the brand_code column of the item import file."
+    }
+   },
+   {
+    "th": "ชื่อยี่ห้อ (ไทย)",
+    "en": "Brand Name (Thai)",
+    "req": true,
+    "d": {
+     "th": "ชื่อภาษาไทย แสดงในรายงานเมื่อใช้ภาษาไทย",
+     "en": "Thai name, shown in reports in Thai."
+    }
+   },
+   {
+    "th": "ชื่อยี่ห้อ (อังกฤษ)",
+    "en": "Brand Name (English)",
+    "d": {
+     "th": "ชื่อภาษาอังกฤษ แสดงในรายงานเมื่อใช้ภาษาอังกฤษ (ว่าง = ใช้ชื่อไทย)",
+     "en": "English name, shown in reports in English (blank = Thai name)."
+    }
+   },
+   {
+    "th": "คำอธิบาย",
+    "en": "Description",
+    "d": {
+     "th": "รายละเอียดเพิ่มเติม",
+     "en": "More details."
+    }
+   },
+   {
+    "th": "ใช้งาน",
+    "en": "Active",
+    "d": {
+     "th": "ปิดเพื่อหยุดให้เลือกยี่ห้อนี้กับสินค้า สินค้าเดิมยังคงยี่ห้อไว้และยังอยู่ในรายงาน",
+     "en": "Turn off to stop choosing this brand for items. Existing items keep it and still appear in reports."
+    }
+   }
+  ],
+  "related": [
+   "ImItemScreen",
+   "ImItemImportScreen",
+   "SoSalesAnalysisScreen",
+   "SoSalesTargetScreen"
+  ],
+  "steps": {
+   "th": "## เพิ่มยี่ห้อ\n1. กด เพิ่มยี่ห้อ กรอกรหัสและชื่อ แล้วบันทึก\n2. ที่หน้าข้อมูลสินค้า เปิดสินค้า กด แก้ไข แล้วเลือกยี่ห้อในช่องยี่ห้อ หรือใส่ brand_code ในไฟล์นำเข้าสินค้า\n\n## ดูยอดขายตามยี่ห้อ\n1. เปิดรายงานวิเคราะห์การขาย (ตารางไขว้)\n2. ในการ์ดจัดแถว เลือก ยี่ห้อสินค้า แล้วกดแสดงรายงาน สินค้าที่ไม่ได้ระบุยี่ห้อรวมอยู่ในแถว (ไม่ระบุ)\n3. ถ้าต้องการเฉพาะบางยี่ห้อ เลือกยี่ห้อในการ์ดสินค้า\n\n## ปัญหาที่พบบ่อย\n- ลบไม่ได้: มีสินค้าใช้ยี่ห้อนี้ ให้ปิดการใช้งานแทน\n- เลือกยี่ห้อให้สินค้าไม่ได้: ยี่ห้อหยุดใช้งานอยู่\n- ยอดขายเก่าไม่อยู่ในยี่ห้อ: รายงานใช้ยี่ห้อปัจจุบันของสินค้า กำหนดยี่ห้อให้สินค้าแล้วยอดย้อนหลังจะย้ายไปอยู่ยี่ห้อนั้นด้วย",
+   "en": "## Add a brand\n1. Press Add brand, enter the code and name, then save\n2. On the Items screen open an item, press Edit and choose the brand in the Brand field, or fill brand_code in the item import file\n\n## See sales by brand\n1. Open the Sales Analysis (pivot) report\n2. In the rows card choose Brand and run the report; items without a brand are in the (none) row\n3. To see only some brands, pick them in the Items card\n\n## Common problems\n- Cannot delete: items use this brand, make it inactive instead\n- Cannot choose the brand for an item: the brand is inactive\n- Older sales under a different brand: reports use the item's current brand, so setting a brand also moves the item's past sales to it"
   }
  }
 }

@@ -258,6 +258,14 @@
      "th": "ตำแหน่งในคลังที่เติมให้อัตโนมัติในเอกสาร",
      "en": "Location filled in automatically on documents."
     }
+   },
+   {
+    "th": "ยี่ห้อ",
+    "en": "Brand",
+    "d": {
+     "th": "ยี่ห้อของสินค้า (ไม่บังคับ) เลือกจากเมนูยี่ห้อสินค้า ใช้จัดกลุ่มและกรองในรายงานวิเคราะห์การขาย ไม่มีผลต่อบัญชีหรือราคา",
+     "en": "The item's brand (optional), chosen from the Item Brands menu. Used to group and filter sales analysis reports; it does not affect accounting or prices."
+    }
    }
   ],
   "steps": {
@@ -276,7 +284,8 @@
    "ImItemRunningScreen",
    "ImItemImportScreen",
    "ImLotScreen",
-   "ImSerialScreen"
+   "ImSerialScreen",
+   "ImItemBrandScreen"
   ]
  }
 }

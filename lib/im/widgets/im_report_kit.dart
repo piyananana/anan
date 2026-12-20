@@ -17,7 +17,9 @@ import '../../sa/services/sa_auth_service.dart';
 import '../../sa/utils/sa_menu_theme.dart';
 import '../../sa/widgets/sa_report_kit.dart';
 import '../models/im_item.dart';
+import '../models/im_item_brand.dart';
 import '../models/im_item_category.dart';
+import '../services/im_item_brand_service.dart';
 import '../models/im_warehouse.dart';
 import '../services/im_item_category_service.dart';
 import '../services/im_item_service.dart';
@@ -91,6 +93,8 @@ class ImFilter {
   final codeFrom = TextEditingController();
   final codeTo = TextEditingController();
   final Set<int> categories = {};
+  // ยี่ห้อ (2026-12-20) — แสดงเฉพาะการ์ดที่เปิด showBrand (รายงานวิเคราะห์การขาย); 0 = ไม่ระบุยี่ห้อ
+  final Set<int> brands = {};
   final Set<String> types = {'STOCK'};
   final Set<String> costing = {};
   final Set<int> warehouses = {};
@@ -98,6 +102,7 @@ class ImFilter {
   String uomMode = 'base'; // base / report
 
   static List<ImItemCategory> categoryList = [];
+  static List<ImItemBrand> brandList = [];
   static List<ImWarehouse> warehouseList = [];
   static bool _loaded = false;
 
@@ -107,6 +112,9 @@ class ImFilter {
     if (_loaded && !force) return;
     try {
       categoryList = (await ImItemCategoryService().fetchActiveRows())..sort((a, b) => a.categoryCode.compareTo(b.categoryCode));
+    } catch (_) {}
+    try {
+      brandList = await ImItemBrandService().fetchActiveRows();
     } catch (_) {}
     try {
       warehouseList = (await ImWarehouseService().fetchActiveRows())..sort((a, b) => a.warehouseCode.compareTo(b.warehouseCode));
@@ -124,6 +132,7 @@ class ImFilter {
         if (items && codeFrom.text.trim().isNotEmpty) 'item_code_from': codeFrom.text.trim(),
         if (items && codeTo.text.trim().isNotEmpty) 'item_code_to': codeTo.text.trim(),
         if (items && categories.isNotEmpty) 'category_ids': categories.join(','),
+        if (items && brands.isNotEmpty) 'brand_ids': brands.join(','),
         if (items && types.isNotEmpty) 'item_types': types.join(','),
         if (items && costing.isNotEmpty) 'costing_methods': costing.join(','),
         if (warehouse && warehouses.isNotEmpty) 'warehouse_ids': warehouses.join(','),
@@ -137,6 +146,8 @@ class ImFilter {
     return <String>[
       if (items && (f.isNotEmpty || t.isNotEmpty)) '${e ? 'Item' : 'สินค้า'}: ${f.isEmpty ? all : f} - ${t.isEmpty ? all : t}',
       if (items && categories.isNotEmpty) '${e ? 'Category' : 'กลุ่ม'}: ${categoryList.where((c) => categories.contains(c.id)).map((c) => c.categoryCode).join(', ')}',
+      if (items && brands.isNotEmpty)
+        '${e ? 'Brand' : 'ยี่ห้อ'}: ${[for (final id in brands) id == 0 ? (e ? '(none)' : '(ไม่ระบุ)') : brandList.where((b) => b.id == id).map((b) => b.brandCode).join()].join(', ')}',
       if (items && types.isNotEmpty && types.length < 3) '${e ? 'Type' : 'ประเภท'}: ${types.map((x) => imItemTypeName(x, e)).join(', ')}',
       if (items && costing.isNotEmpty) '${e ? 'Costing' : 'ต้นทุน'}: ${costing.map((x) => imCostingName(x, e)).join(', ')}',
       if (warehouse && warehouses.isNotEmpty) '${e ? 'Warehouse' : 'คลัง'}: ${warehouseList.where((w) => warehouses.contains(w.id)).map((w) => w.warehouseCode).join(', ')}',
@@ -149,6 +160,7 @@ class ImFilter {
         'cf': codeFrom.text,
         'ct': codeTo.text,
         'cat': categories.toList(),
+        'brand': brands.toList(),
         'types': types.toList(),
         'cost': costing.toList(),
         'wh': warehouses.toList(),
@@ -166,6 +178,7 @@ class ImFilter {
       ..clear()
       ..addAll(((p[k] as List?) ?? const []).map((x) => '$x'));
     ints(categories, 'cat');
+    ints(brands, 'brand');
     strs(types, 'types');
     strs(costing, 'cost');
     ints(warehouses, 'wh');
@@ -253,7 +266,9 @@ class ImItemFilterCard extends StatelessWidget {
   final bool isEnglish;
   final VoidCallback onChanged;
   final bool showType, showCosting;
-  const ImItemFilterCard({super.key, required this.filter, required this.no, required this.isEnglish, required this.onChanged, this.showType = true, this.showCosting = true});
+  /// ตัวกรองยี่ห้อ — เปิดเฉพาะรายงานที่ backend กรอง brand_ids ได้ (รายงานวิเคราะห์การขายบน v_sales_line)
+  final bool showBrand;
+  const ImItemFilterCard({super.key, required this.filter, required this.no, required this.isEnglish, required this.onChanged, this.showType = true, this.showCosting = true, this.showBrand = false});
 
   Widget _code(BuildContext context, TextEditingController c, String hint) => TextField(
         controller: c,
@@ -291,6 +306,13 @@ class ImItemFilterCard extends StatelessWidget {
           for (final c in ImFilter.categoryList)
             (c.id, c.categoryCode, e && (c.categoryNameEn ?? '').isNotEmpty ? c.categoryNameEn! : c.categoryNameTh),
         ], onChanged, allClears: false),
+      ],
+      if (showBrand && ImFilter.brandList.isNotEmpty) ...[
+        ReportLabel(e ? 'Brands' : 'ยี่ห้อสินค้า'),
+        _chips<int>(e, f.brands, [
+          for (final b in ImFilter.brandList) (b.id, b.brandCode, b.displayName(e)),
+          (0, e ? '(none)' : '(ไม่ระบุ)', e ? 'Items without a brand' : 'สินค้าที่ไม่ได้ระบุยี่ห้อ'),
+        ], onChanged),
       ],
       if (showType) ...[
         ReportLabel(e ? 'Item type' : 'ประเภทสินค้า'),

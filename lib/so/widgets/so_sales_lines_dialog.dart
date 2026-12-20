@@ -17,6 +17,7 @@ String salesDimName(String d, bool e) => switch (d) {
       'salesperson' => e ? 'Salesperson' : 'พนักงานขาย',
       'item' => e ? 'Item' : 'สินค้า',
       'category' => e ? 'Item category' : 'หมวดสินค้า',
+      'brand' => e ? 'Brand' : 'ยี่ห้อสินค้า',
       'branch' => e ? 'Branch' : 'สาขา',
       'warehouse' => e ? 'Warehouse' : 'คลัง',
       'doc_type' => e ? 'Document type' : 'ประเภทเอกสาร',

@@ -8,12 +8,13 @@ class ImItemService {
   final String baseUrl = AppConfig.apiIm;
   final AuthService authService = AuthService();
 
-  Future<List<ImItem>> fetchRows({String? keyword, bool withStock = false}) async {
+  Future<List<ImItem>> fetchRows({String? keyword, bool withStock = false, int? brandId}) async {
     final headers = await authService.getAuthHeader();
     final uri = Uri.parse('$baseUrl/im_item').replace(
       queryParameters: {
         if (keyword != null && keyword.isNotEmpty) 'keyword': keyword,
         if (withStock) 'with_stock': '1',
+        if (brandId != null) 'brand_id': '$brandId',
       },
     );
     final response = await http.get(uri, headers: headers);

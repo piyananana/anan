@@ -293,7 +293,7 @@ class _State extends State<SoSalesPriceScreen> {
           ReportLabel(e ? 'Sales territory (includes sub-territories)' : 'เขตการขาย (รวมเขตย่อย)'),
           _chips(_trList, _tr, e),
         ]),
-        ImItemFilterCard(filter: _im, no: 4, isEnglish: e, onChanged: () => setState(() {}), showCosting: false),
+        ImItemFilterCard(filter: _im, no: 4, isEnglish: e, onChanged: () => setState(() {}), showCosting: false, showBrand: true),
         PoWarehouseCard(no: 5, isEnglish: e, selected: _wh, onChanged: () => setState(() {}), label: e ? 'Warehouse' : 'คลัง'),
         ReportFilterCard(no: 6, title: e ? 'Options' : 'ตัวเลือก', color: ImKit.gMore, children: [
           ReportCheck(e ? 'Include delivered, not yet invoiced' : 'รวมใบส่งของที่ยังไม่ออกใบแจ้งหนี้', _ship, (v) => setState(() => _ship = v)),

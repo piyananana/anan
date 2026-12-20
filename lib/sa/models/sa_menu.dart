@@ -125,6 +125,7 @@ import '../../mo/screens/mo_bom_cost_report_screen.dart';
 import '../../mo/screens/mo_work_center_efficiency_report_screen.dart';
 import '../../im/screens/im_price_list_screen.dart';
 import '../../im/screens/im_price_group_screen.dart';
+import '../../im/screens/im_item_brand_screen.dart';
 import '../../im/screens/im_price_change_screen.dart';
 import '../../im/screens/im_price_change_report_screen.dart';
 import '../../im/screens/im_gl_account_setup_screen.dart';
@@ -417,6 +418,7 @@ class Menu {
     'MoWorkCenterEfficiencyReportScreen': (context) => const MoWorkCenterEfficiencyReportScreen(),
     'ImPriceListScreen': (context) => ImPriceListScreen(onFieldsChanged: () {}),
     'ImPriceGroupScreen': (context) => ImPriceGroupScreen(onFieldsChanged: () {}),
+    'ImItemBrandScreen': (context) => ImItemBrandScreen(onFieldsChanged: () {}),
     'ImPriceChangeScreen': (context) => ImPriceChangeScreen(onFieldsChanged: () {}),
     'ImPriceChangeReportScreen': (context) => const ImPriceChangeReportScreen(),
     'ImGlAccountSetupScreen': (context) => const ImGlAccountSetupScreen(),
