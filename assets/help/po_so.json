@@ -322,7 +322,8 @@
    "SoSalesAnalysisScreen",
    "PoPurchaseMonthlyScreen",
    "PoPurchaseDailyScreen",
-   "PoPurchasePriceScreen"
+   "PoPurchasePriceScreen",
+   "PoPurchaseAbcScreen"
   ]
  },
  "PoPurchaseMonthlyScreen": {
@@ -473,7 +474,49 @@
    "PoPurchaseAnalysisScreen",
    "PoPurchaseDailyScreen",
    "ImItemScreen",
-   "SoSalesPriceScreen"
+   "SoSalesPriceScreen",
+   "PoPurchaseAbcScreen"
+  ]
+ },
+ "PoPurchaseAbcScreen": {
+  "overview": {
+   "th": "จัดอันดับยอดซื้อแบบ ABC (Pareto): ผู้ขาย สินค้า หมวดสินค้า ยี่ห้อ กลุ่มผู้ขาย หรือบัญชีค่าใช้จ่าย กลุ่มไหนครองยอดซื้อ 80% และหาสินค้าที่ซื้อจากผู้ขายรายเดียว ซึ่งเป็นความเสี่ยงถ้าผู้ขายรายนั้นส่งของไม่ได้\n- เรียงจากมากไปน้อย รายการที่สัดส่วนสะสม \"ก่อนเพิ่มตัวเอง\" ยังไม่ถึงเกณฑ์ A อยู่กลุ่ม A (รายการที่ทำให้ข้ามเกณฑ์นับเป็น A) เกณฑ์ B เช่นเดียวกัน ที่เหลือเป็น C\n- รายการที่ยอดเป็น 0 หรือติดลบ (เช่น มีแต่ส่งคืน) อยู่กลุ่ม \"ไม่มียอด / ติดลบ\" ไม่นับในสัดส่วน\n- จัดอันดับสินค้า: แสดงจำนวนผู้ขาย ผู้ขายหลักและสัดส่วน สินค้าที่มีผู้ขายรายเดียวมีป้าย [แหล่งเดียว] และช่องชื่อระบายสีแดงอ่อน\n- จัดอันดับผู้ขาย: แสดงจำนวนสินค้าที่ซื้อจากผู้ขายรายนี้รายเดียว และยอดซื้อของสินค้าเหล่านั้น\n- ข้อมูลชุดเดียวกับรายงานวิเคราะห์การซื้อ (ตารางไขว้)\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ?\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ (มีปุ่มลัด) ผู้ขาย ประเภทธุรกิจ สินค้า คลัง จัดอันดับ (มิติ รายการ แหล่งข้อมูล) และเงื่อนไขที่บันทึกไว้ ปุ่ม \"ประมวลผล\" อยู่ด้านล่าง\n3. การ์ดตัวเลขสรุป: ยอดรวม กลุ่ม A B C และสินค้าแหล่งเดียว (หรือผู้ขายที่เป็นแหล่งเดียว) กดการ์ดเพื่อกรองตาราง\n4. กราฟสัดส่วนสะสม: ชี้ที่กราฟเพื่อดูรายการ ณ อันดับนั้น\n5. แถบเครื่องมือ: ตัววัด เกณฑ์ A/B และการแสดงตามกลุ่มหรือเฉพาะแหล่งเดียว\n6. ตาราง: แยกกลุ่ม A B C กดแถวเพื่อดูบรรทัดซื้อ",
+   "en": "ABC (Pareto) ranking of purchases by vendor, item, item category, brand, vendor group or expense account: which group makes 80% of purchases, and which items are bought from only one vendor, a risk if that vendor cannot deliver.\n- Sorted highest first; a row whose cumulative share \"before adding itself\" is still below the A threshold is class A (the row that crosses the threshold counts as A); B works the same way and the rest are C\n- Rows with zero or negative value (e.g. returns only) go to \"No purchases / negative\" and are not in the shares\n- Ranking items: shows the number of vendors, the main vendor and its share; items with one vendor get a [single source] tag and a light red name cell\n- Ranking vendors: shows how many items are bought only from that vendor and the purchases of those items\n- Same data as Purchase Analysis (Pivot)\n\n## Parts of the screen\n1. Top bar: report name and the ? button\n2. Left condition panel: date range (with shortcuts), vendor, business type, item, warehouse, ranking (dimension, lines, data sources) and saved conditions. Generate is at the bottom\n3. Summary cards: total, classes A B C and single-source items (or sole-source vendors); click a card to filter the table\n4. Cumulative share chart: hover to see the row at that rank\n5. Toolbar: measure, A/B thresholds and show by class or single source only\n6. Table: grouped into A B C; click a row to see its purchase lines"
+  },
+  "fields": [
+   {
+    "th": "จัดอันดับ",
+    "en": "Rank",
+    "d": {
+     "th": "มิติที่จัดอันดับ — สินค้าแหล่งเดียวดูได้เมื่อจัดอันดับสินค้าหรือผู้ขาย",
+     "en": "Dimension to rank — single source shows when ranking items or vendors"
+    }
+   },
+   {
+    "th": "สินค้าแหล่งเดียว",
+    "en": "Single-source item",
+    "d": {
+     "th": "สินค้าที่มียอดซื้อเป็นบวกจากผู้ขายเพียงรายเดียวในช่วงที่เลือก (ไม่นับผู้ขายที่มีแต่ส่งคืน)",
+     "en": "An item with positive purchases from only one vendor in the period (vendors with only returns do not count)"
+    }
+   },
+   {
+    "th": "เกณฑ์ A / B",
+    "en": "A / B thresholds",
+    "d": {
+     "th": "A ถึง 70/80/90% และ B ถึง 95/97% ของยอดรวม เปลี่ยนได้โดยไม่ต้องประมวลผลใหม่",
+     "en": "A up to 70/80/90% and B up to 95/97% of the total; change without regenerating"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดช่วงวันที่ (ค่าตั้งต้น 12 เดือนล่าสุด) และตัวกรอง\n2. เลือกมิติที่จัดอันดับ แล้วกด ประมวลผล\n3. เปลี่ยนตัววัด เกณฑ์ และการแสดงที่แถบเหนือตาราง ไม่ต้องประมวลผลใหม่\n4. กดแถวเพื่อดูบรรทัดซื้อ\n\n## ตัวอย่างการใช้\n- ผู้ขายหลัก: จัดอันดับ ผู้ขาย ดูกลุ่ม A\n- ความเสี่ยงสินค้าแหล่งเดียว: จัดอันดับ สินค้า แสดง สินค้าแหล่งเดียว ดูรายการที่อยู่กลุ่ม A ก่อน\n- ผู้ขายที่ขาดไม่ได้: จัดอันดับ ผู้ขาย แสดง เป็นแหล่งเดียวของสินค้า\n\n## ปัญหาที่พบบ่อย\n- สินค้าขึ้นแหล่งเดียวทั้งที่มีผู้ขายสำรอง: รายงานดูจากการซื้อจริงในช่วงที่เลือก ถ้าไม่ได้ซื้อจากผู้ขายสำรองในช่วงนั้นจะนับเป็นแหล่งเดียว ลองขยายช่วงวันที่",
+   "en": "## Run the report\n1. Set the date range (default: last 12 months) and filters\n2. Pick what to rank and press Generate\n3. Change the measure, thresholds and show filter above the table — no need to regenerate\n4. Click a row to see its purchase lines\n\n## Examples\n- Key vendors: rank vendors, look at class A\n- Single-source risk: rank items, show single-source items, start with class A\n- Vendors you cannot lose: rank vendors, show sole source of some items\n\n## Common problems\n- An item shows as single source although there is a backup vendor: the report uses actual purchases in the period; if nothing was bought from the backup vendor then, it counts as single source. Try a longer date range"
+  },
+  "related": [
+   "PoPurchaseAnalysisScreen",
+   "PoPurchasePriceScreen",
+   "SoSalesAbcScreen"
   ]
  },
  "QuoteTransactionScreen": {
