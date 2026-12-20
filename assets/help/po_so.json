@@ -319,7 +319,57 @@
    "PoPendingReceiptReportScreen",
    "PrPoStatusReportScreen",
    "VatReportScreen",
-   "SoSalesAnalysisScreen"
+   "SoSalesAnalysisScreen",
+   "PoPurchaseMonthlyScreen"
+  ]
+ },
+ "PoPurchaseMonthlyScreen": {
+  "overview": {
+   "th": "ยอดซื้อ 12 เดือนแยกรายเดือน เทียบกับ 12 เดือนเดียวกันของปีก่อน แถวเลือกได้ (ผู้ขาย สินค้า หมวดสินค้า ยี่ห้อ บัญชีค่าใช้จ่าย กลุ่มผู้ขาย ประเภทธุรกิจ สาขา คลัง ประเภทเอกสาร ผ่าน/ไม่ผ่านใบสั่งซื้อ)\n- ข้อมูลชุดเดียวกับรายงานวิเคราะห์การซื้อ (ตารางไขว้): ใบตั้งหนี้/ลดหนี้ AP ที่ Posted และรับของที่ยังไม่ตั้งหนี้ ไม่นับซ้ำระหว่าง IM กับ AP\n- สถานะของแถว: ใหม่ = ปีก่อนไม่มียอด · หยุดซื้อ = ปีก่อนมียอด 12 เดือนนี้ไม่มี (ตัวอักษรสีแดง) · เพิ่ม / ลด เทียบกับปีก่อน\n- กราฟแท่งคู่: แท่งสีของเมนู = 12 เดือนนี้ แท่งสีเทา = เดือนเดียวกันปีก่อน\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ?\n2. แผงเงื่อนไขด้านซ้าย: เดือนสุดท้ายของ 12 เดือน (มีปุ่มลัด) ผู้ขาย ประเภทธุรกิจ สินค้า คลัง รูปแบบ (แถว รายการ ใบสั่งซื้อ แหล่งข้อมูล ของแถม) และเงื่อนไขที่บันทึกไว้ ปุ่ม \"ประมวลผล\" อยู่ด้านล่าง\n3. บรรทัดเงื่อนไข: ช่วงเดือนที่ใช้และช่วงที่เทียบ\n4. การ์ดตัวเลขสรุป: ยอด 12 เดือน ปีก่อนและ % เปลี่ยนแปลง เดือนที่ซื้อสูงสุด จำนวนแถวใหม่ จำนวนแถวที่หยุดซื้อ\n5. กราฟและแถบเครื่องมือ: ตัววัด การเรียง กรองสถานะ ซ่อนแถวที่ไม่มียอด\n6. ตาราง: 12 เดือน รวม ปีก่อน ผลต่าง % เปลี่ยนแปลง เฉลี่ยต่อเดือน เดือนที่มียอด สถานะ",
+   "en": "Purchases for 12 months by month, compared with the same 12 months of the prior year. Rows can be vendor, item, item category, brand, expense account, vendor group, business type, branch, warehouse, document type or with/without purchase order.\n- Same data as Purchase Analysis (Pivot): posted AP bills / credit notes plus goods received not yet billed, with no double counting between IM and AP\n- Row status: New = nothing in the prior year · Stopped = bought in the prior year but not in these 12 months (red text) · Up / Down versus the prior year\n- Paired bar chart: menu-colour bars = these 12 months, grey bars = the same months last year\n\n## Parts of the screen\n1. Top bar: report name and the ? button\n2. Left condition panel: last month of the 12 (with shortcuts), vendor, business type, item, warehouse, layout (rows, lines, purchase order, data sources, free goods) and saved conditions. Generate is at the bottom\n3. Condition line: the months used and the months compared\n4. Summary cards: 12-month total, prior year and % change, highest month, new rows, stopped rows\n5. Chart and toolbar: measure, sort, status filter, hide rows with no purchases\n6. Table: 12 months, total, prior year, change, % change, average per month, months with purchases, status"
+  },
+  "fields": [
+   {
+    "th": "เดือนสุดท้าย",
+    "en": "Last month",
+    "d": {
+     "th": "รายงานครอบคลุม 12 เดือนที่จบที่เดือนนี้ และเทียบกับ 12 เดือนเดียวกันของปีก่อน · นับตามวันที่ตั้งหนี้ รับของที่ยังไม่ตั้งหนี้นับตามวันที่รับ",
+     "en": "The report covers the 12 months ending in this month and compares them with the same 12 months a year earlier · counted by bill date; goods not yet billed by receipt date"
+    }
+   },
+   {
+    "th": "แถวตาม",
+    "en": "Rows by",
+    "d": {
+     "th": "มิติที่ใช้จัดกลุ่มแถว — บัญชีค่าใช้จ่ายมีเฉพาะบรรทัดที่บันทึกใน AP",
+     "en": "Dimension used for rows — expense account exists only on lines entered in AP"
+    }
+   },
+   {
+    "th": "สถานะ",
+    "en": "Status",
+    "d": {
+     "th": "ใหม่ / หยุดซื้อ / เพิ่ม / ลด เทียบยอดรวม 12 เดือนกับปีก่อน กรองที่แถบเหนือตารางได้โดยไม่ต้องประมวลผลใหม่",
+     "en": "New / Stopped / Up / Down compares the 12-month total with the prior year; filter it above the table without regenerating"
+    }
+   },
+   {
+    "th": "แหล่งข้อมูล",
+    "en": "Data sources",
+    "d": {
+     "th": "เหมือนรายงานวิเคราะห์การซื้อ (ตารางไขว้): ซื้อสินค้าที่ตั้งหนี้แล้ว · บันทึกใน AP · รับของแล้วรอใบแจ้งหนี้",
+     "en": "Same as Purchase Analysis (Pivot): stock purchases billed · entered in AP · received, not yet billed"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. เลือกเดือนสุดท้าย (หรือกดปุ่มลัด ถึงเดือนนี้ / ถึงเดือนก่อน / ปีนี้ / ปีก่อน)\n2. เลือกแถวตาม และตัวกรองที่ต้องการ\n3. กด ประมวลผล\n4. เปลี่ยนตัววัด (ยอดซื้อสุทธิ / จำนวน) การเรียง และกรองสถานะที่แถบเหนือตาราง ไม่ต้องประมวลผลใหม่\n5. กดชื่อแถวเพื่อดูบรรทัดซื้อ 12 เดือน กดช่องเดือนเพื่อดูเดือนนั้น กดช่องปีก่อนเพื่อดูบรรทัดซื้อของปีก่อน\n6. แท็บ ตัวอย่างพิมพ์ (PDF) / ดาวน์โหลด Excel ได้ตารางเดียวกับบนจอ\n\n## ตัวอย่างการใช้\n- ผู้ขายที่ซื้อเพิ่มขึ้นมากที่สุด: แถว = ผู้ขาย, เรียง เพิ่มมากก่อน\n- ผู้ขายที่เลิกซื้อแล้ว: แถว = ผู้ขาย, สถานะ = หยุดซื้อ\n- ค่าใช้จ่ายเทียบปีก่อน: แถว = บัญชีค่าใช้จ่าย, รายการ = เฉพาะค่าใช้จ่าย\n\n## ปัญหาที่พบบ่อย\n- ปีก่อนเป็น 0 ทั้งหมด: ยังไม่มีข้อมูลซื้อในระบบสำหรับปีก่อน (เช่น เริ่มใช้ระบบปีนี้)\n- ยอดเดือนล่าสุดสูงกว่าปกติ: รับของที่ยังไม่ตั้งหนี้นับที่วันที่รับ เมื่อตั้งหนี้แล้วจะย้ายไปเดือนที่ตั้งหนี้",
+   "en": "## Run the report\n1. Pick the last month (or a shortcut: to this month / to last month / this year / last year)\n2. Pick Rows by and any filters\n3. Press Generate\n4. Change the measure (net purchases / quantity), sort and status filter above the table — no need to regenerate\n5. Click a row name for its 12 months of purchase lines, a month cell for that month, or the prior-year cell for last year's lines\n6. Print preview (PDF) / Download Excel give the same table as on screen\n\n## Examples\n- Vendors with the biggest increase: rows = vendor, sort by biggest increase\n- Vendors no longer used: rows = vendor, status = stopped\n- Expenses versus last year: rows = expense account, lines = expenses only\n\n## Common problems\n- Prior year is all zero: there are no purchases in the system for that year yet (e.g. the system went live this year)\n- The latest month looks high: goods received but not yet billed count on the receipt date and move to the bill date once billed"
+  },
+  "related": [
+   "PoPurchaseAnalysisScreen",
+   "PoTransactionScreen",
+   "SoSalesMonthlyScreen"
   ]
  },
  "QuoteTransactionScreen": {
