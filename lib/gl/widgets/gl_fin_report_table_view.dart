@@ -170,7 +170,8 @@ class FinReportTableView extends StatelessWidget {
                 return Expanded(
                   flex: flex,
                   child: Padding(
-                    padding: EdgeInsets.only(left: indent * 20.0 * fontScale),
+                    // ช่องไฟระหว่างคอลัมน์ (2026-12-20): เว้นขอบซ้าย/ขวาทุกช่อง (+ ย่อหน้าตามระดับ)
+                    padding: EdgeInsets.only(left: indent * 20.0 * fontScale + 6, right: 6),
                     child: text,
                   ),
                 );

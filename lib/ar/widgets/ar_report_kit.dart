@@ -682,7 +682,11 @@ class ArReportResultState extends State<ArReportResult> {
   Widget _table(bool e) {
     final th = ScreenTheme.of(context);
     const unit = 28.0;
-    final widths = [for (final c in widget.cols) c.width * unit];
+    // ช่องไฟระหว่างคอลัมน์ (user 2026-12-20): เดิมไม่มี ตัวเลขชิดขวาติดข้อความชิดซ้ายของคอลัมน์ถัดไป
+    // เพิ่มความกว้างคอลัมน์ละ gap แล้วเว้นขอบในข้างละครึ่ง — พื้นที่ข้อความเท่าเดิม
+    const gap = 14.0;
+    final widths = [for (final c in widget.cols) c.width * unit + gap];
+    Widget pad(Widget w) => Padding(padding: const EdgeInsets.symmetric(horizontal: gap / 2), child: w);
     final total = widths.fold<double>(0, (s, w) => s + w) + 28;
     final items = _visible;
     TextStyle st(ArRow r, ArCol c) => TextStyle(
@@ -699,10 +703,10 @@ class ArReportResultState extends State<ArReportResult> {
               for (var i = 0; i < widget.cols.length; i++)
                 SizedBox(
                   width: widths[i],
-                  child: Text(widget.cols[i].label,
+                  child: pad(Text(widget.cols[i].label,
                       maxLines: 2,
                       textAlign: widget.cols[i].num ? TextAlign.right : TextAlign.left,
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ImKit.ink2)),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ImKit.ink2))),
                 ),
             ]),
           ),
@@ -743,7 +747,7 @@ class ArReportResultState extends State<ArReportResult> {
                       child: Padding(padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1), child: w),
                     );
                   }
-                  cells.add(SizedBox(width: widths[i], child: Tooltip(message: text.length > 30 ? text : '', waitDuration: const Duration(milliseconds: 600), child: w)));
+                  cells.add(SizedBox(width: widths[i], child: pad(Tooltip(message: text.length > 30 ? text : '', waitDuration: const Duration(milliseconds: 600), child: w))));
                 }
                 return InkWell(
                   onTap: isGroup && widget.groupsCollapsible ? () => setState(() => collapsed ? _collapsed.remove(idx) : _collapsed.add(idx)) : null,

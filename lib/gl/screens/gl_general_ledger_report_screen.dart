@@ -658,7 +658,12 @@ class _GeneralLedgerReportScreenState extends State<GeneralLedgerReportScreen> {
     }
     TextStyle num0({bool b = false, Color? c}) => TextStyle(fontSize: 12.5, fontWeight: b ? FontWeight.w600 : null, color: c, fontFeatures: const [FontFeature.tabularFigures()]);
     Widget cell(int i, String s, {TextStyle? st, bool right = false}) =>
-        SizedBox(width: cols[i], child: Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: right ? TextAlign.right : TextAlign.left, style: st ?? const TextStyle(fontSize: 12.5)));
+        SizedBox(
+            width: cols[i],
+            // ช่องไฟระหว่างคอลัมน์ (2026-12-20)
+            child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: right ? TextAlign.right : TextAlign.left, style: st ?? const TextStyle(fontSize: 12.5))));
     final heads = [
       e ? 'Date' : 'วันที่', e ? 'Document' : 'เลขที่เอกสาร', e ? 'Line' : 'ลำดับ', e ? 'Reference' : 'อ้างอิง', e ? 'Description' : 'คำอธิบาย',
       e ? 'Debit' : 'เดบิต', e ? 'Credit' : 'เครดิต', e ? 'Balance' : 'คงเหลือ',

@@ -1,5 +1,6 @@
 // lib/sa/screens/sa_module_approver_screen.dart — สิทธิ์การอนุมัติและลายเซ็น แบบ B ของ IM (user 2026-11-29)
-//   ซ้าย: การ์ดเมนูที่เปิดการอนุมัติ (รูปแบบ ระดับ ผู้อนุมัติ ประเภทเอกสาร คำเตือน)
+//   ซ้าย: เมนูต้นไม้ (2026-12-20) — หัวเมนูย่อ/ขยายได้ + การ์ดเมนูที่เปิดการอนุมัติ (รูปแบบ ระดับ ผู้อนุมัติ ประเภทเอกสาร คำเตือน)
+//         แสดงเฉพาะเมนูที่มีการอนุมัติและหัวเมนูที่อยู่เหนือมัน
 //   ขวา: เปิดมาเป็นโหมดดู → แก้ไข (รูปแบบ/ข้อความอธิบาย/ใช้ประเภทเอกสาร + ลำดับ งด วงเงิน ลายเซ็น) → บันทึกที่แถบหัว
 //   ตรรกะเดิมทั้งหมด: ผู้อนุมัติมาจากสิทธิ์ "อนุมัติ" (can_approve) ในหน้าสิทธิ์เมนูผู้ใช้ — คิว sync ตอนเปิดเมนู
 //   (ผู้ที่ไม่มีสิทธิ์แล้วถูกเอาออก ผู้ที่ได้สิทธิ์ใหม่ถูกเพิ่มท้ายคิว) ที่นี่ปรับได้แค่ลำดับ งด วงเงิน และลายเซ็น
@@ -105,13 +106,58 @@ class _SaModuleApproverScreenState extends State<SaModuleApproverScreen> with Au
     return _allMenus.where((m) => m.requiresApproval && !parentIds.contains(m.id)).toList();
   }
 
-  String _moduleOf(Menu m, bool e) {
+  // แผงซ้ายแบบเมนูต้นไม้ (user 2026-12-20): แสดงเฉพาะเมนูที่มีการอนุมัติ + หัวเมนู (folder) ที่อยู่เหนือเมนูเหล่านั้น
+  // หัวเมนูที่ไม่มีเมนูอนุมัติอยู่ข้างใต้ไม่แสดง · กดหัวเมนูเพื่อย่อ/ขยาย · ค้นหาอยู่ = ขยายทั้งหมด
+  final Set<int> _collapsed = {};
+
+  /// แถวของต้นไม้ตามลำดับเมนู: (เมนู, ระดับ, เป็นหัวเมนู) — เฉพาะเมนูใน [shown] และหัวเมนูบรรพบุรุษของมัน
+  List<(Menu, int, bool)> _treeRows(List<Menu> shown, bool expandAll) {
     final byId = {for (final x in _allMenus) x.id: x};
-    var cur = m;
-    while (cur.parentId != null && byId.containsKey(cur.parentId)) {
-      cur = byId[cur.parentId]!;
+    final kids = <int?, List<Menu>>{};
+    for (final m in _allMenus) {
+      kids.putIfAbsent(byId.containsKey(m.parentId) ? m.parentId : null, () => []).add(m);
     }
-    return cur.id == m.id ? '' : cur.localName(e);
+    for (final l in kids.values) {
+      l.sort((a, b) => a.sortOrder != b.sortOrder ? a.sortOrder.compareTo(b.sortOrder) : a.id.compareTo(b.id));
+    }
+    final leafIds = shown.map((m) => m.id).toSet();
+    final keep = <int>{...leafIds};
+    for (final m in shown) {
+      var p = m.parentId;
+      while (p != null && byId.containsKey(p) && keep.add(p)) {
+        p = byId[p]!.parentId;
+      }
+    }
+    final out = <(Menu, int, bool)>[];
+    void walk(int? parent, int lv) {
+      for (final c in kids[parent] ?? const <Menu>[]) {
+        if (!keep.contains(c.id)) continue;
+        final isLeaf = leafIds.contains(c.id);
+        out.add((c, lv, !isLeaf));
+        if (!isLeaf && (expandAll || !_collapsed.contains(c.id))) walk(c.id, lv + 1);
+      }
+    }
+    walk(null, 0);
+    return out;
+  }
+
+  /// จำนวนเมนูอนุมัติใต้หัวเมนู (ใน [shown]) และจำนวนที่ยังไม่มีผู้อนุมัติ/มีคำเตือน
+  (int, int) _folderCounts(Menu f, List<Menu> shown) {
+    final byId = {for (final x in _allMenus) x.id: x};
+    var n = 0, warn = 0;
+    for (final m in shown) {
+      var p = m.parentId;
+      while (p != null && byId.containsKey(p)) {
+        if (p == f.id) {
+          n++;
+          final o = _ov[m.id] ?? const _ApOv();
+          if (o.eligible == 0 || o.warnings > 0) warn++;
+          break;
+        }
+        p = byId[p]!.parentId;
+      }
+    }
+    return (n, warn);
   }
 
   Future<bool> _confirmLeave() async {
@@ -133,9 +179,9 @@ class _SaModuleApproverScreenState extends State<SaModuleApproverScreen> with Au
       return switch (f) { 0 => o.eligible == 0, 1 => o.warnings > 0, _ => true };
     }
 
-    final base = _approvable.where((m) => q.isEmpty || m.localName(e).toLowerCase().contains(q) || m.localName(!e).toLowerCase().contains(q)).toList()
-      ..sort((a, b) => '${_moduleOf(a, e)} ${a.localName(e)}'.compareTo('${_moduleOf(b, e)} ${b.localName(e)}'));
+    final base = _approvable.where((m) => q.isEmpty || m.localName(e).toLowerCase().contains(q) || m.localName(!e).toLowerCase().contains(q)).toList();
     final shown = base.where((m) => test(m, _flag)).toList();
+    final tree = _treeRows(shown, q.isNotEmpty || _flag != null);
     final sel = _selected;
     return ImMasterShell(
       isEnglish: e,
@@ -179,14 +225,41 @@ class _SaModuleApproverScreenState extends State<SaModuleApproverScreen> with Au
                       ))
                   : ListView.builder(
                       padding: const EdgeInsets.only(top: 2, bottom: 12),
-                      itemCount: shown.length,
+                      itemCount: tree.length,
                       itemBuilder: (_, i) {
-                        final m = shown[i];
+                        final (m, lv, isFolder) = tree[i];
+                        if (isFolder) {
+                          final open = q.isNotEmpty || _flag != null || !_collapsed.contains(m.id);
+                          final (n, warn) = _folderCounts(m, shown);
+                          return InkWell(
+                            onTap: q.isNotEmpty || _flag != null
+                                ? null
+                                : () => setState(() => _collapsed.contains(m.id) ? _collapsed.remove(m.id) : _collapsed.add(m.id)),
+                            child: Padding(
+                              padding: EdgeInsets.fromLTRB(6 + lv * 16.0, 7, 10, 7),
+                              child: Row(children: [
+                                Icon(open ? Icons.expand_more : Icons.chevron_right, size: 18, color: ImKit.ink2),
+                                const SizedBox(width: 2),
+                                Icon(open ? Icons.folder_open_outlined : Icons.folder_outlined, size: 17, color: ImKit.ink2),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(m.localName(e),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: lv == 0 ? 13 : 12.5, fontWeight: FontWeight.w600, color: lv == 0 ? Colors.black87 : ImKit.ink2)),
+                                ),
+                                if (warn > 0) ...[ImKit.chip('$warn', ImKit.goldSoft, ImKit.amber), const SizedBox(width: 4)],
+                                Text('$n', style: const TextStyle(fontSize: 12, color: ImKit.ink3)),
+                              ]),
+                            ),
+                          );
+                        }
                         final o = _ov[m.id] ?? const _ApOv();
-                        return ImMasterListCard(
+                        return Padding(
+                          padding: EdgeInsets.only(left: lv * 16.0),
+                          child: ImMasterListCard(
                           code: m.localName(e),
                           chips: [
-                            if (_moduleOf(m, e).isNotEmpty) ImKit.chip(_moduleOf(m, e), ImKit.blueSoft, ImKit.blue),
                             if (o.eligible == 0)
                               ImKit.chip(e ? 'No approver' : 'ไม่มีผู้อนุมัติ', ImKit.redSoft, ImKit.red)
                             else if (o.warnings > 0)
@@ -209,6 +282,7 @@ class _SaModuleApproverScreenState extends State<SaModuleApproverScreen> with Au
                             if (!await _confirmLeave()) return;
                             setState(() => _selected = m);
                           },
+                          ),
                         );
                       },
                     ),

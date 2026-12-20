@@ -646,14 +646,17 @@ class _TrialBalanceReportScreenState extends State<TrialBalanceReportScreen> {
     const nameW = 380.0, numW = 128.0;
     const width = nameW + numW * 6 + 28;
     final items = _items(collapse: true);
+    // ช่องไฟระหว่างคอลัมน์ (2026-12-20): ตัวเลขเว้นขอบซ้าย/ขวา
     Widget num(String s, {bool b = false, Color? color, bool it = false}) => SizedBox(
         width: numW,
-        child: Text(s,
-            textAlign: TextAlign.right,
-            maxLines: 1,
-            style: TextStyle(fontSize: 12.5, fontWeight: b ? FontWeight.w600 : null, color: color, fontStyle: it ? FontStyle.italic : null, fontFeatures: const [FontFeature.tabularFigures()])));
+        child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Text(s,
+                textAlign: TextAlign.right,
+                maxLines: 1,
+                style: TextStyle(fontSize: 12.5, fontWeight: b ? FontWeight.w600 : null, color: color, fontStyle: it ? FontStyle.italic : null, fontFeatures: const [FontFeature.tabularFigures()]))));
     Widget hdr(String s, {double w = numW, TextAlign a = TextAlign.right}) =>
-        SizedBox(width: w, child: Text(s, textAlign: a, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ImKit.ink2)));
+        SizedBox(width: w, child: Padding(padding: EdgeInsets.only(left: a == TextAlign.left ? 0 : 6, right: 6), child: Text(s, textAlign: a, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ImKit.ink2))));
     Widget content(ScrollController v) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Container(
             color: const Color(0xFFF6F8FA),

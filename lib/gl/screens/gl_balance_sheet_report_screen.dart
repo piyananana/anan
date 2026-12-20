@@ -495,7 +495,12 @@ class _BalanceSheetReportScreenState extends State<BalanceSheetReportScreen> {
     final width = nameW + numW * labels.length + 28;
     TextStyle numSt({bool b = false, Color? c}) => TextStyle(fontSize: 12.5, fontWeight: b ? FontWeight.w600 : null, color: c, fontFeatures: const [FontFeature.tabularFigures()]);
     Widget num(double? v, {bool b = false, Color? color, bool blankZero = true}) =>
-        SizedBox(width: numW, child: Text(_fmt(v, blankZero: blankZero), textAlign: TextAlign.right, style: numSt(b: b, c: color ?? ((v ?? 0) < 0 ? ImKit.red : null))));
+        SizedBox(
+            width: numW,
+            // ช่องไฟระหว่างคอลัมน์ (2026-12-20)
+            child: Padding(
+                padding: const EdgeInsets.only(left: 12),
+                child: Text(_fmt(v, blankZero: blankZero), textAlign: TextAlign.right, style: numSt(b: b, c: color ?? ((v ?? 0) < 0 ? ImKit.red : null)))));
     final items = <Object>[];
     for (final t in _sections) {
       items.add(t);

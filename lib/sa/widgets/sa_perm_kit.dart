@@ -185,6 +185,8 @@ class _SaPermMatrixState extends State<SaPermMatrix> {
   final _search = TextEditingController();
   late bool _onlyGranted;
   final Set<int> _collapsed = {};
+  // folder ย่อยในโมดูลที่ย่อไว้ (user 2026-12-20: ไอคอนย่อ/ขยายบรรทัดที่มีเมนูย่อย) — ค่าตั้งต้นขยายทั้งหมด
+  final Set<int> _collapsedFolders = {};
 
   @override
   void initState() {
@@ -326,18 +328,44 @@ class _SaPermMatrixState extends State<SaPermMatrix> {
       ));
       if (col) continue;
       final shownIds = shownLeaves.map((m) => m.id).toSet();
+      int? hideBelow; // ระดับของ folder ที่ย่อไว้ — ข้ามแถวที่ลึกกว่านี้จนกว่าจะกลับมาระดับเดียวกัน
       for (final (m, lv) in ix.rowsOf(mod)) {
+        if (hideBelow != null) {
+          if (lv > hideBelow) continue;
+          hideBelow = null;
+        }
         if (m.menuType == 'folder') {
           final sub = ix.leavesOf(m);
           if (!sub.any((x) => shownIds.contains(x.id))) continue;
-          rows.add(Container(
-            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFEEF1F4)))),
-            padding: EdgeInsets.fromLTRB(10 + lv * 18.0, 5, 10, 5),
-            child: Row(children: [
-              Expanded(child: Text(m.localName(e), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: ImKit.ink2))),
-              for (var i = 0; i < 7; i++)
-                _box(_tri(sub, i), na: !sub.any((x) => _applies(x, i)), onTap: ed ? () => _set(sub, i, _tri(sub, i) != true) : null),
-            ]),
+          final fc = _collapsedFolders.contains(m.id) && q.isEmpty; // ค้นหาอยู่ = ขยายให้เห็นผล
+          if (fc) hideBelow = lv;
+          final granted = sub.where((x) => widget.perms.containsKey(x.id)).length;
+          rows.add(InkWell(
+            onTap: () => setState(() => _collapsedFolders.contains(m.id) ? _collapsedFolders.remove(m.id) : _collapsedFolders.add(m.id)),
+            child: Container(
+              decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFEEF1F4)))),
+              padding: EdgeInsets.fromLTRB(10 + lv * 18.0 - 20, 5, 10, 5),
+              child: Row(children: [
+                Icon(fc ? Icons.chevron_right : Icons.expand_more, size: 18, color: ImKit.ink2),
+                const SizedBox(width: 2),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: m.localName(e), style: const TextStyle(fontWeight: FontWeight.w600, color: ImKit.ink2)),
+                      if (fc)
+                        TextSpan(
+                            text: ' · $granted ${e ? 'of' : 'จาก'} ${sub.length} ${e ? 'menus' : 'เมนู'}',
+                            style: const TextStyle(fontSize: 12, color: ImKit.ink3)),
+                    ]),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
+                ),
+                for (var i = 0; i < 7; i++)
+                  _box(_tri(sub, i), na: !sub.any((x) => _applies(x, i)), onTap: ed ? () => _set(sub, i, _tri(sub, i) != true) : null),
+              ]),
+            ),
           ));
           continue;
         }
@@ -406,7 +434,14 @@ class _SaPermMatrixState extends State<SaPermMatrix> {
           seg(e ? 'Granted only' : 'เฉพาะที่มีสิทธิ์', _onlyGranted, () => setState(() => _onlyGranted = true)),
           seg(e ? 'All menus' : 'ทุกเมนู', !_onlyGranted, () => setState(() => _onlyGranted = false)),
           TextButton(
-            onPressed: () => setState(() => _collapsed.length == ix.modules.length ? _collapsed.clear() : _collapsed.addAll(ix.modules.map((m) => m.id))),
+            onPressed: () => setState(() {
+              if (_collapsed.length == ix.modules.length) {
+                _collapsed.clear();
+                _collapsedFolders.clear(); // ขยายทั้งหมด = ขยาย folder ย่อยด้วย
+              } else {
+                _collapsed.addAll(ix.modules.map((m) => m.id));
+              }
+            }),
             child: Text(_collapsed.length == ix.modules.length ? (e ? 'Expand all' : 'ขยายทั้งหมด') : (e ? 'Collapse all' : 'ย่อทั้งหมด'), style: const TextStyle(fontSize: 12)),
           ),
         ]),

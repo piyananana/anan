@@ -667,7 +667,12 @@ class _ChartOfAccountsReportScreenState extends State<ChartOfAccountsReportScree
       if (t != null) items.add(t);
       if (t == null || !_collapsed.contains(t)) items.addAll(list);
     }
-    Widget cellBox(int i, Widget child) => SizedBox(width: cols[i].$2, child: Align(alignment: cols[i].$3 ? Alignment.centerRight : Alignment.centerLeft, child: child));
+    // ช่องไฟระหว่างคอลัมน์ (2026-12-20)
+    Widget cellBox(int i, Widget child) => SizedBox(
+        width: cols[i].$2,
+        child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Align(alignment: cols[i].$3 ? Alignment.centerRight : Alignment.centerLeft, child: child)));
     Widget txt(String s, {bool b = false, Color? color}) =>
         Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: b ? FontWeight.w600 : null, color: color));
     Widget chip(String s, Color bg, Color fg) => Padding(padding: const EdgeInsets.only(right: 3), child: ImKit.chip(s, bg, fg));

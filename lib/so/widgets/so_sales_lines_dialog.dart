@@ -56,7 +56,12 @@ Future<void> showSalesLines(BuildContext context, {required Map<String, String> 
     e ? 'Cost' : 'ต้นทุน',
     e ? 'Gross profit' : 'กำไรขั้นต้น',
   ];
-  Widget cell(String s, double width, {bool right = false, bool bold = false, Color? color}) => SizedBox(width: width, child: Text(s, textAlign: right ? TextAlign.right : TextAlign.left, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: bold ? FontWeight.w600 : null, color: color, fontFeatures: right ? const [FontFeature.tabularFigures()] : null)));
+  // ช่องไฟระหว่างคอลัมน์ (2026-12-20)
+  Widget cell(String s, double width, {bool right = false, bool bold = false, Color? color}) => SizedBox(
+      width: width,
+      child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 5),
+          child: Text(s, textAlign: right ? TextAlign.right : TextAlign.left, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: bold ? FontWeight.w600 : null, color: color, fontFeatures: right ? const [FontFeature.tabularFigures()] : null))));
   String money(dynamic v) {
     final d = arNum(v);
     return d < 0 ? '(${arMoney.format(-d)})' : arMoney.format(d);

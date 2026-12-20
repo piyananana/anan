@@ -300,7 +300,8 @@ class _MenuScreenState extends State<MenuScreen> with AutomaticKeepAliveClientMi
         _ => ('W', ImKit.okSoft, ImKit.ok),
       };
 
-  bool _missingScreen(Menu m) => m.menuType == 'widget' && !Menu.isRegisteredScreen(m.targetPath);
+  // เมนูหยุดใช้ที่ไม่มี/ไม่พบหน้าจอไม่นับเป็นปัญหา (ไม่แสดงในเมนู) — 2026-12-20
+  bool _missingScreen(Menu m) => m.isActive && m.menuType == 'widget' && !Menu.isRegisteredScreen(m.targetPath);
 
   Widget _buildList(bool e, bool canCreate, bool canEdit) {
     final lookup = _byId;
@@ -625,7 +626,8 @@ class _MenuDetailState extends State<_MenuDetail> with ImMasterKit {
     final e = _e;
     String? err;
     if (_name.text.trim().isEmpty) err = e ? 'Enter the menu name' : 'กรอกชื่อเมนู (ไทย)';
-    if (err == null && _type != 'folder' && _target.text.trim().isEmpty) {
+    // เมนูที่หยุดใช้ไม่ต้องมีหน้าจอ/ลิงก์ (user 2026-12-20) — เมนูหยุดใช้ไม่แสดงในเมนูจึงไม่ถูกเปิด
+    if (err == null && _type != 'folder' && _active && _target.text.trim().isEmpty) {
       err = _type == 'widget' ? (e ? 'Choose the screen' : 'เลือกชื่อหน้าจอ') : (e ? 'Enter the link' : 'กรอกลิงก์');
     }
     if (err == null && int.tryParse(_sort.text.trim()) == null) err = e ? 'Sort order must be a number' : 'ลำดับต้องเป็นตัวเลข';
@@ -639,7 +641,7 @@ class _MenuDetailState extends State<_MenuDetail> with ImMasterKit {
       _name.text.trim(),
       _nameEn.text.trim(),
       _type,
-      folder ? null : _target.text.trim(),
+      folder || _target.text.trim().isEmpty ? null : _target.text.trim(),
       folder ? null : _contentType,
       folder || _content.text.trim().isEmpty ? null : _content.text.trim(),
       _theme,
@@ -759,7 +761,7 @@ class _MenuDetailState extends State<_MenuDetail> with ImMasterKit {
           else ...[
             if (_type == 'widget') ...[
               kFk(
-                label: e ? 'Screen (Widget) *' : 'ชื่อหน้าจอ (Widget) *',
+                label: _active ? (e ? 'Screen (Widget) *' : 'ชื่อหน้าจอ (Widget) *') : (e ? 'Screen (Widget)' : 'ชื่อหน้าจอ (Widget)'),
                 text: _target.text,
                 hasValue: _target.text.trim().isNotEmpty,
                 onSearch: _pickScreen,
@@ -778,7 +780,7 @@ class _MenuDetailState extends State<_MenuDetail> with ImMasterKit {
                   ),
                 ]),
             ] else
-              kTxt(e ? 'Link path / URL *' : 'ลิงก์ / URL *', _target),
+              kTxt(_active ? (e ? 'Link path / URL *' : 'ลิงก์ / URL *') : (e ? 'Link path / URL' : 'ลิงก์ / URL'), _target),
             kDd<String>(
                 e ? 'Content type' : 'ประเภท Content',
                 _contentType,
