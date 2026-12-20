@@ -212,7 +212,8 @@
   "related": [
    "PoTransactionScreen",
    "PoBulkCloseScreen",
-   "PoPurchaseAnalysisScreen"
+   "PoPurchaseAnalysisScreen",
+   "PoVendorDeliveryScreen"
   ],
   "steps": {
    "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
@@ -323,7 +324,8 @@
    "PoPurchaseMonthlyScreen",
    "PoPurchaseDailyScreen",
    "PoPurchasePriceScreen",
-   "PoPurchaseAbcScreen"
+   "PoPurchaseAbcScreen",
+   "PoVendorDeliveryScreen"
   ]
  },
  "PoPurchaseMonthlyScreen": {
@@ -517,6 +519,56 @@
    "PoPurchaseAnalysisScreen",
    "PoPurchasePriceScreen",
    "SoSalesAbcScreen"
+  ]
+ },
+ "PoVendorDeliveryScreen": {
+  "overview": {
+   "th": "ผลการส่งมอบของผู้ขายจากบรรทัดใบสั่งซื้อที่อนุมัติแล้ว: ส่งครบตามจำนวนที่สั่งไหม รับเกินหรือปิดก่อนครบกี่บรรทัด และใช้กี่วันจากวันที่ใบสั่งซื้อถึงวันรับของ\n- จำนวนรับนับจากใบรับสินค้าที่ Posted/Received ซึ่งอ้างอิงบรรทัดใบสั่งซื้อ (สูตรเดียวกับรายงานจัดซื้อสินค้าค้างรับ)\n- สถานะบรรทัด: รับครบ · รับเกิน · ปิดก่อนครบ (ใบสั่งซื้อปิดแล้วแต่รับไม่ครบ) · รับบางส่วน (ยังเปิด) · รอรับ (ยังไม่ได้รับเลย)\n- บรรทัดที่ \"จบแล้ว\" คือ รับครบ รับเกิน และปิดก่อนครบ ส่วน % รับครบ และรับได้ตามมูลค่า คิดเฉพาะบรรทัดที่จบแล้ว บรรทัดที่ยังรออยู่ไม่ถูกนับเป็นส่งไม่ครบ\n- รับได้ตามมูลค่า = มูลค่าที่รับ (ไม่เกินจำนวนสั่ง) หารมูลค่าที่สั่ง ตามราคาสุทธิในใบสั่งซื้อ\n- ยังไม่มีวันที่ผู้ขายสัญญาส่งของ จึงยังวัดส่งตรงเวลาไม่ได้ ใช้เกณฑ์จำนวนวัน (7/14/30) เตือนบรรทัดที่รับช้าและบรรทัดที่รอนาน\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ?\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ใบสั่งซื้อ (มีปุ่มลัด) ผู้ขาย สินค้า คลัง และเงื่อนไขที่บันทึกไว้ ปุ่ม \"ประมวลผล\" อยู่ด้านล่าง\n3. การ์ดตัวเลขสรุป: บรรทัดใบสั่งซื้อ รับครบ รับได้ตามมูลค่า วันจาก PO ถึงรับ รับช้า/รอนาน\n4. แถบเครื่องมือ: จัดกลุ่ม (ผู้ขาย สินค้า เดือนที่สั่ง) แสดงรายบรรทัด PO เกณฑ์ช้า กรองบรรทัด และการเรียง\n5. ตาราง: กลุ่มที่รับครบทุกบรรทัดและไม่ช้าเป็นตัวอักษรสีเขียว ช่องที่ต่ำกว่า 95% หรือเกินเกณฑ์วันระบายสีแดงอ่อน บรรทัดปิดก่อนครบเป็นตัวแดง",
+   "en": "Vendor delivery results from approved purchase order lines: whether the ordered quantity arrived in full, how many lines were over-received or closed short, and how many days from the PO date to receipt.\n- Received quantity counts posted/received goods receipts that reference the PO line (same formula as the pending receipt report)\n- Line status: received in full · over-received · closed short (PO closed before receiving everything) · partly received (still open) · waiting (nothing received yet)\n- \"Done\" lines are received in full, over-received and closed short; % in full and fill rate use done lines only, so lines still waiting are not counted as short\n- Fill rate (value) = value received (capped at the ordered quantity) divided by value ordered, at the PO net price\n- There is no promised delivery date yet, so on-time delivery cannot be measured; a day threshold (7/14/30) flags slow receipts and lines waiting too long\n\n## Parts of the screen\n1. Top bar: report name and the ? button\n2. Left condition panel: PO date range (with shortcuts), vendor, item, warehouse and saved conditions. Generate is at the bottom\n3. Summary cards: PO lines, received in full, fill rate, days from PO to receipt, slow / waiting long\n4. Toolbar: group by (vendor, item, PO month), show PO lines, slow threshold, line filter and sort\n5. Table: groups received in full and never slow are green; cells below 95% or over the day threshold are shaded light red; closed-short lines are red"
+  },
+  "fields": [
+   {
+    "th": "วันถึงรับครั้งแรก",
+    "en": "Days to 1st receipt",
+    "d": {
+     "th": "จำนวนวันจากวันที่ใบสั่งซื้อถึงใบรับสินค้าใบแรกที่อ้างอิงบรรทัด เฉลี่ยของบรรทัดที่รับแล้ว",
+     "en": "Days from the PO date to the first goods receipt referencing the line, averaged over lines with a receipt"
+    }
+   },
+   {
+    "th": "วันถึงรับครบ",
+    "en": "Days to complete",
+    "d": {
+     "th": "จำนวนวันจากวันที่ใบสั่งซื้อถึงใบรับใบสุดท้าย เฉพาะบรรทัดที่รับครบหรือรับเกิน",
+     "en": "Days from the PO date to the last receipt, only for lines received in full or over"
+    }
+   },
+   {
+    "th": "ครั้งที่รับ/บรรทัด",
+    "en": "Receipts / line",
+    "d": {
+     "th": "จำนวนใบรับสินค้าต่อบรรทัดใบสั่งซื้อ มากกว่า 1 = ผู้ขายแบ่งส่งหลายครั้ง",
+     "en": "Goods receipts per PO line; above 1 means the vendor split deliveries"
+    }
+   },
+   {
+    "th": "เกณฑ์ช้า",
+    "en": "Slow threshold",
+    "d": {
+     "th": "บรรทัดที่รับครั้งแรกเกินจำนวนวันนี้ = รับช้า · บรรทัดที่ยังไม่จบและอายุเกินจำนวนวันนี้ = รอนาน",
+     "en": "Lines first received after this many days are slow; open lines older than this are waiting long"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดช่วงวันที่ใบสั่งซื้อ (ค่าตั้งต้น 12 เดือนล่าสุด) และตัวกรอง\n2. กด ประมวลผล\n3. เลือกการจัดกลุ่ม เกณฑ์ช้า การกรอง และการเรียงที่แถบเหนือตาราง ไม่ต้องประมวลผลใหม่\n4. เลือก แสดงรายบรรทัด PO แล้วกดเลขที่ใบสั่งซื้อเพื่อเปิดดูเอกสาร\n\n## ตัวอย่างการใช้\n- ผู้ขายที่ส่งไม่ครบบ่อย: จัดกลุ่ม ผู้ขาย เรียง รับครบน้อยก่อน\n- ผู้ขายที่ส่งช้า: เรียง ช้าที่สุดก่อน เกณฑ์ 14 วัน\n- ตามของที่รอนาน: บรรทัด ยังไม่จบ แสดงรายบรรทัด PO\n\n## ปัญหาที่พบบ่อย\n- % รับครบต่ำทั้งที่ของยังไม่ถึงกำหนด: รายงานนับเฉพาะบรรทัดที่จบแล้ว บรรทัดที่ปิดใบสั่งซื้อก่อนรับครบนับเป็นปิดก่อนครบ ตรวจสาเหตุการปิดในใบสั่งซื้อ\n- วันถึงรับว่าง: บรรทัดยังไม่มีใบรับสินค้าที่อ้างอิงใบสั่งซื้อ (เช่น รับของโดยไม่ได้อ้างอิง PO)",
+   "en": "## Run the report\n1. Set the PO date range (default: last 12 months) and filters\n2. Press Generate\n3. Pick grouping, slow threshold, line filter and sort above the table — no need to regenerate\n4. Turn on Show PO lines and click a PO number to open the document\n\n## Examples\n- Vendors that often short-ship: group by vendor, sort by lowest completion\n- Slow vendors: sort by slowest, threshold 14 days\n- Chase goods waiting long: lines still open, show PO lines\n\n## Common problems\n- % in full is low although goods are not due yet: only done lines count; lines on POs closed before receiving everything count as closed short — check why the PO was closed\n- Days to receipt is blank: the line has no goods receipt referencing the PO (e.g. goods received without referencing the PO)"
+  },
+  "related": [
+   "PoPendingReceiptReportScreen",
+   "PoTransactionScreen",
+   "PoBulkCloseScreen",
+   "PoPurchaseAnalysisScreen"
   ]
  },
  "QuoteTransactionScreen": {
