@@ -321,7 +321,8 @@
    "VatReportScreen",
    "SoSalesAnalysisScreen",
    "PoPurchaseMonthlyScreen",
-   "PoPurchaseDailyScreen"
+   "PoPurchaseDailyScreen",
+   "PoPurchasePriceScreen"
   ]
  },
  "PoPurchaseMonthlyScreen": {
@@ -421,7 +422,58 @@
    "PoPurchaseAnalysisScreen",
    "PoPurchaseMonthlyScreen",
    "PoTransactionScreen",
-   "SoSalesDailyScreen"
+   "SoSalesDailyScreen",
+   "PoPurchasePriceScreen"
+  ]
+ },
+ "PoPurchasePriceScreen": {
+  "overview": {
+   "th": "ราคาซื้อต่อหน่วยของสินค้าแต่ละตัว แยกตามผู้ขาย: ซื้อกี่ครั้ง ราคาเฉลี่ย ต่ำสุด สูงสุด ล่าสุด เทียบกับครั้งก่อน เทียบต้นทุนมาตรฐาน และเทียบกับผู้ขายที่ให้ราคาเฉลี่ยต่ำที่สุด\n- ราคาต่อหน่วย = ยอดซื้อสุทธิ (หลังส่วนลด ก่อน VAT เป็นสกุลเงินหลัก) หารจำนวนหน่วยหลักของสินค้า จึงเทียบกันได้แม้ซื้อต่างหน่วยหรือต่างสกุลเงิน\n- นับเฉพาะเอกสารซื้อ (รับสินค้า ซื้อเงินสด รับของรอใบแจ้งหนี้ ใบตั้งหนี้ AP ที่มีรหัสสินค้า) ไม่นับส่งคืน ลดหนี้ เพิ่มหนี้ (เป็นการปรับราคาย้อนหลัง) และของแถม\n- จ่ายเกินผู้ขายที่ถูกที่สุด = (ราคาเฉลี่ยของผู้ขาย - ราคาเฉลี่ยของผู้ขายที่ถูกที่สุด) × จำนวนที่ซื้อจากผู้ขายนั้น คิดเฉพาะสินค้าที่ซื้อจาก 2 ผู้ขายขึ้นไป\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ?\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ ผู้ขาย ประเภทธุรกิจ สินค้า คลัง ใบสั่งซื้อ/แหล่งข้อมูล และเงื่อนไขที่บันทึกไว้ ปุ่ม \"ประมวลผล\" อยู่ด้านล่าง\n3. การ์ดตัวเลขสรุป: สินค้าที่ซื้อ ซื้อจากหลายผู้ขาย ราคาล่าสุดขึ้นจากครั้งก่อน สูงกว่าต้นทุนมาตรฐาน จ่ายเกินผู้ขายที่ถูกที่สุด (กดการ์ดเพื่อกรองตาราง)\n4. แถบเครื่องมือ: เกณฑ์เตือน 3/5/10% กรองการแสดง และการเรียง\n5. ตาราง: แถวสินค้า (ตัวหนา) ตามด้วยผู้ขายของสินค้านั้น ผู้ขายที่ราคาเฉลี่ยต่ำสุดเป็นตัวอักษรสีเขียว ช่องที่เกินเกณฑ์เตือนระบายสีแดงอ่อน",
+   "en": "Unit purchase price of each item by vendor: number of purchases, average, lowest, highest and last price, change against the previous purchase, against standard cost and against the vendor with the lowest average.\n- Unit price = net purchases (after discount, before VAT, in base currency) divided by the item's base-unit quantity, so purchases in different units or currencies compare directly\n- Only purchase documents count (goods receipts, cash purchases, goods awaiting invoice, AP bills with an item code); returns, credit notes, debit notes (price adjustments) and free goods are left out\n- Paid over the lowest vendor = (vendor average - lowest vendor average) × quantity bought from that vendor, only for items bought from 2 or more vendors\n\n## Parts of the screen\n1. Top bar: report name and the ? button\n2. Left condition panel: date range, vendor, business type, item, warehouse, purchase order / data sources and saved conditions. Generate is at the bottom\n3. Summary cards: items bought, bought from several vendors, last price up vs previous, above standard cost, paid over the lowest vendor (click a card to filter the table)\n4. Toolbar: flag threshold 3/5/10%, show filter and sort\n5. Table: item rows (bold) followed by that item's vendors; the vendor with the lowest average is in green; cells above the flag threshold are shaded light red"
+  },
+  "fields": [
+   {
+    "th": "เทียบครั้งก่อน",
+    "en": "vs previous",
+    "d": {
+     "th": "แถวสินค้า: ราคาล่าสุดเทียบการซื้อครั้งก่อน (ทุกผู้ขาย) · แถวผู้ขาย: ราคาล่าสุดเทียบราคาครั้งแรกในช่วงที่เลือกของผู้ขายนั้น",
+     "en": "Item row: last price against the previous purchase (any vendor) · Vendor row: last price against that vendor's first price in the period"
+    }
+   },
+   {
+    "th": "เทียบมาตรฐาน",
+    "en": "vs std",
+    "d": {
+     "th": "ราคาล่าสุดเทียบต้นทุนมาตรฐานในหน้าสินค้า ว่างถ้าสินค้าไม่ได้กำหนดต้นทุนมาตรฐาน",
+     "en": "Last price against the standard cost on the item; blank when the item has none"
+    }
+   },
+   {
+    "th": "เทียบผู้ขายถูกสุด",
+    "en": "vs best vendor",
+    "d": {
+     "th": "ราคาเฉลี่ยของผู้ขายเทียบผู้ขายที่ราคาเฉลี่ยต่ำที่สุดของสินค้าเดียวกัน",
+     "en": "Vendor average against the lowest vendor average for the same item"
+    }
+   },
+   {
+    "th": "เกณฑ์เตือน",
+    "en": "Flag threshold",
+    "d": {
+     "th": "ช่อง % ที่เกินเกณฑ์ระบายสีแดงอ่อน และใช้นับในการ์ดสรุป",
+     "en": "% cells above the threshold are shaded and counted in the summary cards"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดช่วงวันที่และตัวกรอง (เช่น หมวดสินค้า หรือผู้ขาย)\n2. กด ประมวลผล\n3. เลือกเกณฑ์เตือน การแสดง และการเรียงที่แถบเหนือตาราง ไม่ต้องประมวลผลใหม่\n4. กดชื่อสินค้าเพื่อดูราคาเฉลี่ยรายเดือนและเปอร์เซ็นต์ที่เปลี่ยน กดชื่อผู้ขายเพื่อดูบรรทัดซื้อของสินค้านั้นจากผู้ขายนั้น\n5. แท็บ ตัวอย่างพิมพ์ (PDF) / ดาวน์โหลด Excel ได้ตารางเดียวกับบนจอ\n\n## ตัวอย่างการใช้\n- หาสินค้าที่ราคาขึ้น: แสดง ราคาขึ้นจากครั้งก่อน เรียง ราคาขึ้นมากก่อน\n- ต่อรองราคา: แสดง มีหลายผู้ขาย เรียง จ่ายเกินผู้ขายถูกสุดมากก่อน\n- ตรวจต้นทุนมาตรฐาน: แสดง สูงกว่าต้นทุนมาตรฐาน\n\n## ปัญหาที่พบบ่อย\n- ราคาดูผิดปกติ: ตรวจหน่วยและตัวคูณหน่วยของสินค้า เพราะราคาคิดต่อหน่วยหลัก\n- ไม่เห็นใบเพิ่มหนี้ในราคา: ตั้งใจไม่นับ ดูยอดได้ที่รายงานวิเคราะห์การซื้อ",
+   "en": "## Run the report\n1. Set the date range and filters (e.g. item category or vendor)\n2. Press Generate\n3. Pick the flag threshold, show filter and sort above the table — no need to regenerate\n4. Click an item name for its monthly average price and % change; click a vendor name for that vendor's purchase lines of the item\n5. Print preview (PDF) / Download Excel give the same table as on screen\n\n## Examples\n- Items whose price went up: show price up vs previous, sort by biggest price rise\n- Negotiate prices: show several vendors, sort by most paid over best vendor\n- Check standard costs: show above standard cost\n\n## Common problems\n- A price looks wrong: check the item's units and conversion factors, as prices are per base unit\n- Debit notes are not in the price: left out on purpose; see the amounts in Purchase Analysis"
+  },
+  "related": [
+   "PoPurchaseAnalysisScreen",
+   "PoPurchaseDailyScreen",
+   "ImItemScreen",
+   "SoSalesPriceScreen"
   ]
  },
  "QuoteTransactionScreen": {
