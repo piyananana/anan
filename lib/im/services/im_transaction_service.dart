@@ -369,6 +369,23 @@ class ImTransactionService {
     }
   }
 
+  /// บันทึกผลตรวจรับทีหลัง (เอกสาร Post แล้วก็ได้ — ไม่แตะสต็อก/GL) · lines = [{id, rejected_qty, reject_reason_id}]
+  Future<void> saveInspection(int id, Map<String, dynamic> body) async {
+    final headers = await authService.getAuthHeader();
+    final response = await http.put(
+      Uri.parse('$baseUrl/im_transaction/$id/inspection'),
+      headers: headers,
+      body: jsonEncode(body),
+    );
+    if (response.statusCode == 200) return;
+    if (response.statusCode == 401) {
+      authService.logout();
+      throw Exception('Unauthorized.');
+    }
+    final err = json.decode(response.body);
+    throw Exception(err['message'] ?? 'บันทึกผลตรวจรับไม่สำเร็จ');
+  }
+
   Future<ImTransaction> reverseToDraft(int id, String reason) async {
     final headers = await authService.getAuthHeader();
     final response = await http.put(

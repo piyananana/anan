@@ -78,6 +78,11 @@ class ImTransactionHeader {
   final DateTime? customerPoDate;
   final int? returnReasonId; // '35'/'40' — เหตุผลการคืน/ลดหนี้ (so_return_reason)
   final int? poReturnReasonId; // '15'/'20' — เหตุผลการส่งคืน/ลดหนี้ผู้ขาย (po_return_reason)
+  // ผลการตรวจรับ ('10'/'11'/'12'/'14' — backend utils/poInspection.js): null = ยังไม่ตรวจ · pass / partial / fail
+  final String? inspectionResult;
+  final String? inspectionNote;
+  final String? inspectedBy;
+  final DateTime? inspectedDate;
   // เอกสารขาย ('31'/'32'/'45'): เงื่อนไขเครดิต (ค่าเริ่มต้นจากลูกค้า แก้ได้) + วันครบกำหนดของใบแจ้งหนี้ AR อัตโนมัติ
   final int? creditTermMonths;
   final int? creditTermDays;
@@ -178,6 +183,10 @@ class ImTransactionHeader {
     this.customerPoDate,
     this.returnReasonId,
     this.poReturnReasonId,
+    this.inspectionResult,
+    this.inspectionNote,
+    this.inspectedBy,
+    this.inspectedDate,
     this.creditTermMonths,
     this.creditTermDays,
     this.dueDate,
@@ -262,6 +271,10 @@ class ImTransactionHeader {
       customerPoNo: json['customer_po_no'],
       returnReasonId: (json['return_reason_id'] as num?)?.toInt(),
       poReturnReasonId: (json['po_return_reason_id'] as num?)?.toInt(),
+      inspectionResult: json['inspection_result'] as String?,
+      inspectionNote: json['inspection_note'] as String?,
+      inspectedBy: json['inspected_by'] as String?,
+      inspectedDate: parseLocalDateNullable(json['inspected_date']),
       customerPoDate: json['customer_po_date'] != null ? parseLocalDate(json['customer_po_date']) : null,
       creditTermMonths: json['credit_term_months'] == null ? null : int.tryParse(json['credit_term_months'].toString()),
       creditTermDays: json['credit_term_days'] == null ? null : int.tryParse(json['credit_term_days'].toString()),
@@ -329,6 +342,10 @@ class ImTransactionHeader {
         if (customerPoNo != null) 'customer_po_no': customerPoNo,
         if (returnReasonId != null) 'return_reason_id': returnReasonId,
         if (poReturnReasonId != null) 'po_return_reason_id': poReturnReasonId,
+        if (inspectionResult != null) 'inspection_result': inspectionResult,
+        if (inspectionNote != null) 'inspection_note': inspectionNote,
+        if (inspectedBy != null) 'inspected_by': inspectedBy,
+        if (inspectedDate != null) 'inspected_date': formatLocalDate(inspectedDate!),
         if (customerPoDate != null) 'customer_po_date': formatLocalDate(customerPoDate!),
         if (sendCreditTerm) ...{
           'credit_term_months': creditTermMonths,
@@ -379,6 +396,9 @@ class ImTransactionDetail {
   // วันผลิต/วันหมดอายุของล็อตที่รับเข้า (ลงทะเบียนล็อตตอน Post — lot/serial ขั้นที่ 1)
   final DateTime? lotMfgDate;
   final DateTime? lotExpiryDate;
+  // ตรวจรับไม่ผ่าน (ปฏิเสธไม่รับ หน่วยของบรรทัด) + เหตุผล po_return_reason — ใบรับสินค้าจากผู้ขาย
+  final double rejectedQty;
+  final int? rejectReasonId;
   // ซีเรียลของบรรทัด — สินค้าติดตามซีเรียลที่ต้นทุนไม่ใช่ SPECIFIC (หลายตัวต่อบรรทัด = จำนวนหน่วยหลัก) lot/serial ขั้นที่ 3
   final List<String> serials;
   final int? uomId;
@@ -436,6 +456,8 @@ class ImTransactionDetail {
     this.serialNo,
     this.lotMfgDate,
     this.lotExpiryDate,
+    this.rejectedQty = 0,
+    this.rejectReasonId,
     this.serials = const [],
     this.uomId,
     this.uomCode,
@@ -496,6 +518,8 @@ class ImTransactionDetail {
       serialNo: json['serial_no'],
       lotMfgDate: parseLocalDateNullable(json['lot_mfg_date']),
       lotExpiryDate: parseLocalDateNullable(json['lot_expiry_date']),
+      rejectedQty: double.tryParse('${json['rejected_qty'] ?? 0}') ?? 0,
+      rejectReasonId: (json['reject_reason_id'] as num?)?.toInt(),
       serials: [for (final s in (json['serials'] as List? ?? const [])) '$s'],
       uomId: json['uom_id'],
       uomCode: json['uom_code'],
@@ -554,6 +578,8 @@ class ImTransactionDetail {
         if (serialNo != null) 'serial_no': serialNo,
         if (lotMfgDate != null) 'lot_mfg_date': formatLocalDate(lotMfgDate!),
         if (lotExpiryDate != null) 'lot_expiry_date': formatLocalDate(lotExpiryDate!),
+        if (rejectedQty > 0) 'rejected_qty': rejectedQty,
+        if (rejectedQty > 0 && rejectReasonId != null) 'reject_reason_id': rejectReasonId,
         if (serials.isNotEmpty) 'serials': serials,
         if (uomId != null) 'uom_id': uomId,
         if (uomQty != null) 'uom_qty': uomQty,

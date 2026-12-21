@@ -63,6 +63,7 @@ import 'im_cash_sale_panel.dart';
 import '../../sa/widgets/sa_doc_appbar_actions.dart';
 import 'im_print_form_runner.dart';
 import '../../so/widgets/so_return_reason.dart';
+import '../../po/widgets/po_inspection.dart';
 
 double _parseNum(String s) => double.tryParse(s.trim()) ?? 0;
 
@@ -142,6 +143,9 @@ class _CountLine {
   // (จำนวน/ราคา/ส่วนลด % เปลี่ยน → ส่วนลด (เงิน) เปลี่ยนตาม ราคาสุทธิคงเดิม) ว่าง = กรอกส่วนลด (เงิน) เอง
   final TextEditingController netPriceCtrl;
   final TextEditingController remarkCtrl; // หมายเหตุของรายการ (im_transaction_detail.description) — บริการพิมพ์แทนชื่อสินค้า
+  // ผลตรวจรับ (ใบรับจากผู้ขาย '10'/'11'/'12'/'14'): จำนวนที่ไม่ผ่าน/ปฏิเสธไม่รับ (หน่วยของบรรทัด) + เหตุผล — แก้ในกล่องผลตรวจรับ
+  double rejectedQty = 0;
+  int? rejectReasonId;
 
   _CountLine({
     this.id,
@@ -348,6 +352,13 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
   final _poNoCtrl = TextEditingController(); // '30'/'31'/'32' — เลขที่ใบสั่งซื้อของลูกค้า
   int? _returnReasonId; // '35'/'40' (so_return_reason) หรือ '15'/'20' (po_return_reason) — เหตุผลการคืน/ลดหนี้ (บังคับตอน Post)
   bool get _hasReturnReason => _isArReturnCnMode || _isApReturnCnMode;
+  // ผลการตรวจรับ (po/widgets/po_inspection.dart, backend utils/poInspection.js) — ใบรับสินค้าจากผู้ขาย
+  String? _insResult;
+  String _insNote = '', _insBy = '';
+  DateTime? _insDate;
+  bool get _isInspectMode => _isPoReceiveMode || _isCashPurchaseMode;
+  // บันทึกผลตรวจรับทีหลังได้ (ไม่แตะสต็อก/GL) — เอกสารที่ Post/รับแล้ว
+  bool get _canInspectPosted => !widget.viewOnly && _id != null && (_status == 'Posted' || _status == 'Received');
   // ส่วนลดท้ายบิลของเอกสารขาย (% แล้วตามด้วยเงินสด) — ปันส่วนเข้าแต่ละรายการ
   final _billDiscPctCtrl = TextEditingController();
   final _cashDiscCtrl = TextEditingController();
@@ -763,6 +774,10 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
     _refNoCtrl.clear();
     _poNoCtrl.clear();
     _returnReasonId = null;
+    _insResult = null;
+    _insNote = '';
+    _insBy = '';
+    _insDate = null;
     _billDiscPctCtrl.clear();
     _cashDiscCtrl.clear();
     _poDate = null;
@@ -886,6 +901,10 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
     _refNoCtrl.text = h.refNo ?? '';
     _poNoCtrl.text = h.customerPoNo ?? '';
     _returnReasonId = h.returnReasonId ?? h.poReturnReasonId;
+    _insResult = h.inspectionResult;
+    _insNote = h.inspectionNote ?? '';
+    _insBy = h.inspectedBy ?? '';
+    _insDate = h.inspectedDate;
     _billDiscPctCtrl.text = h.billDiscountPercent != 0 ? _CountLine._fmtInput(h.billDiscountPercent) : '';
     _cashDiscCtrl.text = h.cashDiscountAmount != 0 ? _CountLine._fmtInput(h.cashDiscountAmount) : '';
     _poDate = h.customerPoDate;
@@ -973,6 +992,8 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
             d.refMoComponentDetailId != null || d.refMoOutputDetailId != null
         ..glAccountId = d.glAccountId
         ..serials = List.of(d.serials)
+        ..rejectedQty = d.rejectedQty
+        ..rejectReasonId = d.rejectReasonId
         ..dims = {1: d.dim1Id, 2: d.dim2Id, 3: d.dim3Id, 4: d.dim4Id, 5: d.dim5Id});
     }
     _lines = lines;
@@ -2550,6 +2571,10 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
       warn(isEnglish ? 'Please select a source document' : 'กรุณาเลือกเอกสารต้นฉบับ');
       return;
     }
+    if (_isInspectMode && _lines.any((l) => l.rejectedQty > 0 && l.rejectReasonId == null)) {
+      warn(isEnglish ? 'Choose a reason for every rejected line (Inspection)' : 'กรุณาเลือกเหตุผลของรายการที่ตรวจรับไม่ผ่าน (ผลการตรวจรับ)');
+      return;
+    }
     if (action == 'Post' && _hasReturnReason && _returnReasonId == null) {
       warn(isEnglish ? 'Please select a return reason' : (_isApReturnCnMode ? 'กรุณาเลือกเหตุผลการส่งคืน/ลดหนี้' : 'กรุณาเลือกเหตุผลการคืน/ลดหนี้'));
       return;
@@ -2666,6 +2691,10 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
         customerPoDate: _isDeliverMode ? _poDate : null,
         returnReasonId: _isArReturnCnMode ? _returnReasonId : null,
         poReturnReasonId: _isApReturnCnMode ? _returnReasonId : null,
+        inspectionResult: _isInspectMode ? _insResult : null,
+        inspectionNote: _isInspectMode && _insNote.trim().isNotEmpty ? _insNote.trim() : null,
+        inspectedBy: _isInspectMode && _insBy.trim().isNotEmpty ? _insBy.trim() : null,
+        inspectedDate: _isInspectMode ? _insDate : null,
         currencyId: (_isApVendorMode || _isArCustomerMode) ? _currency?.id : null,
         currencyCode: (_isApVendorMode || _isArCustomerMode) ? (_currency?.currencyCode ?? CurrencyService.baseCode) : null,
         exchangeRate: (_isApVendorMode || _isArCustomerMode) ? _exchangeRate : 1,
@@ -2699,6 +2728,8 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
             serialNo: l.serialNoCtrl.text.trim().isEmpty ? null : l.serialNoCtrl.text.trim(),
             lotMfgDate: _showLotDates && l.item.isLotTracked ? l.lotMfgDate : null,
             lotExpiryDate: _showLotDates && l.item.isLotTracked ? l.lotExpiryDate : null,
+            rejectedQty: _isInspectMode ? l.rejectedQty : 0,
+            rejectReasonId: _isInspectMode ? l.rejectReasonId : null,
             serials: l.usesSerialList ? l.serials : const [],
             uomId: l.uomId,
             // จำนวนตามหน่วยของบรรทัด — backend แปลงเป็นหน่วยหลัก (counted_qty) และราคาต่อหน่วยหลักเอง
@@ -3336,6 +3367,82 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
       .map((s) => isEnglish && (s.salespersonNameEng ?? '').isNotEmpty ? s.salespersonNameEng! : s.salespersonNameThai)
       .join(', ');
 
+  // ── ผลการตรวจรับ ─────────────────────────────────────────────
+  Widget _inspectionField(bool isEnglish) {
+    final e = isEnglish;
+    final editable = !_isReadOnly || _canInspectPosted;
+    final rej = _lines.where((l) => l.rejectedQty > 0).length;
+    final color = inspectionResultColor(_insResult);
+    return InkWell(
+      onTap: () => _editInspection(e),
+      child: InputDecorator(
+        decoration: _hDec(e ? 'Inspection' : 'ผลการตรวจรับ',
+            editable: editable, suffixIcon: Icon(editable ? Icons.fact_check_outlined : Icons.visibility_outlined, size: 18, color: ScreenTheme.of(context).ink)),
+        child: Text(
+          inspectionResultName(_insResult, e) + (rej > 0 ? ' · ${e ? 'rejected' : 'ไม่ผ่าน'} $rej ${e ? 'lines' : 'รายการ'}' : ''),
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: color, fontWeight: _insResult == null ? FontWeight.normal : FontWeight.w600),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editInspection(bool isEnglish) async {
+    final e = isEnglish;
+    final posted = _isReadOnly && _canInspectPosted;
+    final editable = !_isReadOnly || posted;
+    final stock = _lines.where((l) => !l.isNonStock).toList();
+    final r = await showInspectionDialog(
+      context,
+      isEnglish: e,
+      result: _insResult,
+      note: _insNote,
+      by: _insBy,
+      date: _insDate,
+      docDate: _docDate,
+      editable: editable,
+      hint: posted
+          ? (e ? 'This document is already posted. Saving here records the inspection only; stock and accounting are not changed.'
+              : 'เอกสารนี้ Post แล้ว การบันทึกตรงนี้เก็บเฉพาะผลตรวจรับ ไม่เปลี่ยนสต็อกและบัญชี')
+          : null,
+      lines: [
+        for (final l in stock)
+          InspectionLine(
+              id: l.id,
+              label: '${l.item.itemCode}  ${e && (l.item.itemNameEn ?? '').isNotEmpty ? l.item.itemNameEn : l.item.itemNameTh}',
+              uom: l.uomCode ?? '',
+              qty: _parseNum(l.issueQtyCtrl.text),
+              rejected: l.rejectedQty,
+              reasonId: l.rejectReasonId),
+      ],
+    );
+    if (r == null || !mounted) return;
+    if (posted) {
+      try {
+        await _service.saveInspection(_id!, r.toJson());
+        await _loadExisting(_id!);
+        if (!mounted) return;
+        setState(() {});
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e ? 'Inspection saved' : 'บันทึกผลตรวจรับแล้ว'), backgroundColor: Colors.green));
+      } catch (ex) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ex.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
+        }
+      }
+      return;
+    }
+    setState(() {
+      _insResult = r.result;
+      _insNote = r.note;
+      _insBy = r.by;
+      _insDate = r.date;
+      for (var i = 0; i < stock.length && i < r.lines.length; i++) {
+        stock[i].rejectedQty = r.lines[i].rejected;
+        stock[i].rejectReasonId = r.lines[i].reasonId;
+      }
+    });
+  }
+
   Future<void> _editSalespersons(bool isEnglish) async {
     var list = List<DocSalesperson>.from(_salespersons);
     final ok = await showDialog<bool>(
@@ -3588,6 +3695,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
             decoration: _hDec(isEnglish ? 'Return reason *' : (_isApReturnCnMode ? 'เหตุผลการส่งคืน *' : 'เหตุผลการคืน *'), editable: !_isReadOnly),
             onChanged: (v) => setState(() => _returnReasonId = v),
           );
+    final inspectW = !_isInspectMode ? null : _inspectionField(isEnglish);
     final hasCurrency = _isApVendorMode || _isArCustomerMode;
     final rateEditable = !_isReadOnly || (_isDlnDeferredMode && _status == 'Delivered' && _canEditBilling && _isForeignCurrency);
 
@@ -3660,7 +3768,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
           ? null
           : _hGroup(2, _isApVendorMode ? (isEnglish ? 'Vendor / Reference' : 'ผู้ขาย / อ้างอิง') : (isEnglish ? 'Customer / Reference' : 'ลูกค้า / อ้างอิง'), _gParty, [
               _hRow(partyRow1, partyW != null && partyRow1.length > 1 ? [2, for (var i = 1; i < partyRow1.length; i++) 1] : null),
-              _hRow([if (custPoNoW != null) custPoNoW, if (custPoDateW != null) custPoDateW, if (reasonW != null) reasonW, refNoW, if (invDateW != null) invDateW]),
+              _hRow([if (custPoNoW != null) custPoNoW, if (custPoDateW != null) custPoDateW, if (reasonW != null) reasonW, refNoW, if (invDateW != null) invDateW, if (inspectW != null) inspectW]),
             ]);
       // ③ เงื่อนไขการเงิน
       final g3 = !finMode

@@ -597,7 +597,58 @@
    "PoPendingReceiptReportScreen",
    "PoTransactionScreen",
    "PoBulkCloseScreen",
-   "PoPurchaseAnalysisScreen"
+   "PoPurchaseAnalysisScreen",
+   "PoReceivingInspectionScreen"
+  ]
+ },
+ "PoReceivingInspectionScreen": {
+  "overview": {
+   "th": "ผลการตรวจรับสินค้าจากผู้ขาย: ของที่ส่งมาผ่านการตรวจรับแค่ไหน ปฏิเสธไม่รับไปเท่าไร และเพราะอะไร\n- นับใบรับสินค้าจากผู้ขาย (IM 10, 11, 12, 14) ที่ Post หรือรับแล้ว ในช่วงวันที่รับสินค้า ไม่รวมรับฝากขาย\n- ผลตรวจรับบันทึกที่หน้าเอกสาร IM ช่อง \"ผลการตรวจรับ\": ผ่าน · ผ่านบางส่วน · ไม่ผ่าน · ยังไม่ได้ตรวจ พร้อมจำนวนที่ไม่ผ่านและเหตุผลรายบรรทัด\n- จำนวนที่ไม่ผ่าน คือของที่ปฏิเสธไม่รับ ไม่เข้าสต็อก ส่วนจำนวนรับของบรรทัดคือของที่ผ่านแล้ว\n- % ผ่าน = ใบรับที่ผ่าน หาร ใบรับที่ตรวจแล้ว · % ไม่ผ่าน = มูลค่าไม่ผ่าน หาร (มูลค่ารับ + มูลค่าไม่ผ่าน)\n- มูลค่าคิดจากต้นทุนต่อหน่วยของบรรทัดรับ (สกุลเงินหลัก) · จำนวนแสดงเฉพาะเมื่อจัดกลุ่มตามสินค้า เพราะหน่วยต่างกันรวมกันไม่ได้\n- ของที่รับเข้าแล้วค่อยพบปัญหา ทำใบส่งคืนสินค้าผู้ขายพร้อมเหตุผล และดูในรายงานการส่งคืนสินค้าให้ผู้ขาย\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ?\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่รับสินค้า (มีปุ่มลัด) ผู้ขาย สินค้า คลังที่รับ และเงื่อนไขที่บันทึกไว้ ปุ่ม \"ประมวลผล\" อยู่ด้านล่าง\n3. การ์ดตัวเลขสรุป: ใบรับสินค้า (ตรวจแล้วกี่ใบ) ผ่านการตรวจรับ มูลค่าที่ไม่ผ่าน บรรทัดที่ไม่ผ่าน ยังไม่ได้ตรวจ (กดการ์ดเพื่อกรอง)\n4. แถบเครื่องมือ: จัดกลุ่ม (ผู้ขาย สินค้า หมวดสินค้า เดือนที่รับ เหตุผลที่ไม่ผ่าน) แสดงรายบรรทัดรับ เกณฑ์เตือน กรองใบรับ และการเรียง\n5. ตาราง: ช่อง % ไม่ผ่านที่เกินเกณฑ์ และ % ผ่านต่ำกว่า 95% ระบายสีแดงอ่อน บรรทัดที่ไม่ผ่านเป็นตัวแดง กดเลขที่ใบรับเพื่อเปิดดูเอกสาร",
+   "en": "Receiving inspection results for vendor deliveries: how much passed inspection, how much was refused, and why.\n- Counts vendor goods receipts (IM 10, 11, 12, 14) that are posted or received, by receipt date; consignment receipts are excluded\n- The result is recorded on the IM document in the \"Inspection\" field: passed, partly rejected, failed or not inspected, with the rejected quantity and reason per line\n- Rejected quantity is what was refused and never entered stock; the line quantity is what passed\n- % passed = passed receipts / inspected receipts; % rejected = rejected value / (received value + rejected value)\n- Values use the receipt line unit cost in base currency; quantities show only when grouped by item, because different units cannot be added up\n- Goods found faulty after receiving go back on a return-to-vendor document with a reason, and show in the Returns to Vendors report\n\n## Parts of the screen\n1. Top bar: report name and the ? button\n2. Left filter panel: receipt date range (with shortcuts), vendor, item, receiving warehouse and saved conditions; Generate is at the bottom\n3. Summary cards: vendor receipts (how many inspected), passed inspection, rejected value, rejected lines, not inspected (tap a card to filter)\n4. Toolbar: group by (vendor, item, item category, receipt month, reject reason), show receipt lines, flag threshold, receipt filter and sort\n5. Table: % rejected over the threshold and % passed under 95% are shaded light red; rejected lines are red; tap a receipt number to open it"
+  },
+  "fields": [
+   {
+    "th": "ตรวจแล้ว",
+    "en": "Inspected",
+    "d": {
+     "th": "จำนวนใบรับที่บันทึกผลตรวจรับแล้ว (ผ่าน ผ่านบางส่วน หรือไม่ผ่าน)",
+     "en": "Receipts with an inspection result recorded (passed, partly rejected or failed)"
+    }
+   },
+   {
+    "th": "% ผ่าน",
+    "en": "% passed",
+    "d": {
+     "th": "ใบรับที่ผลเป็น \"ผ่าน\" หารใบรับที่ตรวจแล้ว",
+     "en": "Receipts marked \"passed\" divided by inspected receipts"
+    }
+   },
+   {
+    "th": "มูลค่าไม่ผ่าน",
+    "en": "Rejected value",
+    "d": {
+     "th": "จำนวนที่ไม่ผ่าน (หน่วยหลัก) คูณต้นทุนต่อหน่วยของบรรทัดรับ",
+     "en": "Rejected quantity (base unit) times the receipt line unit cost"
+    }
+   },
+   {
+    "th": "% ไม่ผ่าน",
+    "en": "% rejected",
+    "d": {
+     "th": "มูลค่าไม่ผ่าน หาร (มูลค่ารับ + มูลค่าไม่ผ่าน) คือสัดส่วนของที่ผู้ขายส่งมาแล้วถูกปฏิเสธ",
+     "en": "Rejected value divided by (received + rejected value): the share of what the vendor delivered that was refused"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดช่วงวันที่รับสินค้า (ค่าตั้งต้น 12 เดือนล่าสุด) และตัวกรอง\n2. กด ประมวลผล\n3. เลือกการจัดกลุ่ม เกณฑ์เตือน การกรอง และการเรียงที่แถบเหนือตาราง ไม่ต้องประมวลผลใหม่\n4. เลือก แสดงรายบรรทัดรับ แล้วกดเลขที่ใบรับเพื่อเปิดดูเอกสาร\n\n## บันทึกผลตรวจรับ (ที่หน้าเอกสาร IM)\n1. เปิดใบรับสินค้าจากผู้ขาย กดช่อง \"ผลการตรวจรับ\" ในการ์ดผู้ขาย / อ้างอิง\n2. เลือกผล ผู้ตรวจ วันที่ตรวจ และบันทึกการตรวจ\n3. รายการที่มีของไม่ผ่าน กรอกจำนวนที่ไม่ผ่านและเลือกเหตุผล (บังคับ)\n4. ฉบับร่าง: ผลบันทึกพร้อมเอกสาร · เอกสารที่ Post แล้ว: กดตกลงแล้วบันทึกทันที ไม่เปลี่ยนสต็อกและบัญชี\n\n## ตัวอย่างการใช้\n- ผู้ขายที่ของไม่ผ่านบ่อย: จัดกลุ่ม ผู้ขาย เรียง % ไม่ผ่านมากก่อน\n- สาเหตุหลักของของไม่ผ่าน: จัดกลุ่ม เหตุผลที่ไม่ผ่าน\n- ตามใบรับที่ยังไม่ได้บันทึกผล: กดการ์ด ยังไม่ได้ตรวจ แสดงรายบรรทัดรับ\n\n## ปัญหาที่พบบ่อย\n- % ผ่านว่าง: ยังไม่มีใบรับที่บันทึกผลตรวจรับในช่วงนี้\n- เลือก \"ผ่าน\" แต่ได้ \"ผ่านบางส่วน\": มีรายการที่กรอกจำนวนไม่ผ่าน ระบบจึงไม่นับเป็นผ่านทั้งใบ\n- ไม่พบช่องผลการตรวจรับ: ช่องนี้มีเฉพาะใบรับสินค้าจากผู้ขาย ไม่มีในรับฝากขายหรือเอกสารประเภทอื่น",
+   "en": "## Run the report\n1. Set the receipt date range (default last 12 months) and filters\n2. Press Generate\n3. Change grouping, threshold, filter and sort on the toolbar above the table without regenerating\n4. Choose Show receipt lines, then tap a receipt number to open the document\n\n## Record an inspection (on the IM document)\n1. Open a vendor goods receipt and tap the \"Inspection\" field in the Vendor / Reference card\n2. Choose the result, inspector, inspection date and note\n3. For lines with refused goods, enter the rejected quantity and choose a reason (required)\n4. Draft: the result saves with the document. Posted: OK saves it straight away without changing stock or accounting\n\n## Examples\n- Vendors with frequent rejections: group by vendor, sort by highest reject %\n- Main causes: group by reject reason\n- Chase receipts without a result: tap the Not inspected card and show receipt lines\n\n## Common issues\n- % passed is blank: no receipts in the period have an inspection result yet\n- Chose \"Passed\" but it saved as \"Partly rejected\": a line has a rejected quantity, so the receipt cannot count as fully passed\n- No inspection field: it appears only on vendor goods receipts, not on consignment receipts or other document types"
+  },
+  "related": [
+   "ImTransactionScreen",
+   "PoVendorDeliveryScreen",
+   "PoPurchaseReturnScreen",
+   "PoReturnReasonScreen"
   ]
  },
  "PoPriceMatchScreen": {
@@ -1815,6 +1866,40 @@
    "SoSalesReturnScreen",
    "ImTransactionScreen",
    "ArTransactionScreen"
+  ]
+ },
+ "PoReturnReasonScreen": {
+  "overview": {
+   "th": "ข้อมูลหลักเหตุผลการส่งคืนสินค้าและลดหนี้ฝั่งซื้อ ใช้เลือกในเอกสารและวิเคราะห์ในรายงานการส่งคืนสินค้าให้ผู้ขาย\n- ใช้ในใบส่งคืนสินค้าผู้ขาย (IM 15) และใบลดหนี้จากผู้ขาย (IM 20) และใบลดหนี้ที่บันทึกใน AP (30, 55) หนึ่งเหตุผลต่อเอกสาร บังคับเลือกตอน Post\n- ใบลดหนี้ AP ที่ระบบสร้างจากเอกสาร IM ได้เหตุผลเดียวกับเอกสาร IM\n- แต่ละเหตุผลอยู่ในกลุ่มสาเหตุ: คุณภาพ/ตรวจรับ · การส่งของของผู้ขาย · ราคา/เอกสาร/ส่วนลด · การสั่งซื้อของเรา · อื่น ๆ ใช้สรุปในรายงาน\n- กลุ่ม \"การสั่งซื้อของเรา\" แยกปัญหาฝั่งเราเอง (สั่งเกิน ยกเลิกความต้องการ) ออกจากปัญหาของผู้ขาย เวลาให้คะแนนผู้ขาย\n- ระบบสร้างเหตุผลตั้งต้น 10 รายการให้ครั้งแรก แก้ชื่อ เพิ่ม หรือปิดการใช้งานได้\n- รหัสแก้ไม่ได้หลังบันทึก · เหตุผลที่มีเอกสารใช้แล้วลบไม่ได้ ให้ปิดการใช้งานแทน (เอกสารเดิมยังแสดงเหตุผลนั้น)\n- เป็นคนละชุดกับเหตุผลการคืนสินค้าฝั่งขาย\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อเมนู ปุ่มเพิ่มเหตุผล รีเฟรช และปุ่ม ?\n2. รายการด้านซ้าย: ค้นหา กรองตามกลุ่มสาเหตุหรือหยุดใช้ การ์ดแสดงกลุ่มและจำนวนเอกสารที่ใช้\n3. รายละเอียดด้านขวา: ตัวเลขจำนวนเอกสาร IM และ AP ที่ใช้ และข้อมูลเหตุผล",
+   "en": "Master list of purchase return and credit note reasons, chosen on documents and analysed in the Returns to Vendors report.\n- Used on IM vendor returns (15) and vendor credit notes (20), and on credit notes entered in AP (30, 55); one reason per document, required on Post\n- AP credit notes created from IM documents get the same reason as the IM document\n- Each reason belongs to a cause group: quality / inspection, vendor delivery, price / document / discount, our ordering, other; the report can summarise by group\n- The \"our ordering\" group keeps our own mistakes (over-ordering, cancelled needs) apart from vendor problems when scoring vendors\n- The system creates 10 starter reasons the first time; you can rename, add or deactivate them\n- The code cannot be changed after saving; a reason already used on documents cannot be deleted, make it inactive instead (old documents still show it)\n- This list is separate from the sales return reasons\n\n## Parts of the screen\n1. Top bar: menu name, Add reason, Refresh and the ? button\n2. Left list: search, filter by cause group or inactive; cards show the group and how many documents use it\n3. Right detail: counts of IM and AP documents using it, and the reason details"
+  },
+  "fields": [
+   {
+    "th": "กลุ่มสาเหตุ",
+    "en": "Cause group",
+    "d": {
+     "th": "จัดกลุ่มเหตุผลเพื่อสรุปในรายงาน: คุณภาพ/ตรวจรับ การส่งของของผู้ขาย ราคา/เอกสาร/ส่วนลด การสั่งซื้อของเรา อื่น ๆ",
+     "en": "Groups reasons for report summaries: quality / inspection, vendor delivery, price / document / discount, our ordering, other"
+    }
+   },
+   {
+    "th": "ลำดับในรายการ",
+    "en": "Sort order",
+    "d": {
+     "th": "ลำดับที่แสดงในช่องเลือกเหตุผลของเอกสาร (น้อยขึ้นก่อน)",
+     "en": "Order in the document's reason drop-down (lower first)"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## เพิ่มเหตุผล\n1. กด เพิ่มเหตุผล\n2. ใส่รหัส ชื่อไทย ชื่ออังกฤษ และเลือกกลุ่มสาเหตุ\n3. กด บันทึก\n\n## เลิกใช้เหตุผล\n1. เลือกเหตุผลจากรายการ กด แก้ไข\n2. เอาเครื่องหมายใช้งานออก แล้วบันทึก เหตุผลจะไม่แสดงให้เลือกในเอกสารใหม่\n\n## ปัญหาที่พบบ่อย\n- ไม่มีปุ่มลบ: มีเอกสารใช้เหตุผลนี้แล้ว\n- เพิ่มแล้วไม่เห็นในเอกสาร: ปิดหน้าเอกสารแล้วเปิดใหม่",
+   "en": "## Add a reason\n1. Press Add reason\n2. Enter the code, Thai and English names, and choose the cause group\n3. Press Save\n\n## Retire a reason\n1. Select it in the list and press Edit\n2. Untick Active and save; it no longer appears on new documents\n\n## Common issues\n- No Delete button: documents already use this reason\n- A new reason does not appear on a document: close and reopen the document screen"
+  },
+  "related": [
+   "PoPurchaseReturnScreen",
+   "ImTransactionScreen",
+   "ApTransactionScreen",
+   "PoReceivingInspectionScreen"
   ]
  },
  "SoLostReasonScreen": {

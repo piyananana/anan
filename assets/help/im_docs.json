@@ -320,6 +320,14 @@
      "th": "ใบส่งคืนสินค้าผู้ขายและใบลดหนี้จากผู้ขาย: เหตุผลที่ส่งคืนหรือได้ลดหนี้ (จากเมนูเหตุผลการส่งคืนสินค้า ฝั่งจัดซื้อ) บังคับเลือกก่อน Post ใบลดหนี้ AP ที่สร้างให้ได้เหตุผลเดียวกัน",
      "en": "Vendor returns and vendor credit notes: why goods went back or were credited (from the purchasing Vendor Return Reasons menu); required before Post, and the AP credit note created gets the same reason."
     }
+   },
+   {
+    "th": "ผลการตรวจรับ",
+    "en": "Inspection",
+    "d": {
+     "th": "ใบรับสินค้าจากผู้ขาย (10, 11, 12, 14): กดเพื่อบันทึกผลตรวจรับ ผ่าน / ผ่านบางส่วน / ไม่ผ่าน ผู้ตรวจ วันที่ และจำนวนที่ไม่ผ่านพร้อมเหตุผลรายบรรทัด จำนวนไม่ผ่านคือของที่ปฏิเสธไม่รับ ไม่เข้าสต็อก (จำนวนรับของบรรทัดคือของที่ผ่าน) เอกสารที่ Post แล้วบันทึกผลได้โดยไม่เปลี่ยนสต็อกและบัญชี ดูสรุปในรายงานผลการตรวจรับสินค้า",
+     "en": "Vendor goods receipts (10, 11, 12, 14): tap to record the inspection result (passed / partly rejected / failed), inspector, date, and the rejected quantity with a reason per line. Rejected quantity is refused and never enters stock (the line quantity is what passed). Posted documents can still be updated without changing stock or accounting. See the Receiving Inspection report."
+    }
    }
   ],
   "steps": {
@@ -338,7 +346,8 @@
    "ImPeriodClosingScreen",
    "ImLotScreen",
    "ImSerialScreen",
-   "SoReturnReasonScreen"
+   "SoReturnReasonScreen",
+   "PoReceivingInspectionScreen"
   ]
  }
 }
