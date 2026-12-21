@@ -498,7 +498,8 @@
    "PoPurchaseDailyScreen",
    "ImItemScreen",
    "SoSalesPriceScreen",
-   "PoPurchaseAbcScreen"
+   "PoPurchaseAbcScreen",
+   "PoVendorScorecardScreen"
   ]
  },
  "PoPurchaseAbcScreen": {
@@ -598,7 +599,8 @@
    "PoTransactionScreen",
    "PoBulkCloseScreen",
    "PoPurchaseAnalysisScreen",
-   "PoReceivingInspectionScreen"
+   "PoReceivingInspectionScreen",
+   "PoVendorScorecardScreen"
   ]
  },
  "PoReceivingInspectionScreen": {
@@ -648,6 +650,58 @@
    "ImTransactionScreen",
    "PoVendorDeliveryScreen",
    "PoPurchaseReturnScreen",
+   "PoReturnReasonScreen",
+   "PoVendorScorecardScreen"
+  ]
+ },
+ "PoVendorScorecardScreen": {
+  "overview": {
+   "th": "คะแนนผู้ขายแต่ละรายด้านส่งตรงเวลา ส่งครบ คุณภาพ และราคา รวมเป็นคะแนนเดียวตามน้ำหนักที่บริษัทกำหนด แล้วให้เกรด A B C D\n- ส่งตรงเวลา: บรรทัดใบสั่งซื้อที่รับครบภายในกำหนดส่ง หารบรรทัดที่วัดได้ (มีกำหนดส่ง และจบแล้วหรือเลยกำหนดแล้ว) ตามวันที่ใบสั่งซื้อ สูตรเดียวกับรายงานการส่งมอบของผู้ขาย\n- ส่งครบ: บรรทัดใบสั่งซื้อที่รับครบหรือรับเกิน หารบรรทัดที่จบแล้ว\n- คุณภาพ: 100 ลบ 10 คูณ % ของเสีย · ของเสีย = มูลค่าที่ตรวจรับไม่ผ่าน + มูลค่าส่งคืนผู้ขาย หาร (ยอดซื้อสุทธิ + มูลค่าที่ไม่ผ่าน) ของเสีย 1% หัก 10 คะแนน\n- ส่งคืนที่เหตุผลอยู่กลุ่ม \"การสั่งซื้อของเรา\" ไม่นับเป็นความผิดของผู้ขาย ส่วนส่งคืนที่ไม่ได้ระบุเหตุผลนับรวมไว้\n- ราคา: 100 ลบ 5 คูณ % ที่จ่ายแพงกว่าราคาเฉลี่ยต่ำสุดของผู้ขายทุกรายในช่วงเดียวกัน เทียบเฉพาะสินค้าที่ซื้อจากผู้ขายตั้งแต่ 2 ราย แพงกว่า 1% หัก 5 คะแนน\n- ด้านที่ไม่มีข้อมูล (เช่น ใบสั่งซื้อยังไม่ระบุกำหนดส่ง หรือไม่มีสินค้าให้เทียบราคา) แสดงว่าง และไม่นับในคะแนนรวม น้ำหนักที่เหลือขยายตามสัดส่วน\n- ผู้ขายที่มีบรรทัดใบสั่งซื้อรวมใบรับน้อยกว่าข้อมูลขั้นต่ำ แสดงเกรด ? และไม่นับในสรุปเกรด\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ?\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ (มีปุ่มลัด รวมไตรมาสก่อน) ผู้ขาย น้ำหนักคะแนนและเกรด และเงื่อนไขที่บันทึกไว้ ปุ่ม \"ประมวลผล\" อยู่ด้านล่าง\n3. การ์ดน้ำหนักคะแนนและเกรด: แก้ตัวเลขแล้วคะแนนในตารางเปลี่ยนทันที กด \"บันทึกเป็นค่าของบริษัท\" เพื่อใช้เป็นค่าตั้งต้นของทุกคน (ต้องมีสิทธิ์แก้ไขเมนูนี้)\n4. การ์ดตัวเลขสรุป: ผู้ขายที่มีคะแนน คะแนนเฉลี่ยและจำนวนแต่ละเกรด คะแนนต่ำสุด ส่งตรงเวลา/ส่งครบ ของเสีย\n5. แถบเครื่องมือ: แถวตามผู้ขายหรือกลุ่มผู้ขาย คะแนนรายไตรมาส และการเรียง\n6. ตาราง: เกรด A ระบายเขียวอ่อน เกรด D และคะแนนต่ำกว่าเกณฑ์เกรด C ระบายแดงอ่อน กดแถวเพื่อดูที่มาของคะแนนแต่ละด้าน",
+   "en": "Scores each vendor on on-time delivery, delivery in full, quality and price, combines them into one score with the company's weights, and gives grade A, B, C or D.\n- On time: PO lines received in full by the delivery date, divided by measurable lines (with a delivery date, and finished or past due), by PO date; same rules as the Vendor Delivery report\n- In full: PO lines received in full or over, divided by finished lines\n- Quality: 100 minus 10 x defect %; defects = value rejected at inspection + value returned to the vendor, divided by (net purchases + rejected value); each 1% of defects costs 10 points\n- Returns whose reason is in the \"our ordering\" group are not counted against the vendor; returns without a reason are counted\n- Price: 100 minus 5 x % paid above the lowest average price of any vendor in the same period, only for items bought from 2+ vendors; each 1% above costs 5 points\n- A score with no data (e.g. POs without delivery dates, or no items to compare prices) is blank and left out of the total; the other weights scale up\n- Vendors with fewer PO lines plus receipts than the minimum show grade ? and are left out of the grade summary\n\n## Parts of the screen\n1. Top bar: report name and the ? button\n2. Left filter panel: date range (shortcuts include last quarter), vendor, weights and grades, saved conditions; Generate is at the bottom\n3. Weights and grades card: change a number and the table updates at once; Save as company weights makes it everyone's default (needs edit rights on this menu)\n4. Summary cards: vendors scored, average score and count per grade, lowest score, on time / in full, defects\n5. Toolbar: rows by vendor or vendor group, score by quarter, and sort\n6. Table: grade A shaded light green; grade D and scores under the grade C threshold shaded light red; tap a row to see how each score was worked out"
+  },
+  "fields": [
+   {
+    "th": "คะแนนรวม",
+    "en": "Score",
+    "d": {
+     "th": "ถัวเฉลี่ยคะแนนแต่ละด้านตามน้ำหนัก เฉพาะด้านที่มีข้อมูล",
+     "en": "Weighted average of the scores that have data"
+    }
+   },
+   {
+    "th": "เกรด",
+    "en": "Grade",
+    "d": {
+     "th": "A B C ตามเกณฑ์ในการ์ดน้ำหนัก ต่ำกว่าเกณฑ์ C เป็น D · ? = ข้อมูลน้อยกว่าขั้นต่ำ",
+     "en": "A, B, C by the thresholds on the weights card, below C is D; ? = less data than the minimum"
+    }
+   },
+   {
+    "th": "% ของเสีย",
+    "en": "Defect %",
+    "d": {
+     "th": "(มูลค่าตรวจรับไม่ผ่าน + ส่งคืนผู้ขาย ยกเว้นกลุ่มการสั่งซื้อของเรา) หาร (ยอดซื้อสุทธิ + มูลค่าไม่ผ่าน)",
+     "en": "(Rejected value + returns to the vendor, except our-ordering reasons) divided by (net purchases + rejected value)"
+    }
+   },
+   {
+    "th": "% แพงกว่าต่ำสุด",
+    "en": "Over best price %",
+    "d": {
+     "th": "ยอดที่จ่ายจริง เทียบยอดถ้าซื้อที่ราคาเฉลี่ยต่ำสุดของผู้ขายทุกราย เฉพาะสินค้าที่มีผู้ขายตั้งแต่ 2 ราย",
+     "en": "What was paid compared with buying at the lowest vendor average price, for items with 2+ vendors"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดช่วงวันที่ (ค่าตั้งต้น 12 เดือนล่าสุด) และตัวกรองผู้ขาย\n2. กด ประมวลผล\n3. เลือกแถว คะแนนรายไตรมาส และการเรียงที่แถบเหนือตาราง ไม่ต้องประมวลผลใหม่\n4. กดแถวเพื่อดูที่มาของคะแนน\n\n## ตั้งน้ำหนักคะแนน\n1. แก้น้ำหนักแต่ละด้าน เกณฑ์เกรด และข้อมูลขั้นต่ำในการ์ดน้ำหนัก ตารางเปลี่ยนทันที\n2. พอใจแล้วกด บันทึกเป็นค่าของบริษัท หรือกด คืนค่าของบริษัท เพื่อยกเลิก\n\n## ตัวอย่างการใช้\n- ทบทวนผู้ขายรายไตรมาส: ช่วงวันที่ ไตรมาสก่อน เรียง คะแนนน้อยก่อน\n- ดูแนวโน้ม: 12 เดือนล่าสุด เลือก คะแนนรายไตรมาส\n- เทียบกลุ่มผู้ขาย: แถว กลุ่มผู้ขาย\n\n## ปัญหาที่พบบ่อย\n- ส่งตรงเวลาว่าง: ใบสั่งซื้อยังไม่ระบุกำหนดส่ง ใส่กำหนดส่งที่หัวหรือบรรทัดใบสั่งซื้อ\n- คุณภาพ 100 ทุกราย: ยังไม่ได้บันทึกผลตรวจรับและไม่มีการส่งคืน ดูรายงานผลการตรวจรับสินค้า\n- ราคาว่าง: ไม่มีสินค้าที่ซื้อจากผู้ขายตั้งแต่ 2 รายในช่วงเดียวกัน\n- บันทึกค่าของบริษัทไม่ได้: ต้องมีสิทธิ์แก้ไขเมนูคะแนนผู้ขาย",
+   "en": "## Run the report\n1. Set the date range (default last 12 months) and vendor filters\n2. Press Generate\n3. Change rows, score by quarter and sort on the toolbar without regenerating\n4. Tap a row to see how the scores were worked out\n\n## Set the weights\n1. Change the weights, grade thresholds and minimum data on the weights card; the table updates at once\n2. Press Save as company weights when happy, or Back to company weights to undo\n\n## Examples\n- Quarterly vendor review: date range Last quarter, sort Lowest score\n- Trend: Last 12 months with Score by quarter\n- Compare vendor groups: rows by vendor group\n\n## Common issues\n- On time is blank: POs have no delivery date; set it on the PO header or line\n- Quality is 100 for everyone: no inspection results or returns yet; see the Receiving Inspection report\n- Price is blank: no item was bought from 2+ vendors in the period\n- Cannot save company weights: needs edit rights on the Vendor Scorecard menu"
+  },
+  "related": [
+   "PoVendorDeliveryScreen",
+   "PoReceivingInspectionScreen",
+   "PoPurchaseReturnScreen",
+   "PoPurchasePriceScreen",
    "PoReturnReasonScreen"
   ]
  },

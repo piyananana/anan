@@ -171,6 +171,7 @@ import '../../po/screens/po_purchase_price_screen.dart';
 import '../../po/screens/po_purchase_abc_screen.dart';
 import '../../po/screens/po_vendor_delivery_screen.dart';
 import '../../po/screens/po_receiving_inspection_screen.dart';
+import '../../po/screens/po_vendor_scorecard_screen.dart';
 import '../../po/screens/po_price_match_screen.dart';
 import '../../po/screens/po_purchase_discount_screen.dart';
 import '../../po/screens/po_purchase_return_screen.dart';
@@ -477,6 +478,7 @@ class Menu {
     'PoPurchaseAbcScreen': (context) => const PoPurchaseAbcScreen(),
     'PoVendorDeliveryScreen': (context) => const PoVendorDeliveryScreen(),
     'PoReceivingInspectionScreen': (context) => const PoReceivingInspectionScreen(),
+    'PoVendorScorecardScreen': (context) => const PoVendorScorecardScreen(),
     'PoPriceMatchScreen': (context) => const PoPriceMatchScreen(),
     'PoPurchaseDiscountScreen': (context) => const PoPurchaseDiscountScreen(),
     'PoPurchaseReturnScreen': (context) => const PoPurchaseReturnScreen(),
