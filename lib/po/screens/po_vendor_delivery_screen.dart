@@ -5,7 +5,9 @@
 //   ขวา: ตัวเลขสรุป + ตาราง จัดกลุ่มตามผู้ขาย/สินค้า/เดือนที่สั่ง (แสดงรายบรรทัด PO ได้)
 //   สถานะบรรทัด PO: รับครบ · รับเกิน · ปิดก่อนครบ (PO ปิดแล้วรับไม่ครบ) · รับบางส่วน (ยังเปิด) · รอรับ (ยังไม่รับเลย)
 //   บรรทัดที่ "จบแล้ว" = รับครบ / รับเกิน / ปิดก่อนครบ — อัตรารับครบและ fill rate คิดเฉพาะบรรทัดที่จบแล้ว
-//   ยังไม่มีวันที่ผู้ขายสัญญาส่งของ (ระยะ 3) — วัดส่งตรงเวลาไม่ได้ ใช้เกณฑ์จำนวนวัน (7/14/30) เตือนรับช้าและรอนาน
+//   เกณฑ์จำนวนวัน (7/14/30) เตือนรับช้าและรอนาน
+//   ระยะ 3 (2026-12-21): กำหนดส่งของบรรทัด PO (บรรทัด > หัว) → ส่งครบตรงเวลา (OTIF) = รับครบภายในกำหนดส่ง
+//     วัดได้เมื่อมีกำหนดส่ง และบรรทัดจบแล้วหรือเลยกำหนดแล้ว · ช้า = วันรับครบ (หรือวันนี้ถ้ายังไม่ครบ) − กำหนดส่ง
 //   backend: GET /po/vendor_delivery (controllers/po/poVendorDeliveryController.js)
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -49,6 +51,26 @@ class _L {
   int? get daysLast => r['days_last'] == null ? null : arNum(r['days_last']).toInt();
   int get age => arNum(r['age_days']).toInt();
   int get receipts => arNum(r['receipts']).toInt();
+  DateTime? get promised => r['promised_date'] == null ? null : DateTime.tryParse('${r['promised_date']}');
+  double get qtyOnTime => arNum(r['qty_on_time']);
+  // วัดตรงเวลาได้: มีกำหนดส่ง และบรรทัดจบแล้ว หรือเลยกำหนดส่งแล้ว (ยังเปิดอยู่ก่อนถึงกำหนด = ยังไม่นับ)
+  bool get otdMeasurable {
+    final p = promised;
+    if (p == null) return false;
+    final n = DateTime.now();
+    return done || DateTime(n.year, n.month, n.day).isAfter(p);
+  }
+
+  bool get onTime => qtyOnTime >= ord - 0.000001;
+  // วันที่ช้ากว่ากำหนด: รับครบแล้ว = วันรับครั้งสุดท้าย − กำหนดส่ง, ยังไม่ครบ = วันนี้ − กำหนดส่ง (0 = ไม่ช้า)
+  int get lateDays {
+    final p = promised;
+    if (p == null) return 0;
+    final n = DateTime.now();
+    final end = complete ? (DateTime.tryParse('${r['last_date']}') ?? p) : (closed ? (DateTime.tryParse('${r['last_date']}') ?? p) : DateTime(n.year, n.month, n.day));
+    final d = end.difference(p).inDays;
+    return d > 0 ? d : 0;
+  }
   String get status {
     const eps = 0.000001;
     if (rec > ord + eps) return 'over';
@@ -66,6 +88,7 @@ class _L {
 /// ยอดรวมของกลุ่ม
 class _G {
   int n = 0, done = 0, complete = 0, over = 0, short = 0, partial = 0, open = 0, slow = 0, waitLong = 0, receipts = 0, received = 0;
+  int otdN = 0, otdOk = 0, lateN = 0, lateSum = 0, noPromise = 0;
   double ordVal = 0, recVal = 0, doneOrd = 0, doneRec = 0;
   int sumFirst = 0, nFirst = 0, sumLast = 0, nLast = 0, maxFirst = 0;
   void add(_L l, int thr) {
@@ -101,7 +124,20 @@ class _G {
       nLast++;
     }
     if (!l.done && l.age > thr) waitLong++;
+    if (l.promised == null) noPromise++;
+    if (l.otdMeasurable) {
+      otdN++;
+      if (l.onTime) {
+        otdOk++;
+      } else if (l.lateDays > 0) {
+        lateN++;
+        lateSum += l.lateDays;
+      }
+    }
   }
+
+  double? get otdPct => otdN == 0 ? null : otdOk / otdN * 100;
+  double? get avgLate => lateN == 0 ? null : lateSum / lateN;
 
   double? get completePct => done == 0 ? null : complete / done * 100;
   double? get fillPct => doneOrd <= 0.005 ? null : doneRec / doneOrd * 100;
@@ -326,7 +362,8 @@ class _State extends State<PoVendorDeliveryScreen> {
     ]);
   }
 
-  bool _problem(_L l) => l.status == 'short' || l.status == 'over' || (l.daysFirst != null && l.daysFirst! > _thr) || (!l.done && l.age > _thr);
+  bool _problem(_L l) =>
+      l.status == 'short' || l.status == 'over' || (l.daysFirst != null && l.daysFirst! > _thr) || (!l.done && l.age > _thr) || (l.otdMeasurable && !l.onTime);
 
   Widget _result(bool e, String title, bool canPrint, bool canExport) {
     final base = ApFilter.baseCurrency;
@@ -362,6 +399,8 @@ class _State extends State<PoVendorDeliveryScreen> {
       ArCol(e ? 'PO lines' : 'บรรทัด PO', 1.6, fmt: ArFmt.int),
       ArCol(e ? 'Done' : 'จบแล้ว', 1.5, fmt: ArFmt.int),
       ArCol(e ? '% in full' : '% รับครบ', 1.8, fmt: ArFmt.pct),
+      ArCol(e ? '% on time in full' : '% ครบตรงเวลา', 2.0, fmt: ArFmt.pct),
+      ArCol(e ? 'Avg days late' : 'ช้าเฉลี่ย (วัน)', 1.8, fmt: ArFmt.qty),
       ArCol(e ? 'Fill rate (value)' : 'รับได้ตามมูลค่า', 2.0, fmt: ArFmt.pct),
       ArCol(e ? 'Closed short' : 'ปิดก่อนครบ', 1.7, fmt: ArFmt.int),
       ArCol(e ? 'Over' : 'รับเกิน', 1.5, fmt: ArFmt.int),
@@ -378,6 +417,8 @@ class _State extends State<PoVendorDeliveryScreen> {
           g.n,
           g.done,
           g.completePct,
+          g.otdPct,
+          g.avgLate,
           g.fillPct,
           g.short == 0 ? null : g.short,
           g.over == 0 ? null : g.over,
@@ -402,13 +443,17 @@ class _State extends State<PoVendorDeliveryScreen> {
           final st = '${_statusName(l.status, e)}${l.done ? '' : ' ${e ? '' : 'รอ'}${l.age} ${e ? 'days waiting' : 'วัน'}'}';
           final other = _group == 'vendor' ? l.item(e) : l.vend(e);
           final pd = DateTime.tryParse('${l.r['po_date']}');
+          final pr = l.promised;
+          final prTxt = pr == null ? '' : '  ·  ${e ? 'due' : 'กำหนดส่ง'} ${_ymd(pr, e)}';
           rows.add(ArRow(
               ArRowKind.detail,
               [
-                '${l.r['po_doc_no']}  ${pd == null ? '' : _ymd(pd, e)}  ·  $other  ·  $st',
+                '${l.r['po_doc_no']}  ${pd == null ? '' : _ymd(pd, e)}  ·  $other  ·  $st$prTxt',
                 1,
                 l.done ? 1 : null,
                 null,
+                l.otdMeasurable ? (l.onTime ? 100.0 : 0.0) : null,
+                l.lateDays > 0 ? l.lateDays : null,
                 l.ordVal <= 0.005 ? null : l.recVal / l.ordVal * 100,
                 null,
                 null,
@@ -423,7 +468,7 @@ class _State extends State<PoVendorDeliveryScreen> {
               indent: 1,
               customerCode: 'PO:${l.r['po_id']}',
               customerName: '${l.r['po_doc_no']}',
-              color: l.status == 'short' ? ImKit.red : null));
+              color: l.status == 'short' || (l.otdMeasurable && !l.onTime) ? ImKit.red : null));
           shownLines.add(l);
         }
       }
@@ -443,6 +488,11 @@ class _State extends State<PoVendorDeliveryScreen> {
     final kpis = [
       ImKpi(e ? 'PO lines' : 'บรรทัดใบสั่งซื้อ', '${all.n}', '${e ? 'done' : 'จบแล้ว'} ${all.done} · ${e ? 'open' : 'ยังไม่จบ'} ${all.n - all.done}'),
       ImKpi(e ? 'Received in full' : 'รับครบ', pct(all.completePct), '${e ? 'of done lines' : 'ของบรรทัดที่จบแล้ว'} · ${e ? 'closed short' : 'ปิดก่อนครบ'} ${all.short}', warn: (all.completePct ?? 100) < 95),
+      ImKpi(e ? 'On time in full' : 'ส่งครบตรงเวลา', pct(all.otdPct),
+          all.otdN == 0
+              ? (e ? 'no delivery dates on POs yet' : 'PO ยังไม่ระบุกำหนดส่ง')
+              : '${e ? 'of' : 'จาก'} ${all.otdN} ${e ? 'lines' : 'บรรทัด'} · ${e ? 'late avg' : 'ช้าเฉลี่ย'} ${days(all.avgLate)}${all.noPromise > 0 ? ' · ${e ? 'no date' : 'ไม่มีกำหนดส่ง'} ${all.noPromise}' : ''}',
+          warn: (all.otdPct ?? 100) < 95),
       ImKpi(e ? 'Fill rate (value)' : 'รับได้ตามมูลค่า', pct(all.fillPct), '${arMoney.format(all.doneRec)} / ${arMoney.format(all.doneOrd)}', warn: (all.fillPct ?? 100) < 95),
       ImKpi(e ? 'PO to first receipt' : 'จาก PO ถึงรับครั้งแรก', days(all.avgFirst), '${e ? 'to complete' : 'ถึงรับครบ'} ${days(all.avgLast)} · ${e ? 'slowest' : 'นานสุด'} ${all.nFirst == 0 ? '-' : all.maxFirst}'),
       ImKpi(e ? 'Slow / waiting long' : 'รับช้า / รอนาน', '${all.slow} / ${all.waitLong}', '${e ? 'over' : 'เกิน'} $_thr ${e ? 'days' : 'วัน'}', warn: all.slow + all.waitLong > 0, onTap: all.slow + all.waitLong == 0 ? null : () => _set(() => _show = 'problem')),
@@ -460,6 +510,7 @@ class _State extends State<PoVendorDeliveryScreen> {
       summary: [
         '${lines.length} ${e ? 'PO lines' : 'บรรทัด PO'}',
         '${e ? 'in full' : 'รับครบ'} ${pct(total.completePct)}',
+        '${e ? 'on time' : 'ครบตรงเวลา'} ${pct(total.otdPct)}',
         '${e ? 'avg' : 'เฉลี่ย'} ${days(total.avgFirst)}',
         if (_truncated) e ? 'first $_limit lines only' : 'แสดงเพียง $_limit บรรทัดแรก',
       ].join(' · '),
@@ -476,7 +527,8 @@ class _State extends State<PoVendorDeliveryScreen> {
         final c = rows[ri].cells;
         final l = ri < shownLines.length ? shownLines[ri] : null;
         if (ci == 3 && l == null && c[3] is double && (c[3] as double) < 95) return _warnBg;
-        if (ci == 8 && c[8] is num && (c[8] as num) > _thr) return _warnBg;
+        if (ci == 4 && c[4] is double && (c[4] as double) < 95) return _warnBg;
+        if (ci == 10 && c[10] is num && (c[10] as num) > _thr) return _warnBg;
         if (ci == 0 && l != null && !l.done && l.age > _thr) return _warnBg;
         return null;
       },

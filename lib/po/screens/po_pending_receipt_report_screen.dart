@@ -135,7 +135,7 @@ class _State extends State<PoPendingReceiptReportScreen> {
           ArDateField('', _asOf, (d) => setState(() => _asOf = d ?? _asOf)),
           ReportLabel(e ? 'PO date' : 'วันที่ใบสั่งซื้อ'),
           _datePair(_poFrom, _poTo, (d) => setState(() => _poFrom = d), (d) => setState(() => _poTo = d), e),
-          ReportLabel(e ? 'Due date' : 'วันครบกำหนด'),
+          ReportLabel(e ? 'Expected date (delivery date, else due date)' : 'กำหนดส่ง (ไม่มีใช้วันครบกำหนด)'),
           _datePair(_dueFrom, _dueTo, (d) => setState(() => _dueFrom = d), (d) => setState(() => _dueTo = d), e),
         ]),
         ApFilterCard(filter: _ap, no: 2, isEnglish: e, onChanged: () => setState(() {}), showType: false),
@@ -147,7 +147,7 @@ class _State extends State<PoPendingReceiptReportScreen> {
             ('vendor', e ? 'Vendor' : 'ผู้ขาย'),
             ('po', e ? 'PO' : 'ใบสั่งซื้อ'),
             ('item', e ? 'Item' : 'สินค้า'),
-            ('due', e ? 'Due date' : 'วันครบกำหนด'),
+            ('due', e ? 'Expected date' : 'กำหนดส่ง'),
           ], value: _groupBy, onChanged: (v) => setState(() {
                 _groupBy = v;
                 _version++;
@@ -194,7 +194,7 @@ class _State extends State<PoPendingReceiptReportScreen> {
       final k = switch (_groupBy) {
         'po' => '${r['po_doc_no']}  ·  ${_vendor(r, e)}',
         'item' => _item(r, e),
-        'due' => r['due_date'] == null ? (e ? '(no due date)' : '(ไม่ระบุวันครบกำหนด)') : arDate(r['due_date']),
+        'due' => r['expected_date'] == null ? (e ? '(no date)' : '(ไม่ระบุกำหนดส่ง)') : arDate(r['expected_date']),
         _ => _vendor(r, e),
       };
       groups.putIfAbsent(k, () => []).add(r);
@@ -210,7 +210,7 @@ class _State extends State<PoPendingReceiptReportScreen> {
       for (final r in g.value) {
         final lc = arNum(r['outstanding_value_lc']);
         final od = (r['overdue_days'] as num?)?.toInt() ?? int.tryParse('${r['overdue_days'] ?? ''}') ?? 0;
-        final due = parseLocalDateNullable(r['due_date']);
+        final due = parseLocalDateNullable(r['expected_date']);
         total += lc;
         gv += lc;
         pos.add(r['po_id']);
@@ -228,7 +228,7 @@ class _State extends State<PoPendingReceiptReportScreen> {
         final foreign = cur.isNotEmpty && cur != base;
         detail.add(ArRow(ArRowKind.detail, [
           '${r['po_doc_no']}',
-          arDate(r['due_date']),
+          r['expected_date'] == null ? '' : '${arDate(r['expected_date'])}${r['expected_src'] == 'due' ? ' *' : ''}',
           _groupBy == 'item' ? _vendor(r, e) : _item(r, e),
           arNum(r['qty_ordered']),
           arNum(r['qty_received']),
@@ -249,7 +249,7 @@ class _State extends State<PoPendingReceiptReportScreen> {
       ImKpi(e ? 'POs pending receipt' : 'ใบสั่งซื้อค้างรับ', '${pos.length}', e ? '${_rows.length} lines' : '${_rows.length} บรรทัด'),
       ImKpi(e ? 'Outstanding value' : 'มูลค่าค้างรับ', '${arMoney.format(total)} $base', e ? 'foreign currency at the PO rate' : 'ต่างประเทศแปลงตามอัตราใบสั่งซื้อ'),
       ImKpi(e ? 'Overdue' : 'เลยกำหนด', e ? '${overduePos.length} POs' : '${overduePos.length} ใบ', '${arMoney.format(overdueV)} $base', warn: overduePos.isNotEmpty),
-      ImKpi(e ? 'Due within 7 days' : 'ครบกำหนดใน 7 วัน', e ? '${due7Pos.length} POs' : '${due7Pos.length} ใบ', '${arMoney.format(due7V)} $base'),
+      ImKpi(e ? 'Expected within 7 days' : 'ถึงกำหนดส่งใน 7 วัน', e ? '${due7Pos.length} POs' : '${due7Pos.length} ใบ', '${arMoney.format(due7V)} $base'),
       ImKpi(e ? 'With draft receipt' : 'มีใบรับร่าง', e ? '${draftPos.length} POs' : '${draftPos.length} ใบ', e ? 'not yet counted as received' : 'ยังไม่นับเป็นรับแล้ว', warn: draftPos.isNotEmpty),
     ];
     return ArReportResult(
@@ -257,7 +257,7 @@ class _State extends State<PoPendingReceiptReportScreen> {
       kpis: kpis,
       cols: [
         ArCol(e ? 'PO' : 'ใบสั่งซื้อ', 4),
-        ArCol(e ? 'Due' : 'ครบกำหนด', 3),
+        ArCol(e ? 'Expected' : 'กำหนดส่ง', 3),
         ArCol(_groupBy == 'item' ? (e ? 'Vendor' : 'ผู้ขาย') : (e ? 'Item' : 'สินค้า'), 9),
         ArCol(e ? 'Ordered' : 'สั่ง', 2.4, fmt: ArFmt.qty),
         ArCol(e ? 'Received' : 'รับแล้ว', 2.4, fmt: ArFmt.qty),
@@ -274,7 +274,8 @@ class _State extends State<PoPendingReceiptReportScreen> {
       fileTh: 'จัดซื้อสินค้าค้างรับ',
       fileEn: 'PoPendingReceipt',
       condition: _runCond,
-      summary: e ? 'pending ${arMoney.format(total)} $base · overdue ${arMoney.format(overdueV)}' : 'ค้างรับ ${arMoney.format(total)} $base · เลยกำหนด ${arMoney.format(overdueV)}',
+      summary: (e ? 'pending ${arMoney.format(total)} $base · overdue ${arMoney.format(overdueV)}' : 'ค้างรับ ${arMoney.format(total)} $base · เลยกำหนด ${arMoney.format(overdueV)}') +
+          (_rows.any((r) => r['expected_src'] == 'due') ? (e ? '  ·  * = payment due date (no delivery date on the PO)' : '  ·  * = ใช้วันครบกำหนดจ่าย (PO ยังไม่ระบุกำหนดส่ง)') : ''),
       company: _company,
       userName: _userName,
       isEnglish: e,

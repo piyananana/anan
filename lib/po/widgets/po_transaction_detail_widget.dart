@@ -97,10 +97,11 @@ class _LineForm {
   double factor;
   ImItemUoms? uoms;
   String? refPrDocNo; // เลขที่ใบขอซื้อของบรรทัดต้นทาง
+  DateTime? deliveryDate; // กำหนดส่งของบรรทัด — ว่าง = ตามกำหนดส่งที่หัวเอกสาร (จากใบขอซื้อ = วันที่ต้องการใช้)
   final TextEditingController qtyCtrl, priceCtrl, discCtrl, remarkCtrl; // หมายเหตุต่อบรรทัด = po_transaction_detail.description
   _LineForm({this.id, this.item, this.qtyOrdered = 0, this.unitPriceFc = 0, this.qtyReceived = 0, this.refPrDetailId,
       this.discountPercent = 0, this.vatType, this.vatRate = 0,
-      this.uomId, this.uomCode, this.uomNameTh, this.uomNameEn, this.factor = 1, this.refPrDocNo, String? remark})
+      this.uomId, this.uomCode, this.uomNameTh, this.uomNameEn, this.factor = 1, this.refPrDocNo, this.deliveryDate, String? remark})
       : qtyCtrl = TextEditingController(text: _numText(qtyOrdered)),
         priceCtrl = TextEditingController(text: _numText(unitPriceFc)),
         discCtrl = TextEditingController(text: discountPercent == 0 ? '' : _numText(discountPercent)),
@@ -153,6 +154,7 @@ class _PoTransactionDetailWidgetState extends State<PoTransactionDetailWidget> i
   String _docNo = 'AUTO';
   DateTime _docDate = DateTime.now();
   DateTime? _dueDate;
+  DateTime? _deliveryDate; // กำหนดส่ง (หัวเอกสาร) — ค่าตั้งต้นของบรรทัดที่ไม่ได้ระบุเอง
   ApVendor? _vendor;
   ImWarehouse? _warehouse;
   final _descCtrl = TextEditingController();
@@ -292,6 +294,7 @@ class _PoTransactionDetailWidgetState extends State<PoTransactionDetailWidget> i
     _docNo = 'AUTO';
     _docDate = DateTime.now();
     _dueDate = null;
+    _deliveryDate = null;
     _vendor = null;
     _warehouse = null;
     _descCtrl.clear();
@@ -347,6 +350,7 @@ class _PoTransactionDetailWidgetState extends State<PoTransactionDetailWidget> i
         _docNo = 'AUTO';
         _docDate = DateTime.now();
         _dueDate = null;
+        _deliveryDate = null;
         _vendor = ApVendor(id: h.vendorId, vendorCode: h.vendorCode ?? '', vendorNameTh: h.vendorNameTh ?? '');
         _warehouse = ImWarehouse(id: h.warehouseId, warehouseCode: h.warehouseCode ?? '', warehouseNameTh: h.warehouseNameTh ?? '', warehouseNameEn: h.warehouseNameEn);
         _descCtrl.text = h.description ?? '';
@@ -378,6 +382,7 @@ class _PoTransactionDetailWidgetState extends State<PoTransactionDetailWidget> i
               uomNameTh: h.details[i].uomId != null ? h.details[i].uomNameTh : items[i].baseUomNameTh,
               uomNameEn: h.details[i].uomId != null ? h.details[i].uomNameEn : items[i].baseUomNameEn,
               factor: h.details[i].conversionFactor,
+              deliveryDate: h.details[i].deliveryDate,
               remark: h.details[i].description,
             ),
         ];
@@ -404,6 +409,7 @@ class _PoTransactionDetailWidgetState extends State<PoTransactionDetailWidget> i
         _docNo = h.docNo;
         _docDate = h.docDate;
         _dueDate = h.dueDate;
+        _deliveryDate = h.deliveryDate;
         _creditMonthsCtrl.text = h.creditTermMonths?.toString() ?? '';
         _creditDaysCtrl.text = h.creditTermDays?.toString() ?? '';
         _vendor = ApVendor(id: h.vendorId, vendorCode: h.vendorCode ?? '', vendorNameTh: h.vendorNameTh ?? '');
@@ -446,6 +452,7 @@ class _PoTransactionDetailWidgetState extends State<PoTransactionDetailWidget> i
               uomNameTh: h.details[i].uomId != null ? h.details[i].uomNameTh : items[i].baseUomNameTh,
               uomNameEn: h.details[i].uomId != null ? h.details[i].uomNameEn : items[i].baseUomNameEn,
               factor: h.details[i].conversionFactor,
+              deliveryDate: h.details[i].deliveryDate,
               remark: h.details[i].description,
             ),
         ];
@@ -643,6 +650,7 @@ class _PoTransactionDetailWidgetState extends State<PoTransactionDetailWidget> i
           uomNameTh: l['uom_id'] != null ? l['uom_name_th'] as String? : items[i].baseUomNameTh,
           uomNameEn: l['uom_id'] != null ? l['uom_name_en'] as String? : items[i].baseUomNameEn,
           factor: l['conversion_factor'] == null ? 1 : _prNum(l['conversion_factor']),
+          deliveryDate: l['needed_by_date'] == null ? null : parseLocalDate('${l['needed_by_date']}'),
         );
         _applyDefaultVat(line);
         _lines.add(line);
@@ -746,7 +754,7 @@ class _PoTransactionDetailWidgetState extends State<PoTransactionDetailWidget> i
   ({PoTransactionHeader header, List<PoTransactionDetail> details}) _savePayload() {
     final header = PoTransactionHeader(
       id: _id ?? 0, docId: _docId ?? 0, docNo: _docNo, docDate: _docDate,
-      vendorId: _vendor!.id!, warehouseId: _warehouse!.id, dueDate: _dueDate,
+      vendorId: _vendor!.id!, warehouseId: _warehouse!.id, dueDate: _dueDate, deliveryDate: _deliveryDate,
       creditTermMonths: int.tryParse(_creditMonthsCtrl.text.trim()), creditTermDays: int.tryParse(_creditDaysCtrl.text.trim()),
       currencyId: _currency?.id, currencyCode: _currency?.currencyCode ?? CurrencyService.baseCode, exchangeRate: _exchangeRate,
       priceIncludesVat: _priceIncludesVat,
@@ -761,7 +769,7 @@ class _PoTransactionDetailWidgetState extends State<PoTransactionDetailWidget> i
               id: l.id, lineNo: 0, itemId: l.item!.id!, itemCode: l.item!.itemCode, itemName: l.item!.itemNameTh,
               uomId: l.uomId, qtyOrdered: l.qtyOrdered, unitPriceFc: l.unitPriceFc, refPrDetailId: l.refPrDetailId,
               discountPercent: l.discountPercent, vatType: l.vatType, vatRate: l.vatRate,
-              description: l.remark,
+              description: l.remark, deliveryDate: l.deliveryDate,
             ))
         .toList();
     return (header: header, details: details);
@@ -1470,12 +1478,19 @@ class _PoTransactionDetailWidgetState extends State<PoTransactionDetailWidget> i
               _branchId ??= w.branchId; // ยังไม่มีสาขา → ใช้สาขาของคลัง
             })),
       ),
-      // ใบขอซื้อต้นทาง — เติมเมื่อดึงรายการจากใบขอซื้อ (อ่านอย่างเดียว)
-      InputDecorator(
-        decoration: _hDec(isEnglish ? 'Purchase Requisition' : 'อ้างอิงใบขอซื้อ', forcedReadOnly: true),
-        child: Text(_refPrDocNoLabel ?? '—',
-            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: _refPrDocNoLabel != null ? FontWeight.bold : null, color: _ink2)),
-      ),
+      _hRow([
+        // ใบขอซื้อต้นทาง — เติมเมื่อดึงรายการจากใบขอซื้อ (อ่านอย่างเดียว)
+        InputDecorator(
+          decoration: _hDec(isEnglish ? 'Purchase Requisition' : 'อ้างอิงใบขอซื้อ', forcedReadOnly: true),
+          child: Text(_refPrDocNoLabel ?? '—',
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: _refPrDocNoLabel != null ? FontWeight.bold : null, color: _ink2)),
+        ),
+        // วันที่ผู้ขายสัญญาว่าจะส่งของ — ใช้วัดการส่งตรงเวลา บรรทัดที่ไม่ระบุกำหนดส่งเองใช้วันนี้
+        _datePick(isEnglish ? 'Delivery Date' : 'กำหนดส่ง', _deliveryDate, () async {
+          final picked = await showDatePicker(context: context, initialDate: _deliveryDate ?? _docDate, firstDate: DateTime(2000), lastDate: DateTime(2100));
+          if (picked != null) setState(() => _deliveryDate = picked);
+        }, onClear: () => setState(() => _deliveryDate = null)),
+      ]),
     ]);
 
     // ③ เงื่อนไขการเงิน
@@ -1625,6 +1640,7 @@ class _PoTransactionDetailWidgetState extends State<PoTransactionDetailWidget> i
       (isEnglish ? 'Disc %' : 'ส่วนลด %', 70, 3, true),
       ('VAT', 104, 3, false),
       ('$amtLabel ($_baseCurrencyCode)', 116, 3, true),
+      (isEnglish ? 'Delivery' : 'กำหนดส่ง', 104, 4, false),
       (isEnglish ? 'Requisition' : 'ใบขอซื้อ', 112, 4, false),
       if (showReceived) (isEnglish ? 'Received' : 'รับแล้ว', 100, 4, true),
       (isEnglish ? 'Remark' : 'หมายเหตุ', 0, 4, false),
@@ -1683,6 +1699,7 @@ class _PoTransactionDetailWidgetState extends State<PoTransactionDetailWidget> i
               ),
         // ยอดบรรทัดหลังส่วนลด (สกุลเงินหลัก) ตามรูปแบบราคาที่กรอก — รวม VAT เมื่อเลือกราคารวม VAT
         _cBox(_fmt.format(amt), bold: true),
+        _lineDeliveryCell(l, isEnglish),
         Text(l.refPrDocNo ?? (l.refPrDetailId != null ? (isEnglish ? '(PR line)' : '(จากใบขอซื้อ)') : '—'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -1751,7 +1768,7 @@ class _PoTransactionDetailWidgetState extends State<PoTransactionDetailWidget> i
             1 => isEnglish ? 'Item' : 'สินค้า',
             2 => isEnglish ? 'Quantity' : 'จำนวน',
             3 => isEnglish ? 'Price / Discount / VAT' : 'ราคา / ส่วนลด / VAT',
-            _ => isEnglish ? 'Requisition / Received / Remark' : 'ใบขอซื้อ / รับแล้ว / หมายเหตุ',
+            _ => isEnglish ? 'Delivery / Requisition / Received / Remark' : 'กำหนดส่ง / ใบขอซื้อ / รับแล้ว / หมายเหตุ',
           },
           rows: rows,
           footer: footer,
@@ -1767,6 +1784,26 @@ class _PoTransactionDetailWidgetState extends State<PoTransactionDetailWidget> i
           ),
         ],
       ],
+    );
+  }
+
+  // กำหนดส่งของบรรทัด: ระบุเอง = ตัวหนา, ว่าง = ตามหัวเอกสาร (สีเทา) — กดเพื่อเลือก, กดค้างเพื่อล้างกลับไปตามหัว
+  Widget _lineDeliveryCell(_LineForm l, bool isEnglish) {
+    final own = l.deliveryDate;
+    final shown = own ?? _deliveryDate;
+    final box = _cBox(shown == null ? '—' : _dateFmt.format(shown),
+        right: false, bold: own != null, color: own == null ? Colors.grey.shade600 : null,
+        tip: own == null
+            ? (isEnglish ? 'Follows the header delivery date' : 'ตามกำหนดส่งที่หัวเอกสาร')
+            : (isEnglish ? 'Line delivery date · long-press to follow the header' : 'กำหนดส่งของบรรทัดนี้ · กดค้างเพื่อกลับไปใช้ตามหัวเอกสาร'));
+    if (_isReadOnly) return box;
+    return InkWell(
+      onTap: () async {
+        final picked = await showDatePicker(context: context, initialDate: shown ?? _docDate, firstDate: DateTime(2000), lastDate: DateTime(2100));
+        if (picked != null) setState(() => l.deliveryDate = picked);
+      },
+      onLongPress: own == null ? null : () => setState(() => l.deliveryDate = null),
+      child: box,
     );
   }
 

@@ -48,6 +48,7 @@ class PoTransactionHeader {
   final String? currencyCode;
   final double exchangeRate;
   final DateTime? dueDate;
+  final DateTime? deliveryDate; // วันที่สัญญาส่งของ (ค่าตั้งต้นของบรรทัด) — ต่างจาก dueDate = ครบกำหนดจ่าย
   // ระยะเครดิต (เดือน/วัน) — ค่าเริ่มต้นจากผู้ขาย; ใบตั้งหนี้ที่ GRN สร้างใช้ค่านี้ (null = ใช้ของผู้ขาย)
   final int? creditTermMonths;
   final int? creditTermDays;
@@ -103,6 +104,7 @@ class PoTransactionHeader {
     this.currencyCode,
     this.exchangeRate = 1,
     this.dueDate,
+    this.deliveryDate,
     this.creditTermMonths,
     this.creditTermDays,
     this.status = 'Draft',
@@ -155,6 +157,7 @@ class PoTransactionHeader {
       currencyCode: json['currency_code'],
       exchangeRate: toDouble(json['exchange_rate']) == 0 ? 1 : toDouble(json['exchange_rate']),
       dueDate: json['due_date'] != null ? parseLocalDate(json['due_date']) : null,
+      deliveryDate: json['delivery_date'] != null ? parseLocalDate(json['delivery_date']) : null,
       creditTermMonths: int.tryParse(json['credit_term_months']?.toString() ?? ''),
       creditTermDays: int.tryParse(json['credit_term_days']?.toString() ?? ''),
       status: json['status'] ?? 'Draft',
@@ -201,6 +204,7 @@ class PoTransactionHeader {
         'exchange_rate': exchangeRate,
         'price_includes_vat': priceIncludesVat,
         if (dueDate != null) 'due_date': formatLocalDate(dueDate!),
+        'delivery_date': deliveryDate == null ? null : formatLocalDate(deliveryDate!),
         'credit_term_months': creditTermMonths,
         'credit_term_days': creditTermDays,
         if (description != null) 'description': description,
@@ -234,6 +238,7 @@ class PoTransactionDetail {
   final int? refPrDetailId; // บรรทัดใบขอซื้อ (PR) ต้นทาง ถ้าบรรทัดนี้แปลงมาจาก PR
   final String? refPrDocNo; // เลขที่ใบขอซื้อของบรรทัดต้นทาง (join)
   final String? description;
+  final DateTime? deliveryDate; // กำหนดส่งของบรรทัด — ว่าง = ตามหัวเอกสาร
 
   double get qtyRemaining => qtyOrdered - qtyReceived;
 
@@ -259,6 +264,7 @@ class PoTransactionDetail {
     this.refPrDetailId,
     this.refPrDocNo,
     this.description,
+    this.deliveryDate,
   });
 
   factory PoTransactionDetail.fromJson(Map<String, dynamic> json) {
@@ -285,6 +291,7 @@ class PoTransactionDetail {
       refPrDetailId: json['ref_pr_detail_id'],
       refPrDocNo: json['ref_pr_doc_no']?.toString(),
       description: json['description'],
+      deliveryDate: json['delivery_date'] != null ? parseLocalDate(json['delivery_date']) : null,
     );
   }
 
@@ -302,5 +309,6 @@ class PoTransactionDetail {
         'vat_rate': vatRate,
         if (refPrDetailId != null) 'ref_pr_detail_id': refPrDetailId,
         if (description != null) 'description': description,
+        'delivery_date': deliveryDate == null ? null : formatLocalDate(deliveryDate!),
       };
 }

@@ -115,8 +115,24 @@
     "th": "วันครบกำหนด",
     "en": "Due Date",
     "d": {
-     "th": "วันที่ต้องการรับสินค้า ใช้ในรายงานค้างรับ (เลยกำหนด)",
-     "en": "Required receipt date; used by the pending receipt report (overdue)."
+     "th": "วันครบกำหนดจ่ายเงิน คำนวณจากเครดิต ใช้ในรายงานภาระผูกพันจาก PO ค้างรับ",
+     "en": "Payment due date from the credit term; used by the open PO commitments report."
+    }
+   },
+   {
+    "th": "กำหนดส่ง",
+    "en": "Delivery Date",
+    "d": {
+     "th": "วันที่ผู้ขายสัญญาว่าจะส่งของ เป็นค่าตั้งต้นของทุกบรรทัด ใช้วัดการส่งครบตรงเวลาและวันเลยกำหนดในรายงานค้างรับ",
+     "en": "Date the vendor promised to deliver; the default for every line. Used for on-time-in-full and overdue days in the pending receipt report."
+    }
+   },
+   {
+    "th": "กำหนดส่ง (บรรทัด)",
+    "en": "Delivery (line)",
+    "d": {
+     "th": "กำหนดส่งเฉพาะบรรทัด กดเพื่อเลือกวัน กดค้างเพื่อกลับไปใช้ตามหัวเอกสาร ตัวเทา = ตามหัวเอกสาร บรรทัดจากใบขอซื้อใช้วันที่ต้องการใช้ของใบขอซื้อ",
+     "en": "Line-specific delivery date. Click to pick, long-press to follow the header again; grey = follows the header. Lines from a PR take the PR needed-by date."
     }
    },
    {
@@ -206,8 +222,8 @@
  },
  "PoPendingReceiptReportScreen": {
   "overview": {
-   "th": "สินค้าค้างรับจากใบสั่งซื้อ ณ วันที่ กรองช่วงวันที่ใบสั่งซื้อ/ครบกำหนด ผู้ขาย สินค้า คลัง แสดงมูลค่าค้างรับ (สกุลเอกสาร/สกุลหลัก) จำนวนวันเลยกำหนด และใบรับสินค้าร่างที่อ้างอิงอยู่\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ณ วันที่ ช่วงวันที่ใบสั่งซื้อ/ครบกำหนด ผู้ขาย สินค้า คลัง ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ค้างรับ มูลค่า เลยกำหนด (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: ใบสั่งซื้อ ผู้ขาย สินค้า สั่ง รับแล้ว ค้างรับ ครบกำหนด เลื่อนได้ทั้งแนวตั้งและแนวนอน",
-   "en": "Items not yet received on POs as of a date; filter by PO/due date range, vendor, item and warehouse. Shows outstanding value (document/base currency), days overdue and draft receipts referencing the PO.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: as-of date, PO/due date range, vendor, item, warehouse. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: outstanding, value, overdue (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: PO, vendor, item, ordered, received, outstanding, due; scrolls both ways"
+   "th": "สินค้าค้างรับจากใบสั่งซื้อ ณ วันที่ กรองช่วงวันที่ใบสั่งซื้อ/กำหนดส่ง ผู้ขาย สินค้า คลัง แสดงมูลค่าค้างรับ (สกุลเอกสาร/สกุลหลัก) จำนวนวันเลยกำหนดส่ง และใบรับสินค้าร่างที่อ้างอิงอยู่\n- กำหนดส่ง = กำหนดส่งของบรรทัด ถ้าไม่มีใช้ของหัวใบสั่งซื้อ ใบสั่งซื้อเก่าที่ยังไม่ระบุกำหนดส่งใช้วันครบกำหนดจ่ายแทน และมีเครื่องหมาย * ต่อท้ายวันที่\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ณ วันที่ ช่วงวันที่ใบสั่งซื้อ/กำหนดส่ง ผู้ขาย สินค้า คลัง ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ค้างรับ มูลค่า เลยกำหนด (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: ใบสั่งซื้อ ผู้ขาย สินค้า สั่ง รับแล้ว ค้างรับ กำหนดส่ง เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Items not yet received on POs as of a date; filter by PO/expected date range, vendor, item and warehouse. Shows outstanding value (document/base currency), days past the delivery date and draft receipts referencing the PO.\n- Expected date = the line delivery date, else the PO header delivery date; older POs without one use the payment due date and show * after the date\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: as-of date, PO/expected date range, vendor, item, warehouse. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: outstanding, value, overdue (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: PO, vendor, item, ordered, received, outstanding, expected date; scrolls both ways"
   },
   "related": [
    "PoTransactionScreen",
@@ -528,8 +544,8 @@
  },
  "PoVendorDeliveryScreen": {
   "overview": {
-   "th": "ผลการส่งมอบของผู้ขายจากบรรทัดใบสั่งซื้อที่อนุมัติแล้ว: ส่งครบตามจำนวนที่สั่งไหม รับเกินหรือปิดก่อนครบกี่บรรทัด และใช้กี่วันจากวันที่ใบสั่งซื้อถึงวันรับของ\n- จำนวนรับนับจากใบรับสินค้าที่ Posted/Received ซึ่งอ้างอิงบรรทัดใบสั่งซื้อ (สูตรเดียวกับรายงานจัดซื้อสินค้าค้างรับ)\n- สถานะบรรทัด: รับครบ · รับเกิน · ปิดก่อนครบ (ใบสั่งซื้อปิดแล้วแต่รับไม่ครบ) · รับบางส่วน (ยังเปิด) · รอรับ (ยังไม่ได้รับเลย)\n- บรรทัดที่ \"จบแล้ว\" คือ รับครบ รับเกิน และปิดก่อนครบ ส่วน % รับครบ และรับได้ตามมูลค่า คิดเฉพาะบรรทัดที่จบแล้ว บรรทัดที่ยังรออยู่ไม่ถูกนับเป็นส่งไม่ครบ\n- รับได้ตามมูลค่า = มูลค่าที่รับ (ไม่เกินจำนวนสั่ง) หารมูลค่าที่สั่ง ตามราคาสุทธิในใบสั่งซื้อ\n- ยังไม่มีวันที่ผู้ขายสัญญาส่งของ จึงยังวัดส่งตรงเวลาไม่ได้ ใช้เกณฑ์จำนวนวัน (7/14/30) เตือนบรรทัดที่รับช้าและบรรทัดที่รอนาน\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ?\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ใบสั่งซื้อ (มีปุ่มลัด) ผู้ขาย สินค้า คลัง และเงื่อนไขที่บันทึกไว้ ปุ่ม \"ประมวลผล\" อยู่ด้านล่าง\n3. การ์ดตัวเลขสรุป: บรรทัดใบสั่งซื้อ รับครบ รับได้ตามมูลค่า วันจาก PO ถึงรับ รับช้า/รอนาน\n4. แถบเครื่องมือ: จัดกลุ่ม (ผู้ขาย สินค้า เดือนที่สั่ง) แสดงรายบรรทัด PO เกณฑ์ช้า กรองบรรทัด และการเรียง\n5. ตาราง: กลุ่มที่รับครบทุกบรรทัดและไม่ช้าเป็นตัวอักษรสีเขียว ช่องที่ต่ำกว่า 95% หรือเกินเกณฑ์วันระบายสีแดงอ่อน บรรทัดปิดก่อนครบเป็นตัวแดง",
-   "en": "Vendor delivery results from approved purchase order lines: whether the ordered quantity arrived in full, how many lines were over-received or closed short, and how many days from the PO date to receipt.\n- Received quantity counts posted/received goods receipts that reference the PO line (same formula as the pending receipt report)\n- Line status: received in full · over-received · closed short (PO closed before receiving everything) · partly received (still open) · waiting (nothing received yet)\n- \"Done\" lines are received in full, over-received and closed short; % in full and fill rate use done lines only, so lines still waiting are not counted as short\n- Fill rate (value) = value received (capped at the ordered quantity) divided by value ordered, at the PO net price\n- There is no promised delivery date yet, so on-time delivery cannot be measured; a day threshold (7/14/30) flags slow receipts and lines waiting too long\n\n## Parts of the screen\n1. Top bar: report name and the ? button\n2. Left condition panel: PO date range (with shortcuts), vendor, item, warehouse and saved conditions. Generate is at the bottom\n3. Summary cards: PO lines, received in full, fill rate, days from PO to receipt, slow / waiting long\n4. Toolbar: group by (vendor, item, PO month), show PO lines, slow threshold, line filter and sort\n5. Table: groups received in full and never slow are green; cells below 95% or over the day threshold are shaded light red; closed-short lines are red"
+   "th": "ผลการส่งมอบของผู้ขายจากบรรทัดใบสั่งซื้อที่อนุมัติแล้ว: ส่งครบตามจำนวนที่สั่งไหม รับเกินหรือปิดก่อนครบกี่บรรทัด และใช้กี่วันจากวันที่ใบสั่งซื้อถึงวันรับของ\n- จำนวนรับนับจากใบรับสินค้าที่ Posted/Received ซึ่งอ้างอิงบรรทัดใบสั่งซื้อ (สูตรเดียวกับรายงานจัดซื้อสินค้าค้างรับ)\n- สถานะบรรทัด: รับครบ · รับเกิน · ปิดก่อนครบ (ใบสั่งซื้อปิดแล้วแต่รับไม่ครบ) · รับบางส่วน (ยังเปิด) · รอรับ (ยังไม่ได้รับเลย)\n- บรรทัดที่ \"จบแล้ว\" คือ รับครบ รับเกิน และปิดก่อนครบ ส่วน % รับครบ และรับได้ตามมูลค่า คิดเฉพาะบรรทัดที่จบแล้ว บรรทัดที่ยังรออยู่ไม่ถูกนับเป็นส่งไม่ครบ\n- รับได้ตามมูลค่า = มูลค่าที่รับ (ไม่เกินจำนวนสั่ง) หารมูลค่าที่สั่ง ตามราคาสุทธิในใบสั่งซื้อ\n- ส่งครบตรงเวลา (OTIF) = บรรทัดที่รับครบภายในกำหนดส่ง (กำหนดส่งของบรรทัด ถ้าไม่มีใช้ของหัวใบสั่งซื้อ) นับเฉพาะบรรทัดที่มีกำหนดส่ง และจบแล้วหรือเลยกำหนดแล้ว\n- ช้าเฉลี่ย = วันรับครบ (หรือวันนี้ ถ้ายังไม่ครบ) ลบกำหนดส่ง เฉลี่ยเฉพาะบรรทัดที่ช้า\n- เกณฑ์จำนวนวัน (7/14/30) ยังใช้เตือนบรรทัดที่รับช้าและบรรทัดที่รอนาน สำหรับใบสั่งซื้อที่ไม่มีกำหนดส่ง\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ?\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ใบสั่งซื้อ (มีปุ่มลัด) ผู้ขาย สินค้า คลัง และเงื่อนไขที่บันทึกไว้ ปุ่ม \"ประมวลผล\" อยู่ด้านล่าง\n3. การ์ดตัวเลขสรุป: บรรทัดใบสั่งซื้อ รับครบ ส่งครบตรงเวลา รับได้ตามมูลค่า วันจาก PO ถึงรับ รับช้า/รอนาน\n4. แถบเครื่องมือ: จัดกลุ่ม (ผู้ขาย สินค้า เดือนที่สั่ง) แสดงรายบรรทัด PO เกณฑ์ช้า กรองบรรทัด และการเรียง\n5. ตาราง: กลุ่มที่รับครบทุกบรรทัดและไม่ช้าเป็นตัวอักษรสีเขียว ช่องที่ต่ำกว่า 95% หรือเกินเกณฑ์วันระบายสีแดงอ่อน บรรทัดปิดก่อนครบเป็นตัวแดง",
+   "en": "Vendor delivery results from approved purchase order lines: whether the ordered quantity arrived in full, how many lines were over-received or closed short, and how many days from the PO date to receipt.\n- Received quantity counts posted/received goods receipts that reference the PO line (same formula as the pending receipt report)\n- Line status: received in full · over-received · closed short (PO closed before receiving everything) · partly received (still open) · waiting (nothing received yet)\n- \"Done\" lines are received in full, over-received and closed short; % in full and fill rate use done lines only, so lines still waiting are not counted as short\n- Fill rate (value) = value received (capped at the ordered quantity) divided by value ordered, at the PO net price\n- On time in full (OTIF) = lines received in full by the delivery date (the line date, else the PO header date); counts only lines that have a delivery date and are done or past it\n- Avg days late = completion date (or today if still open) minus the delivery date, averaged over late lines\n- The day threshold (7/14/30) still flags slow receipts and long waits, which helps for POs without a delivery date\n\n## Parts of the screen\n1. Top bar: report name and the ? button\n2. Left condition panel: PO date range (with shortcuts), vendor, item, warehouse and saved conditions. Generate is at the bottom\n3. Summary cards: PO lines, received in full, on time in full, fill rate, days from PO to receipt, slow / waiting long\n4. Toolbar: group by (vendor, item, PO month), show PO lines, slow threshold, line filter and sort\n5. Table: groups received in full and never slow are green; cells below 95% or over the day threshold are shaded light red; closed-short lines are red"
   },
   "fields": [
    {
@@ -562,6 +578,14 @@
     "d": {
      "th": "บรรทัดที่รับครั้งแรกเกินจำนวนวันนี้ = รับช้า · บรรทัดที่ยังไม่จบและอายุเกินจำนวนวันนี้ = รอนาน",
      "en": "Lines first received after this many days are slow; open lines older than this are waiting long"
+    }
+   },
+   {
+    "th": "% ครบตรงเวลา",
+    "en": "% on time in full",
+    "d": {
+     "th": "บรรทัดที่รับครบภายในกำหนดส่ง หารบรรทัดที่วัดได้ ต่ำกว่า 95% ระบายสีแดงอ่อน",
+     "en": "Lines received in full by the delivery date over measurable lines; below 95% is shaded light red."
     }
    }
   ],
