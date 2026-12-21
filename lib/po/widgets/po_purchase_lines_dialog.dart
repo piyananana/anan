@@ -22,6 +22,7 @@ String purchaseDimName(String d, bool e) => switch (d) {
       'doc_type' => e ? 'Document type' : 'ประเภทเอกสาร',
       'po_link' => e ? 'With / without PO' : 'ผ่าน / ไม่ผ่านใบสั่งซื้อ',
       'month' => e ? 'Month' : 'เดือน',
+      'creator' => e ? 'Entered by' : 'ผู้บันทึก',
       _ => d,
     };
 

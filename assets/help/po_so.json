@@ -213,7 +213,8 @@
    "PoTransactionScreen",
    "PoBulkCloseScreen",
    "PoPurchaseAnalysisScreen",
-   "PoVendorDeliveryScreen"
+   "PoVendorDeliveryScreen",
+   "PoCommitmentScreen"
   ],
   "steps": {
    "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
@@ -325,7 +326,11 @@
    "PoPurchaseDailyScreen",
    "PoPurchasePriceScreen",
    "PoPurchaseAbcScreen",
-   "PoVendorDeliveryScreen"
+   "PoVendorDeliveryScreen",
+   "PoPriceMatchScreen",
+   "PoPurchaseDiscountScreen",
+   "PoPurchaseReturnScreen",
+   "PoWithoutPoScreen"
   ]
  },
  "PoPurchaseMonthlyScreen": {
@@ -569,6 +574,189 @@
    "PoTransactionScreen",
    "PoBulkCloseScreen",
    "PoPurchaseAnalysisScreen"
+  ]
+ },
+ "PoPriceMatchScreen": {
+  "overview": {
+   "th": "เทียบราคา 3 จุดของบรรทัดรับสินค้าที่อ้างใบสั่งซื้อ: ราคาในใบสั่งซื้อ ราคาที่กรอกตอนรับ และราคาในใบแจ้งหนี้ (ใบตั้งหนี้) เพื่อหาใบที่ราคาไม่ตรง และใบสั่งซื้อที่รับเกินจำนวน\n- ราคาต่อหน่วยหลัก สกุลเงินหลัก ก่อน VAT หลังส่วนลด · ราคา PO แปลงด้วยอัตราแลกเปลี่ยนของ PO จึงรวมผลต่างอัตราแลกเปลี่ยนไว้ด้วย\n- ราคาใบแจ้งหนี้ว่าง = ยังไม่ตั้งหนี้ (รับสินค้า หรือรับสินค้ารอใบแจ้งหนี้)\n- มูลค่าผลต่าง = (ราคาจริง − ราคา PO) × จำนวน · ราคาจริง = ราคาใบแจ้งหนี้ ถ้ายังไม่มีใช้ราคาตอนรับ · บวก = จ่ายแพงกว่าที่สั่ง (ตัวแดง)\n\n## ส่วนประกอบของหน้าจอ\n1. ตัวกรองด้านซ้าย: ช่วงวันที่ (มีปุ่มลัด) ผู้ขาย (รหัส กลุ่ม ประเภท สาขา สกุลเงิน) ประเภทธุรกิจ สินค้า คลัง รายการ/ใบสั่งซื้อ/แหล่งข้อมูล และเงื่อนไขที่บันทึกไว้ ปุ่ม \"ประมวลผล\" อยู่ด้านล่าง\n2. การ์ดสรุป: บรรทัดรับที่อ้าง PO ราคา/จำนวนไม่ตรง จ่ายสูงกว่าราคา PO ต่ำกว่าราคา PO PO ที่รับเกินจำนวน\n3. แถบเครื่องมือ: เกณฑ์ผลต่าง 0/1/3/5% เฉพาะที่ไม่ตรง/ทุกบรรทัด จัดกลุ่มผู้ขาย/ใบสั่งซื้อ/สินค้า\n4. ตาราง: ช่องที่เกินเกณฑ์หรือรับเกินระบายสีแดงอ่อน กดบรรทัดเพื่อเปิดใบสั่งซื้อ",
+   "en": "Three-way price check of goods receipt lines that reference a purchase order: PO price, price entered on receipt and invoice (AP bill) price, to find mismatches and POs received over the ordered quantity.\n- Prices per base unit, in base currency, before VAT, after discount · the PO price uses the PO exchange rate, so exchange differences are included\n- Blank invoice price = not billed yet (goods receipt or goods awaiting invoice)\n- Price effect = (actual price − PO price) × quantity · actual = invoice price, or receipt price when not billed · positive = paid more than ordered (red)\n\n## Parts of the screen\n1. Left condition panel: date range (with shortcuts), vendor (code, group, type, branch, currency), business type, item, warehouse, lines / purchase order / data sources and saved conditions. Generate is at the bottom\n2. Summary cards: receipt lines with a PO, price/qty mismatches, paid above PO price, below PO price, POs over-received\n3. Toolbar: difference threshold 0/1/3/5%, mismatches only / all lines, group by vendor / PO / item\n4. Table: cells over the threshold or over-received are shaded; click a line to open the PO"
+  },
+  "fields": [
+   {
+    "th": "ราคาตอนรับ",
+    "en": "Receipt price",
+    "d": {
+     "th": "ราคาที่กรอกในใบรับสินค้า (หลังส่วนลด ก่อน VAT) ต่อหน่วยหลัก",
+     "en": "Price entered on the goods receipt (after discount, before VAT) per base unit"
+    }
+   },
+   {
+    "th": "สั่ง / รับสะสม",
+    "en": "Ordered / received",
+    "d": {
+     "th": "จำนวนสั่งของบรรทัด PO เทียบจำนวนที่รับสะสมทุกใบ (หน่วยหลัก) รับเกิน = ระบายสี",
+     "en": "PO line ordered quantity against the cumulative received quantity (base units); over-received is shaded"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ออกรายงาน\n1. กำหนดช่วงวันที่และตัวกรอง แล้วกด ประมวลผล\n2. เลือกเกณฑ์และการจัดกลุ่มที่แถบเหนือตาราง\n3. กดบรรทัดเพื่อเปิดใบสั่งซื้อ\n\n## ปัญหาที่พบบ่อย\n- ราคาต่างเล็กน้อยทุกบรรทัดของ PO สกุลเงินต่างประเทศ: เกิดจากอัตราแลกเปลี่ยนตอนรับ/ตั้งหนี้ต่างจาก PO\n- ไม่เห็นบรรทัดรับสินค้า: รับสินค้าโดยไม่ได้อ้างใบสั่งซื้อ ดูในรายงานซื้อไม่ผ่านใบสั่งซื้อ",
+   "en": "## Run the report\n1. Set the date range and filters, then press Generate\n2. Pick the threshold and grouping above the table\n3. Click a line to open the PO\n\n## Common problems\n- Small differences on every line of a foreign-currency PO: the receipt / bill exchange rate differs from the PO rate\n- A receipt is missing: it was received without referencing a PO; see Purchases Without a PO"
+  },
+  "related": [
+   "PoTransactionScreen",
+   "PoPurchasePriceScreen",
+   "PoWithoutPoScreen"
+  ]
+ },
+ "PoPurchaseDiscountScreen": {
+  "overview": {
+   "th": "ส่วนลดที่ได้รับจากผู้ขาย ทั้งส่วนลดในบรรทัดเอกสารซื้อและส่วนลดรับภายหลัง แยกตามผู้ขาย กลุ่มผู้ขาย สินค้า หมวด ยี่ห้อ เดือน หรือสาขา\n- ส่วนลดในบรรทัด = ยอดซื้อก่อนส่วนลด − ยอดซื้อสุทธิ ของบรรทัดซื้อ (ไม่รวมส่งคืน ลดหนี้ เพิ่มหนี้)\n- ส่วนลดรับภายหลัง = ใบส่วนลดรับเจ้าหนี้ IM (20) และ AP (30)\n- % คิดจากยอดซื้อก่อนส่วนลด\n\n## ส่วนประกอบของหน้าจอ\n1. ตัวกรองด้านซ้าย: ช่วงวันที่ (มีปุ่มลัด) ผู้ขาย (รหัส กลุ่ม ประเภท สาขา สกุลเงิน) ประเภทธุรกิจ สินค้า คลัง รายการ/ใบสั่งซื้อ/แหล่งข้อมูล และเงื่อนไขที่บันทึกไว้ ปุ่ม \"ประมวลผล\" อยู่ด้านล่าง และการ์ดเลือกแถว\n2. การ์ดสรุป: ยอดซื้อก่อนส่วนลด ส่วนลดในบรรทัด ส่วนลดรับภายหลัง รวมส่วนลด รายการที่ไม่ได้ส่วนลด\n3. แถบเครื่องมือ: แสดงทั้งหมด/มีส่วนลด/ไม่ได้ส่วนลดเลย และการเรียง\n4. ตาราง: กดแถวเพื่อดูบรรทัดซื้อ",
+   "en": "Discounts received from vendors, both line discounts on purchase documents and discount notes received later, by vendor, vendor group, item, category, brand, month or branch.\n- Line discount = purchases before discount − net purchases of purchase lines (returns, credit and debit notes excluded)\n- Discount notes = vendor discount received notes in IM (20) and AP (30)\n- % is of purchases before discount\n\n## Parts of the screen\n1. Left condition panel: date range (with shortcuts), vendor (code, group, type, branch, currency), business type, item, warehouse, lines / purchase order / data sources and saved conditions. Generate is at the bottom, plus the Rows card\n2. Summary cards: purchases before discount, line discounts, discount notes, total discount, rows with no discount\n3. Toolbar: show all / with a discount / no discount at all, and sort\n4. Table: click a row to see its purchase lines"
+  },
+  "fields": [
+   {
+    "th": "ส่วนลดรับภายหลัง",
+    "en": "Discount notes",
+    "d": {
+     "th": "ใบส่วนลดรับเจ้าหนี้ที่บันทึกหลังซื้อ (IM 20 / AP 30) นับเป็นบวก",
+     "en": "Discount received notes entered after purchase (IM 20 / AP 30), shown as positive"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ตัวอย่างการใช้\n- ผู้ขายที่ให้ส่วนลดมาก: แถว ผู้ขาย เรียง % ส่วนลดมากก่อน\n- ผู้ขายที่ไม่เคยให้ส่วนลด: แสดง ไม่ได้ส่วนลดเลย ใช้เป็นรายชื่อต่อรอง",
+   "en": "## Examples\n- Vendors giving the most discount: rows vendor, sort by highest discount %\n- Vendors that never give a discount: show no discount at all, as a negotiation list"
+  },
+  "related": [
+   "PoPurchaseAnalysisScreen",
+   "PoPurchaseReturnScreen",
+   "PoPurchasePriceScreen"
+  ]
+ },
+ "PoPurchaseReturnScreen": {
+  "overview": {
+   "th": "การส่งคืนสินค้าให้ผู้ขายเทียบกับยอดซื้อ แยกตามผู้ขาย สินค้า หมวด ยี่ห้อ กลุ่มผู้ขาย หรือเดือน พร้อมส่วนลดรับและเพิ่มหนี้\n- ส่งคืน = ใบส่งคืนสินค้า IM (15) และใบลดหนี้ใบแจ้งหนี้ AP (55) · % ส่งคืน = มูลค่าส่งคืน ÷ ยอดซื้อ\n- ส่วนลดรับ = IM 20 / AP 30 · เพิ่มหนี้ = IM 25 / AP 35, 50\n- ยังไม่มีรหัสเหตุผลการส่งคืน จึงยังแยกตามสาเหตุไม่ได้\n\n## ส่วนประกอบของหน้าจอ\n1. ตัวกรองด้านซ้าย: ช่วงวันที่ (มีปุ่มลัด) ผู้ขาย (รหัส กลุ่ม ประเภท สาขา สกุลเงิน) ประเภทธุรกิจ สินค้า คลัง รายการ/ใบสั่งซื้อ/แหล่งข้อมูล และเงื่อนไขที่บันทึกไว้ ปุ่ม \"ประมวลผล\" อยู่ด้านล่าง และการ์ดเลือกแถว\n2. การ์ดสรุป: ยอดซื้อ ส่งคืนผู้ขาย รายการที่มีส่งคืน ส่วนลดรับ เพิ่มหนี้\n3. แถบเครื่องมือ: เกณฑ์ % ส่งคืน 1/2/5% การแสดง และการเรียง\n4. ตาราง: % ส่งคืนที่เกินเกณฑ์ระบายสีแดงอ่อน กดแถวเพื่อดูบรรทัดซื้อ",
+   "en": "Returns to vendors compared with purchases, by vendor, item, category, brand, vendor group or month, with discount and debit notes.\n- Returns = IM goods returns (15) and AP invoice credit notes (55) · % returned = returns ÷ purchases\n- Discount notes = IM 20 / AP 30 · Debit notes = IM 25 / AP 35, 50\n- There are no return reason codes yet, so returns cannot be split by cause\n\n## Parts of the screen\n1. Left condition panel: date range (with shortcuts), vendor (code, group, type, branch, currency), business type, item, warehouse, lines / purchase order / data sources and saved conditions. Generate is at the bottom, plus the Rows card\n2. Summary cards: purchases, returned to vendors, rows with returns, discount notes, debit notes\n3. Toolbar: return % threshold 1/2/5%, show filter and sort\n4. Table: return % over the threshold is shaded; click a row to see its purchase lines"
+  },
+  "fields": [
+   {
+    "th": "% ส่งคืน",
+    "en": "% returned",
+    "d": {
+     "th": "มูลค่าส่งคืน ÷ ยอดซื้อ (ก่อนส่งคืน) ของแถวเดียวกัน",
+     "en": "Returns ÷ purchases (before returns) of the same row"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ตัวอย่างการใช้\n- ผู้ขายที่คืนบ่อย: แถว ผู้ขาย เรียง % คืนมากก่อน\n- สินค้าที่มีปัญหา: แถว สินค้า เกณฑ์ 2%",
+   "en": "## Examples\n- Vendors with many returns: rows vendor, sort by highest return %\n- Problem items: rows item, threshold 2%"
+  },
+  "related": [
+   "PoPurchaseAnalysisScreen",
+   "PoPurchaseDiscountScreen",
+   "PoVendorDeliveryScreen"
+  ]
+ },
+ "PoCycleTimeScreen": {
+  "overview": {
+   "th": "ระยะเวลาในกระบวนการจัดซื้อจากใบสั่งซื้อในช่วงวันที่: ใบขอซื้อถึงใบสั่งซื้อ เวลาอนุมัติใบขอซื้อ เวลาอนุมัติใบสั่งซื้อ ใบสั่งซื้อถึงรับของครั้งแรก และใบขอซื้อถึงรับของ พร้อมจำนวนใบที่ไม่อนุมัติหรือยกเลิก\n- เวลาอนุมัติ = จากส่งอนุมัติถึงอนุมัติ เป็นวัน (ทศนิยมคือส่วนของวัน)\n- ใบขอซื้อต้นทาง = ใบขอซื้อที่อ้างในใบสั่งซื้อหรือในบรรทัด ใบสั่งซื้อที่ไม่ได้มาจากใบขอซื้อจะว่างในคอลัมน์ PR\n- ไม่นับใบร่างและใบที่ลบ\n\n## ส่วนประกอบของหน้าจอ\n1. ตัวกรองด้านซ้าย: ช่วงวันที่ใบสั่งซื้อ ผู้ขาย คลัง และเงื่อนไขที่บันทึกไว้\n2. การ์ดสรุป: ใบสั่งซื้อ ไม่อนุมัติ/ยกเลิก เวลาอนุมัติ PO ใบขอซื้อถึงใบสั่งซื้อ ใบสั่งซื้อถึงรับของ\n3. แถบเครื่องมือ: จัดกลุ่มผู้ขาย/ผู้สร้าง PO/ผู้อนุมัติ/เดือน แสดงรายใบ เกณฑ์อนุมัติช้า 1/2/3 วัน\n4. ตาราง: เวลาอนุมัติ PO ที่เกินเกณฑ์ระบายสีแดงอ่อน ใบไม่อนุมัติ/ยกเลิกเป็นตัวแดง กดเลขที่เพื่อเปิดใบสั่งซื้อ",
+   "en": "Purchasing cycle time from purchase orders in the date range: PR to PO, PR approval time, PO approval time, PO to first receipt and PR to receipt, plus rejected or voided POs.\n- Approval time = from submission to approval, in days (decimals are part of a day)\n- Source PR = the PR referenced by the PO or its lines; POs not from a PR are blank in the PR columns\n- Drafts and deleted POs are left out\n\n## Parts of the screen\n1. Left panel: PO date range, vendor, warehouse and saved conditions\n2. Summary cards: POs, rejected / void, PO approval time, PR to PO, PO to receipt\n3. Toolbar: group by vendor / PO creator / approver / month, list POs, slow approval threshold 1/2/3 days\n4. Table: slow PO approval is shaded; rejected / void POs are red; click a number to open the PO"
+  },
+  "fields": [
+   {
+    "th": "อนุมัติ PO (วัน)",
+    "en": "PO approval (days)",
+    "d": {
+     "th": "เฉลี่ยจากเวลาส่งอนุมัติถึงเวลาอนุมัติ ใบที่อนุมัติอัตโนมัติจะเป็น 0",
+     "en": "Average from submission to approval; auto-approved POs are 0"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ตัวอย่างการใช้\n- ผู้อนุมัติที่อนุมัติช้า: จัดกลุ่ม ผู้อนุมัติ เกณฑ์ 1 วัน\n- ขอซื้อแล้วได้ของช้า: ดูคอลัมน์ PR ถึงรับของ แล้วแสดงรายใบ",
+   "en": "## Examples\n- Slow approvers: group by approver, threshold 1 day\n- Long waits from request to goods: look at PR to receipt, then list POs"
+  },
+  "related": [
+   "PoTransactionScreen",
+   "PrTransactionScreen",
+   "PrPoStatusReportScreen",
+   "PoVendorDeliveryScreen"
+  ]
+ },
+ "PoWithoutPoScreen": {
+  "overview": {
+   "th": "ยอดซื้อที่ไม่ผ่านใบสั่งซื้อ แยกตามผู้ขาย ผู้บันทึก หมวดสินค้า สาขา กลุ่มผู้ขาย บัญชีค่าใช้จ่าย หรือเดือน เพื่อตรวจการซื้อนอกขั้นตอน\n- ผ่าน PO = บรรทัดรับสินค้าที่อ้างบรรทัดใบสั่งซื้อ หรือใบตั้งหนี้ AP ที่อ้างใบสั่งซื้อ\n- ค่าตั้งต้นดูเฉพาะสินค้า เพราะค่าใช้จ่ายและงานบริการส่วนใหญ่ไม่ได้ออกใบสั่งซื้อ (เปลี่ยนได้ในการ์ดรายการ)\n- ผู้บันทึก = ผู้สร้างใบรับสินค้า IM หรือใบตั้งหนี้ AP\n\n## ส่วนประกอบของหน้าจอ\n1. ตัวกรองด้านซ้าย: ช่วงวันที่ (มีปุ่มลัด) ผู้ขาย (รหัส กลุ่ม ประเภท สาขา สกุลเงิน) ประเภทธุรกิจ สินค้า คลัง รายการ/ใบสั่งซื้อ/แหล่งข้อมูล และเงื่อนไขที่บันทึกไว้ ปุ่ม \"ประมวลผล\" อยู่ด้านล่าง และการ์ดเลือกแถว\n2. การ์ดสรุป: ยอดซื้อ ไม่ผ่านใบสั่งซื้อ เอกสารไม่ผ่าน PO รายการที่เกินเกณฑ์\n3. แถบเครื่องมือ: เกณฑ์ 10/20/50% เฉพาะแถวที่มีซื้อไม่ผ่าน PO และการเรียง\n4. ตาราง: % ที่เกินเกณฑ์ระบายสีแดงอ่อน กดแถวเพื่อดูบรรทัดซื้อที่ไม่ผ่าน PO",
+   "en": "Purchases made without a purchase order, by vendor, entered by, item category, branch, vendor group, expense account or month, to find buying outside the process.\n- With PO = receipt lines referencing a PO line, or AP bills referencing a PO\n- By default only items are shown, since most expenses and services have no PO (change it in the Lines card)\n- Entered by = creator of the IM goods receipt or the AP bill\n\n## Parts of the screen\n1. Left condition panel: date range (with shortcuts), vendor (code, group, type, branch, currency), business type, item, warehouse, lines / purchase order / data sources and saved conditions. Generate is at the bottom, plus the Rows card\n2. Summary cards: purchases, without a PO, documents without PO, rows over the threshold\n3. Toolbar: threshold 10/20/50%, only rows bought without PO, and sort\n4. Table: % over the threshold is shaded; click a row to see its purchase lines without a PO"
+  },
+  "fields": [
+   {
+    "th": "ผู้บันทึก",
+    "en": "Entered by",
+    "d": {
+     "th": "ผู้สร้างเอกสารซื้อ ใช้ดูว่าใครซื้อนอกขั้นตอนบ่อย",
+     "en": "Creator of the purchase document; shows who often buys outside the process"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ตัวอย่างการใช้\n- ใครซื้อไม่ผ่าน PO: แถว ผู้บันทึก\n- ผู้ขายที่ควรทำสัญญา/ออก PO: แถว ผู้ขาย เรียง ยอดมากก่อน",
+   "en": "## Examples\n- Who buys without a PO: rows entered by\n- Vendors that should get POs or contracts: rows vendor, sort by highest amount"
+  },
+  "related": [
+   "PoPurchaseAnalysisScreen",
+   "PoPriceMatchScreen",
+   "PoTransactionScreen"
+  ]
+ },
+ "PoPaymentTermsScreen": {
+  "overview": {
+   "th": "การจ่ายเงินเทียบเครดิตเทอมของใบตั้งหนี้/เพิ่มหนี้ AP ในช่วงวันที่: เครดิตเทอม วันที่ใช้จ่ายจริง จ่ายก่อน/ตรง/หลังกำหนด และยอดค้างที่เลยกำหนด ณ วันนี้\n- เครดิตเทอม = วันครบกำหนด − วันที่เอกสาร · จ่ายครบ = ยอดคงเหลือ 0 ใช้วันที่ตัดชำระล่าสุด\n- วันที่ใช้จ่ายและเครดิตเทอมเฉลี่ยถ่วงตามยอดเงิน (ใกล้เคียง DPO ของใบที่จ่ายครบแล้ว)\n- ค่าตั้งต้นไม่นับซื้อเงินสด เพราะจ่ายทันที\n\n## ส่วนประกอบของหน้าจอ\n1. ตัวกรองด้านซ้าย: ช่วงวันที่ใบตั้งหนี้ ผู้ขาย และเงื่อนไขที่บันทึกไว้\n2. การ์ดสรุป: ใบตั้งหนี้ เครดิตเทอมเฉลี่ย วันที่ใช้จ่าย จ่ายหลังกำหนด เลยกำหนด ณ วันนี้\n3. แถบเครื่องมือ: จัดกลุ่มผู้ขาย/กลุ่มผู้ขาย/เดือน แสดงรายใบ ไม่นับซื้อเงินสด และการเรียง\n4. ตาราง: % จ่ายช้าและยอดเลยกำหนดระบายสีแดงอ่อน ใบที่จ่ายช้าหรือเลยกำหนดเป็นตัวแดง",
+   "en": "Payments against credit terms for AP bills / debit notes in the date range: credit term, actual days to pay, paid early / on time / late, and overdue balance today.\n- Credit term = due date − document date · paid in full = zero balance, using the latest settlement date\n- Days to pay and credit term are weighted by amount (close to DPO for fully paid bills)\n- Cash purchases are excluded by default because they are paid at once\n\n## Parts of the screen\n1. Left panel: bill date range, vendor and saved conditions\n2. Summary cards: bills, average credit term, days to pay, paid late, overdue now\n3. Toolbar: group by vendor / vendor group / month, list bills, exclude cash purchases, and sort\n4. Table: % late and overdue amounts are shaded; late or overdue bills are red"
+  },
+  "fields": [
+   {
+    "th": "ก่อน / ตรง / หลังกำหนด",
+    "en": "Early / on time / late",
+    "d": {
+     "th": "จำนวนใบที่จ่ายครบก่อน ตรง หรือหลังวันครบกำหนด",
+     "en": "Fully paid bills paid before, on or after the due date"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ตัวอย่างการใช้\n- ผู้ขายที่จ่ายช้า: จัดกลุ่ม ผู้ขาย เรียง จ่ายช้ามากก่อน\n- จ่ายเร็วกว่าที่ต้องจ่าย: ดูวันที่ใช้จ่ายเทียบเครดิตเทอม ถ้าน้อยกว่ามากแปลว่าเสียโอกาสถือเงินสด",
+   "en": "## Examples\n- Vendors paid late: group by vendor, sort by most paid late\n- Paying sooner than needed: compare days to pay with the credit term; much shorter means cash held for less time than allowed"
+  },
+  "related": [
+   "PoCommitmentScreen",
+   "PoPurchaseAnalysisScreen"
+  ]
+ },
+ "PoCommitmentScreen": {
+  "overview": {
+   "th": "ภาระผูกพันจากใบสั่งซื้อที่อนุมัติแล้วแต่ยังรับของไม่ครบ ณ วันนี้ แยกตามเดือนที่คาดว่าต้องจ่าย เพื่อประมาณกระแสเงินสดจ่าย\n- มูลค่าค้างรับ = จำนวนค้างรับ × ราคาสุทธิใน PO × อัตราแลกเปลี่ยนของ PO (เลือกก่อน/รวม VAT ได้)\n- เดือนที่คาดว่าต้องจ่าย = วันครบกำหนดของใบสั่งซื้อ (วันที่ PO + เครดิตเทอม) ถ้าเลยแล้วอยู่คอลัมน์ \"ถึงกำหนดแล้ว\"\n- วันที่จ่ายจริงจะเลื่อนตามวันที่รับของและวันที่ผู้ขายวางบิล ใช้เป็นภาพรวม\n\n## ส่วนประกอบของหน้าจอ\n1. ตัวกรองด้านซ้าย: ผู้ขาย สินค้า คลัง และเงื่อนไขที่บันทึกไว้\n2. การ์ดสรุป: ภาระผูกพันรวม ถึงกำหนดแล้ว เดือนนี้ เดือนหน้า PO ค้างนานสุด\n3. แถบเครื่องมือ: แถวตามผู้ขาย/ใบสั่งซื้อ/สกุลเงิน และรวม/ก่อน VAT\n4. ตาราง: ถึงกำหนดแล้ว 6 เดือนถัดไป หลังจากนั้น รวม · กดเลขที่ใบสั่งซื้อเพื่อเปิดเอกสาร",
+   "en": "Commitments from approved purchase orders not yet fully received as of today, by the month payment is expected, to estimate cash outflow.\n- Open value = open quantity × PO net price × PO exchange rate (before or including VAT)\n- Expected payment month = PO due date (PO date + credit term); if already past, it is in \"Due already\"\n- Actual payment moves with the receipt and billing dates; use it as an overview\n\n## Parts of the screen\n1. Left panel: vendor, item, warehouse and saved conditions\n2. Summary cards: total commitments, due already, this month, next month, oldest open PO\n3. Toolbar: rows by vendor / PO / currency, including / before VAT\n4. Table: due already, next 6 months, later, total · click a PO number to open it"
+  },
+  "fields": [
+   {
+    "th": "ถึงกำหนดแล้ว",
+    "en": "Due already",
+    "d": {
+     "th": "ใบสั่งซื้อที่วันครบกำหนดเลยมาแล้วแต่ของยังไม่ครบ — ตามของหรือพิจารณาปิดใบสั่งซื้อ",
+     "en": "POs past their due date with goods still outstanding — chase the goods or consider closing the PO"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ตัวอย่างการใช้\n- ประมาณเงินที่ต้องจ่ายเดือนหน้า: ดูคอลัมน์เดือนหน้า แถวตามผู้ขาย\n- ใบสั่งซื้อที่ค้างนาน: แถวตามใบสั่งซื้อ ดูคอลัมน์ถึงกำหนดแล้ว แล้วใช้หน้าปิด PO หลายใบ",
+   "en": "## Examples\n- Cash needed next month: next month column, rows by vendor\n- Old open POs: rows by PO, look at Due already, then use bulk close"
+  },
+  "related": [
+   "PoPendingReceiptReportScreen",
+   "PoBulkCloseScreen",
+   "PoPaymentTermsScreen"
   ]
  },
  "QuoteTransactionScreen": {
