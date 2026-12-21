@@ -37,10 +37,20 @@ Future<void> _deleteReason(SoReasonKind k, int id) async {
 }
 
 /// ข้อความต่างตามชนิด: คืน / ไม่ได้งาน
-String _kt(SoReasonKind k, bool e, String retTh, String retEn, String lostTh, String lostEn) => k.isLost ? (e ? lostEn : lostTh) : (e ? retEn : retTh);
+/// ฝั่งซื้อ (poRet) ใช้ข้อความ "ส่งคืน" แทน "คืน" ของฝั่งขาย
+String _kt(SoReasonKind k, bool e, String retTh, String retEn, String lostTh, String lostEn) => k.isLost
+    ? (e ? lostEn : lostTh)
+    : k.isPoRet
+        ? (e ? retEn.replaceFirst('return', 'vendor return') : retTh.replaceFirst('การคืน', 'การส่งคืน'))
+        : (e ? retEn : retTh);
 
 class SoLostReasonScreen extends SoReturnReasonScreen {
   const SoLostReasonScreen({super.key}) : super(kind: SoReasonKind.lost);
+}
+
+/// เหตุผลการส่งคืนสินค้าให้ผู้ขาย (user 2026-12-21 วิเคราะห์การจัดซื้อ ระยะ 3) — IM '15'/'20', AP '30'/'55'
+class PoReturnReasonScreen extends SoReturnReasonScreen {
+  const PoReturnReasonScreen({super.key}) : super(kind: SoReasonKind.poRet);
 }
 
 class SoReturnReasonScreen extends StatefulWidget {
@@ -330,10 +340,15 @@ class _DetailState extends State<_Detail> with ImMasterKit implements CdDirtyChe
                   ImKpi(e ? 'Closed quotes' : 'ใบเสนอราคาที่ปิด', '${s.quoteDocs}', e ? 'not fully ordered' : 'ยังสั่งไม่ครบ'),
                   ImKpi(e ? 'Value not won' : 'มูลค่าที่ไม่ได้งาน', NumberFormat('#,##0.00').format(s.lostValue), e ? 'part not ordered (base currency)' : 'ส่วนที่ไม่ได้ออกใบสั่งขาย (สกุลเงินหลัก)'),
                 ]
-              : [
-                  ImKpi(e ? 'Stock returns / credit notes (IM)' : 'ใบรับคืน/ลดหนี้ (IM)', '${s.imDocs}', e ? 'documents' : 'ใบ'),
-                  ImKpi(e ? 'AR credit notes' : 'ใบลดหนี้ (AR)', '${s.arDocs}', e ? 'incl. those created from IM' : 'รวมที่สร้างจาก IM'),
-                ]),
+              : k.isPoRet
+                  ? [
+                      ImKpi(e ? 'Vendor returns / credit notes (IM)' : 'ใบส่งคืน/ลดหนี้ผู้ขาย (IM)', '${s.imDocs}', e ? 'documents' : 'ใบ'),
+                      ImKpi(e ? 'AP credit notes' : 'ใบลดหนี้ (AP)', '${s.arDocs}', e ? 'incl. those created from IM' : 'รวมที่สร้างจาก IM'),
+                    ]
+                  : [
+                      ImKpi(e ? 'Stock returns / credit notes (IM)' : 'ใบรับคืน/ลดหนี้ (IM)', '${s.imDocs}', e ? 'documents' : 'ใบ'),
+                      ImKpi(e ? 'AR credit notes' : 'ใบลดหนี้ (AR)', '${s.arDocs}', e ? 'incl. those created from IM' : 'รวมที่สร้างจาก IM'),
+                    ]),
       sections: [
         (
           0,

@@ -312,6 +312,14 @@
      "th": "ใบรับคืนสินค้าจากลูกค้าและใบลดหนี้ลูกค้า: เหตุผลที่คืนหรือลดหนี้ (จากเมนูเหตุผลการคืนสินค้า) บังคับเลือกก่อน Post ใบลดหนี้ AR ที่สร้างให้ได้เหตุผลเดียวกัน",
      "en": "Customer returns and customer credit notes: why goods came back or were credited (from the Return Reasons menu); required before Post, and the AR credit note created gets the same reason."
     }
+   },
+   {
+    "th": "เหตุผลการส่งคืน",
+    "en": "Return reason (vendor)",
+    "d": {
+     "th": "ใบส่งคืนสินค้าผู้ขายและใบลดหนี้จากผู้ขาย: เหตุผลที่ส่งคืนหรือได้ลดหนี้ (จากเมนูเหตุผลการส่งคืนสินค้า ฝั่งจัดซื้อ) บังคับเลือกก่อน Post ใบลดหนี้ AP ที่สร้างให้ได้เหตุผลเดียวกัน",
+     "en": "Vendor returns and vendor credit notes: why goods went back or were credited (from the purchasing Vendor Return Reasons menu); required before Post, and the AP credit note created gets the same reason."
+    }
    }
   ],
   "steps": {

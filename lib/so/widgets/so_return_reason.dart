@@ -12,6 +12,13 @@ import '../../sa/services/sa_auth_service.dart';
 
 const returnReasonCategories = ['quality', 'delivery', 'price', 'customer', 'other'];
 const lostReasonCategories = ['price', 'competitor', 'timing', 'product', 'customer', 'other'];
+const poReturnReasonCategories = ['quality', 'delivery', 'price', 'order', 'other'];
+
+/// IM sys_doc_type ที่มีเหตุผลการส่งคืนให้ผู้ขาย (ส่งคืน '15' / ลดหนี้จากผู้ขาย '20')
+const imPoReturnReasonTypes = {'15', '20'};
+
+/// AP sys_doc_type ที่มีเหตุผลการส่งคืน/ลดหนี้ ('30' ลดหนี้, '55' ลดหนี้อ้างอิงใบตั้งหนี้)
+const apReturnReasonTypes = {'30', '55'};
 
 /// IM sys_doc_type ที่มีเหตุผลการคืน
 const imReturnReasonTypes = {'35', '40'};
@@ -24,6 +31,15 @@ String returnReasonCategoryName(String? c, bool e) => switch (c) {
       'delivery' => e ? 'Delivery' : 'การจัดส่ง',
       'price' => e ? 'Price / document' : 'ราคา / เอกสาร',
       'customer' => e ? 'Customer' : 'ลูกค้า',
+      'other' => e ? 'Other' : 'อื่น ๆ',
+      _ => e ? '(not specified)' : '(ไม่ระบุ)',
+    };
+
+String poReturnReasonCategoryName(String? c, bool e) => switch (c) {
+      'quality' => e ? 'Quality / inspection' : 'คุณภาพ / ตรวจรับ',
+      'delivery' => e ? 'Vendor delivery' : 'การส่งของของผู้ขาย',
+      'price' => e ? 'Price / document / discount' : 'ราคา / เอกสาร / ส่วนลด',
+      'order' => e ? 'Our ordering' : 'การสั่งซื้อของเรา',
       'other' => e ? 'Other' : 'อื่น ๆ',
       _ => e ? '(not specified)' : '(ไม่ระบุ)',
     };
@@ -47,7 +63,10 @@ class SoReasonKind {
   const SoReasonKind._(this.url, this.categories, this.categoryName);
   static const ret = SoReasonKind._('${AppConfig.apiSo}/return_reason', returnReasonCategories, returnReasonCategoryName);
   static const lost = SoReasonKind._('${AppConfig.apiSo}/lost_reason', lostReasonCategories, lostReasonCategoryName);
+  // เหตุผลการส่งคืนสินค้า/ลดหนี้ฝั่งซื้อ — IM '15'/'20', AP '30'/'55' (backend utils/poReturnReason.js)
+  static const poRet = SoReasonKind._('${AppConfig.apiPo}/return_reason', poReturnReasonCategories, poReturnReasonCategoryName);
   bool get isLost => identical(this, lost);
+  bool get isPoRet => identical(this, poRet);
 }
 
 class ReturnReason {

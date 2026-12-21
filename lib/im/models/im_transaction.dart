@@ -77,6 +77,7 @@ class ImTransactionHeader {
   final String? customerPoNo; // '30'/'31'/'32' — เลขที่ใบสั่งซื้อของลูกค้า (ค่าเริ่มต้นจาก SO, แก้ได้)
   final DateTime? customerPoDate;
   final int? returnReasonId; // '35'/'40' — เหตุผลการคืน/ลดหนี้ (so_return_reason)
+  final int? poReturnReasonId; // '15'/'20' — เหตุผลการส่งคืน/ลดหนี้ผู้ขาย (po_return_reason)
   // เอกสารขาย ('31'/'32'/'45'): เงื่อนไขเครดิต (ค่าเริ่มต้นจากลูกค้า แก้ได้) + วันครบกำหนดของใบแจ้งหนี้ AR อัตโนมัติ
   final int? creditTermMonths;
   final int? creditTermDays;
@@ -176,6 +177,7 @@ class ImTransactionHeader {
     this.customerPoNo,
     this.customerPoDate,
     this.returnReasonId,
+    this.poReturnReasonId,
     this.creditTermMonths,
     this.creditTermDays,
     this.dueDate,
@@ -259,6 +261,7 @@ class ImTransactionHeader {
       refSoDocNo: json['ref_so_doc_no'],
       customerPoNo: json['customer_po_no'],
       returnReasonId: (json['return_reason_id'] as num?)?.toInt(),
+      poReturnReasonId: (json['po_return_reason_id'] as num?)?.toInt(),
       customerPoDate: json['customer_po_date'] != null ? parseLocalDate(json['customer_po_date']) : null,
       creditTermMonths: json['credit_term_months'] == null ? null : int.tryParse(json['credit_term_months'].toString()),
       creditTermDays: json['credit_term_days'] == null ? null : int.tryParse(json['credit_term_days'].toString()),
@@ -325,6 +328,7 @@ class ImTransactionHeader {
         if (refSoId != null) 'ref_so_id': refSoId,
         if (customerPoNo != null) 'customer_po_no': customerPoNo,
         if (returnReasonId != null) 'return_reason_id': returnReasonId,
+        if (poReturnReasonId != null) 'po_return_reason_id': poReturnReasonId,
         if (customerPoDate != null) 'customer_po_date': formatLocalDate(customerPoDate!),
         if (sendCreditTerm) ...{
           'credit_term_months': creditTermMonths,

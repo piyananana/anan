@@ -9,11 +9,14 @@ import 'package:flutter/material.dart';
 import '../../ap/widgets/ap_report_kit.dart';
 import '../../im/widgets/im_master_kit.dart';
 import '../../sa/widgets/sa_report_kit.dart';
+import '../../so/widgets/so_return_reason.dart';
 import '../widgets/po_purchase_filter.dart';
 import '../widgets/po_purchase_lines_dialog.dart';
 import '../widgets/po_report_kit.dart';
 
-const _rowDims = ['vendor', 'item', 'category', 'brand', 'vendor_group', 'month'];
+const _rowDims = ['vendor', 'item', 'category', 'brand', 'vendor_group', 'month', 'reason', 'reason_cat'];
+// แถวตามเหตุผล (ระยะ 3): ยอดซื้ออยู่ในแถว '-' จึงคิด % ส่งคืนเทียบยอดซื้อรวมแทนยอดซื้อของแถว
+bool _isReasonDim(String d) => d == 'reason' || d == 'reason_cat';
 const _warnBg = Color(0xFFFBE3E1);
 
 class PoPurchaseReturnScreen extends StatefulWidget {
@@ -72,6 +75,11 @@ class _State extends PurchaseReportState<PoPurchaseReturnScreen> {
       result: _result);
 
   String _rowLabel(Map<String, dynamic> r, bool e) {
+    if (_isReasonDim(_runRow)) {
+      if (r['rk'] == '-') return e ? '(purchases / debit notes, not a return)' : '(ซื้อ / เพิ่มหนี้ ไม่ใช่การส่งคืน)';
+      if (r['rk'] == null) return e ? '(no reason given)' : '(ไม่ได้ระบุเหตุผล)';
+      if (_runRow == 'reason_cat') return poReturnReasonCategoryName('${r['rcode']}', e);
+    }
     if (r['rk'] == null) return e ? '(not specified)' : '(ไม่ระบุ)';
     final code = '${r['rcode'] ?? ''}'.trim();
     final th = '${r['rname'] ?? ''}'.trim(), en = '${r['rname_en'] ?? ''}'.trim();
@@ -100,8 +108,12 @@ class _State extends PurchaseReportState<PoPurchaseReturnScreen> {
     final base = ApFilter.baseCurrency;
     double buy(Map<String, dynamic> r) => arNum(r['purch_net']);
     double ret(Map<String, dynamic> r) => arNum(r['return_goods']);
-    double? pct(Map<String, dynamic> r) => buy(r).abs() < 0.005 ? null : ret(r) / buy(r) * 100;
     final total = _rows.firstWhere((r) => r['g_row'] == 1, orElse: () => const {});
+    final byReason = _isReasonDim(_runRow);
+    double? pct(Map<String, dynamic> r) {
+      final b = byReason ? buy(total) : buy(r);
+      return b.abs() < 0.005 ? null : ret(r) / b * 100;
+    }
     final rs = _rows.where((r) => r['g_row'] == 0).where((r) => _show == 'all' || ret(r) > 0.005 || arNum(r['disc_note']) > 0.005 || arNum(r['debit_note']).abs() > 0.005).toList()
       ..sort((a, b) => switch (_sort) {
             'value' => ret(b).compareTo(ret(a)),
@@ -112,7 +124,7 @@ class _State extends PurchaseReportState<PoPurchaseReturnScreen> {
       ArCol(purchaseDimName(_runRow, e), 9),
       ArCol('${e ? 'Purchases' : 'ยอดซื้อ'} $base', 3, fmt: ArFmt.money),
       ArCol(e ? 'Returned' : 'มูลค่าส่งคืน', 2.8, fmt: ArFmt.money),
-      ArCol(e ? '% returned' : '% ส่งคืน', 1.8, fmt: ArFmt.pct),
+      ArCol(byReason ? (e ? '% of all purchases' : '% ของยอดซื้อรวม') : (e ? '% returned' : '% ส่งคืน'), 1.8, fmt: ArFmt.pct),
       ArCol(e ? 'Qty returned (base)' : 'จำนวนคืน (หน่วยหลัก)', 2.4, fmt: ArFmt.qty),
       ArCol(e ? 'Return docs' : 'ใบส่งคืน', 1.6, fmt: ArFmt.int),
       ArCol(e ? 'Discount notes' : 'ส่วนลดรับ', 2.6, fmt: ArFmt.money),
@@ -133,12 +145,16 @@ class _State extends PurchaseReportState<PoPurchaseReturnScreen> {
     }
     final all = _rows.where((r) => r['g_row'] == 0).toList();
     final withRet = all.where((r) => ret(r) > 0.005).length;
+    final noReason = byReason ? all.where((r) => r['rk'] == null).fold<double>(0, (s, r) => s + ret(r) + arNum(r['disc_note'])) : 0.0;
     final over = all.where((r) => (pct(r) ?? 0) > _thr).length;
     final tp = pct(total);
     final kpis = [
       ImKpi(e ? 'Purchases' : 'ยอดซื้อ', '${arMoney.format(buy(total))} $base', e ? 'before returns and notes' : 'ก่อนส่งคืนและลดหนี้'),
       ImKpi(e ? 'Returned to vendors' : 'ส่งคืนผู้ขาย', arMoney.format(ret(total)), '${tp == null ? '-' : '${tp.toStringAsFixed(2)}%'} · ${arNum(total['return_docs']).toInt()} ${e ? 'docs' : 'ใบ'}', warn: ret(total) > 0.005),
-      ImKpi('${purchaseDimName(_runRow, e)} ${e ? 'with returns' : 'ที่มีส่งคืน'}', '$withRet', '${e ? 'over' : 'เกิน'} ${_thr.toStringAsFixed(0)}%: $over', warn: over > 0),
+      if (byReason)
+        ImKpi(e ? 'Without a reason' : 'ไม่ได้ระบุเหตุผล', arMoney.format(noReason), e ? 'returns + discount notes' : 'ส่งคืน + ส่วนลดรับ', warn: noReason > 0.005)
+      else
+        ImKpi('${purchaseDimName(_runRow, e)} ${e ? 'with returns' : 'ที่มีส่งคืน'}', '$withRet', '${e ? 'over' : 'เกิน'} ${_thr.toStringAsFixed(0)}%: $over', warn: over > 0),
       ImKpi(e ? 'Discount notes' : 'ส่วนลดรับ', arMoney.format(arNum(total['disc_note'])), e ? 'IM 20 / AP 30' : 'IM 20 / AP 30'),
       ImKpi(e ? 'Debit notes' : 'เพิ่มหนี้', arMoney.format(arNum(total['debit_note'])), e ? 'price increases after purchase' : 'ปรับราคาเพิ่มหลังซื้อ'),
     ];

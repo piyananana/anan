@@ -120,6 +120,7 @@ class ApTransactionHeader {
   // ระยะเครดิตของเอกสาร (ใบตั้งหนี้) — ค่าเริ่มต้นจากผู้ขาย แก้ได้, null = ไม่ระบุ
   final int? creditTermMonths;
   final int? creditTermDays;
+  final int? poReturnReasonId; // ลดหนี้ '30'/'55' — เหตุผลการส่งคืน/ลดหนี้ (po_return_reason)
   // Audit
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -176,7 +177,7 @@ class ApTransactionHeader {
     this.priceIncludesVat = false,
     this.refPoId, this.refPoDocNo,
     this.taxInvoiceNo, this.taxInvoiceDate,
-    this.creditTermMonths, this.creditTermDays,
+    this.creditTermMonths, this.creditTermDays, this.poReturnReasonId,
     this.createdAt, this.updatedAt, this.createdBy, this.updatedBy,
   });
 
@@ -236,6 +237,7 @@ class ApTransactionHeader {
       taxInvoiceDate: parseLocalDateNullable(json['tax_invoice_date']),
       creditTermMonths: json['credit_term_months'] == null ? null : int.tryParse(json['credit_term_months'].toString()),
       creditTermDays: json['credit_term_days'] == null ? null : int.tryParse(json['credit_term_days'].toString()),
+      poReturnReasonId: (json['po_return_reason_id'] as num?)?.toInt(),
       branchCode: json['branch_code'],
       branchNameThai: json['branch_name_thai'],
       branchNameEng: json['branch_name_eng'],
@@ -285,6 +287,7 @@ class ApTransactionHeader {
         'tax_invoice_date': taxInvoiceDate != null ? formatLocalDate(taxInvoiceDate!) : null,
         'credit_term_months': creditTermMonths,
         'credit_term_days': creditTermDays,
+        'po_return_reason_id': poReturnReasonId,
         if (createdBy != null) 'created_by': createdBy,
         if (updatedBy != null) 'updated_by': updatedBy,
       };

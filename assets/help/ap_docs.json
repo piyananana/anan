@@ -220,6 +220,14 @@
      "th": "วันที่ลงบนเช็ค",
      "en": "Date written on the cheque."
     }
+   },
+   {
+    "th": "เหตุผลการส่งคืน/ลดหนี้",
+    "en": "Return reason",
+    "d": {
+     "th": "ใบลดหนี้จากผู้ขาย: เหตุผลที่ได้ลดหนี้ (จากเมนูเหตุผลการส่งคืนสินค้า ฝั่งจัดซื้อ) บังคับเลือกก่อน Post ใช้วิเคราะห์ในรายงานการส่งคืนสินค้าให้ผู้ขาย",
+     "en": "Vendor credit notes: why the credit was received (from the purchasing Vendor Return Reasons menu); required before Post and analysed in the Returns to Vendors report."
+    }
    }
   ],
   "steps": {

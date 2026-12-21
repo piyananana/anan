@@ -43,6 +43,7 @@ import '../../utils/order_ref_picker.dart';
 import '../../po/services/po_transaction_service.dart';
 import '../../sa/widgets/sa_doc_appbar_actions.dart';
 import '../../sa/widgets/sa_doc_list_kit.dart';
+import '../../so/widgets/so_return_reason.dart';
 
 class ApTransactionDetailWidget extends StatefulWidget {
   final int? transactionId;
@@ -191,6 +192,9 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
 
   bool get _isPurchaseInvoice => _selectedDocType?.sysDocType == apDocTypePurchaseInvoice.toString();
   bool get _isCreditNote      => _selectedDocType?.sysDocType == apDocTypeCreditNote.toString();
+  // ลดหนี้ '30'/'55' — เหตุผลการส่งคืน/ลดหนี้ (po_return_reason, บังคับตอน Post)
+  bool get _hasReturnReason   => apReturnReasonTypes.contains(_selectedDocType?.sysDocType.toString());
+  int? _returnReasonId;
   bool get _isDebitNote       => _selectedDocType?.sysDocType == apDocTypeDebitNote.toString();
   bool get _isAdvancePayment  => _selectedDocType?.sysDocType == apDocTypeAdvancePayment.toString();
   bool get _isAdvanceRefund   => _selectedDocType?.sysDocType == apDocTypeAdvanceRefund.toString();
@@ -369,6 +373,7 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
         _taxInvDate = h.taxInvoiceDate;
         _creditMonthsCtrl.text = h.creditTermMonths?.toString() ?? '';
         _creditDaysCtrl.text = h.creditTermDays?.toString() ?? '';
+        _returnReasonId = h.poReturnReasonId;
         _cashPurchase = data.cashPurchase;
         _descCtrl.text = h.description ?? '';
         _status = h.status;
@@ -478,7 +483,7 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
       _apAccountId = null; _exchangeRate = 1.0;
       _priceIncludesVat = false;
       _refPoId = null; _refPoDocNo = null;
-      _refNoCtrl.clear(); _descCtrl.clear();
+      _refNoCtrl.clear(); _descCtrl.clear(); _returnReasonId = null;
       _taxInvNoCtrl.clear(); _taxInvDate = null;
       _creditMonthsCtrl.clear(); _creditDaysCtrl.clear(); _cashPurchase = null;
       _status = 'Draft'; _approvals = []; _isReadOnly = false;
@@ -936,6 +941,7 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
       refPoId: (_isAdvancePayment || _isPurchaseInvoice) ? _refPoId : null,
       creditTermMonths: _hasDueDate && _creditMonthsCtrl.text.trim().isNotEmpty ? _creditMonths : null,
       creditTermDays: _hasDueDate && _creditDaysCtrl.text.trim().isNotEmpty ? _creditDays : null,
+      poReturnReasonId: _hasReturnReason ? _returnReasonId : null,
       taxInvoiceNo: _hasDetailRows && _taxInvNoCtrl.text.trim().isNotEmpty ? _taxInvNoCtrl.text.trim() : null,
       taxInvoiceDate: _hasDetailRows && _taxInvNoCtrl.text.trim().isNotEmpty ? (_taxInvDate ?? _docDate) : null,
       createdBy: _transactionId == 0 ? userName : null,
@@ -1063,6 +1069,10 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
     }
     if (_selectedVendor == null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isEnglish ? 'Please select a vendor' : 'กรุณาเลือกเจ้าหนี้')));
+      return;
+    }
+    if (action == 'Post' && _hasReturnReason && _returnReasonId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isEnglish ? 'Please select a return reason' : 'กรุณาเลือกเหตุผลการส่งคืน/ลดหนี้')));
       return;
     }
     if (action == 'Post' && !_isRA && !_validatePeriod(_docDate)) {
@@ -1990,7 +2000,22 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
           ),
         ]),
       // อ้างอิงใบสั่งซื้อ + เลขที่อ้างอิง แถวเดียวกัน (ประเภทที่ไม่มีใบสั่งซื้อ = เลขที่อ้างอิงเต็มแถว)
-      if (_isPurchaseInvoice || _isAdvancePayment) _hRow([poField, refField]) else refField,
+      if (_isPurchaseInvoice || _isAdvancePayment)
+        _hRow([poField, refField])
+      else if (_hasReturnReason)
+        _hRow([
+          refField,
+          ReturnReasonField(
+            kind: SoReasonKind.poRet,
+            value: _returnReasonId,
+            editable: !_isReadOnly,
+            isEnglish: isEnglish,
+            decoration: _hDec(isEnglish ? 'Return reason *' : 'เหตุผลการส่งคืน/ลดหนี้ *'),
+            onChanged: (v) => setState(() => _returnReasonId = v),
+          ),
+        ])
+      else
+        refField,
     ]);
 
     // ③ เงื่อนไขการเงิน

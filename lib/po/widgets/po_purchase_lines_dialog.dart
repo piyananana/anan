@@ -23,6 +23,8 @@ String purchaseDimName(String d, bool e) => switch (d) {
       'po_link' => e ? 'With / without PO' : 'ผ่าน / ไม่ผ่านใบสั่งซื้อ',
       'month' => e ? 'Month' : 'เดือน',
       'creator' => e ? 'Entered by' : 'ผู้บันทึก',
+      'reason' => e ? 'Return reason' : 'เหตุผลการส่งคืน',
+      'reason_cat' => e ? 'Reason group' : 'กลุ่มสาเหตุ',
       _ => d,
     };
 
@@ -56,7 +58,7 @@ Future<void> showPurchaseLines(BuildContext context, {required Map<String, Strin
     e ? 'Unit price' : 'ราคาต่อหน่วย',
     e ? 'Net' : 'สุทธิ',
     e ? 'Discount' : 'ส่วนลด',
-    e ? 'PO' : 'ใบสั่งซื้อ',
+    e ? 'PO / return reason' : 'ใบสั่งซื้อ / เหตุผลส่งคืน',
   ];
   Widget cell(String s, double width, {bool right = false, bool bold = false, Color? color}) => SizedBox(
       width: width,
@@ -130,7 +132,13 @@ Future<void> showPurchaseLines(BuildContext context, {required Map<String, Strin
                                 cell(qtyDoc.abs() < 0.0000001 ? '' : arMoney.format((net / qtyDoc).abs()), w[6], right: true),
                                 cell(money(net), w[7], right: true),
                                 cell(arNum(r['discount']) == 0 ? '' : money(r['discount']), w[8], right: true),
-                                cell('${r['po_doc_no'] ?? ''}', w[9]),
+                                // ใบส่งคืน/ลดหนี้แสดงเหตุผล (ระยะ 3) — บรรทัดซื้อแสดงเลขที่ใบสั่งซื้อ
+                                cell(
+                                    [
+                                      '${r['po_doc_no'] ?? ''}',
+                                      if (r['reason_code'] != null) '${r['reason_code']} ${e && '${r['reason_name_en'] ?? ''}'.isNotEmpty ? r['reason_name_en'] : r['reason_name'] ?? ''}'.trim(),
+                                    ].where((x) => x.isNotEmpty).join(' · '),
+                                    w[9]),
                               ]),
                             );
                           },

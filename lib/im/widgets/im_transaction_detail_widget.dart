@@ -346,7 +346,8 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
   String? _refSoDocNoLabel;
   final _refNoCtrl = TextEditingController();
   final _poNoCtrl = TextEditingController(); // '30'/'31'/'32' — เลขที่ใบสั่งซื้อของลูกค้า
-  int? _returnReasonId; // '35'/'40' — เหตุผลการคืน/ลดหนี้ (บังคับตอน Post)
+  int? _returnReasonId; // '35'/'40' (so_return_reason) หรือ '15'/'20' (po_return_reason) — เหตุผลการคืน/ลดหนี้ (บังคับตอน Post)
+  bool get _hasReturnReason => _isArReturnCnMode || _isApReturnCnMode;
   // ส่วนลดท้ายบิลของเอกสารขาย (% แล้วตามด้วยเงินสด) — ปันส่วนเข้าแต่ละรายการ
   final _billDiscPctCtrl = TextEditingController();
   final _cashDiscCtrl = TextEditingController();
@@ -884,7 +885,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
     _branchId = h.branchId;
     _refNoCtrl.text = h.refNo ?? '';
     _poNoCtrl.text = h.customerPoNo ?? '';
-    _returnReasonId = h.returnReasonId;
+    _returnReasonId = h.returnReasonId ?? h.poReturnReasonId;
     _billDiscPctCtrl.text = h.billDiscountPercent != 0 ? _CountLine._fmtInput(h.billDiscountPercent) : '';
     _cashDiscCtrl.text = h.cashDiscountAmount != 0 ? _CountLine._fmtInput(h.cashDiscountAmount) : '';
     _poDate = h.customerPoDate;
@@ -1057,6 +1058,8 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
       _docCode = d.docCode;
       _docNameThai = d.docNameThai;
       _docNameEng = d.docNameEng;
+      // เปลี่ยนจากฝั่งขายเป็นฝั่งซื้อ (หรือกลับกัน) เหตุผลอยู่คนละตาราง — ล้างค่าที่เลือกไว้
+      if (_isApReturnCnMode != imPoReturnReasonTypes.contains(d.sysDocType)) _returnReasonId = null;
       _selectedSysDocType = d.sysDocType;
     });
     _docSetup = await _service.fetchSetupByDocCode(d.docCode).catchError((_) => null);
@@ -2547,8 +2550,8 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
       warn(isEnglish ? 'Please select a source document' : 'กรุณาเลือกเอกสารต้นฉบับ');
       return;
     }
-    if (action == 'Post' && _isArReturnCnMode && _returnReasonId == null) {
-      warn(isEnglish ? 'Please select a return reason' : 'กรุณาเลือกเหตุผลการคืน/ลดหนี้');
+    if (action == 'Post' && _hasReturnReason && _returnReasonId == null) {
+      warn(isEnglish ? 'Please select a return reason' : (_isApReturnCnMode ? 'กรุณาเลือกเหตุผลการส่งคืน/ลดหนี้' : 'กรุณาเลือกเหตุผลการคืน/ลดหนี้'));
       return;
     }
     if (_lines.isEmpty) {
@@ -2662,6 +2665,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
         customerPoNo: _isDeliverMode && _poNoCtrl.text.trim().isNotEmpty ? _poNoCtrl.text.trim() : null,
         customerPoDate: _isDeliverMode ? _poDate : null,
         returnReasonId: _isArReturnCnMode ? _returnReasonId : null,
+        poReturnReasonId: _isApReturnCnMode ? _returnReasonId : null,
         currencyId: (_isApVendorMode || _isArCustomerMode) ? _currency?.id : null,
         currencyCode: (_isApVendorMode || _isArCustomerMode) ? (_currency?.currencyCode ?? CurrencyService.baseCode) : null,
         exchangeRate: (_isApVendorMode || _isArCustomerMode) ? _exchangeRate : 1,
@@ -3573,13 +3577,15 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
                 ? null
                 : IconButton(icon: const Icon(Icons.clear, size: 18), onPressed: () => setState(() => _poDate = null)),
           );
-    final reasonW = !_isArReturnCnMode
+    final reasonW = !_hasReturnReason
         ? null
         : ReturnReasonField(
+            key: ValueKey(_isApReturnCnMode ? 'po_reason' : 'so_reason'),
+            kind: _isApReturnCnMode ? SoReasonKind.poRet : SoReasonKind.ret,
             value: _returnReasonId,
             editable: !_isReadOnly,
             isEnglish: isEnglish,
-            decoration: _hDec(isEnglish ? 'Return reason *' : 'เหตุผลการคืน *', editable: !_isReadOnly),
+            decoration: _hDec(isEnglish ? 'Return reason *' : (_isApReturnCnMode ? 'เหตุผลการส่งคืน *' : 'เหตุผลการคืน *'), editable: !_isReadOnly),
             onChanged: (v) => setState(() => _returnReasonId = v),
           );
     final hasCurrency = _isApVendorMode || _isArCustomerMode;
