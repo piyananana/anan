@@ -26,6 +26,9 @@ class ImAccountingSetting {
   final double countVariancePct;
   // ต้นทุน B3: ผลต่างราคาใบแจ้งหนี้ ('12') เข้าต้นทุนสินค้าส่วนคงเหลือ (false = ลงบัญชีผลต่างทั้งหมด)
   final bool priceDiffToStock;
+  // ต้นทุน B4: บัญชีค่าเผื่อสินค้าลดมูลค่า (ใบทบทวนค่าเผื่อ — Cr เมื่อค่าเผื่อเพิ่ม)
+  final int? nrvAllowanceAccountId;
+  final String? nrvAllowanceAccountCode, nrvAllowanceAccountName, nrvAllowanceAccountNameEng;
 
   const ImAccountingSetting({
     this.id,
@@ -38,6 +41,7 @@ class ImAccountingSetting {
     this.closingGlDocId, this.closingDocCode, this.closingDocNameThai, this.closingDocNameEng,
     this.countVarianceValue = 1000, this.countVariancePct = 20,
     this.priceDiffToStock = false,
+    this.nrvAllowanceAccountId, this.nrvAllowanceAccountCode, this.nrvAllowanceAccountName, this.nrvAllowanceAccountNameEng,
   });
 
   bool get isPeriodic => inventoryAccountingMode == 'PERIODIC';
@@ -66,6 +70,10 @@ class ImAccountingSetting {
         countVarianceValue: double.tryParse('${json['count_variance_value'] ?? ''}') ?? 1000,
         countVariancePct: double.tryParse('${json['count_variance_pct'] ?? ''}') ?? 20,
         priceDiffToStock: json['price_diff_to_stock'] == true,
+        nrvAllowanceAccountId: json['nrv_allowance_account_id'],
+        nrvAllowanceAccountCode: json['nrv_allowance_account_code'],
+        nrvAllowanceAccountName: json['nrv_allowance_account_name'],
+        nrvAllowanceAccountNameEng: json['nrv_allowance_account_name_eng'],
       );
 
   Map<String, dynamic> toJson() => {
@@ -78,5 +86,6 @@ class ImAccountingSetting {
         'count_variance_value': countVarianceValue,
         'count_variance_pct': countVariancePct,
         'price_diff_to_stock': priceDiffToStock,
+        'nrv_allowance_account_id': nrvAllowanceAccountId,
       };
 }

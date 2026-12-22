@@ -70,7 +70,7 @@ class _ImAccountingSettingScreenState extends State<ImAccountingSettingScreen> w
   Map<String, dynamic>? _summary;
 
   String _mode = 'PERPETUAL';
-  _Acc? _inv, _cogs, _pur;
+  _Acc? _inv, _cogs, _pur, _nrvAlw;
   ModuleDocument? _closingDoc;
   String? _closingDocCode, _closingDocTh, _closingDocEn; // จากฐานข้อมูล (ก่อนโหลดรายการเอกสาร/เมื่อเอกสารถูกปิดใช้)
   int? _closingDocId;
@@ -119,6 +119,7 @@ class _ImAccountingSettingScreenState extends State<ImAccountingSettingScreen> w
     _inv = _Acc.of(s?.inventoryAccountId, s?.inventoryAccountCode, s?.inventoryAccountName, s?.inventoryAccountNameEng);
     _cogs = _Acc.of(s?.cogsAccountId, s?.cogsAccountCode, s?.cogsAccountName, s?.cogsAccountNameEng);
     _pur = _Acc.of(s?.purchasesAccountId, s?.purchasesAccountCode, s?.purchasesAccountName, s?.purchasesAccountNameEng);
+    _nrvAlw = _Acc.of(s?.nrvAllowanceAccountId, s?.nrvAllowanceAccountCode, s?.nrvAllowanceAccountName, s?.nrvAllowanceAccountNameEng);
     _closingDocId = s?.closingGlDocId;
     _closingDocCode = s?.closingDocCode;
     _closingDocTh = s?.closingDocNameThai;
@@ -130,6 +131,25 @@ class _ImAccountingSettingScreenState extends State<ImAccountingSettingScreen> w
   }
 
   bool _priceDiffToStock = false;
+
+  // ต้นทุน B4: บัญชีค่าเผื่อสินค้าลดมูลค่า — ใบทบทวนค่าเผื่อ (ImNrvScreen) Cr บัญชีนี้เมื่อค่าเผื่อเพิ่ม
+  Widget _buildNrvCard(bool e) => kCard(
+        title: e ? 'Inventory write-down allowance' : 'ค่าเผื่อสินค้าลดมูลค่า',
+        count: e ? 'write-down review (77)' : 'ใบทบทวนค่าเผื่อ (77)',
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          kFk(
+            label: e ? 'Allowance Account' : 'บัญชีค่าเผื่อสินค้าลดมูลค่า',
+            text: _nrvAlw?.label(e),
+            hasValue: _nrvAlw != null,
+            onSearch: () => _pickAccount(e ? 'Select Allowance Account' : 'เลือกบัญชีค่าเผื่อสินค้าลดมูลค่า', (a) => _nrvAlw = a),
+            onClear: () => setState(() => _nrvAlw = null),
+          ),
+          const SizedBox(height: 6),
+          kNote(e
+              ? 'A contra-asset account shown under inventory. The write-down review credits it when the allowance rises and debits it when it falls; the other side is the variance field (write-down loss) of the review document type on the IM GL account setup screen.'
+              : 'บัญชีปรับมูลค่าที่แสดงหักจากสินค้าคงเหลือ ใบทบทวนค่าเผื่อลง Cr เมื่อค่าเผื่อเพิ่ม และ Dr เมื่อลดลง · อีกด้านคือช่องบัญชีผลต่าง (ขาดทุนจากการลดมูลค่า) ของประเภทเอกสารใบทบทวน ที่หน้าตั้งค่าบัญชี IM'),
+        ]),
+      );
 
   // ต้นทุน B3: ราคาใบแจ้งหนี้ต่างจากต้นทุนตอนรับ ('12' ตั้งหนี้ภายหลัง)
   Widget _buildPriceDiffCard(bool e) => kCard(
@@ -209,6 +229,7 @@ class _ImAccountingSettingScreenState extends State<ImAccountingSettingScreen> w
         countVarianceValue: double.tryParse(_cntValueCtrl.text.trim()) ?? 1000,
         countVariancePct: double.tryParse(_cntPctCtrl.text.trim()) ?? 20,
         priceDiffToStock: _priceDiffToStock,
+        nrvAllowanceAccountId: _nrvAlw?.id,
       ));
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e ? 'Saved successfully' : 'บันทึกสำเร็จ')));
       await _load();
@@ -590,6 +611,7 @@ class _ImAccountingSettingScreenState extends State<ImAccountingSettingScreen> w
           (2, e ? 'Levels with own mode' : 'รายการที่ตั้งโหมดแยก', _buildOverridesCard(e)),
           (3, e ? 'Count variance' : 'ผลต่างการตรวจนับ', _buildCountCard(e)),
           (4, e ? 'Invoice price difference' : 'ผลต่างราคาใบแจ้งหนี้', _buildPriceDiffCard(e)),
+          (5, e ? 'Write-down allowance' : 'ค่าเผื่อสินค้าลดมูลค่า', _buildNrvCard(e)),
         ],
       );
     }

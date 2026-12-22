@@ -84,6 +84,7 @@ const Map<String, String> imSysDocType = {
   '70': 'โอนสินค้า - Transfer in-out', // transfer between location (=stock)
   '75': 'ปรับมูลค่าสินค้า - Inventory Value Adjustment', // ปรับมูลค่าโดยไม่เปลี่ยนจำนวน (ใบปรับมูลค่าสินค้า imCostAdjController) — สร้างจากเมนูของตัวเองเท่านั้น
   '76': 'ปันต้นทุนแฝง - Landed Cost Allocation', // ปันค่าใช้จ่ายจากใบตั้งหนี้ AP เข้าต้นทุนสินค้าในใบรับ (imLandedCostController) — สร้างจากเมนูของตัวเองเท่านั้น
+  '77': 'ทบทวนค่าเผื่อสินค้าลดมูลค่า - Inventory Write-down Review', // ค่าเผื่อ NRV/สินค้าเสื่อมสภาพสิ้นงวด (imNrvController) — ลงบัญชีเท่านั้น ไม่เปลี่ยนสต็อก สร้างจากเมนูของตัวเองเท่านั้น
   '80': 'ปรับยอดสินค้า - Adjust quantity', // adjust (+-stock) for Phys.Count, ...
   '85': 'เปลี่ยนแปลงราคา - Price Change', // im_price_change — เปลี่ยนราคาขาย/ซื้อใน im_price_list_detail เท่านั้น
                                           // ไม่กระทบจำนวน/มูลค่าสต็อกเลย อยู่ใต้ IM เพราะใช้ร่วมกันทั้งฝั่งซื้อ

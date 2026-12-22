@@ -152,15 +152,16 @@
  },
  "ImAccountingSettingScreen": {
   "overview": {
-   "th": "ตั้งโหมดบัญชีสินค้าเริ่มต้นของบริษัท\n- Perpetual: เอกสาร IM ทุกใบลงบัญชีทันทีตอน Post\n- Periodic: ไม่ลงบัญชีต่อเอกสาร ปรับยอดครั้งเดียวตอนปิดงวด (หน้าปิดงวดสต็อก)\n\nสินค้า หมวด หรือคลังตั้งทับได้ ลำดับ: สินค้า → หมวด → คลัง → ค่าเริ่มต้นนี้\nยอดคงเหลือและต้นทุนในทะเบียนสินค้าอัปเดตเหมือนกันทั้งสองโหมด\n\n## ส่วนประกอบของหน้าจอ\n1. แถบหัว: ปุ่ม แก้ไข\n2. การ์ดตัวเลข: ปิดงวด Periodic, งวดที่ยังไม่ปิด Periodic, ปิดงวดล่าสุด\n3. ส่วน โหมดและบัญชีเริ่มต้น: โหมดเริ่มต้นของบริษัท (Perpetual / Periodic), บัญชีเริ่มต้นที่ใช้ทั้ง 2 โหมด, บัญชีเริ่มต้นของ Periodic, การปิดงวด\n4. ส่วน ลำดับที่ใช้ (สินค้า > หมวดหมู่ > คลัง > ค่าเริ่มต้น) และ รายการที่ตั้งโหมดแยก\n5. ส่วน ผลต่างการตรวจนับ: เกณฑ์ผลต่างสูง (บาท หรือ %)\n\n## โหมดบัญชีสินค้า\n- Perpetual: ลงบัญชีสินค้าและต้นทุนขายทุกครั้งที่รับ/จ่าย\n- Periodic: บันทึกซื้อเป็นบัญชีซื้อ ปรับสินค้าคงเหลือและต้นทุนขายตอนปิดงวด (หน้าปิดงวดบัญชีสินค้า)\n\n## ผลต่างราคาใบแจ้งหนี้\n- ปิด (ค่าเริ่มต้น): ราคาใบแจ้งหนี้ของใบรับสินค้ารอตั้งหนี้ (12) ที่ต่างจากต้นทุนตอนรับ ลงบัญชีผลต่างของประเภทเอกสารรับสินค้าทั้งหมด\n- เปิด: ระบบสร้างใบปันต้นทุนแฝง (ประเภท 76) อัตโนมัติตอนโพสต์ใบตั้งหนี้ ย้ายส่วนที่ยังอยู่ในคลังเข้าต้นทุนสินค้า ส่วนที่ขายแล้วเข้าต้นทุนขาย (เฉพาะสินค้าถัวเฉลี่ย/FIFO ที่เป็น Perpetual) ต้องมีประเภทเอกสารระบบ 76 ก่อน",
-   "en": "The company's default inventory accounting mode.\n- Perpetual: every IM document posts to GL at Post.\n- Periodic: no GL per document; one adjustment at period close (Stock Period Closing screen).\n\nItems, categories or warehouses can override it, in the order item → category → warehouse → this default.\nStock balances and costs are updated the same way in both modes.\n\n## Parts of the screen\n1. Header: Edit\n2. Summary cards: periodic closes, open periodic periods, last close\n3. Mode and default accounts: company default mode (Perpetual / Periodic), defaults for both modes, periodic defaults, period closing\n4. Order used (item > category > warehouse > default) and Items with their own mode\n5. Count variances: threshold for high variances (amount or %)\n\n## Inventory accounting modes\n- Perpetual: stock and COGS post on every receipt/issue\n- Periodic: purchases post to a purchases account; stock and COGS are adjusted at period close (inventory period closing screen)\n\n## Invoice price difference\n- Off (default): when the invoice price of a goods-received-billed-later receipt (12) differs from the cost at receipt, the whole difference goes to the variance account of the receipt document type\n- On: posting the AP bill also creates a landed cost document (type 76) that moves the part still on hand into item cost and the part already sold to COGS (average-cost/FIFO perpetual items only); a document type for system type 76 must exist"
+   "th": "ตั้งโหมดบัญชีสินค้าเริ่มต้นของบริษัท\n- Perpetual: เอกสาร IM ทุกใบลงบัญชีทันทีตอน Post\n- Periodic: ไม่ลงบัญชีต่อเอกสาร ปรับยอดครั้งเดียวตอนปิดงวด (หน้าปิดงวดสต็อก)\n\nสินค้า หมวด หรือคลังตั้งทับได้ ลำดับ: สินค้า → หมวด → คลัง → ค่าเริ่มต้นนี้\nยอดคงเหลือและต้นทุนในทะเบียนสินค้าอัปเดตเหมือนกันทั้งสองโหมด\n\n## ส่วนประกอบของหน้าจอ\n1. แถบหัว: ปุ่ม แก้ไข\n2. การ์ดตัวเลข: ปิดงวด Periodic, งวดที่ยังไม่ปิด Periodic, ปิดงวดล่าสุด\n3. ส่วน โหมดและบัญชีเริ่มต้น: โหมดเริ่มต้นของบริษัท (Perpetual / Periodic), บัญชีเริ่มต้นที่ใช้ทั้ง 2 โหมด, บัญชีเริ่มต้นของ Periodic, การปิดงวด\n4. ส่วน ลำดับที่ใช้ (สินค้า > หมวดหมู่ > คลัง > ค่าเริ่มต้น) และ รายการที่ตั้งโหมดแยก\n5. ส่วน ผลต่างการตรวจนับ: เกณฑ์ผลต่างสูง (บาท หรือ %)\n\n## โหมดบัญชีสินค้า\n- Perpetual: ลงบัญชีสินค้าและต้นทุนขายทุกครั้งที่รับ/จ่าย\n- Periodic: บันทึกซื้อเป็นบัญชีซื้อ ปรับสินค้าคงเหลือและต้นทุนขายตอนปิดงวด (หน้าปิดงวดบัญชีสินค้า)\n\n## ผลต่างราคาใบแจ้งหนี้\n- ปิด (ค่าเริ่มต้น): ราคาใบแจ้งหนี้ของใบรับสินค้ารอตั้งหนี้ (12) ที่ต่างจากต้นทุนตอนรับ ลงบัญชีผลต่างของประเภทเอกสารรับสินค้าทั้งหมด\n- เปิด: ระบบสร้างใบปันต้นทุนแฝง (ประเภท 76) อัตโนมัติตอนโพสต์ใบตั้งหนี้ ย้ายส่วนที่ยังอยู่ในคลังเข้าต้นทุนสินค้า ส่วนที่ขายแล้วเข้าต้นทุนขาย (เฉพาะสินค้าถัวเฉลี่ย/FIFO ที่เป็น Perpetual) ต้องมีประเภทเอกสารระบบ 76 ก่อน\n\n## ค่าเผื่อสินค้าลดมูลค่า\n- บัญชีค่าเผื่อสินค้าลดมูลค่า (บัญชีปรับมูลค่าที่แสดงหักจากสินค้าคงเหลือ) ใช้กับใบทบทวนค่าเผื่อ: Cr เมื่อค่าเผื่อเพิ่ม Dr เมื่อลดลง",
+   "en": "The company's default inventory accounting mode.\n- Perpetual: every IM document posts to GL at Post.\n- Periodic: no GL per document; one adjustment at period close (Stock Period Closing screen).\n\nItems, categories or warehouses can override it, in the order item → category → warehouse → this default.\nStock balances and costs are updated the same way in both modes.\n\n## Parts of the screen\n1. Header: Edit\n2. Summary cards: periodic closes, open periodic periods, last close\n3. Mode and default accounts: company default mode (Perpetual / Periodic), defaults for both modes, periodic defaults, period closing\n4. Order used (item > category > warehouse > default) and Items with their own mode\n5. Count variances: threshold for high variances (amount or %)\n\n## Inventory accounting modes\n- Perpetual: stock and COGS post on every receipt/issue\n- Periodic: purchases post to a purchases account; stock and COGS are adjusted at period close (inventory period closing screen)\n\n## Invoice price difference\n- Off (default): when the invoice price of a goods-received-billed-later receipt (12) differs from the cost at receipt, the whole difference goes to the variance account of the receipt document type\n- On: posting the AP bill also creates a landed cost document (type 76) that moves the part still on hand into item cost and the part already sold to COGS (average-cost/FIFO perpetual items only); a document type for system type 76 must exist\n\n## Inventory write-down allowance\n- The allowance account (a contra-asset under inventory) used by the write-down review: credited when the allowance rises, debited when it falls"
   },
   "related": [
    "ImPeriodClosingScreen",
    "ImItemScreen",
    "ImItemCategoryScreen",
    "ImWarehouseScreen",
-   "ImLandedCostScreen"
+   "ImLandedCostScreen",
+   "ImNrvScreen"
   ],
   "fields": [
    {
@@ -689,7 +690,8 @@
    "ImCostHealthScreen",
    "ImStockMovementReportScreen",
    "ImGlAccountSetupScreen",
-   "ImLandedCostScreen"
+   "ImLandedCostScreen",
+   "ImNrvScreen"
   ]
  },
  "ImLandedCostScreen": {
@@ -723,7 +725,50 @@
    "ImCostAdjScreen",
    "ApTransactionScreen",
    "ImTransactionScreen",
-   "ImCostReconScreen"
+   "ImCostReconScreen",
+   "ImNrvScreen"
+  ]
+ },
+ "ImNrvScreen": {
+  "overview": {
+   "th": "ทบทวนค่าเผื่อสินค้าลดมูลค่าตอนสิ้นงวด ตามมาตรฐานที่ให้แสดงสินค้าคงเหลือด้วยราคาทุนหรือมูลค่าสุทธิที่จะได้รับ (NRV) แล้วแต่ราคาใดต่ำกว่า\n- หนึ่งใบหนึ่งคลัง ณ วันที่เอกสาร (ปกติคือวันสิ้นงวด) กด \"คำนวณข้อเสนอ\" ระบบอ่านคงเหลือ ราคาขาย และอายุสินค้า แล้วเสนอค่าเผื่อต่อสินค้า\n- ราคาขาย = ราคาขายสุทธิเฉลี่ยย้อนหลังตามจำนวนเดือนที่กำหนด ถ้าไม่มีขายใช้ราคาต่ำสุดในรายการราคาขายที่ใช้อยู่ แก้ราคาขายเองได้\n- NRV ต่อหน่วย = ราคาขาย x (1 - % ค่าใช้จ่ายในการขาย) ส่วนต่ำกว่าทุน = มูลค่าทุน - จำนวน x NRV ต่อหน่วย\n- อายุสินค้า = จำนวนวันนับจากรับเข้าคลังนี้ครั้งล่าสุด (ไม่นับรับโอน) ถึงเกณฑ์อายุขั้นใดใช้ % ค่าเผื่อของขั้นนั้น\n- ข้อเสนอ = ค่าที่สูงกว่าระหว่างส่วนต่ำกว่าทุนกับมูลค่าทุน x % ตามอายุ ไม่เกินมูลค่าทุน ผู้ใช้แก้ค่าเผื่อและใส่เหตุผลได้\n- ใบนี้คือยอดค่าเผื่อทั้งหมดของคลัง ลงบัญชีเฉพาะส่วนเปลี่ยนแปลงจากใบที่โพสต์ล่าสุดของคลัง: เพิ่ม Dr ขาดทุนจากการลดมูลค่า / Cr ค่าเผื่อสินค้าลดมูลค่า ลดกลับทิศ สินค้าที่มีค่าเผื่อเดิมแต่ไม่อยู่ในใบใหม่จะกลับรายการเป็น 0\n- ต้นทุนต่อหน่วยของสินค้าไม่เปลี่ยน รายงานสต็อกยังแสดงราคาทุน\n- ต้องขออนุมัติก่อนโพสต์ · โพสต์ได้เมื่อวันที่ไม่ก่อนใบที่โพสต์ล่าสุดของคลัง · ถอยหรือยกเลิกได้เฉพาะใบล่าสุดของคลัง\n\n## ส่วนประกอบของหน้าจอ\n1. หน้ารายการ: การ์ดเงื่อนไขค้นหาและตารางเอกสาร ปุ่ม \"เพิ่มเอกสาร\" และรีเฟรชอยู่บนแถบบน\n2. หน้ารายละเอียด: ลูกศรย้อนกลับ ปุ่มของเอกสาร (บันทึก ส่งอนุมัติ โพสต์ ถอยเป็นร่าง ยกเลิก ลบ) อยู่บนแถบบน\n3. การ์ดข้อมูลเอกสาร 4 กลุ่ม: ① เอกสารและวันที่ทบทวน ② คลังสินค้า (ค่าตั้งต้น = คลังหลัก) และใบที่เป็นค่าเผื่อเดิม ③ เกณฑ์ข้อเสนอ ④ สาขาและคำอธิบาย\n4. การ์ดรายการสินค้า: ปุ่ม \"คำนวณข้อเสนอ\" · ปุ่มสลับแสดงเฉพาะที่มีค่าเผื่อ/ทั้งหมด · คอลัมน์คงเหลือตามราคาทุน มูลค่าสุทธิที่จะได้รับ อายุสินค้า และค่าเผื่อ\n5. แผงอนุมัติ ประวัติ และการ์ดสรุปยอดพร้อมรายการบัญชี",
+   "en": "Period-end review of the inventory write-down allowance, as the standard requires inventory at the lower of cost and net realisable value (NRV).\n- One warehouse per document as of the document date (usually the period end); press Calculate proposal and the system reads stock on hand, selling prices and stock age and proposes an allowance per item\n- Selling price = average net selling price over the chosen number of months, else the lowest price in the active sales price lists; you can type your own\n- NRV per unit = selling price x (1 - selling cost %); below cost = cost value - qty x NRV per unit\n- Stock age = days since the last receipt into this warehouse (transfers in not counted); reaching an age step uses that step's allowance %\n- Proposal = the higher of below cost and cost value x age %, up to the cost value; you can change the allowance and give a reason\n- The document is the full allowance of the warehouse; posting books only the change from the latest posted review: increase Dr write-down loss / Cr inventory allowance, decrease the reverse; earlier allowances of items not in the new document are reversed to 0\n- Item unit costs do not change; stock reports still show cost\n- Approval is required before posting; the date cannot be before the latest posted review of the warehouse; only the latest review of a warehouse can be reversed or voided\n\n## Parts of the screen\n1. List page: search card and document table; Add Document and refresh on the top bar\n2. Detail page: back arrow; document actions (save, submit, post, reverse to draft, void, delete) on the top bar\n3. Document header in 4 groups: (1) document and review date (2) warehouse (default = main warehouse) and the review holding the previous allowance (3) proposal criteria (4) branch and description\n4. Items card: Calculate proposal; toggle between items with allowance and all items; columns for stock at cost, net realisable value, stock age and allowance\n5. Approval panel, history, and the summary card with the journal"
+  },
+  "fields": [
+   {
+    "th": "ค่าใช้จ่ายในการขาย %",
+    "en": "Selling cost %",
+    "d": {
+     "th": "ค่าใช้จ่ายที่ต้องเสียเพื่อขาย (ค่าขนส่ง ค่านายหน้า ฯลฯ) เป็น % ของราคาขาย ใช้หา NRV",
+     "en": "Costs to sell (delivery, commission, etc.) as % of the selling price, used for NRV"
+    }
+   },
+   {
+    "th": "อายุตั้งแต่ (วัน) / ค่าเผื่อ %",
+    "en": "Age from (days) / Allowance %",
+    "d": {
+     "th": "สองขั้นของเกณฑ์อายุ เช่น 180 วัน 50% และ 365 วัน 100% ใส่ 0 วันเพื่อไม่ใช้ขั้นนั้น",
+     "en": "Two age steps, e.g. 180 days 50% and 365 days 100%; 0 days turns a step off"
+    }
+   },
+   {
+    "th": "ค่าเผื่อเดิม / เปลี่ยนแปลง",
+    "en": "Previous / Change",
+    "d": {
+     "th": "ค่าเผื่อจากใบที่โพสต์ล่าสุดของคลัง และส่วนต่างที่จะลงบัญชี",
+     "en": "Allowance from the latest posted review of the warehouse, and the difference that is posted"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ใช้งาน\n1. ตั้ง \"บัญชีค่าเผื่อสินค้าลดมูลค่า\" ที่หน้าโหมดบัญชีสินค้าคงคลัง และ \"บัญชีผลต่าง\" (ขาดทุนจากการลดมูลค่า) ของประเภทเอกสาร NRV ที่หน้าตั้งค่าบัญชี IM (ครั้งเดียว)\n2. กด เพิ่มเอกสาร เลือกวันที่สิ้นงวดและคลัง ปรับเกณฑ์ถ้าต้องการ\n3. กด คำนวณข้อเสนอ ตรวจรายการ แก้ราคาขายหรือค่าเผื่อและใส่เหตุผล\n4. บันทึก หรือ ส่งอนุมัติ\n5. เมื่ออนุมัติแล้ว กด โพสต์ ตรวจรายการบัญชีในกล่องยืนยัน\n\n## ปัญหาที่พบบ่อย\n- โพสต์ไม่ได้เพราะไม่มีบัญชี: ตั้งบัญชีตามข้อ 1\n- ไม่มีราคาขาย: สินค้าไม่เคยขายในช่วงและไม่มีในรายการราคาขาย ให้กรอกราคาขายเอง หรือใช้เกณฑ์อายุ\n- ถอย/ยกเลิกไม่ได้: มีใบที่โพสต์ภายหลังของคลังเดียวกัน ให้ถอยหรือยกเลิกใบนั้นก่อน",
+   "en": "## Use\n1. Set the Allowance Account on the inventory accounting mode screen and the variance account (write-down loss) of the NRV document type on the IM GL account setup screen (once)\n2. Press Add Document, choose the period-end date and the warehouse, adjust the criteria if needed\n3. Press Calculate proposal, check the lines, change prices or allowances and add reasons\n4. Save or Submit\n5. Once approved, press Post and check the journal in the confirmation\n\n## Common issues\n- Cannot post because an account is missing: set the accounts in step 1\n- No selling price: the item was not sold in the period and is not in a sales price list; type a price or rely on the age steps\n- Cannot reverse/void: a later review of the same warehouse is posted; reverse or void that one first"
+  },
+  "related": [
+   "ImCostAdjScreen",
+   "ImLandedCostScreen",
+   "ImAccountingSettingScreen",
+   "ImGlAccountSetupScreen"
   ]
  },
  "ImStockBalanceByItemReportScreen": {
