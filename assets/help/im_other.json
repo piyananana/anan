@@ -687,7 +687,42 @@
    "ImCostReconScreen",
    "ImCostHealthScreen",
    "ImStockMovementReportScreen",
-   "ImGlAccountSetupScreen"
+   "ImGlAccountSetupScreen",
+   "ImLandedCostScreen"
+  ]
+ },
+ "ImLandedCostScreen": {
+  "overview": {
+   "th": "ปันค่าขนส่ง อากรขาเข้า ค่าประกัน ค่าพิธีการศุลกากร และค่าใช้จ่ายอื่นที่เกี่ยวกับการซื้อ เข้าต้นทุนของสินค้าในใบรับสินค้า ตามมาตรฐานการบัญชีที่ให้ต้นทุนซื้อรวมค่าใช้จ่ายเหล่านี้\n- บันทึกค่าใช้จ่ายในใบตั้งหนี้ (AP) ตามปกติด้วยบัญชีค่าใช้จ่ายใดก็ได้ แล้วมาเลือกบรรทัดนั้นในใบปันต้นทุนแฝง\n- เลือกได้เฉพาะบรรทัดใบตั้งหนี้ที่ Post แล้ว ไม่ได้สร้างจากใบรับสินค้า และยังมียอดที่ปันได้ ยอดที่ปัน = ยอดก่อน VAT (บาท) แบ่งปันหลายใบได้แต่รวมไม่เกินยอดของบรรทัด\n- หนึ่งใบหนึ่งคลัง เลือกใบรับสินค้าจากผู้ขาย (10, 11, 12, 14) ในคลังนั้น ระบบเพิ่มทุกบรรทัดสินค้าของใบ\n- วิธีปัน: ตามมูลค่ารับ · ตามจำนวน · ตามน้ำหนัก (กรอกต่อบรรทัด) · กำหนดยอดเอง (รวมต้องเท่ายอดค่าใช้จ่าย)\n- ส่วนที่ยังอยู่ในคลังเข้าต้นทุนสินค้า ส่วนที่ขาย/เบิกไปแล้วลงต้นทุนขาย: สินค้า FIFO/เฉพาะเจาะจงใช้ส่วนที่เหลือของชั้นต้นทุนจากใบรับนั้นจริง สินค้าถัวเฉลี่ยใช้ ยอดคงเหลือ ÷ จำนวนที่รับ (ไม่เกิน 100%) สินค้าต้นทุนมาตรฐานลงบัญชีผลต่างทั้งหมด\n- โพสต์: สร้างเอกสารสินค้าประเภท 76 (จำนวน 0 มูลค่า = ส่วนที่เข้าสต็อก) และลงบัญชี Dr สินค้าคงคลัง / Dr ต้นทุนขาย / Cr บัญชีค่าใช้จ่ายของบรรทัดใบตั้งหนี้\n- ต้องขออนุมัติก่อนโพสต์ · ถอยเป็นร่างคืนต้นทุนตรงตัวเมื่อยังไม่มีการเคลื่อนไหวหลังโพสต์ · ยกเลิกดึงต้นทุนแฝงออกจากยอดคงเหลือ ณ วันนี้ และคืนยอดของบรรทัดใบตั้งหนี้ให้ปันใหม่ได้\n\n## ส่วนประกอบของหน้าจอ\n1. หน้ารายการ: การ์ดเงื่อนไขค้นหาและตารางเอกสาร ปุ่ม \"เพิ่มเอกสาร\" และรีเฟรชอยู่บนแถบบน\n2. หน้ารายละเอียด: ลูกศรย้อนกลับ ปุ่มของเอกสาร (บันทึก ส่งอนุมัติ โพสต์ ถอยเป็นร่าง ยกเลิก ลบ) อยู่บนแถบบน\n3. การ์ดข้อมูลเอกสาร 4 กลุ่ม: ① เอกสาร ② คลังสินค้า (ค่าตั้งต้น = คลังหลัก) ③ วิธีปันและยอดค่าใช้จ่ายรวม ④ สาขาและคำอธิบาย\n4. การ์ดค่าใช้จ่ายที่ปัน: กด \"เพิ่มค่าใช้จ่าย\" ค้นหาบรรทัดใบตั้งหนี้แล้วติ๊กเลือก แก้ยอดที่จะปันได้\n5. การ์ดรายการรับที่ปันเข้า: กด \"เพิ่มใบรับสินค้า\" ค้นหาแล้วติ๊กเลือกใบรับ แสดงยอดที่ปัน % ที่ยังอยู่ในคลัง ส่วนเข้าต้นทุนสินค้า และส่วนเข้าต้นทุนขาย\n6. แผงอนุมัติ ประวัติ และการ์ดสรุปยอดพร้อมรายการบัญชี",
+   "en": "Allocates freight, import duty, insurance, customs fees and other purchase-related charges into the cost of the items on goods receipts, as the accounting standard requires these to be part of purchase cost.\n- Record the charge on an AP bill as usual with any expense account, then pick that line on the landed cost document\n- Only posted AP bill lines that were not created from a goods receipt and still have an amount left can be picked; the amount is before VAT in base currency, and a line can be split across documents up to its amount\n- One warehouse per document; pick vendor receipts (10, 11, 12, 14) in that warehouse and every stock line of the receipt is added\n- Methods: by receipt value, by quantity, by weight (entered per line), or manual amounts (must add up to the charges)\n- The part still on hand goes into item cost and the part already sold goes to COGS: FIFO/specific items use the remaining part of the layer from that receipt; average-cost items use stock on hand / quantity received (up to 100%); standard-cost items go to the variance account\n- Posting creates an inventory document of type 76 (quantity 0, value = part into stock) and posts Dr Inventory / Dr COGS / Cr the expense account of each AP bill line\n- Approval is required before posting; reverse to draft restores the exact costs if nothing moved after posting; void takes the landed cost back out of stock on hand today and frees the AP bill lines\n\n## Parts of the screen\n1. List page: search card and document table; Add Document and refresh on the top bar\n2. Detail page: back arrow; document actions (save, submit, post, reverse to draft, void, delete) on the top bar\n3. Document header in 4 groups: (1) document (2) warehouse (default = main warehouse) (3) method and total charges (4) branch and description\n4. Charges card: Add Charges to search AP bill lines and tick them; the amount to allocate can be edited\n5. Receipts card: Add Receipts to search and tick receipts; shows the allocation, % still on hand, part into item cost and part to COGS\n6. Approval panel, history, and the summary card with the journal"
+  },
+  "fields": [
+   {
+    "th": "ยอดที่ปัน (ค่าใช้จ่าย)",
+    "en": "Allocate",
+    "d": {
+     "th": "ยอดจากบรรทัดใบตั้งหนี้ที่จะปันในใบนี้ ไม่เกินยอดที่ยังปันได้",
+     "en": "Amount of the AP bill line to allocate on this document, up to what is still available"
+    }
+   },
+   {
+    "th": "คงเหลือ %",
+    "en": "On hand %",
+    "d": {
+     "th": "สัดส่วนของใบรับนี้ที่ยังอยู่ในคลัง ใช้แบ่งยอดที่ปันเป็นส่วนเข้าต้นทุนสินค้าและส่วนเข้าต้นทุนขาย คิดใหม่ตอนโพสต์",
+     "en": "Share of this receipt still on hand; splits the allocation between item cost and COGS; recalculated at posting"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ใช้งาน\n1. บันทึกใบตั้งหนี้ค่าขนส่ง/อากรตามปกติ\n2. กด เพิ่มเอกสาร เลือกคลังและวิธีปัน\n3. เพิ่มค่าใช้จ่าย (บรรทัดใบตั้งหนี้) และเพิ่มใบรับสินค้าที่เกี่ยวข้อง\n4. ตรวจยอดในตาราง แล้วบันทึก หรือ ส่งอนุมัติ\n5. เมื่ออนุมัติแล้ว กด โพสต์ ตรวจรายการบัญชีในกล่องยืนยัน\n\n## ปัญหาที่พบบ่อย\n- ไม่พบบรรทัดใบตั้งหนี้: ใบตั้งหนี้ยังไม่ Post, เป็นใบที่สร้างจากใบรับสินค้า, หรือถูกปันครบแล้ว\n- ไม่พบใบรับ: ใบรับอยู่คนละคลังกับเอกสาร หรือยังไม่ Post\n- ส่วนเข้าต้นทุนขายมาก: สินค้าในใบรับขายไปแล้ว ควรปันต้นทุนแฝงให้เร็วหลังรับของ",
+   "en": "## Use\n1. Record the freight/duty AP bill as usual\n2. Press Add Document, choose the warehouse and method\n3. Add the charges (AP bill lines) and the related goods receipts\n4. Check the amounts, then Save or Submit\n5. Once approved, press Post and check the journal in the confirmation\n\n## Common issues\n- AP bill line not listed: the bill is not posted, was created from a goods receipt, or is fully allocated\n- Receipt not listed: it is in another warehouse or not posted\n- Large COGS part: the received goods were already sold; allocate landed cost soon after receiving"
+  },
+  "related": [
+   "ImCostAdjScreen",
+   "ApTransactionScreen",
+   "ImTransactionScreen",
+   "ImCostReconScreen"
   ]
  },
  "ImStockBalanceByItemReportScreen": {

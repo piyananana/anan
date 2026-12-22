@@ -28,6 +28,7 @@ class PendingApprovalService {
       _fetchDocQueue(AppConfig.apiIm, 'im_price_change', 'ImPriceChangeScreen', 'เปลี่ยนแปลงราคา', 'Price Change', null, 'price_list_name'),
       _fetchDocQueue(AppConfig.apiIm, 'im_stock_count', 'ImStockCountSummaryScreen', 'ผลการตรวจนับ', 'Stock Count', null, 'warehouse_name_th'),
       _fetchDocQueue(AppConfig.apiIm, 'im_cost_adj', 'ImCostAdjScreen', 'ใบปรับมูลค่าสินค้า', 'Inventory Value Adjustment', 'total_amount', 'warehouse_name_th'),
+      _fetchDocQueue(AppConfig.apiIm, 'im_landed_cost', 'ImLandedCostScreen', 'ใบปันต้นทุนแฝง', 'Landed Cost Allocation', 'total_amount', 'warehouse_name_th'),
       _fetchDocQueue(AppConfig.apiMo, 'mo_header', 'MoHeaderScreen', 'ใบสั่งผลิต', 'Manufacturing Order', null, 'item_name_th'),
       _fetchDocQueue(AppConfig.apiAp, 'ap_bulk_payment', 'ApBulkPaymentScreen', 'ชุดจ่ายแบบกลุ่ม', 'Bulk Payment Batch', 'total_amount_lc', null),
       _fetchDocQueue(AppConfig.apiAr, 'ar_ap_netting', 'ArApNettingScreen', 'หักกลบลบหนี้', 'AR/AP Netting', 'total_amount_lc', 'customer_name_th'),

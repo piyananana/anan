@@ -33,8 +33,8 @@ class ImGlSdt {
   static bool noGl(String s) => s == '85'; // เปลี่ยนแปลงราคา ไม่ลงบัญชี
   static bool showGlDoc(String s) => !noGl(s) && !apLinked.contains(s); // postGlEntry ของ IM เอง
   static bool showInv(String s) => !noGl(s);
-  static bool showCogs(String s) => ['30', '60', ...arLinked].contains(s);
-  static bool showVariance(String s) => ['10', '75', '80', '95', ...apLinked].contains(s); // 10: ราคาซื้อ-ต้นทุนมาตรฐาน, 75: บัญชีปรับมูลค่า, 80: ผลต่างนับ, 95: มาตรฐาน/จริง
+  static bool showCogs(String s) => ['30', '60', '76', ...arLinked].contains(s); // 76: ส่วนที่ขายไปแล้วของต้นทุนแฝง
+  static bool showVariance(String s) => ['10', '75', '76', '80', '95', ...apLinked].contains(s); // 10: ราคาซื้อ-ต้นทุนมาตรฐาน, 75: บัญชีปรับมูลค่า, 80: ผลต่างนับ, 95: มาตรฐาน/จริง
   static bool showWip(String s) => ['90', '95'].contains(s);
   static bool showGrir(String s) => s == '10';
   static bool showConsign(String s) => s == '13' || s == '16'; // '16' คืนสินค้าฝากขาย: Dr เจ้าหนี้ฝากขาย
@@ -986,6 +986,18 @@ class _ImGlSetupFormState extends State<_ImGlSetupForm> with ImMasterKit {
             lines: [_JournalLine('', isEnglish ? 'The variance field is the default; each line can choose its own account' : 'ช่องบัญชีผลต่างเป็นค่าตั้งต้น · แต่ละรายการเลือกบัญชีเองได้')],
           ),
         ];
+      case '76': // LDC — ปันต้นทุนแฝง (imLandedCostController.js)
+        return [
+          _JournalSection(
+            title: isEnglish ? 'Allocate charges from AP bills' : 'ปันค่าใช้จ่ายจากใบตั้งหนี้',
+            lines: [
+              _JournalLine('Dr', inv),
+              _JournalLine('Dr', isEnglish ? 'COGS (part already sold): item → category → this field → company' : 'ต้นทุนขาย (ส่วนที่ขายไปแล้ว): สินค้า → หมวด → ช่องนี้ → บริษัท'),
+              _JournalLine('Dr', isEnglish ? 'Variance (standard-cost items)' : 'ผลต่าง (สินค้าต้นทุนมาตรฐาน)'),
+              _JournalLine('  Cr', isEnglish ? 'Expense account of each AP bill line' : 'บัญชีค่าใช้จ่ายของบรรทัดใบตั้งหนี้'),
+            ],
+          ),
+        ];
       case '80': // AJS — ปรับยอดสินค้า
         return [
           _JournalSection(
@@ -1169,7 +1181,7 @@ class _ImGlSetupFormState extends State<_ImGlSetupForm> with ImMasterKit {
   Widget _buildJournalPreview(bool isEnglish) {
     final sections = _journalSections(isEnglish);
     if (sections.isEmpty) return const SizedBox.shrink();
-    final isLive = ['75', '80', '60', '70', '10', '11', '12', '13', '14', '16', '30', '31', '32', '33', '15', '20', '25', '35', '40', '45'].contains(_sdt);
+    final isLive = ['75', '76', '80', '60', '70', '10', '11', '12', '13', '14', '16', '30', '31', '32', '33', '15', '20', '25', '35', '40', '45'].contains(_sdt);
 
     return kCard(
       title: isEnglish ? 'Journal entry preview' : 'ตัวอย่างการลงบัญชี',
