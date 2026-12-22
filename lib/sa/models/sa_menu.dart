@@ -152,6 +152,7 @@ import '../../im/screens/im_cost_health_screen.dart';
 import '../../im/screens/im_cost_adj_screen.dart';
 import '../../im/screens/im_landed_cost_screen.dart';
 import '../../im/screens/im_nrv_screen.dart';
+import '../../im/screens/im_std_cost_screen.dart';
 import '../../im/screens/im_stock_balance_by_item_report_screen.dart';
 import '../../im/screens/im_stock_aging_report_screen.dart';
 import '../../im/screens/im_consignment_settlement_screen.dart';
@@ -466,6 +467,7 @@ class Menu {
     'ImCostAdjScreen': (context) => const ImCostAdjScreen(),
     'ImLandedCostScreen': (context) => const ImLandedCostScreen(),
     'ImNrvScreen': (context) => const ImNrvScreen(),
+    'ImStdCostScreen': (context) => const ImStdCostScreen(),
     'ImStockBalanceByItemReportScreen': (context) => const ImStockBalanceByItemReportScreen(),
     'ImStockAgingReportScreen': (context) => const ImStockAgingReportScreen(),
     'ImConsignmentSettlementScreen': (context) => const ImConsignmentSettlementScreen(),

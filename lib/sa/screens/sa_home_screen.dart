@@ -39,6 +39,7 @@ import '../../im/screens/im_price_change_screen.dart';
 import '../../im/screens/im_cost_adj_screen.dart';
 import '../../im/screens/im_landed_cost_screen.dart';
 import '../../im/screens/im_nrv_screen.dart';
+import '../../im/screens/im_std_cost_screen.dart';
 import '../../im/screens/im_stock_count_summary_screen.dart';
 import '../../mo/screens/mo_header_screen.dart';
 import '../utils/sa_menu_theme.dart';
@@ -256,6 +257,9 @@ class HomeScreenState extends State<HomeScreen> {
         break;
       case 'ImNrvScreen':
         target = ImNrvScreen(initialDetailId: item.id);
+        break;
+      case 'ImStdCostScreen':
+        target = ImStdCostScreen(initialDetailId: item.id);
         break;
       case 'MoHeaderScreen':
         target = MoHeaderScreen(initialDetailId: item.id);
@@ -1345,6 +1349,8 @@ class _PendingApprovalsDialog extends StatelessWidget {
         return Icons.local_shipping_outlined;
       case 'im_nrv':
         return Icons.trending_down_outlined;
+      case 'im_std_cost':
+        return Icons.straighten_outlined;
       case 'im_stock_count':
         return Icons.fact_check_outlined;
       case 'mo_header':
