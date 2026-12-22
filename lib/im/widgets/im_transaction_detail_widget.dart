@@ -833,7 +833,8 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
       for (var i = 0; i < _dimTypes.length; i++) {
         _dimValues[_dimTypes[i].typeCode] = dimValueResults[i];
       }
-      _docTypes = (results[0] as List<ModuleDocument>).where((d) => d.isDocType).toList();
+      // '75' ปรับมูลค่าสินค้า บันทึกที่เมนูใบปรับมูลค่าสินค้าเท่านั้น (backend ปฏิเสธเช่นกัน)
+      _docTypes = (results[0] as List<ModuleDocument>).where((d) => d.isDocType && d.sysDocType != '75').toList();
       _openPeriods = results[1] as List<PostingPeriod>;
       _vatRates = (results[2] as List<VatRate>).where((v) => v.isActive).toList();
       _currencies = results[3] as List<Currency>;

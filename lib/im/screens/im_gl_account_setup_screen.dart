@@ -34,7 +34,7 @@ class ImGlSdt {
   static bool showGlDoc(String s) => !noGl(s) && !apLinked.contains(s); // postGlEntry ของ IM เอง
   static bool showInv(String s) => !noGl(s);
   static bool showCogs(String s) => ['30', '60', ...arLinked].contains(s);
-  static bool showVariance(String s) => ['10', '80', '95', ...apLinked].contains(s); // 10: ราคาซื้อ-ต้นทุนมาตรฐาน, 80: ผลต่างนับ, 95: มาตรฐาน/จริง
+  static bool showVariance(String s) => ['10', '75', '80', '95', ...apLinked].contains(s); // 10: ราคาซื้อ-ต้นทุนมาตรฐาน, 75: บัญชีปรับมูลค่า, 80: ผลต่างนับ, 95: มาตรฐาน/จริง
   static bool showWip(String s) => ['90', '95'].contains(s);
   static bool showGrir(String s) => s == '10';
   static bool showConsign(String s) => s == '13' || s == '16'; // '16' คืนสินค้าฝากขาย: Dr เจ้าหนี้ฝากขาย
@@ -971,6 +971,21 @@ class _ImGlSetupFormState extends State<_ImGlSetupForm> with ImMasterKit {
             ],
           ),
         ];
+      case '75': // IVA — ปรับมูลค่าสินค้า (imCostAdjController.js) บัญชีปรับมูลค่า = ช่องบัญชีผลต่าง (บรรทัดเลือกเองได้)
+        return [
+          _JournalSection(
+            title: isEnglish ? 'Increase value' : 'เพิ่มมูลค่า',
+            lines: [_JournalLine('Dr', inv), _JournalLine('  Cr', variance)],
+          ),
+          _JournalSection(
+            title: isEnglish ? 'Decrease value' : 'ลดมูลค่า',
+            lines: [_JournalLine('Dr', variance), _JournalLine('  Cr', inv)],
+          ),
+          _JournalSection(
+            title: isEnglish ? 'Adjustment account' : 'บัญชีปรับมูลค่า',
+            lines: [_JournalLine('', isEnglish ? 'The variance field is the default; each line can choose its own account' : 'ช่องบัญชีผลต่างเป็นค่าตั้งต้น · แต่ละรายการเลือกบัญชีเองได้')],
+          ),
+        ];
       case '80': // AJS — ปรับยอดสินค้า
         return [
           _JournalSection(
@@ -1154,7 +1169,7 @@ class _ImGlSetupFormState extends State<_ImGlSetupForm> with ImMasterKit {
   Widget _buildJournalPreview(bool isEnglish) {
     final sections = _journalSections(isEnglish);
     if (sections.isEmpty) return const SizedBox.shrink();
-    final isLive = ['80', '60', '70', '10', '11', '12', '13', '14', '16', '30', '31', '32', '33', '15', '20', '25', '35', '40', '45'].contains(_sdt);
+    final isLive = ['75', '80', '60', '70', '10', '11', '12', '13', '14', '16', '30', '31', '32', '33', '15', '20', '25', '35', '40', '45'].contains(_sdt);
 
     return kCard(
       title: isEnglish ? 'Journal entry preview' : 'ตัวอย่างการลงบัญชี',

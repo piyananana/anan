@@ -36,6 +36,7 @@ import '../../po/screens/po_pr_transaction_screen.dart';
 import '../../po/screens/po_transaction_screen.dart';
 import '../../so/screens/so_transaction_screen.dart';
 import '../../im/screens/im_price_change_screen.dart';
+import '../../im/screens/im_cost_adj_screen.dart';
 import '../../im/screens/im_stock_count_summary_screen.dart';
 import '../../mo/screens/mo_header_screen.dart';
 import '../utils/sa_menu_theme.dart';
@@ -244,6 +245,9 @@ class HomeScreenState extends State<HomeScreen> {
         break;
       case 'ImStockCountSummaryScreen':
         target = ImStockCountSummaryScreen(initialCountId: item.id);
+        break;
+      case 'ImCostAdjScreen':
+        target = ImCostAdjScreen(initialDetailId: item.id);
         break;
       case 'MoHeaderScreen':
         target = MoHeaderScreen(initialDetailId: item.id);
@@ -1326,6 +1330,8 @@ class _PendingApprovalsDialog extends StatelessWidget {
       case 'so_transaction':
         return Icons.point_of_sale_outlined;
       case 'im_price_change':
+        return Icons.price_change_outlined;
+      case 'im_cost_adj':
         return Icons.price_change_outlined;
       case 'im_stock_count':
         return Icons.fact_check_outlined;

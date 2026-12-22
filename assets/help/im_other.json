@@ -592,7 +592,8 @@
    "ImStockMovementReportScreen",
    "ImPeriodClosingScreen",
    "ImCostVarianceScreen",
-   "ImCostHealthScreen"
+   "ImCostHealthScreen",
+   "ImCostAdjScreen"
   ]
  },
  "ImCostVarianceScreen": {
@@ -643,7 +644,50 @@
    "ImCostReconScreen",
    "ImCostVarianceScreen",
    "ImStockMovementReportScreen",
-   "ImPeriodClosingScreen"
+   "ImPeriodClosingScreen",
+   "ImCostAdjScreen"
+  ]
+ },
+ "ImCostAdjScreen": {
+  "overview": {
+   "th": "ปรับมูลค่าสินค้าคงเหลือโดยไม่เปลี่ยนจำนวน เช่น แก้ราคาที่กรอกผิดในใบรับที่มีการขายตามไปแล้ว หรือปรับต้นทุนให้ตรงกับความเป็นจริง\n- หนึ่งใบหนึ่งคลัง แต่ละรายการเลือกวิธี: ปรับมูลค่า ± (บาท) หรือกำหนดต้นทุนต่อหน่วยใหม่\n- ปรับมูลค่าบวก: เพิ่มต้นทุนต่อหน่วยเท่ากันทุกตำแหน่ง/ล็อต · ลบ: ลดตามสัดส่วนมูลค่า ต้นทุนไม่ติดลบ · กำหนดทุนใหม่: ทุกตำแหน่ง/ล็อต/ชั้นต้นทุนของสินค้าในคลังนั้นเป็นค่านี้\n- ใช้ได้กับวิธีต้นทุนถัวเฉลี่ย FIFO และเฉพาะเจาะจง (ต้นทุนมาตรฐานใช้เอกสารปรับต้นทุนมาตรฐาน) · ต้องมีจำนวนคงเหลือ และมูลค่าหลังปรับไม่ติดลบ\n- ต้องขออนุมัติก่อนโพสต์ (ผู้อนุมัติของเมนูนี้ · ไม่มีผู้อนุมัติและเมนูให้ผ่าน = อนุมัติทันที)\n- โพสต์: สร้างเอกสารสินค้าประเภท 75 (จำนวน 0 มูลค่า = ยอดปรับ) รายงานสต็อก บัญชีคุมสินค้า และกระทบยอดเห็นทันที และลงบัญชี เพิ่มมูลค่า Dr สินค้าคงคลัง / Cr บัญชีปรับมูลค่า ลดมูลค่ากลับทิศ\n- บัญชีปรับมูลค่า: เลือกต่อรายการได้ ไม่เลือก = ช่องบัญชีผลต่างของประเภทเอกสารที่หน้าตั้งค่าบัญชี IM\n- ถอยเป็นร่าง: คืนต้นทุนก่อนโพสต์ตรงตัว ทำได้เมื่องวดยังเปิดและไม่มีการเคลื่อนไหวของสินค้าเหล่านั้นในคลังหลังโพสต์\n- ยกเลิก: ปรับมูลค่ากลับด้วยยอดเท่าเดิม ณ วันนี้ กับยอดคงเหลือปัจจุบัน และกลับรายการบัญชี (สินค้าที่จ่ายออกหมดแล้วยกเลิกไม่ได้ ให้ทำใบใหม่แทน)\n\n## ส่วนประกอบของหน้าจอ\n1. หน้ารายการ: การ์ดเงื่อนไขค้นหา (ช่วงวันที่ เลขที่/คลัง สถานะ) และตารางเอกสาร ปุ่ม \"เพิ่มเอกสาร\" และรีเฟรชอยู่บนแถบบน\n2. หน้ารายละเอียด: ลูกศรย้อนกลับไปหน้ารายการ ปุ่มของเอกสาร (บันทึก ส่งอนุมัติ โพสต์ ถอยเป็นร่าง ยกเลิก ลบ) อยู่บนแถบบน\n3. การ์ดข้อมูลเอกสาร 4 กลุ่ม: ① เอกสาร (ประเภท เลขที่ วันที่) ② คลังสินค้า (เลือกจากหน้าค้นหาคลัง) ③ ยอดปรับ (ยอดรวม เอกสารสินค้าและรายการบัญชีที่สร้าง) ④ เพิ่มเติม (สาขา เหตุผล) ย่อเป็นแถบสรุปได้\n4. การ์ดรายการปรับมูลค่า: กด \"เพิ่มรายการ\" เพื่อค้นหาสินค้าจากหน้าค้นหาสินค้ามาตรฐาน แต่ละแถวมีวิธีปรับ ยอดปรับหรือทุนใหม่ ต้นทุนปัจจุบัน (คงเหลือ มูลค่า ทุนเฉลี่ย) ยอดปรับ ทุนเฉลี่ยใหม่ บัญชีปรับมูลค่า (แตะเพื่อค้นหาบัญชี) และหมายเหตุ\n5. แผงอนุมัติ และประวัติการถอย/ยกเลิก (เมื่อมี)\n6. การ์ดสรุปยอด: เพิ่มมูลค่า ลดมูลค่า ยอดปรับสุทธิ และรายการบัญชี (ตัวอย่างก่อนโพสต์ / จริงหลังโพสต์ และรายการกลับเมื่อยกเลิก)",
+   "en": "Adjusts the value of stock on hand without changing quantity, e.g. to fix a wrong price on a receipt that was already sold from, or to bring cost in line with reality.\n- One warehouse per document; each line uses Adjust value (+/- amount) or Set unit cost\n- A positive amount adds the same cost per unit to every location/lot; a negative amount reduces in proportion to value so cost never goes negative; Set unit cost puts every location/lot/layer of the item in that warehouse at the new cost\n- Works with average, FIFO and specific costing (standard-cost items use the standard cost revision); the item must have stock on hand and the value after adjustment cannot be negative\n- Must be approved before posting (approvers of this menu; no approvers and the menu allows it = approved at once)\n- Posting creates an inventory document of type 75 (quantity 0, value = adjustment) so stock reports, the stock card and the reconciliation see it, and posts increase Dr Inventory / Cr adjustment account, decrease the reverse\n- Adjustment account: can be chosen per line; blank = the variance field of the document type on the IM GL account setup\n- Reverse to draft restores the exact costs from before posting; allowed while the period is open and no movement of those items happened in the warehouse after posting\n- Void adjusts the same amount back today on the stock now on hand and reverses the journal (items with nothing left on hand cannot be voided; make a new adjustment instead)\n\n## Parts of the screen\n1. List page: search card (date range, number/warehouse, status) and the document table; Add Document and refresh are on the top bar\n2. Detail page: back arrow to the list; document actions (save, submit, post, reverse to draft, void, delete) are on the top bar\n3. Document header card in 4 groups: (1) document (type, number, date) (2) warehouse (from the warehouse search) (3) adjustment (total, inventory document and journal created) (4) more (branch, reason); it can collapse to a summary bar\n4. Items card: press Add Line to find items with the standard item search; each row has the method, amount or new cost, current cost (on hand, value, average), adjustment, new average, adjustment account (tap to search accounts) and remark\n5. Approval panel and reverse/void history (when present)\n6. Summary card: value increase, decrease, net adjustment and the journal (preview before posting, actual after posting, and the reversal when voided)"
+  },
+  "fields": [
+   {
+    "th": "วิธี",
+    "en": "Method",
+    "d": {
+     "th": "ปรับมูลค่า ± = ยอดเงินที่จะเพิ่ม (บวก) หรือลด (ลบ) · กำหนดต้นทุน/หน่วยใหม่ = ต้นทุนต่อหน่วยหลักที่ต้องการ ระบบคำนวณยอดปรับให้",
+     "en": "Adjust value = amount to add (positive) or remove (negative); Set unit cost = the wanted cost per base unit, the system works out the adjustment"
+    }
+   },
+   {
+    "th": "บัญชีปรับมูลค่า",
+    "en": "Adjustment account",
+    "d": {
+     "th": "บัญชีคู่กับสินค้าคงคลัง แตะเพื่อเลือก กดค้างเพื่อล้าง · ว่าง = บัญชีผลต่างของประเภทเอกสาร",
+     "en": "The account paired with inventory; tap to choose, long-press to clear; blank = the document type variance account"
+    }
+   },
+   {
+    "th": "ทุนเฉลี่ยหลังปรับ",
+    "en": "Avg after",
+    "d": {
+     "th": "(มูลค่าปัจจุบัน + ยอดปรับ) หาร จำนวนคงเหลือ ในคลังนี้ · ระบบอ่านต้นทุนปัจจุบันอีกครั้งตอนโพสต์",
+     "en": "(Current value + adjustment) divided by quantity on hand in this warehouse; the current cost is read again at posting"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## สร้างและโพสต์\n1. กด เพิ่มเอกสาร เลือกประเภทเอกสาร วันที่ และคลัง\n2. กด เพิ่มรายการ ค้นหาสินค้า เลือกวิธี และกรอกยอดปรับหรือทุนใหม่ ใส่เหตุผล\n3. กด บันทึก หรือ ส่งอนุมัติ (ระบบบันทึกให้ก่อนส่ง)\n4. เมื่ออนุมัติแล้ว กด โพสต์ ตรวจรายการบัญชีในกล่องยืนยัน\n\n## แก้ไขหลังโพสต์\n- ยังไม่มีการเคลื่อนไหวหลังโพสต์: ถอยเป็นร่าง แก้ แล้วขออนุมัติใหม่\n- มีการเคลื่อนไหวแล้ว: ยกเลิก (ปรับกลับ ณ วันนี้) แล้วทำใบใหม่\n\n## ปัญหาที่พบบ่อย\n- ไม่มีประเภทเอกสารให้เลือก: ต้องมีประเภทเอกสารระบบ 75 และผู้ใช้มีสิทธิ์ประเภทเอกสารนั้น\n- โพสต์ไม่ได้เพราะไม่มีบัญชีปรับมูลค่า: ตั้งช่องบัญชีผลต่างของประเภทเอกสารที่หน้าตั้งค่าบัญชี IM หรือเลือกบัญชีในรายการ\n- ถอยเป็นร่างไม่ได้: มีเอกสารสินค้าเคลื่อนไหวหลังโพสต์ ใช้ยกเลิกแทน",
+   "en": "## Create and post\n1. Press Add Document, choose the document type, date and warehouse\n2. Press Add Line, find the item, choose the method, enter the amount or new cost and a reason\n3. Press Save or Submit (it is saved before submitting)\n4. Once approved, press Post and check the journal in the confirmation\n\n## Changing it after posting\n- No movement since posting: reverse to draft, edit, and request approval again\n- Movements since posting: void (adjusts back today) and make a new one\n\n## Common issues\n- No document type to choose: a document type with system type 75 must exist and the user needs rights to it\n- Cannot post for lack of an adjustment account: set the variance field of the document type on the IM GL account setup, or choose an account on the line\n- Cannot reverse to draft: inventory documents moved those items after posting; void instead"
+  },
+  "related": [
+   "ImCostReconScreen",
+   "ImCostHealthScreen",
+   "ImStockMovementReportScreen",
+   "ImGlAccountSetupScreen"
   ]
  },
  "ImStockBalanceByItemReportScreen": {

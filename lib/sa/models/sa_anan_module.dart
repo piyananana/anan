@@ -82,6 +82,7 @@ const Map<String, String> imSysDocType = {
   '45': 'เพิ่มหนี้ลูกหนี้ - Debit Note to Customer', // dn (-stock +ar)
   '60': 'เบิกสินค้า - Issue Stock', // issue (-stock) for project, ...
   '70': 'โอนสินค้า - Transfer in-out', // transfer between location (=stock)
+  '75': 'ปรับมูลค่าสินค้า - Inventory Value Adjustment', // ปรับมูลค่าโดยไม่เปลี่ยนจำนวน (ใบปรับมูลค่าสินค้า imCostAdjController) — สร้างจากเมนูของตัวเองเท่านั้น
   '80': 'ปรับยอดสินค้า - Adjust quantity', // adjust (+-stock) for Phys.Count, ...
   '85': 'เปลี่ยนแปลงราคา - Price Change', // im_price_change — เปลี่ยนราคาขาย/ซื้อใน im_price_list_detail เท่านั้น
                                           // ไม่กระทบจำนวน/มูลค่าสต็อกเลย อยู่ใต้ IM เพราะใช้ร่วมกันทั้งฝั่งซื้อ
