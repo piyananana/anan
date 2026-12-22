@@ -505,12 +505,14 @@
  },
  "ImStockMovementReportScreen": {
   "overview": {
-   "th": "บัญชีคุมสินค้า (Stock card): ต่อคลังและสินค้า แสดงยอดยกมา → รายการรับ/จ่าย → คงเหลือสะสม พร้อมมูลค่า รวมยอดยกมาที่นำเข้า ตัวเลขสรุปแสดงยกมา รับ จ่าย ยกไป และร่างค้าง\n\nตั้งเงื่อนไขในแผงซ้าย กด \"ประมวลผล\" แล้วส่งออก PDF/Excel ได้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ สินค้า คลัง หมวด ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ยอดยกมา รับ จ่าย คงเหลือ มูลค่า (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: ต่อคลังและสินค้า: ยอดยกมา รายการรับ/จ่าย คงเหลือสะสม และมูลค่า เลื่อนได้ทั้งแนวตั้งและแนวนอน",
-   "en": "Stock card per warehouse and item: opening → receipts/issues → running balance, with values, including imported opening balances. Tiles show opening, in, out, closing and open drafts.\n\nSet conditions on the left, press \"Generate\", then export PDF/Excel.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: date range, item, warehouse, category. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: opening, in, out, closing, value (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: per warehouse and item: opening, receipts/issues, running balance and value; scrolls both ways"
+   "th": "บัญชีคุมสินค้า (Stock card): ต่อคลังและสินค้า แสดงยอดยกมา → รายการรับ/จ่าย → คงเหลือสะสม พร้อมมูลค่า รวมยอดยกมาที่นำเข้า\n- แสดงจำนวน + มูลค่า: ต้นทุน/หน่วยของรายการ ต้นทุนเฉลี่ยคงเหลือหลังรายการ และ % ที่ต้นทุนเฉลี่ยเปลี่ยนจากแถวก่อน ระบายเมื่อเปลี่ยนเกินเกณฑ์ (5/10/20%) ใช้หาว่าต้นทุนเปลี่ยนเพราะรายการไหน ตัวเลขสรุปแสดงยกมา รับ จ่าย ยกไป และร่างค้าง\n\nตั้งเงื่อนไขในแผงซ้าย กด \"ประมวลผล\" แล้วส่งออก PDF/Excel ได้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่ สินค้า คลัง หมวด ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: ยอดยกมา รับ จ่าย คงเหลือ มูลค่า (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: ต่อคลังและสินค้า: ยอดยกมา รายการรับ/จ่าย คงเหลือสะสม และมูลค่า เลื่อนได้ทั้งแนวตั้งและแนวนอน",
+   "en": "Stock card per warehouse and item: opening → receipts/issues → running balance, with values, including imported opening balances.\n- With quantity + value: the line unit cost, the average cost after the line, and the % change of the average from the previous row, shaded over the threshold (5/10/20%), to find which document moved the cost. Tiles show opening, in, out, closing and open drafts.\n\nSet conditions on the left, press \"Generate\", then export PDF/Excel.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, (none; printing and export are in the result tabs) (after processing)\n2. Left condition panel: date range, item, warehouse, category. Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n4. Summary cards: opening, in, out, closing, value (collapsible to one line)\n5. View tabs: On-screen table, Print preview (PDF), Download Excel\n6. Result table: per warehouse and item: opening, receipts/issues, running balance and value; scrolls both ways"
   },
   "related": [
    "ImItemTransactionReportScreen",
-   "ImStockBalanceByItemReportScreen"
+   "ImStockBalanceByItemReportScreen",
+   "ImCostHealthScreen",
+   "ImCostReconScreen"
   ],
   "fields": [
    {
@@ -536,12 +538,113 @@
      "th": "เลือกได้เฉพาะสาขาที่มีสิทธิ์",
      "en": "Only branches you are granted."
     }
+   },
+   {
+    "th": "เปลี่ยน %",
+    "en": "Avg change %",
+    "d": {
+     "th": "ต้นทุนเฉลี่ยคงเหลือหลังรายการนี้ เทียบแถวก่อนในการ์ดเดียวกัน · ตัวเลขสรุป \"ต้นทุนเฉลี่ยเปลี่ยนมาก\" นับรายการที่เกินเกณฑ์",
+     "en": "Average cost after this line compared with the previous row of the same card; the \"Average cost jumps\" card counts lines over the threshold"
+    }
    }
   ],
   "steps": {
    "th": "## ออกรายงาน\n1. กำหนดเงื่อนไขในแผงซ้าย (ช่วงวันที่/งวด และตัวกรองที่ต้องการ)\n2. กด ประมวลผล\n3. ตรวจผลในการ์ดสรุปและตาราง\n4. แท็บ ตัวอย่างพิมพ์ (PDF) ใช้พิมพ์หรือบันทึก PDF แท็บ ดาวน์โหลด Excel แสดงตัวอย่าง 30 แถวแรกและปุ่มดาวน์โหลด (ไฟล์มีครบทุกแถว หัว 3 บรรทัด ตรึงแถวหัวตาราง)\n\n## บันทึกเงื่อนไขที่ใช้บ่อย\n1. ตั้งเงื่อนไขให้เรียบร้อย กด \"+ บันทึกเงื่อนไขนี้\" ตั้งชื่อ แล้วบันทึก\n2. ครั้งต่อไปกดชื่อเงื่อนไขที่บันทึกไว้ แล้วกด ประมวลผล\n3. เงื่อนไขที่บันทึกเก็บแยกตามผู้ใช้ในเครื่องนี้\n\n## ปัญหาที่พบบ่อย\n- ไม่มีข้อมูล: ตรวจช่วงวันที่ และตัวกรองที่ตั้งค้างไว้ (ดูบรรทัดเงื่อนไข)\n- ปุ่มพิมพ์/ส่งออกกดไม่ได้: ยังไม่ได้กดประมวลผล หรือไม่มีสิทธิ์พิมพ์/ส่งออกในเมนูนี้",
    "en": "## Run the report\n1. Set the conditions on the left (date range/period and any filters)\n2. Press Generate\n3. Review the summary cards and table\n4. Print preview (PDF) prints or saves the PDF; Download Excel previews the first 30 rows and downloads the file (all rows, 3 header lines, frozen header row)\n\n## Save conditions you use often\n1. Set the conditions, press \"+ Save these conditions\", name it and save\n2. Next time click the saved name, then Generate\n3. Saved conditions are kept per user on this computer\n\n## Common problems\n- No data: check the date range and any filters left on (see the condition line)\n- Print/export disabled: not generated yet, or no print/export right on this menu"
   }
+ },
+ "ImCostReconScreen": {
+  "overview": {
+   "th": "เทียบมูลค่าสต็อกจากระบบสินค้ากับยอดบัญชีสินค้าคงเหลือใน GL ณ วันที่ ต่อบัญชีสต็อก และอธิบายว่าต่างกันเพราะอะไร\n- มูลค่าสต็อกมาจากรายการเคลื่อนไหวชุดเดียวกับรายงานคงเหลือ ณ วันที่ (เอกสาร IM ฝั่งรับของการโอน และยอดยกมานำเข้า)\n- บัญชีสต็อกของแต่ละรายการ: คลัง → สินค้า → หมวดสินค้า → ประเภทเอกสาร IM → ค่าตั้งต้นของบริษัท (ลำดับเดียวกับตอน Post)\n- โหมดบัญชีของบรรทัดใช้โหมดที่บันทึกตอน Post: Perpetual ลง GL ทุกเอกสาร · Periodic ลงบัญชีซื้อ แล้วปรับบัญชีสต็อกตอนปิดงวด\n- ใต้แต่ละบัญชีมีคำอธิบายผลต่าง 6 ส่วนที่รวมกันเท่าผลต่างพอดี:\n  ผลต่างรายเอกสาร Perpetual (ควรเป็น 0) · ยอดยกมานำเข้าที่ไม่มีรายการ GL · สต็อก Periodic (เข้า GL ตอนปิดงวด) · รายการปิดงวด Periodic · GL ของเอกสาร Periodic ที่ลงบัญชีนี้ · GL ที่ไม่ได้มาจากเอกสารสินค้า (ยกมา JV AP ลงตรง)\n- อ่านอย่างเดียว ไม่เปลี่ยนตัวเลขใด ๆ\n\n## ส่วนประกอบของหน้าจอ\n1. แผงเงื่อนไขด้านซ้าย: ณ วันที่ (ปุ่มลัด วันนี้ สิ้นเดือนก่อน สิ้นปีก่อน) และเงื่อนไขที่บันทึกไว้\n2. การ์ดตัวเลขสรุป: มูลค่าสต็อก ยอด GL ผลต่าง ผลต่างรายเอกสาร ปิดงวด Periodic ล่าสุด\n3. แถบเครื่องมือ: แสดงรายการประกอบ (เอกสารและรายการ GL ของแต่ละส่วน) และเฉพาะบัญชีที่มีผลต่าง\n4. ตาราง: แถวบัญชีที่มีผลต่างเป็นตัวแดง กดเลขที่เอกสาร IM เพื่อเปิดดู",
+   "en": "Compares the stock value from the inventory ledger with the inventory accounts in GL on a date, per inventory account, and explains the difference.\n- Stock value uses the same movements as the stock-as-of reports (IM documents, the receiving side of transfers, imported opening balances)\n- Inventory account per line: warehouse → item → category → IM document type → company default (the same order as at Post)\n- Each line uses the accounting mode saved at Post: Perpetual posts GL on every document; Periodic posts to purchases and the inventory account is trued up at period closing\n- Under each account, six parts explain the difference and add up to it exactly:\n  Perpetual document differences (should be 0) · imported opening stock without GL · Periodic stock (reaches GL only at closing) · Periodic closing entries · GL of Periodic documents in this account · GL not from inventory documents (BF, JV, AP direct)\n- Read only; nothing is changed\n\n## Parts of the screen\n1. Left panel: as-of date (shortcuts today, end of last month, end of last year) and saved conditions\n2. Summary cards: stock value, GL balance, difference, document differences, last Periodic closing\n3. Toolbar: show supporting entries (documents and GL entries of each part) and only accounts with a difference\n4. Table: accounts with a difference in red; tap an IM document number to open it"
+  },
+  "fields": [
+   {
+    "th": "ผลต่าง GL − สต็อก",
+    "en": "GL - stock",
+    "d": {
+     "th": "ยอดบัญชีใน GL ลบมูลค่าสต็อกของบัญชีนั้น · บวก = GL สูงกว่า",
+     "en": "GL balance minus the stock value of that account; positive = GL is higher"
+    }
+   },
+   {
+    "th": "ผลต่างรายเอกสาร (Perpetual)",
+    "en": "Document differences (Perpetual)",
+    "d": {
+     "th": "เอกสารที่รายการ GL ในบัญชีสต็อกไม่เท่ามูลค่าที่ขยับสต็อก เช่น ลงบัญชีอื่น หรือแก้รายการ GL เอง",
+     "en": "Documents whose GL on the inventory account does not equal the stock movement, e.g. posted to another account or edited by hand"
+    }
+   },
+   {
+    "th": "GL ที่ไม่ได้มาจากเอกสารสินค้า",
+    "en": "GL not from inventory documents",
+    "d": {
+     "th": "ยอดยกมา (BF) JV ที่บันทึกเอง หรือใบตั้งหนี้ที่ลงบัญชีสต็อกตรง ตรวจทีละรายการ",
+     "en": "Opening balance (BF), manual JVs, or AP bills posted straight to an inventory account; check each one"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ใช้งาน\n1. เลือกวันที่ (มักเป็นวันสิ้นงวด) แล้วกด ประมวลผล\n2. ดูบัญชีที่มีผลต่าง แล้วอ่านคำอธิบายผลต่างใต้บัญชีนั้น\n3. เลือก แสดงรายการประกอบ แล้วกดเลขที่เอกสารเพื่อตรวจ\n\n## อ่านผลอย่างไร\n- โหมด Periodic ก่อนปิดงวด: ผลต่างส่วนใหญ่อยู่ที่ \"สต็อก Periodic\" และ \"GL ที่ไม่ได้มาจากเอกสารสินค้า\" (ยอดยกมา) เป็นเรื่องปกติ หลังปิดงวดสองส่วนนี้จะหักล้างกับรายการปิดงวด\n- ผลต่างรายเอกสารไม่เป็น 0: ตรวจการตั้งค่าบัญชีสต็อก (คลัง สินค้า หมวด ประเภทเอกสาร) หรือรายการ GL ที่ถูกแก้\n- \"GL ของเอกสาร Periodic ที่ลงบัญชีนี้\": บัญชีเดียวกันถูกตั้งเป็นทั้งบัญชีสต็อกและบัญชีซื้อ ควรแยกบัญชี\n\n## ปัญหาที่พบบ่อย\n- \"หาบัญชีสต็อกไม่ได้\": สินค้า/คลังไม่มีบัญชีสต็อกทุกระดับ ตั้งค่าที่หน้าโหมดบัญชีสินค้าคงคลัง",
+   "en": "## Use\n1. Pick a date (usually a period end) and press Generate\n2. Look at accounts with a difference and read the explanation under each\n3. Choose Show supporting entries and tap a document number to check it\n\n## Reading the result\n- Periodic mode before closing: most of the difference sits in \"Periodic stock\" and \"GL not from inventory documents\" (opening balance); this is normal and closing offsets them\n- Document differences not 0: check the inventory account settings (warehouse, item, category, document type) or edited GL entries\n- \"GL of Periodic documents in this account\": the same account is set as both inventory and purchases; separate them\n\n## Common issues\n- \"No inventory account resolved\": the item/warehouse has no inventory account at any level; set one on the inventory accounting mode screen"
+  },
+  "related": [
+   "ImStockMovementReportScreen",
+   "ImPeriodClosingScreen",
+   "ImCostVarianceScreen",
+   "ImCostHealthScreen"
+  ]
+ },
+ "ImCostVarianceScreen": {
+  "overview": {
+   "th": "แยกยอดในบัญชีผลต่างต้นทุนตามที่มา เอกสาร ผู้ขาย และเดือน ใช้ดูว่าผลต่างเกิดจากอะไร และขนาดของปัญหาราคาเปลี่ยนหลังรับของ\n- บัญชีผลต่าง = บัญชีผลต่างต้นทุนที่ตั้งไว้ที่ประเภทเอกสาร IM หมวดสินค้า และประเภทเอกสารใบสั่งผลิต\n- ที่มา: ราคาใบแจ้งหนี้ต่างจากใบรับ (ใบตั้งหนี้ของใบรับ 10/12) · ส่งคืน/ส่วนลด/เพิ่มหนี้ภายหลัง (IM 15/20/25) · ต้นทุนมาตรฐานต่างจากราคาซื้อ · ผลต่างการผลิต · ตรวจนับ · เอกสารสินค้าอื่น · บันทึก GL เอง\n- ยอด = เดบิต − เครดิต: บวก = ต้นทุนเพิ่ม (ค่าใช้จ่าย) ลบ = ต้นทุนลด\n- โหมด Periodic ลงซื้อตามราคาใบแจ้งหนี้ จึงมักไม่มีผลต่างจากราคา\n- อ่านอย่างเดียว\n\n## ส่วนประกอบของหน้าจอ\n1. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่รายการบัญชี ที่มา และเงื่อนไขที่บันทึกไว้\n2. การ์ดตัวเลขสรุป: ผลต่างสุทธิ และยอดของที่มาหลัก\n3. แถบเครื่องมือ: จัดกลุ่ม (ที่มา ผู้ขาย เดือน บัญชีผลต่าง) แสดงรายการ และการเรียง\n4. ตาราง: ต้นทุนเพิ่ม ต้นทุนลด สุทธิ และ % ของสุทธิ กดรายการเพื่อเปิดเอกสาร IM",
+   "en": "Breaks down the cost variance accounts by source, document, vendor and month, to see what caused the variance and how big the after-receipt price problem is.\n- Variance accounts = the cost variance accounts set on IM document types, item categories and production order document types\n- Sources: invoice price differs from receipt (AP bill of receipts 10/12) · returns/discounts/debit notes later (IM 15/20/25) · standard cost vs purchase price · production variance · stock count · other inventory documents · manual GL entries\n- Amount = debit - credit: positive = cost up (expense), negative = cost down\n- Periodic mode posts purchases at the invoice price, so there is usually no price variance\n- Read only\n\n## Parts of the screen\n1. Left panel: GL date range, sources and saved conditions\n2. Summary cards: net variance and the main sources\n3. Toolbar: group by (source, vendor, month, variance account), show entries and sort\n4. Table: cost up, cost down, net and % of net; tap an entry to open the IM document"
+  },
+  "fields": [
+   {
+    "th": "ที่มา",
+    "en": "Source",
+    "d": {
+     "th": "จัดจากเอกสารที่สร้างรายการ GL: ใบตั้งหนี้ของใบรับ = ราคาใบแจ้งหนี้ · IM 15/20/25 = ส่งคืน/ส่วนลด/เพิ่มหนี้ · รายการที่ไม่ได้มาจากเอกสารสินค้า = บันทึก GL เอง",
+     "en": "Taken from the document that created the GL entry: AP bill of a receipt = invoice price; IM 15/20/25 = returns/discounts/debit notes; not from an inventory document = manual GL"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ใช้งาน\n1. เลือกช่วงวันที่ กด ประมวลผล\n2. จัดกลุ่มตามที่มาเพื่อดูภาพรวม แล้วจัดกลุ่มตามผู้ขายเพื่อดูว่าใครราคาไม่ตรงบ่อย\n3. เลือก แสดงรายการ แล้วกดเอกสารเพื่อตรวจ\n\n## ปัญหาที่พบบ่อย\n- ไม่มีรายการ: ยังไม่ได้ตั้งบัญชีผลต่างต้นทุน หรือใช้โหมด Periodic",
+   "en": "## Use\n1. Pick a date range and press Generate\n2. Group by source for the overview, then by vendor to see whose prices differ most often\n3. Choose Show entries and tap a document to check it\n\n## Common issues\n- No entries: no cost variance account is set, or the company uses Periodic mode"
+  },
+  "related": [
+   "ImCostReconScreen",
+   "ImCostHealthScreen",
+   "ImGlAccountSetupScreen"
+  ]
+ },
+ "ImCostHealthScreen": {
+  "overview": {
+   "th": "ค้นหาต้นทุนที่ผิดปกติในช่วงวันที่ เพื่อแก้ก่อนปิดงวด\n- จ่ายออกที่ต้นทุน 0 (ไม่ใช่ของแถม): ต้นทุนขาย/เบิกต่ำเกินจริง\n- ต้นทุนติดลบ: ในบรรทัดเอกสาร หรือยอดคงเหลือปัจจุบัน\n- รับเข้าต่างจากต้นทุนเฉลี่ยมาก: ต้นทุนที่รับต่างจากต้นทุนเฉลี่ยก่อนรับเกินเกณฑ์ (มักเป็นราคากรอกผิดหรือหน่วยผิด)\n- ราคาซื้อต่างจากต้นทุนมาตรฐานมาก: สินค้าต้นทุนมาตรฐาน อาจต้องปรับต้นทุนมาตรฐาน\n- ลงย้อนวันที่ก่อนการจ่ายที่มีแล้ว: มีการจ่ายออกของสินค้าและคลังเดียวกันที่วันที่หลังกว่าแต่บันทึกก่อน ต้นทุนของการจ่ายนั้นไม่ได้รวมเอกสารนี้\n- ต้นทุนต่างกันระหว่างตำแหน่ง/ล็อต: สินค้าเดียวกันในคลังเดียวกันมีต้นทุนเฉลี่ยต่างกัน (ยอดคงเหลือปัจจุบัน)\n- ผลกระทบเป็นมูลค่าโดยประมาณ · อ่านอย่างเดียว\n\n## ส่วนประกอบของหน้าจอ\n1. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่เอกสาร คลัง/สาขา เกณฑ์ % (10/20/50) และเงื่อนไขที่บันทึกไว้\n2. การ์ดตัวเลขสรุป: จำนวนที่พบ และข้อที่สำคัญ\n3. แถบเครื่องมือ: เลือกข้อตรวจที่จะแสดง (ตัวเลขในวงเล็บคือจำนวนที่พบ)\n4. ตาราง: จัดกลุ่มตามข้อตรวจ ข้อร้ายแรงเป็นตัวแดง กดเลขที่เอกสารเพื่อเปิดดู",
+   "en": "Finds unusual costs in a date range so they can be fixed before closing.\n- Issued at zero cost (not free goods): COGS / issue cost is understated\n- Negative cost: on document lines or in the current balance\n- Receipt far from average cost: receipt cost differs from the average before receipt by more than the threshold (often a wrong price or unit)\n- Purchase price far from standard: standard-cost items; the standard may need revising\n- Back-dated before later issues: an issue of the same item and warehouse with a later date was recorded earlier, so its cost did not include this document\n- Different cost across locations / lots: the same item in the same warehouse has different average costs (current balance)\n- Impact is an approximate value · Read only\n\n## Parts of the screen\n1. Left panel: document date range, warehouse/branch, threshold % (10/20/50) and saved conditions\n2. Summary cards: issues found and the key checks\n3. Toolbar: choose which checks to show (count in brackets)\n4. Table: grouped by check, serious checks in red; tap a document number to open it"
+  },
+  "fields": [
+   {
+    "th": "ผลกระทบโดยประมาณ",
+    "en": "Impact (approx.)",
+    "d": {
+     "th": "จ่ายต้นทุน 0 = จำนวน x ต้นทุนเฉลี่ยก่อนจ่าย · รับต่างจากเฉลี่ย = จำนวน x (ทุนที่รับ − ทุนเฉลี่ย) · ต่างระหว่างตำแหน่ง = มูลค่าที่สูงกว่าทุนต่ำสุด",
+     "en": "Zero cost = qty x average before issue; receipt vs average = qty x (receipt cost - average); across locations = value above the lowest cost"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ใช้งาน\n1. เลือกช่วงวันที่ (เช่น งวดที่จะปิด) และเกณฑ์ กด ประมวลผล\n2. เริ่มจากข้อสีแดง (ต้นทุน 0 และติดลบ) แล้วกดเอกสารเพื่อตรวจ\n3. ข้อลงย้อนวันที่: ตรวจว่าการจ่ายที่วันหลังกว่าควรใช้ต้นทุนใหม่หรือไม่\n\n## หมายเหตุ\n- ลำดับการบันทึกใช้เวลาแก้ไขล่าสุดของเอกสาร",
+   "en": "## Use\n1. Pick a date range (e.g. the period to close) and threshold, then press Generate\n2. Start with the red checks (zero and negative cost) and tap documents to check them\n3. Back-dated: decide whether later issues should use a new cost\n\n## Note\n- Recording order uses the document's last update time"
+  },
+  "related": [
+   "ImCostReconScreen",
+   "ImCostVarianceScreen",
+   "ImStockMovementReportScreen",
+   "ImPeriodClosingScreen"
+  ]
  },
  "ImStockBalanceByItemReportScreen": {
   "overview": {

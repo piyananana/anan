@@ -146,6 +146,9 @@ import '../../im/screens/im_item_report_screen.dart';
 import '../../im/screens/im_transaction_report_screen.dart';
 import '../../im/screens/im_item_transaction_report_screen.dart';
 import '../../im/screens/im_stock_movement_report_screen.dart';
+import '../../im/screens/im_cost_recon_screen.dart';
+import '../../im/screens/im_cost_variance_screen.dart';
+import '../../im/screens/im_cost_health_screen.dart';
 import '../../im/screens/im_stock_balance_by_item_report_screen.dart';
 import '../../im/screens/im_stock_aging_report_screen.dart';
 import '../../im/screens/im_consignment_settlement_screen.dart';
@@ -454,6 +457,9 @@ class Menu {
     'ImTransactionReportScreen': (context) => const ImTransactionReportScreen(),
     'ImItemTransactionReportScreen': (context) => const ImItemTransactionReportScreen(),
     'ImStockMovementReportScreen': (context) => const ImStockMovementReportScreen(),
+    'ImCostReconScreen': (context) => const ImCostReconScreen(),
+    'ImCostVarianceScreen': (context) => const ImCostVarianceScreen(),
+    'ImCostHealthScreen': (context) => const ImCostHealthScreen(),
     'ImStockBalanceByItemReportScreen': (context) => const ImStockBalanceByItemReportScreen(),
     'ImStockAgingReportScreen': (context) => const ImStockAgingReportScreen(),
     'ImConsignmentSettlementScreen': (context) => const ImConsignmentSettlementScreen(),

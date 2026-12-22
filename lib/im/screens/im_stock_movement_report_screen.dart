@@ -2,6 +2,8 @@
 //   ซ้าย: ช่วงวันที่ / สินค้า (ตัวกรองมาตรฐาน IM) / คลังและสาขา + หน่วย / การแสดงผล / เงื่อนไขที่บันทึกไว้
 //   ขวา: ตัวเลขสรุป (ยกมา รับ จ่าย ยกไป ร่างค้าง) + ตาราง คลัง > สินค้า (ยอดยกมา → รายการ → คงเหลือสะสม) / PDF / Excel
 //   backend: GET /im_stock_movement_report — รวมยอดยกมาที่นำเข้า (แก้ 2026-12-02 เดิมไม่นับ)
+//   วิเคราะห์ต้นทุน ระยะ A4 (user 2026-12-22, project_inventory_costing_design): แสดงมูลค่า = เพิ่ม ต้นทุน/หน่วยของรายการ (มูลค่า ÷ จำนวน)
+//     และ % ที่ต้นทุนเฉลี่ยคงเหลือเปลี่ยนจากแถวก่อน · ระบายแถวที่เปลี่ยนเกินเกณฑ์ (5/10/20%) เพื่อหาว่าต้นทุนเปลี่ยนเพราะรายการไหน
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../sa/models/sa_company.dart';
@@ -32,6 +34,7 @@ class _State extends State<ImStockMovementReportScreen> {
   DateTime _to = DateTime.now();
   bool _showValue = true;
   bool _hideIdle = true;
+  double _jump = 10; // เกณฑ์ % ต้นทุนเฉลี่ยเปลี่ยน
 
   List<Map<String, dynamic>> _rows = [];
   int _drafts = 0;
@@ -83,12 +86,13 @@ class _State extends State<ImStockMovementReportScreen> {
     }
   }
 
-  Map<String, dynamic> _presetNow() => {..._f.toPreset(), 'val': _showValue, 'idle': _hideIdle};
+  Map<String, dynamic> _presetNow() => {..._f.toPreset(), 'val': _showValue, 'idle': _hideIdle, 'jump': _jump};
   void _applyPreset(Map<String, dynamic> p) {
     setState(() {
       _f.applyPreset(p);
       _showValue = p['val'] != false;
       _hideIdle = p['idle'] != false;
+      _jump = const [5.0, 10.0, 20.0].contains((p['jump'] as num?)?.toDouble()) ? (p['jump'] as num).toDouble() : 10;
     });
     _generate();
   }
@@ -110,6 +114,13 @@ class _State extends State<ImStockMovementReportScreen> {
                 _hideIdle = v;
                 _version++;
               })),
+          if (_showValue) ...[
+            ReportLabel(e ? 'Flag average cost changes over' : 'ระบายเมื่อต้นทุนเฉลี่ยเปลี่ยนเกิน'),
+            ReportSeg<double>(options: const [(5.0, '5%'), (10.0, '10%'), (20.0, '20%')], value: _jump, onChanged: (v) => setState(() {
+                  _jump = v;
+                  _version++;
+                })),
+          ],
         ]),
         ReportFilterCard(no: 5, title: e ? 'Saved conditions' : 'เงื่อนไขที่บันทึกไว้', color: ImKit.gMore, children: [
           ReportPresetBar(reportKey: 'im_stock_card', current: _presetNow, onApply: _applyPreset),
@@ -149,7 +160,7 @@ class _State extends State<ImStockMovementReportScreen> {
     }
     final rows = <ArRow>[];
     double open = 0, rcv = 0, iss = 0, close = 0, rcvQ = 0, issQ = 0;
-    var nCards = 0, nLines = 0;
+    var nCards = 0, nLines = 0, nJumps = 0;
     String? wh;
     for (final c in cards.values) {
       final f = c.first;
@@ -160,7 +171,7 @@ class _State extends State<ImStockMovementReportScreen> {
       if (_hideIdle && lines.isEmpty && closeQ.abs() < 0.0000005) continue;
       if (wh != '${f['warehouse_code']}') {
         wh = '${f['warehouse_code']}';
-        rows.add(ArRow(ArRowKind.group, ['${e ? 'Warehouse' : 'คลัง'} $wh  ${imName(f, 'warehouse_name_th', 'warehouse_name_en', e)}', '', null, null, null, null, null]));
+        rows.add(ArRow(ArRowKind.group, ['${e ? 'Warehouse' : 'คลัง'} $wh  ${imName(f, 'warehouse_name_th', 'warehouse_name_en', e)}', '', null, null, null, null, null, null, null]));
       }
       nCards++;
       final name = imName(f, 'item_name_th', 'item_name_en', e);
@@ -172,9 +183,12 @@ class _State extends State<ImStockMovementReportScreen> {
         null,
         null,
         arNum(f['opening_qty']),
+        null,
         arNum(f['opening_qty']).abs() > 0.0000005 ? arNum(f['opening_value']) / arNum(f['opening_qty']) : null,
+        null,
         arNum(f['opening_value']),
       ], indent: 1, customerCode: '${f['item_id']}', customerName: '${f['item_code']}  $name'));
+      double? prevAvg = arNum(f['opening_qty']).abs() > 0.0000005 ? arNum(f['opening_value']) / arNum(f['opening_qty']) : null;
       for (final r in lines) {
         nLines++;
         final q = arNum(r['qty']);
@@ -187,25 +201,34 @@ class _State extends State<ImStockMovementReportScreen> {
           iss += -v;
         }
         final rq = arNum(r['running_qty']);
+        final avg = rq.abs() > 0.0000005 ? arNum(r['running_value']) / rq : null;
+        // % เปลี่ยนของต้นทุนเฉลี่ยคงเหลือเทียบแถวก่อน (มีทั้งสองค่าและค่าก่อนไม่ใช่ 0)
+        final chg = avg != null && prevAvg != null && prevAvg.abs() > 0.000001 ? (avg / prevAvg - 1) * 100 : null;
+        if (chg != null && chg.abs() > _jump) nJumps++;
+        if (avg != null) prevAvg = avg;
         rows.add(ArRow(ArRowKind.detail, [
           '${arDate(r['doc_date'])}  ${r['doc_no']}${r['lot_no'] != null ? '  ${e ? 'lot' : 'ล็อต'} ${r['lot_no']}' : ''}${r['serial_no'] != null ? '  S/N ${r['serial_no']}' : ''}${r['is_free'] == true ? (e ? '  (free)' : '  (ของแถม)') : ''}',
           imDocName(r, e),
           q > 0 ? q : null,
           q < 0 ? -q : null,
           rq,
-          rq.abs() > 0.0000005 ? arNum(r['running_value']) / rq : null,
+          q.abs() > 0.0000005 ? (v / q).abs() : null,
+          avg,
+          chg != null && chg.abs() >= 0.005 ? chg : null,
           arNum(r['running_value']),
         ], indent: 2, color: r['sys_doc_type'] == 'OB' ? ImKit.blue : null));
       }
     }
-    rows.add(ArRow(ArRowKind.total, [e ? 'Grand total ($nCards cards, $nLines lines)' : 'รวมทั้งสิ้น ($nCards การ์ด $nLines รายการ)', '', null, null, null, null, close]));
+    rows.add(ArRow(ArRowKind.total, [e ? 'Grand total ($nCards cards, $nLines lines)' : 'รวมทั้งสิ้น ($nCards การ์ด $nLines รายการ)', '', null, null, null, null, null, null, close]));
     final cols = [
       ArCol(e ? 'Warehouse / item / date · doc no.' : 'คลัง / สินค้า / วันที่ · เลขที่', 12),
       ArCol(e ? 'Type' : 'ประเภท', 4.5),
       ArCol(e ? 'In' : 'รับ', 3, fmt: ArFmt.qty),
       ArCol(e ? 'Out' : 'จ่าย', 3, fmt: ArFmt.qty),
       ArCol(e ? 'Balance' : 'คงเหลือ', 3.2, fmt: ArFmt.qty, blankZero: false),
-      if (_showValue) ArCol(e ? 'Unit cost' : 'ต้นทุน/หน่วย', 3.4, fmt: ArFmt.money),
+      if (_showValue) ArCol(e ? 'Line unit cost' : 'ต้นทุนรายการ/หน่วย', 3.4, fmt: ArFmt.money),
+      if (_showValue) ArCol(e ? 'Average cost' : 'ต้นทุนเฉลี่ยคงเหลือ', 3.6, fmt: ArFmt.money),
+      if (_showValue) ArCol(e ? 'Avg change %' : 'เปลี่ยน %', 2.4, fmt: ArFmt.pct),
       if (_showValue) ArCol(e ? 'Balance value' : 'มูลค่าคงเหลือ', 4.2, fmt: ArFmt.money, blankZero: false),
     ];
     final shown = _showValue ? rows : [for (final r in rows) ArRow(r.kind, r.cells.take(5).toList(), indent: r.indent, customerCode: r.customerCode, customerName: r.customerName, color: r.color)];
@@ -215,6 +238,8 @@ class _State extends State<ImStockMovementReportScreen> {
       ImKpi(e ? 'Out' : 'จ่าย', arMoney.format(iss), '${e ? 'qty' : 'จำนวน'} ${imQty(issQ)}'),
       ImKpi(e ? 'Closing' : 'ยอดยกไป', arMoney.format(close), arDmy.format(_to)),
       ImKpi(e ? 'Draft IM documents' : 'เอกสารร่างค้าง', '$_drafts', e ? 'not in these figures' : 'ไม่อยู่ในยอด', warn: _drafts > 0),
+      if (_showValue)
+        ImKpi(e ? 'Average cost jumps' : 'ต้นทุนเฉลี่ยเปลี่ยนมาก', '$nJumps', '${e ? 'lines over' : 'รายการที่เปลี่ยนเกิน'} ${_jump.toStringAsFixed(0)}%', warn: nJumps > 0),
     ];
     return ArReportResult(
       key: const ValueKey('imcard'),
@@ -233,6 +258,13 @@ class _State extends State<ImStockMovementReportScreen> {
       canPrint: canPrint,
       canExport: canExport,
       groupsCollapsible: true,
+      cellBg: !_showValue
+          ? null
+          : (ri, ci) {
+              if (ci != 7 || ri >= shown.length) return null;
+              final c = shown[ri].cells[7];
+              return c is double && c.abs() > _jump ? const Color(0xFFFBE3E1) : null;
+            },
       emptyText: e ? 'No movements in this period' : 'ไม่มีความเคลื่อนไหวในช่วงนี้',
       onCustomer: (id, name) {
         final i = int.tryParse(id);
