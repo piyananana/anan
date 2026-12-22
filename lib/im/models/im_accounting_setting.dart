@@ -24,6 +24,8 @@ class ImAccountingSetting {
   // เกณฑ์เตือนผลต่างการตรวจนับสูง (IM ส่วนที่ 2 ข้อ 16) — มูลค่า หรือ % ของยอดระบบ
   final double countVarianceValue;
   final double countVariancePct;
+  // ต้นทุน B3: ผลต่างราคาใบแจ้งหนี้ ('12') เข้าต้นทุนสินค้าส่วนคงเหลือ (false = ลงบัญชีผลต่างทั้งหมด)
+  final bool priceDiffToStock;
 
   const ImAccountingSetting({
     this.id,
@@ -35,6 +37,7 @@ class ImAccountingSetting {
     this.purchasesAccountId, this.purchasesAccountCode, this.purchasesAccountName, this.purchasesAccountNameEng,
     this.closingGlDocId, this.closingDocCode, this.closingDocNameThai, this.closingDocNameEng,
     this.countVarianceValue = 1000, this.countVariancePct = 20,
+    this.priceDiffToStock = false,
   });
 
   bool get isPeriodic => inventoryAccountingMode == 'PERIODIC';
@@ -62,6 +65,7 @@ class ImAccountingSetting {
         closingDocNameEng: json['closing_doc_name_eng'],
         countVarianceValue: double.tryParse('${json['count_variance_value'] ?? ''}') ?? 1000,
         countVariancePct: double.tryParse('${json['count_variance_pct'] ?? ''}') ?? 20,
+        priceDiffToStock: json['price_diff_to_stock'] == true,
       );
 
   Map<String, dynamic> toJson() => {
@@ -73,5 +77,6 @@ class ImAccountingSetting {
         'closing_gl_doc_id': closingGlDocId,
         'count_variance_value': countVarianceValue,
         'count_variance_pct': countVariancePct,
+        'price_diff_to_stock': priceDiffToStock,
       };
 }

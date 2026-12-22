@@ -121,6 +121,7 @@ class _State extends State<ImLandedCostDetailWidget> implements DocAppBarActions
   String _docNo = 'AUTO';
   DateTime _docDate = DateTime.now();
   String _status = 'Draft', _method = 'VALUE';
+  String _source = 'MANUAL'; // PRICE_DIFF = ระบบสร้างจากผลต่างราคาใบแจ้งหนี้ (ต้นทุน B3)
   String? _voidReason, _voidDate, _imDocNo, _glDocNo, _voidGlDocNo;
   ImWarehouse? _warehouse, _mainWarehouse;
   bool _whLoaded = false;
@@ -193,6 +194,7 @@ class _State extends State<ImLandedCostDetailWidget> implements DocAppBarActions
         _docNo = 'AUTO';
         _docDate = DateTime.now();
         _status = 'Draft';
+        _source = 'MANUAL';
         _method = 'VALUE';
         _voidReason = _voidDate = _imDocNo = _glDocNo = _voidGlDocNo = null;
         _warehouse = _mainWarehouse;
@@ -212,6 +214,7 @@ class _State extends State<ImLandedCostDetailWidget> implements DocAppBarActions
         _docNo = '${d['doc_no']}';
         _docDate = parseLocalDate(d['doc_date_txt'] ?? d['doc_date']);
         _status = '${d['status']}';
+        _source = '${d['source'] ?? 'MANUAL'}';
         _method = '${d['method'] ?? 'VALUE'}';
         _voidReason = d['void_reason'] as String?;
         _voidDate = d['void_date'] == null ? null : _dateFmt.format(parseLocalDate(d['void_date']));
@@ -1059,6 +1062,13 @@ class _State extends State<ImLandedCostDetailWidget> implements DocAppBarActions
           Text(e ? 'Document Header' : 'ข้อมูลเอกสาร', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
           if (_docNo.isNotEmpty && _docNo != 'AUTO') Text(_docNo, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: ScreenTheme.of(context).ink)),
           docStatusBadge(_status, label: imCostAdjStatusLabel(_status, e)),
+          if (_source == 'PRICE_DIFF')
+            Tooltip(
+              message: e
+                  ? 'Created by the system from the invoice price difference of a goods receipt; reverse or void it from that goods receipt'
+                  : 'ระบบสร้างจากผลต่างราคาใบแจ้งหนี้ของใบรับสินค้า ถอยหรือยกเลิกที่ใบรับสินค้านั้น',
+              child: docStatusBadge('Auto', label: e ? 'Invoice price difference' : 'ผลต่างราคาใบแจ้งหนี้'),
+            ),
         ]),
       ),
       OutlinedButton.icon(

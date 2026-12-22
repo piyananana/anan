@@ -126,7 +126,30 @@ class _ImAccountingSettingScreenState extends State<ImAccountingSettingScreen> w
     _closingDoc = _glDocs.where((d) => d.id == _closingDocId).firstOrNull;
     _cntValueCtrl.text = _fmtThr(s?.countVarianceValue ?? 1000);
     _cntPctCtrl.text = _fmtThr(s?.countVariancePct ?? 20);
+    _priceDiffToStock = s?.priceDiffToStock ?? false;
   }
+
+  bool _priceDiffToStock = false;
+
+  // ต้นทุน B3: ราคาใบแจ้งหนี้ต่างจากต้นทุนตอนรับ ('12' ตั้งหนี้ภายหลัง)
+  Widget _buildPriceDiffCard(bool e) => kCard(
+        title: e ? 'Invoice price difference' : 'ผลต่างราคาใบแจ้งหนี้',
+        count: e ? 'goods received, billed later (12)' : 'รับสินค้ารอตั้งหนี้ (12)',
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          kChecks([
+            kCk(e ? 'Put the difference into the cost of stock still on hand' : 'นำผลต่างเข้าต้นทุนสินค้าส่วนที่ยังอยู่ในคลัง', _priceDiffToStock,
+                _editing ? (v) => setState(() => _priceDiffToStock = v) : null),
+          ]),
+          const SizedBox(height: 6),
+          kNote(e
+              ? 'Off: the whole difference between the invoice price and the cost at receipt goes to the variance account of the receipt document type.\n'
+                  'On: when the AP bill is posted the system also creates and posts a landed cost document (type 76) that moves the part still on hand into item cost and the part already sold to COGS. '
+                  'Average-cost and FIFO items only; standard-cost and periodic lines stay in the variance account. Reversing or voiding the bill on the receipt also reverses it.'
+              : 'ปิด: ผลต่างระหว่างราคาใบแจ้งหนี้กับต้นทุนตอนรับ ลงบัญชีผลต่างของประเภทเอกสารรับสินค้าทั้งหมด\n'
+                  'เปิด: เมื่อโพสต์ใบตั้งหนี้ ระบบสร้างและโพสต์ใบปันต้นทุนแฝง (ประเภท 76) ให้อัตโนมัติ ย้ายส่วนที่ยังอยู่ในคลังเข้าต้นทุนสินค้า และส่วนที่ขายแล้วเข้าต้นทุนขาย '
+                  'ใช้กับสินค้าถัวเฉลี่ยและ FIFO เท่านั้น สินค้าต้นทุนมาตรฐานและบรรทัด Periodic ยังลงบัญชีผลต่าง ถอยหรือยกเลิกการตั้งหนี้ที่ใบรับจะถอยใบปันนี้ด้วย'),
+        ]),
+      );
 
   // เกณฑ์เตือนผลต่างการตรวจนับสูง (IM ส่วนที่ 2 ข้อ 16) — ใช้ที่หน้าสรุปผลและอนุมัติการตรวจนับ
   final _cntValueCtrl = TextEditingController();
@@ -185,6 +208,7 @@ class _ImAccountingSettingScreenState extends State<ImAccountingSettingScreen> w
         closingGlDocId: _closingDocId,
         countVarianceValue: double.tryParse(_cntValueCtrl.text.trim()) ?? 1000,
         countVariancePct: double.tryParse(_cntPctCtrl.text.trim()) ?? 20,
+        priceDiffToStock: _priceDiffToStock,
       ));
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e ? 'Saved successfully' : 'บันทึกสำเร็จ')));
       await _load();
@@ -565,6 +589,7 @@ class _ImAccountingSettingScreenState extends State<ImAccountingSettingScreen> w
           (1, e ? 'Lookup order' : 'ลำดับที่ใช้', _buildFlowCard(e)),
           (2, e ? 'Levels with own mode' : 'รายการที่ตั้งโหมดแยก', _buildOverridesCard(e)),
           (3, e ? 'Count variance' : 'ผลต่างการตรวจนับ', _buildCountCard(e)),
+          (4, e ? 'Invoice price difference' : 'ผลต่างราคาใบแจ้งหนี้', _buildPriceDiffCard(e)),
         ],
       );
     }
