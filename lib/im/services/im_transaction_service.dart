@@ -164,6 +164,7 @@ class ImTransactionService {
     List<ImCashPayment>? payments, // ขายเงินสด ('33') — null = ไม่ส่ง
     List<ImCashWht>? whts,
     bool confirmNearExpiry = false, // ยืนยันส่งล็อตใกล้หมดอายุ (ต้องมีสิทธิ์อนุมัติ)
+    bool confirmBackdate = false, // ยืนยันโพสต์เอกสารย้อนวันที่ (มีเอกสารที่โพสต์แล้ววันที่หลังกว่า)
   }) async {
     final authHeaders = await authService.getAuthHeader();
     final body = jsonEncode({
@@ -171,6 +172,7 @@ class ImTransactionService {
       'details': details.map((e) => e.toJson()).toList(),
       'action': action,
       if (confirmNearExpiry) 'confirm_near_expiry': true,
+      if (confirmBackdate) 'confirm_backdate': true,
       if (salespersons != null) 'salespersons': salespersons.map((e) => e.toJson()).toList(),
       if (advances != null) 'advances': advances.map((e) => e.toJson()).toList(),
       if (payments != null) 'payments': payments.map((e) => e.toJson()).toList(),
@@ -242,12 +244,14 @@ class ImTransactionService {
     }
   }
 
-  Future<ImTransaction> postTransaction(int id, {bool confirmNearExpiry = false}) async {
+  Future<ImTransaction> postTransaction(int id, {bool confirmNearExpiry = false, bool confirmBackdate = false}) async {
     final headers = await authService.getAuthHeader();
     final response = await http.put(
       Uri.parse('$baseUrl/im_transaction/$id/post'),
       headers: headers,
-      body: confirmNearExpiry ? jsonEncode({'confirm_near_expiry': true}) : null,
+      body: confirmNearExpiry || confirmBackdate
+          ? jsonEncode({if (confirmNearExpiry) 'confirm_near_expiry': true, if (confirmBackdate) 'confirm_backdate': true})
+          : null,
     );
     if (response.statusCode == 200) {
       return ImTransaction.fromJson(json.decode(response.body));
@@ -469,6 +473,16 @@ class ImLotNearExpiryException implements Exception {
   String toString() => message;
 }
 
+// เอกสารลงย้อนวันที่ (409 BACKDATED) — laterDocs: เอกสารที่โพสต์แล้ววันที่หลังกว่า ของสินค้า × คลังเดียวกัน (สูงสุด 20 ใบ)
+class ImBackdatedException implements Exception {
+  final String message;
+  final int total;
+  final List<Map<String, dynamic>> laterDocs;
+  ImBackdatedException(this.message, this.total, this.laterDocs);
+  @override
+  String toString() => message;
+}
+
 Never _throwImError(String body, String fallback) {
   dynamic err;
   try {
@@ -479,6 +493,10 @@ Never _throwImError(String body, String fallback) {
   if (err is Map && err['code'] == 'LOT_NEAR_EXPIRY') {
     throw ImLotNearExpiryException('${err['message'] ?? fallback}', err['can_confirm'] == true,
         [for (final l in (err['lots'] as List? ?? const [])) Map<String, dynamic>.from(l as Map)]);
+  }
+  if (err is Map && err['code'] == 'BACKDATED') {
+    throw ImBackdatedException('${err['message'] ?? fallback}', (err['later_total'] as num?)?.toInt() ?? 0,
+        [for (final d in (err['later_docs'] as List? ?? const [])) Map<String, dynamic>.from(d as Map)]);
   }
   throw Exception(err is Map ? (err['message'] ?? fallback) : fallback);
 }

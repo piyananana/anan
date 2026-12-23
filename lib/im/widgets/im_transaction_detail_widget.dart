@@ -2537,9 +2537,10 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
     return true;
   }
 
-  Future<void> _save(String action, {bool notify = true, bool confirmNearExpiry = false}) async {
+  Future<void> _save(String action, {bool notify = true, bool confirmNearExpiry = false, bool confirmBackdate = false}) async {
     final isEnglish = _isEnglish;
     var retryNearExpiry = false;
+    var retryBackdate = false;
     void warn(String msg) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 
     if (_docId == null) { warn(isEnglish ? 'Please select a document type' : 'กรุณาเลือกประเภทเอกสาร'); return; }
@@ -2765,7 +2766,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
       if (_id == null) {
         final result = await _service.createTransaction(header: header, details: details, action: action,
             salespersons: _isArCustomerMode ? _salespersons : null, advances: _showAdvances ? _advancesForSave : null,
-            payments: payments, whts: whts, confirmNearExpiry: confirmNearExpiry);
+            payments: payments, whts: whts, confirmNearExpiry: confirmNearExpiry, confirmBackdate: confirmBackdate);
         _id = result.header.id;
       } else {
         if (_status == 'Draft') {
@@ -2774,7 +2775,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
               payments: payments, whts: whts);
         }
         if (action == 'Post') {
-          await _service.postTransaction(_id!, confirmNearExpiry: confirmNearExpiry);
+          await _service.postTransaction(_id!, confirmNearExpiry: confirmNearExpiry, confirmBackdate: confirmBackdate);
         }
       }
       _markClean();
@@ -2787,13 +2788,69 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
       // ล็อตใกล้หมดอายุ: ผู้มีสิทธิ์อนุมัติยืนยันแล้ว Post ใหม่ / ผู้ไม่มีสิทธิ์เห็นข้อความให้ผู้อนุมัติเป็นผู้ Post
       if (e is ImLotNearExpiryException && e.canConfirm && !confirmNearExpiry && mounted) {
         retryNearExpiry = await _confirmNearExpiry(e);
+      } else if (e is ImBackdatedException && !confirmBackdate && mounted) {
+        // ลงย้อนวันที่: เตือนแล้วให้ยืนยัน (ระบบบันทึกผู้ยืนยัน, utils/imBackdate.js ฝั่ง backend)
+        retryBackdate = await _confirmBackdate(e);
       } else if (mounted) {
         warn(isEnglish ? 'Save failed: $e' : 'บันทึกล้มเหลว: $e');
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
-    if (retryNearExpiry && mounted) await _save(action, notify: notify, confirmNearExpiry: true);
+    if (retryNearExpiry && mounted) await _save(action, notify: notify, confirmNearExpiry: true, confirmBackdate: confirmBackdate);
+    if (retryBackdate && mounted) await _save(action, notify: notify, confirmNearExpiry: confirmNearExpiry, confirmBackdate: true);
+  }
+
+  Future<bool> _confirmBackdate(ImBackdatedException e) async {
+    final isEnglish = _isEnglish;
+    String d(dynamic v) {
+      final s = '${v ?? ''}';
+      return s.length >= 10 ? '${s.substring(8, 10)}/${s.substring(5, 7)}/${s.substring(0, 4)}' : s;
+    }
+    final res = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(isEnglish ? 'Back-dated document' : 'เอกสารลงย้อนวันที่'),
+        content: SizedBox(
+          width: 520,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(isEnglish
+                ? 'The document date is before ${e.total} posted inventory document(s) of the same item and warehouse. '
+                    'Their issue cost was already worked out in the old order, so it will not match the date order.'
+                : 'วันที่เอกสารอยู่ก่อนเอกสารสินค้าที่โพสต์แล้ว ${e.total} ใบ ของสินค้าและคลังเดียวกัน '
+                    'ต้นทุนจ่ายของเอกสารเหล่านั้นคิดไปแล้วตามลำดับเดิม จึงจะไม่ตรงกับลำดับวันที่'),
+            const SizedBox(height: 10),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 220),
+              child: SingleChildScrollView(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  for (final l in e.laterDocs)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text('- ${l['doc_no']}  ${d(l['doc_date'])}  ${l['item_codes'] ?? ''}'
+                          '${(l['warehouse_codes'] ?? '').toString().isEmpty ? '' : '  (${l['warehouse_codes']})'}',
+                          style: const TextStyle(fontSize: 13)),
+                    ),
+                  if (e.total > e.laterDocs.length)
+                    Text(isEnglish ? '... and ${e.total - e.laterDocs.length} more' : '... และอีก ${e.total - e.laterDocs.length} ใบ',
+                        style: const TextStyle(fontSize: 13)),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(isEnglish
+                ? 'Your name is recorded as the person who confirmed.'
+                : 'ระบบบันทึกชื่อคุณเป็นผู้ยืนยัน',
+                style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(isEnglish ? 'Cancel' : 'ยกเลิก')),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text(isEnglish ? 'Confirm and post' : 'ยืนยันและ Post')),
+        ],
+      ),
+    );
+    return res == true;
   }
 
   Future<bool> _confirmNearExpiry(ImLotNearExpiryException e) async {
