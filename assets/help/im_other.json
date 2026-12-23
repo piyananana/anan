@@ -807,6 +807,48 @@
    "ImCostReconScreen"
   ]
  },
+ "ImRecostScreen": {
+  "overview": {
+   "th": "คิดต้นทุนจ่ายของสินค้าต้นทุนเฉลี่ยใหม่ตามลำดับวันที่ เมื่อมีเอกสารลงย้อนวันที่ แล้วลงรายการปรับปรุงแยก ไม่แก้เอกสารเดิม\n- ตัวอย่าง: รับสินค้าราคาสูงลงวันที่ก่อนใบขายที่โพสต์ไปแล้ว ใบขายนั้นคิดต้นทุนต่ำไป ใบนี้ปรับต้นทุนขายเพิ่มและลดมูลค่าสต็อกให้\n- เลือกวันที่เริ่มคำนวณ (ปุ่ม \"เอกสารลงย้อนวันที่\" ช่วยหาวันที่) แล้วกด \"คำนวณข้อเสนอ\" ระบบเล่นการเคลื่อนไหวตั้งแต่วันนั้นใหม่ตามลำดับวันที่และเวลาที่โพสต์\n- รับเข้าใช้ต้นทุนของเอกสารเอง · จ่ายออกใช้ต้นทุนเฉลี่ยของคลัง ณ จุดนั้น · โอนและรับคืนตามต้นทุนใหม่ของบรรทัดต้นทาง\n- โพสต์: มูลค่าสต็อกของแต่ละสินค้า × คลังเปลี่ยนตามผลต่าง (ต้นทุนเฉลี่ยใหม่) เอกสารสินค้าประเภท 79 แยกต่อคลัง บรรทัดแบบ Perpetual ลงบัญชีกับบัญชีฝั่งตรงข้ามของบรรทัด\n- ตอนโพสต์ระบบคำนวณอีกครั้ง ถ้ามีการเคลื่อนไหวหลังบันทึกต้องถอยเป็นร่างแล้วบันทึกใหม่\n- ยังไม่คิดตาม: ต้นทุนรับผลผลิตจากใบสั่งผลิต และใบปรับมูลค่าแบบกำหนดต้นทุนต่อหน่วย (ใช้มูลค่าตามที่บันทึก) · สินค้า FIFO ยังไม่รองรับ\n\n## ส่วนประกอบของหน้าจอ\n1. หน้ารายการ: การ์ดเงื่อนไขค้นหาและตารางเอกสาร ปุ่ม \"เพิ่มเอกสาร\" และรีเฟรชอยู่บนแถบบน\n2. หน้ารายละเอียด: ลูกศรย้อนกลับ ปุ่มของเอกสาร (บันทึก ส่งอนุมัติ โพสต์ ถอยเป็นร่าง ยกเลิก ลบ) อยู่บนแถบบน\n3. การ์ดข้อมูลเอกสาร 4 กลุ่ม: ① เอกสารและวันที่ลงรายการ ② วันที่เริ่มคำนวณ ปุ่มคำนวณข้อเสนอ และเอกสารลงย้อนวันที่ ③ มูลค่าสต็อกเปลี่ยนรวมและเลขที่รายการบัญชี ④ สาขาและเหตุผล\n4. การ์ดเอกสารที่ต้นทุนเปลี่ยน: สินค้า คลัง เอกสารเดิม ต้นทุน/มูลค่าเดิมและใหม่ สต็อกเปลี่ยน และบัญชีฝั่งตรงข้าม (แก้ได้ตอนร่าง)\n5. หลังโพสต์: การ์ดแยกตามคลัง แผงอนุมัติ ประวัติ และการ์ดสรุปยอด",
+   "en": "Work out issue costs of average-cost items again in date order after back-dated documents, and post a separate adjustment without changing the original documents.\n- Example: a receipt at a higher cost is dated before a sale already posted; that sale took too low a cost, so this document raises COGS and lowers stock value\n- Pick the start date (the Back-dated documents button helps) and press Calculate; movements from that date are replayed in date and posting-time order\n- Receipts keep their own cost; issues take the warehouse average at that point; transfers and returns follow the new cost of the source line\n- Posting changes the stock value of each item and warehouse by the differences (new average cost), creates an inventory document of type 79 per warehouse, and journals perpetual lines against each line's counter account\n- Posting recalculates; if anything moved since saving, reverse to draft and save again\n- Not followed yet: production receipt costs and unit-cost value adjustments (kept as recorded); FIFO items are not covered\n\n## Parts of the screen\n1. List page: search card and document table; Add Document and refresh on the top bar\n2. Detail page: back arrow; document actions (save, submit, post, reverse to draft, void, delete) on the top bar\n3. Document header in 4 groups: (1) document and posting date (2) start date, Calculate and Back-dated documents (3) total stock value change and journal numbers (4) branch and reason\n4. Changed documents card: item, warehouse, original document, recorded and new cost/value, stock change and counter account (editable in draft)\n5. After posting: a card by warehouse, approval panel, history and the summary card"
+  },
+  "fields": [
+   {
+    "th": "คำนวณตั้งแต่วันที่",
+    "en": "Recalculate from",
+    "d": {
+     "th": "การเคลื่อนไหวก่อนวันนี้ถือว่าถูกแล้ว ระบบเล่นใหม่ตั้งแต่วันนี้",
+     "en": "Movements before this date are taken as correct; replay starts on this date"
+    }
+   },
+   {
+    "th": "สต็อกเปลี่ยน",
+    "en": "Stock change",
+    "d": {
+     "th": "มูลค่าใหม่ - มูลค่าเดิมของบรรทัด ติดลบ = ต้นทุนจ่ายเดิมต่ำไป สต็อกลด",
+     "en": "New value - recorded value of the line; minus = the issue cost was too low and stock decreases"
+    }
+   },
+   {
+    "th": "บัญชีฝั่งตรงข้าม",
+    "en": "Counter account",
+    "d": {
+     "th": "ตั้งต้นจากบัญชีของบรรทัด / WIP ของใบเบิกผลิต / ต้นทุนขายของสินค้า หมวด หรือประเภทเอกสาร",
+     "en": "Defaults to the line account / WIP of production issues / COGS of the item, category or document type"
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ใช้งาน\n1. ตั้ง \"บัญชีผลต่าง\" ของประเภทเอกสาร RCO ที่หน้าตั้งค่าบัญชี IM (ใช้กับการโอนที่ลงบัญชีฝั่งเดียว)\n2. กด เพิ่มเอกสาร เลือกวันที่เริ่มคำนวณ แล้วกด คำนวณข้อเสนอ\n3. ตรวจบรรทัดและบัญชีฝั่งตรงข้าม\n4. บันทึก หรือ ส่งอนุมัติ\n5. เมื่ออนุมัติแล้ว กด โพสต์ ตรวจรายการบัญชีในกล่องยืนยัน\n\n## ปัญหาที่พบบ่อย\n- โพสต์ไม่ได้ \"ผลคำนวณไม่ตรงกับที่บันทึกไว้\": มีการเคลื่อนไหวหลังบันทึก ถอยเป็นร่าง กดคำนวณข้อเสนอ แล้วบันทึกใหม่\n- \"คงเหลือในคลังเป็น 0\": สินค้าไม่มีคงเหลือให้รับผลต่าง\n- ถอยไม่ได้: มีการเคลื่อนไหวของสินค้าหลังโพสต์ ใช้ยกเลิกแทน\n- วันที่ลงรายการต้องไม่ก่อนเอกสารที่ปรับ",
+   "en": "## Use\n1. Set the variance account of the RCO document type on the IM GL account setup screen (for transfers booked on one side)\n2. Press Add Document, pick the start date and press Calculate\n3. Check the lines and counter accounts\n4. Save or Submit\n5. Once approved, press Post and check the journal in the confirmation\n\n## Common issues\n- Cannot post, results differ from saved: stock moved after saving; reverse to draft, Calculate and save again\n- Stock in the warehouse is 0: no stock left to take the difference\n- Cannot reverse: the item moved after posting; void instead\n- The posting date must not be before the documents adjusted"
+  },
+  "related": [
+   "ImTransactionScreen",
+   "ImCostHealthScreen",
+   "ImCostReconScreen",
+   "ImGlAccountSetupScreen"
+  ]
+ },
  "ImStockBalanceByItemReportScreen": {
   "overview": {
    "th": "สินค้าคงเหลือ ณ วันที่ ตามคลังและตำแหน่งที่เก็บ แยกล็อต/ซีเรียล จัดกลุ่มตามกลุ่มสินค้า/คลัง/ตำแหน่งได้ ตัวเลขสรุปแสดงมูลค่า จำนวนตำแหน่ง ยอดติดลบ และล็อต/ซีเรียล\n\nตั้งเงื่อนไขในแผงซ้าย กด \"ประมวลผล\" แล้วส่งออก PDF/Excel ได้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่ม(ไม่มี การพิมพ์และส่งออกอยู่ในแท็บผลลัพธ์) (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ณ วันที่ คลัง ตำแหน่ง หมวด แยกล็อต/ซีเรียล จัดกลุ่ม ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n4. การ์ดตัวเลขสรุป: จำนวนสินค้า มูลค่ารวม ต่ำกว่าจุดสั่งซื้อ (ย่อเหลือบรรทัดเดียวได้)\n5. แท็บมุมมอง: ตารางบนจอ, ตัวอย่างพิมพ์ (PDF), ดาวน์โหลด Excel\n6. ตารางผลลัพธ์: สินค้า คลัง ตำแหน่ง ล็อต/ซีเรียล คงเหลือ ต้นทุน มูลค่า เลื่อนได้ทั้งแนวตั้งและแนวนอน",

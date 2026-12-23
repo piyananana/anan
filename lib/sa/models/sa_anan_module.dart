@@ -85,6 +85,7 @@ const Map<String, String> imSysDocType = {
   '75': 'ปรับมูลค่าสินค้า - Inventory Value Adjustment', // ปรับมูลค่าโดยไม่เปลี่ยนจำนวน (ใบปรับมูลค่าสินค้า imCostAdjController) — สร้างจากเมนูของตัวเองเท่านั้น
   '76': 'ปันต้นทุนแฝง - Landed Cost Allocation', // ปันค่าใช้จ่ายจากใบตั้งหนี้ AP เข้าต้นทุนสินค้าในใบรับ (imLandedCostController) — สร้างจากเมนูของตัวเองเท่านั้น
   '77': 'ทบทวนค่าเผื่อสินค้าลดมูลค่า - Inventory Write-down Review', // ค่าเผื่อ NRV/สินค้าเสื่อมสภาพสิ้นงวด (imNrvController) — ลงบัญชีเท่านั้น ไม่เปลี่ยนสต็อก สร้างจากเมนูของตัวเองเท่านั้น
+  '79': 'คำนวณต้นทุนใหม่ - Inventory Recost', // คิดต้นทุนจ่าย AVG ใหม่ตามลำดับวันที่ + ปรับปรุงแยก (imRecostController) — สร้างจากเมนูของตัวเองเท่านั้น
   '78': 'ปรับต้นทุนมาตรฐาน - Standard Cost Revision', // เปลี่ยนต้นทุนมาตรฐาน + ตีมูลค่าคงเหลือทุกคลัง (imStdCostController) — สร้างจากเมนูของตัวเองเท่านั้น
   '80': 'ปรับยอดสินค้า - Adjust quantity', // adjust (+-stock) for Phys.Count, ...
   '85': 'เปลี่ยนแปลงราคา - Price Change', // im_price_change — เปลี่ยนราคาขาย/ซื้อใน im_price_list_detail เท่านั้น

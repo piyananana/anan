@@ -834,7 +834,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
         _dimValues[_dimTypes[i].typeCode] = dimValueResults[i];
       }
       // '75' ปรับมูลค่าสินค้า บันทึกที่เมนูใบปรับมูลค่าสินค้าเท่านั้น (backend ปฏิเสธเช่นกัน)
-      _docTypes = (results[0] as List<ModuleDocument>).where((d) => d.isDocType && !['75', '76', '77', '78'].contains(d.sysDocType)).toList();
+      _docTypes = (results[0] as List<ModuleDocument>).where((d) => d.isDocType && !['75', '76', '77', '78', '79'].contains(d.sysDocType)).toList();
       _openPeriods = results[1] as List<PostingPeriod>;
       _vatRates = (results[2] as List<VatRate>).where((v) => v.isActive).toList();
       _currencies = results[3] as List<Currency>;
@@ -2839,8 +2839,8 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
             ),
             const SizedBox(height: 6),
             Text(isEnglish
-                ? 'Your name is recorded as the person who confirmed.'
-                : 'ระบบบันทึกชื่อคุณเป็นผู้ยืนยัน',
+                ? 'Your name is recorded as the person who confirmed. An accountant can correct later documents with Inventory Recost.'
+                : 'ระบบบันทึกชื่อคุณเป็นผู้ยืนยัน นักบัญชีปรับต้นทุนของเอกสารหลังวันนั้นได้ที่เมนูใบคำนวณต้นทุนใหม่',
                 style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
           ]),
         ),
