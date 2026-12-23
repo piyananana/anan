@@ -732,18 +732,32 @@ class HomeScreenState extends State<HomeScreen> {
                 if (_openTabs.isNotEmpty)
                   Offstage(
                     offstage: _showHome,
-                    child: IndexedStack(
-                      index: _currentIndex.clamp(0, _openTabs.length - 1),
-                      children: _openTabs.map((menu) {
-                        final id = menu.id;
-                        return _cachedTabWidgets.putIfAbsent(
-                          id,
-                          () => KeyedSubtree(
-                            key: ValueKey(id),
-                            child: MenuScope(menu: menu, child: MenuHelpHost(child: menu.builder(context))),
+                    // ไม่ใช้ IndexedStack — มันห่อลูกแต่ละตัวด้วย Visibility ที่ไม่มี key เมื่อลากสลับลำดับแท็บ
+                    // Flutter จับคู่ตามตำแหน่งแล้วสร้างหน้าจอใหม่ (งานที่ค้างไว้หาย) จึงใส่ key ที่ชั้นนอกสุดของแต่ละแท็บเอง
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        for (int i = 0; i < _openTabs.length; i++)
+                          KeyedSubtree(
+                            key: ValueKey('tab_slot_${_openTabs[i].id}'),
+                            // ห้ามใช้ Visibility.maintain — มันตั้ง maintainInteractivity = true แท็บที่ซ่อน (ชั้นบนของ Stack)
+                            // จะรับคลิกแทนแท็บที่กำลังดู ต้องปิดการรับคลิกของแท็บที่ซ่อนไว้
+                            child: Visibility(
+                              visible: i == _currentIndex.clamp(0, _openTabs.length - 1),
+                              maintainState: true,
+                              maintainAnimation: true,
+                              maintainSize: true,
+                              maintainInteractivity: false,
+                              child: _cachedTabWidgets.putIfAbsent(
+                                _openTabs[i].id,
+                                () => KeyedSubtree(
+                                  key: ValueKey(_openTabs[i].id),
+                                  child: MenuScope(menu: _openTabs[i], child: MenuHelpHost(child: _openTabs[i].builder(context))),
+                                ),
+                              ),
+                            ),
                           ),
-                        );
-                      }).toList(),
+                      ],
                     ),
                   ),
                 if (_showHome || _openTabs.isEmpty)
