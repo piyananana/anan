@@ -14,6 +14,7 @@ import '../../sa/widgets/sa_report_kit.dart';
 import '../widgets/im_master_kit.dart';
 import '../widgets/im_report_kit.dart';
 
+import '../models/im_uom.dart';
 class ImStockBalanceByItemReportScreen extends StatefulWidget {
   const ImStockBalanceByItemReportScreen({super.key});
   @override
@@ -207,7 +208,7 @@ class _State extends State<ImStockBalanceByItemReportScreen> {
           '${r['warehouse_code']}${r['location_code'] != null ? ' / ${r['location_code']}' : ''}',
           [if (r['lot_no'] != null) '${r['lot_no']}', if (r['serial_no'] != null) 'S/N ${r['serial_no']}'].join(' '),
           q,
-          '${r['uom_code'] ?? ''}',
+          uomNameOf(r, e),
           q.abs() > 0.0000005 ? arNum(r['value']) / q : null,
           arNum(r['value']),
         ], indent: 1, customerCode: '${r['item_id']}', customerName: '${r['item_code']}  $name', color: q < 0 ? ImKit.red : null));

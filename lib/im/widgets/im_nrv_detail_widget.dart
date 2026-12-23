@@ -34,6 +34,7 @@ import '../services/im_warehouse_service.dart';
 import 'im_item_list_widget.dart';
 import 'im_warehouse_list_widget.dart';
 
+import '../models/im_uom.dart';
 class ImNrvDetailWidget extends StatefulWidget {
   final int? transactionId;
   final bool viewOnly;
@@ -220,7 +221,7 @@ class _State extends State<ImNrvDetailWidget> implements DocAppBarActionsHost {
       code: '${l['item_code'] ?? ''}',
       name: _itemName(l),
       costing: '${l['costing_method'] ?? ''}',
-      uom: l['uom_code'] as String?,
+      uom: uomNameOf(l, _isEnglish),
       qty: _n(l['qty']),
       costValue: _n(l['cost_value']),
       sellPrice: _nn(l['sell_price']),

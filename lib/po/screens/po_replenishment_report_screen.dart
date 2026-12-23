@@ -26,6 +26,7 @@ import '../models/po_transaction.dart';
 import '../services/po_pr_transaction_service.dart';
 import '../services/po_transaction_service.dart';
 import '../widgets/po_report_kit.dart';
+import '../../im/models/im_uom.dart';
 
 class PoReplenishmentReportScreen extends StatefulWidget {
   const PoReplenishmentReportScreen({super.key});
@@ -605,7 +606,7 @@ class _State extends State<PoReplenishmentReportScreen> {
                       : t('', right: true)),
                   cell(5, t(arNum(j['avg_daily_sales']).toStringAsFixed(2), right: true)),
                   cell(6, t(imQty(j['reorder_point']), right: true)),
-                  cell(7, t('${imQty(j['suggested_base_qty'])} ${j['uom_code'] ?? ''}', right: true)),
+                  cell(7, t('${imQty(j['suggested_base_qty'])} ${uomNameOf(j, e)}', right: true)),
                   cell(8, Padding(
                     padding: const EdgeInsets.only(left: 10),
                     child: Row(children: [
@@ -623,8 +624,8 @@ class _State extends State<PoReplenishmentReportScreen> {
                       const SizedBox(width: 6),
                       Flexible(
                         child: Tooltip(
-                          message: isPu ? '1 ${j['order_uom_code']} = ${imQty(r.factor)} ${j['uom_code']}' : (e ? 'No default purchase unit - base unit' : 'ไม่ได้ตั้งหน่วยซื้อ ใช้หน่วยหลัก'),
-                          child: t(isPu ? '${j['order_uom_code']} (${imQty(baseQty)})' : '${j['order_uom_code'] ?? ''}', c: isPu ? null : ImKit.ink3),
+                          message: isPu ? '1 ${uomNameOf(j, e, 'order_uom')} = ${imQty(r.factor)} ${uomNameOf(j, e)}' : (e ? 'No default purchase unit - base unit' : 'ไม่ได้ตั้งหน่วยซื้อ ใช้หน่วยหลัก'),
+                          child: t(isPu ? '${uomNameOf(j, e, 'order_uom')} (${imQty(baseQty)})' : uomNameOf(j, e, 'order_uom'), c: isPu ? null : ImKit.ink3),
                         ),
                       ),
                     ]),
@@ -643,7 +644,7 @@ class _State extends State<PoReplenishmentReportScreen> {
                     child: t(
                         r.vendorChanged
                             ? (e ? 'new vendor - enter price' : 'ผู้ขายใหม่ - ระบุราคา')
-                            : (j['order_unit_price'] == null ? '-' : '${arMoney.format(r.price)} ${r.cur}/${j['order_uom_code'] ?? ''}'),
+                            : (j['order_unit_price'] == null ? '-' : '${arMoney.format(r.price)} ${r.cur}/${uomNameOf(j, e, 'order_uom')}'),
                         right: true,
                         c: r.vendorChanged ? ImKit.ink3 : null),
                   )),
@@ -678,7 +679,7 @@ class _State extends State<PoReplenishmentReportScreen> {
           arNum(j['reorder_point']),
           arNum(j['suggested_base_qty']),
           r.orderQty,
-          '${j['order_uom_code'] ?? ''}',
+          uomNameOf(j, e, 'order_uom'),
           r.vendor(e),
           r.valueLc,
         ], indent: 1, color: j['below_reorder'] == true ? ImKit.red : null));

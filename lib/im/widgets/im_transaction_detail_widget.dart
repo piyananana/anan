@@ -64,6 +64,7 @@ import '../../sa/widgets/sa_doc_appbar_actions.dart';
 import 'im_print_form_runner.dart';
 import '../../so/widgets/so_return_reason.dart';
 import '../../po/widgets/po_inspection.dart';
+import '../models/im_uom.dart';
 
 double _parseNum(String s) => double.tryParse(s.trim()) ?? 0;
 
@@ -1443,7 +1444,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
       for (var i = 0; i < lots.length; i++)
         TextEditingController(text: pre[i] == null ? '' : _CountLine._fmtInput(((pre[i]! / f) * 1e6).roundToDouble() / 1e6)),
     ];
-    final unit = line.uomCode ?? '';
+    final unit = uomNameText(line.uomNameTh, line.uomNameEn, isEnglish, line.uomCode);
     String reasonText(Map<String, dynamic> r) => switch (r['reason']) {
           'QUARANTINE' => isEnglish ? 'quarantine' : 'กักกัน',
           'HOLD' => isEnglish ? 'on hold' : 'ระงับใช้',
@@ -1473,7 +1474,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
                           children: [
                             TableRow(children: [
                               for (final h in [isEnglish ? 'Lot' : 'ล็อต', isEnglish ? 'Location' : 'ตำแหน่ง', isEnglish ? 'Expiry' : 'วันหมดอายุ',
-                                  '${isEnglish ? 'On hand' : 'คงเหลือ'} (${line.item.baseUomCode ?? ''})', '${isEnglish ? 'Issue' : 'จ่าย'} ($unit)'])
+                                  '${isEnglish ? 'On hand' : 'คงเหลือ'} (${uomNameText(line.item.baseUomNameTh, line.item.baseUomNameEn, isEnglish, line.item.baseUomCode)})', '${isEnglish ? 'Issue' : 'จ่าย'} ($unit)'])
                                 Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text(h, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
                             ]),
                             for (var i = 0; i < lots.length; i++)
@@ -3468,7 +3469,7 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
           InspectionLine(
               id: l.id,
               label: '${l.item.itemCode}  ${e && (l.item.itemNameEn ?? '').isNotEmpty ? l.item.itemNameEn : l.item.itemNameTh}',
-              uom: l.uomCode ?? '',
+              uom: uomNameText(l.uomNameTh, l.uomNameEn, e, l.uomCode),
               qty: _parseNum(l.issueQtyCtrl.text),
               rejected: l.rejectedQty,
               reasonId: l.rejectReasonId),

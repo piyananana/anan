@@ -8,6 +8,7 @@ import '../../im/widgets/im_report_kit.dart';
 import '../../sa/utils/sa_menu_theme.dart';
 import '../../sa/widgets/sa_report_kit.dart';
 import 'po_report_kit.dart';
+import '../../im/models/im_uom.dart';
 
 String purchaseDimName(String d, bool e) => switch (d) {
       'vendor' => e ? 'Vendor' : 'ผู้ขาย',
@@ -128,7 +129,7 @@ Future<void> showPurchaseLines(BuildContext context, {required Map<String, Strin
                                 cell(purchaseSourceName('${r['source']}', e), w[2], color: r['is_billed'] == false ? ImKit.ink3 : null),
                                 cell(vend.trim(), w[3]),
                                 cell(item.trim(), w[4]),
-                                cell('${arFmt(qtyDoc, const ArCol('', 1, fmt: ArFmt.qty))} ${r['unit_code'] ?? ''}'.trim(), w[5], right: true),
+                                cell('${arFmt(qtyDoc, const ArCol('', 1, fmt: ArFmt.qty))} ${uomNameOf(r, e, 'unit')}'.trim(), w[5], right: true),
                                 cell(qtyDoc.abs() < 0.0000001 ? '' : arMoney.format((net / qtyDoc).abs()), w[6], right: true),
                                 cell(money(net), w[7], right: true),
                                 cell(arNum(r['discount']) == 0 ? '' : money(r['discount']), w[8], right: true),

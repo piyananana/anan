@@ -17,6 +17,7 @@ import '../../sa/utils/sa_menu_scope.dart';
 import '../../sa/utils/sa_menu_theme.dart';
 import '../../sa/widgets/sa_report_kit.dart';
 import '../widgets/po_report_kit.dart';
+import '../../im/models/im_uom.dart';
 
 class PrPoStatusReportScreen extends StatefulWidget {
   const PrPoStatusReportScreen({super.key});
@@ -252,7 +253,7 @@ class _State extends State<PrPoStatusReportScreen> {
           arNum(r['qty_ordered']),
           isPo ? '' : '${r['po_docs'] ?? ''}',
           arNum(r['qty_received']),
-          '${r['uom_code'] ?? ''}',
+          uomNameOf(r, e),
           prog,
           arDate(r['needed_by_date']),
           cd == null ? '' : '$cd ${e ? 'd' : 'วัน'}',

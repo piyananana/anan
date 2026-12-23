@@ -19,6 +19,7 @@ import '../../sa/utils/sa_menu_theme.dart';
 import '../../sa/widgets/sa_report_kit.dart';
 import '../../utils/date_utils.dart';
 import '../widgets/po_report_kit.dart';
+import '../../im/models/im_uom.dart';
 
 class PoPendingReceiptReportScreen extends StatefulWidget {
   const PoPendingReceiptReportScreen({super.key});
@@ -233,7 +234,7 @@ class _State extends State<PoPendingReceiptReportScreen> {
           arNum(r['qty_ordered']),
           arNum(r['qty_received']),
           arNum(r['qty_outstanding']),
-          '${r['uom_code'] ?? ''}',
+          uomNameOf(r, e),
           arNum(r['unit_price_fc']),
           foreign ? '${arMoney.format(arNum(r['outstanding_value_fc']))} $cur' : '',
           lc,

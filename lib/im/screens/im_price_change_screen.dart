@@ -25,6 +25,7 @@ import '../widgets/im_master_kit.dart';
 import '../widgets/im_price_list_list_widget.dart';
 import '../widgets/im_stock_count_kit.dart' show scMoney, scDmy, scYmd, scQty;
 
+import '../models/im_uom.dart';
 class ImPriceChangeScreen extends StatefulWidget {
   final VoidCallback onFieldsChanged;
   final VoidCallback? onExit;
@@ -1024,7 +1025,7 @@ class _ImPriceChangeScreenState extends State<ImPriceChangeScreen> with ImMaster
                 ImKit.red),
           ),
       ]),
-      kCell('${d.uomCode ?? ''} / ${scQty(d.minQty)}'),
+      kCell('${uomNameText(d.uomNameTh, d.uomNameEn, e, d.uomCode)} / ${scQty(d.minQty)}'),
       kCell(d.oldUnitPriceFc == null ? '' : scMoney(d.oldUnitPriceFc), mono: true),
       ed
           ? SizedBox(

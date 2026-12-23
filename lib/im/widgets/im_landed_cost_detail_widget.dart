@@ -31,6 +31,7 @@ import '../services/im_transaction_service.dart';
 import '../services/im_warehouse_service.dart';
 import 'im_warehouse_list_widget.dart';
 
+import '../models/im_uom.dart';
 class ImLandedCostDetailWidget extends StatefulWidget {
   final int? transactionId;
   final bool viewOnly;
@@ -256,7 +257,7 @@ class _State extends State<ImLandedCostDetailWidget> implements DocAppBarActions
               itemCode: '${l['item_code']}',
               itemName: _nm(l, 'item_name_th', 'item_name_en', e),
               costing: '${l['costing_method'] ?? ''}',
-              uom: '${l['uom_code'] ?? ''}',
+              uom: uomNameOf(l, e),
               qty: _n(l['qty']),
               value: _n(l['value_lc']),
               ratio: _n(_posted ? l['onhand_ratio'] : l['cur_ratio']),
@@ -522,7 +523,7 @@ class _State extends State<ImLandedCostDetailWidget> implements DocAppBarActions
             itemCode: '${x['item_code']}',
             itemName: _nm(x, 'item_name_th', 'item_name_en', e),
             costing: '${x['costing_method'] ?? ''}',
-            uom: '${x['uom_code'] ?? ''}',
+            uom: uomNameOf(x, e),
             qty: _n(x['qty']),
             value: _n(x['value_lc']),
             ratio: _n(x['onhand_ratio']),

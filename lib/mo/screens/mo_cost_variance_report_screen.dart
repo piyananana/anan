@@ -19,6 +19,7 @@ import '../../sa/utils/sa_menu_theme.dart';
 import '../../sa/widgets/sa_report_kit.dart';
 import '../models/mo_header.dart';
 import '../widgets/mo_report_kit.dart';
+import '../../im/models/im_uom.dart';
 
 class MoCostVarianceReportScreen extends StatefulWidget {
   const MoCostVarianceReportScreen({super.key});
@@ -187,7 +188,7 @@ class _State extends State<MoCostVarianceReportScreen> {
       final head = [
         '${r['doc_no']}',
         _item(r, e),
-        '${e ? 'produced' : 'ผลิตได้'} ${imQty(r['received_qty'])} / ${imQty(r['order_qty'])} ${r['uom_code'] ?? ''}',
+        '${e ? 'produced' : 'ผลิตได้'} ${imQty(r['received_qty'])} / ${imQty(r['order_qty'])} ${uomNameOf(r, e)}',
         moHeaderStatusLabel('${r['status']}', e),
         if (r['actual_unit_cost'] != null) '${e ? 'per unit' : 'ต่อหน่วย'} ${arMoney.format(arNum(r['actual_unit_cost']))}',
         if (r['missing_std_cost'] == true) e ? 'no standard cost' : 'ไม่มีต้นทุนมาตรฐาน',
@@ -211,8 +212,8 @@ class _State extends State<MoCostVarianceReportScreen> {
           final m = Map<String, dynamic>.from(c as Map);
           rows.add(ArRow(ArRowKind.detail, [
             '${m['item_code'] ?? ''}  ${imName(m, 'item_name_th', 'item_name_en', e)}',
-            '${imQty(m['planned_qty'])} ${m['uom_code'] ?? ''}',
-            '${imQty(m['issued_qty'])} ${m['uom_code'] ?? ''}',
+            '${imQty(m['planned_qty'])} ${uomNameOf(m, e)}',
+            '${imQty(m['issued_qty'])} ${uomNameOf(m, e)}',
             arMoney.format(arNum(m['std_cost'])),
             m['actual_unit_cost'] == null ? null : arNum(m['actual_unit_cost']),
             arNum(m['planned_value']),

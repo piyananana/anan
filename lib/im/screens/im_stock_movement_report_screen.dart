@@ -16,6 +16,7 @@ import '../../sa/widgets/sa_report_kit.dart';
 import '../widgets/im_master_kit.dart';
 import '../widgets/im_report_kit.dart';
 
+import '../models/im_uom.dart';
 class ImStockMovementReportScreen extends StatefulWidget {
   const ImStockMovementReportScreen({super.key});
   @override
@@ -178,7 +179,7 @@ class _State extends State<ImStockMovementReportScreen> {
       open += arNum(f['opening_value']);
       close += closeV;
       rows.add(ArRow(ArRowKind.sub, [
-        '${f['item_code']}  $name  (${f['uom_code'] ?? ''})',
+        '${f['item_code']}  $name  (${uomNameOf(f, e)})',
         e ? 'Opening' : 'ยอดยกมา',
         null,
         null,

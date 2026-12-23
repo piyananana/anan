@@ -20,6 +20,7 @@ import '../../sa/utils/sa_menu_theme.dart';
 import '../../sa/widgets/sa_report_kit.dart';
 import '../widgets/so_report_kit.dart';
 import '../widgets/so_return_reason.dart';
+import '../../im/models/im_uom.dart';
 
 class QuoteSoStatusReportScreen extends StatefulWidget {
   const QuoteSoStatusReportScreen({super.key});
@@ -296,7 +297,7 @@ class _State extends State<QuoteSoStatusReportScreen> {
           arNum(r['qty_ordered']),
           isSo ? '' : '${r['so_docs'] ?? ''}',
           arNum(r['qty_delivered']),
-          '${r['uom_code'] ?? ''}',
+          uomNameOf(r, e),
           prog,
           isSo ? arNum(r['ordered_value_lc']) : arNum(r['quote_value_lc']),
           cd == null ? '' : '$cd ${e ? 'd' : 'วัน'}',

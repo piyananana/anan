@@ -463,8 +463,8 @@ class _State extends State<ImStockCountRecordScreen> with AutomaticKeepAliveClie
                     onChanged: (_) => setD(() {}),
                     decoration: InputDecoration(
                       labelText: o.isBase
-                          ? '${o.displayName(e)} (${o.uomCode})'
-                          : '${o.displayName(e)} (${o.uomCode}) = ${scQty(o.factor)} ${base?.displayName(e) ?? ''}',
+                          ? o.displayName(e)
+                          : '${o.displayName(e)} = ${scQty(o.factor)} ${base?.displayName(e) ?? ''}',
                       border: const OutlineInputBorder(),
                       isDense: true,
                     ),

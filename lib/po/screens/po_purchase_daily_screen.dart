@@ -23,6 +23,7 @@ import '../../sa/widgets/sa_report_kit.dart';
 import '../widgets/po_report_kit.dart';
 import '../../utils/date_utils.dart';
 
+import '../../im/models/im_uom.dart';
 const _layouts = ['day', 'doc', 'item', 'vendor'];
 const _thDays = ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'];
 const _enDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -68,6 +69,7 @@ class _L {
   bool get free => r['is_free'] == true;
   bool get billed => r['is_billed'] != false;
   String get unit => '${r['unit_code'] ?? ''}';
+  String unitName(bool e) => uomNameOf(r, e, 'unit');
   double get qty => arNum(r['qty']);
   double get gross => arNum(r['gross']);
   double get discount => arNum(r['discount']);
@@ -93,6 +95,7 @@ class _L {
 class _Sum {
   double qty = 0, gross = 0, discount = 0, net = 0, vat = 0;
   final Set<String> units = {};
+  _L? first;
   int n = 0;
   void add(_L l) {
     qty += l.qty;
@@ -101,6 +104,7 @@ class _Sum {
     net += l.net;
     vat += l.vat;
     units.add(l.unit);
+    first ??= l;
     n++;
   }
 
@@ -416,7 +420,7 @@ class _State extends State<PoPurchaseDailyScreen> {
       ArCol(e ? 'Net purchases' : 'ยอดซื้อสุทธิ', 3, fmt: ArFmt.money),
     ];
     final poCol = ArCol(e ? 'PO' : 'ใบสั่งซื้อ', 2.6);
-    List<Object?> qtyCells(_Sum s) => [s.oneUnit ? s.qty : null, s.oneUnit ? s.units.first : '', s.price, s.discount, s.net];
+    List<Object?> qtyCells(_Sum s) => [s.oneUnit ? s.qty : null, s.oneUnit ? s.first!.unitName(e) : '', s.price, s.discount, s.net];
     _Sum one(_L l) => _Sum()..add(l);
     Color? colorOf(_L l) => l.isReturn ? _returnColor : (l.free ? _freeColor : (!l.billed ? _unbilledColor : null));
 

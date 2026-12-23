@@ -15,6 +15,7 @@ import '../widgets/im_doc_type_filter.dart';
 import '../widgets/im_master_kit.dart';
 import '../widgets/im_report_kit.dart';
 
+import '../models/im_uom.dart';
 class ImTransactionReportScreen extends StatefulWidget {
   const ImTransactionReportScreen({super.key});
   @override
@@ -206,7 +207,7 @@ class _State extends State<ImTransactionReportScreen> {
               null,
               arNum(x['qty']).abs(),
               arNum(x['total_value_lc']).abs(),
-              '${x['uom_code'] ?? ''}',
+              uomNameOf(x, e),
             ], indent: 2, color: ImKit.ink2));
           }
         }

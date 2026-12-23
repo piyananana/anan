@@ -21,6 +21,7 @@ import '../../sa/utils/sa_menu_theme.dart';
 import '../../sa/widgets/sa_report_kit.dart';
 import '../widgets/po_purchase_lines_dialog.dart';
 import '../widgets/po_report_kit.dart';
+import '../../im/models/im_uom.dart';
 
 const _warnBg = Color(0xFFFBE3E1);
 const _bestColor = Color(0xFF1B6E3A);
@@ -43,7 +44,7 @@ class _Item {
   }
 
   String label(bool e) => [code, name(e)].where((s) => s.isNotEmpty).join('  ');
-  String get unit => '${r['base_uom'] ?? ''}';
+  String unit(bool e) => uomNameText(r['base_uom_name_th']?.toString(), r['base_uom_name_en']?.toString(), e, r['base_uom']?.toString());
   double get net => arNum(r['net']);
   double? get avg => _numOrNull(r['avg_price']);
   double? get last => _numOrNull(r['last_price']);
@@ -380,7 +381,7 @@ class _State extends State<PoPurchasePriceScreen> {
             '${it.label(e)}  (${it.nVendors} ${e ? 'vendors' : 'ผู้ขาย'})',
             arNum(it.r['n']),
             arNum(it.r['qty']),
-            it.unit,
+            it.unit(e),
             it.net,
             it.avg,
             it.vendors.map((v) => arNum(v['min_price'])).fold<double?>(null, (a, b) => a == null || b < a ? b : a),
@@ -406,7 +407,7 @@ class _State extends State<PoPurchasePriceScreen> {
               isBest ? '$vend  ${e ? '(lowest)' : '(ถูกสุด)'}' : vend,
               arNum(v['n']),
               arNum(v['qty']),
-              it.unit,
+              it.unit(e),
               arNum(v['net']),
               avg,
               arNum(v['min_price']),
@@ -507,7 +508,7 @@ class _State extends State<PoPurchasePriceScreen> {
         content: SizedBox(
           width: 520,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('${e ? 'Per' : 'ต่อ'} ${it.unit}${it.std == null ? '' : ' · ${e ? 'standard cost' : 'ต้นทุนมาตรฐาน'} ${arMoney.format(it.std)}'}', style: const TextStyle(fontSize: 12.5, color: ImKit.ink2)),
+            Text('${e ? 'Per' : 'ต่อ'} ${it.unit(e)}${it.std == null ? '' : ' · ${e ? 'standard cost' : 'ต้นทุนมาตรฐาน'} ${arMoney.format(it.std)}'}', style: const TextStyle(fontSize: 12.5, color: ImKit.ink2)),
             const SizedBox(height: 8),
             for (var i = 0; i < ms.length; i++)
               Padding(

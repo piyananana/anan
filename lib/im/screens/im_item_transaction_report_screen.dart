@@ -15,6 +15,7 @@ import '../widgets/im_doc_type_filter.dart';
 import '../widgets/im_master_kit.dart';
 import '../widgets/im_report_kit.dart';
 
+import '../models/im_uom.dart';
 class ImItemTransactionReportScreen extends StatefulWidget {
   const ImItemTransactionReportScreen({super.key});
   @override
@@ -186,7 +187,7 @@ class _State extends State<ImItemTransactionReportScreen> {
       final f = g.value.first;
       final gq = g.value.fold(0.0, (s, r) => s + arNum(r['qty']));
       final gv = g.value.fold(0.0, (s, r) => s + arNum(r['total_value_lc']));
-      rows.add(ArRow(ArRowKind.group, ['${g.key}  (${g.value.length})', '', '', '', _groupBy == 'item' ? gq : null, _groupBy == 'item' ? '${f['uom_code'] ?? ''}' : '', null, gv],
+      rows.add(ArRow(ArRowKind.group, ['${g.key}  (${g.value.length})', '', '', '', _groupBy == 'item' ? gq : null, _groupBy == 'item' ? uomNameOf(f, e) : '', null, gv],
           customerCode: _groupBy == 'item' ? '${f['item_id']}' : null, customerName: _groupBy == 'item' ? g.key : null));
       for (final r in g.value) {
         final q = arNum(r['qty']), v = arNum(r['total_value_lc']);
@@ -208,7 +209,7 @@ class _State extends State<ImItemTransactionReportScreen> {
           '${r['warehouse_code'] ?? ''}${r['to_warehouse_code'] != null ? ' > ${r['to_warehouse_code']}' : ''}${r['location_code'] != null ? ' / ${r['location_code']}' : ''}',
           '${r['party_name'] ?? ''}',
           q,
-          '${r['uom_code'] ?? ''}',
+          uomNameOf(r, e),
           arNum(r['unit_cost']),
           v,
         ], indent: 1, color: r['is_reversal'] == true ? ImKit.red : (r['sys_doc_type'] == 'OB' ? ImKit.blue : (r['status'] == 'Draft' ? ImKit.amber : null))));

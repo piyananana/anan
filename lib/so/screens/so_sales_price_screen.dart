@@ -24,6 +24,7 @@ import '../../sa/utils/sa_menu_scope.dart';
 import '../../sa/utils/sa_menu_theme.dart';
 import '../../sa/widgets/sa_report_kit.dart';
 import '../widgets/so_report_kit.dart';
+import '../../im/models/im_uom.dart';
 
 const _layouts = ['salesperson', 'item', 'customer', 'lines'];
 const _belowBg = Color(0xFFFBE3E1), _aboveBg = Color(0xFFE2F2E5), _noListBg = Color(0xFFF1F3F5);
@@ -433,7 +434,7 @@ class _State extends State<SoSalesPriceScreen> {
           l.cust(e),
           l.item(e),
           l.qty,
-          '${l.r['uom_code'] ?? ''}',
+          uomNameOf(l.r, e),
           pl,
           l.list,
           l.price,

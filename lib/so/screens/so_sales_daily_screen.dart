@@ -24,6 +24,7 @@ import '../../sa/widgets/sa_report_kit.dart';
 import '../widgets/so_report_kit.dart';
 import '../../utils/date_utils.dart';
 
+import '../../im/models/im_uom.dart';
 const _layouts = ['day', 'doc', 'item', 'customer'];
 const _thDays = ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'];
 const _enDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -65,6 +66,7 @@ class _L {
   String get itemKey => itemCode.isNotEmpty ? 'c:$itemCode' : 'n:${r['item_name'] ?? ''}';
   bool get free => r['is_free'] == true;
   String get unit => '${r['unit_code'] ?? ''}';
+  String unitName(bool e) => uomNameOf(r, e, 'unit');
   double get qty => arNum(r['qty']);
   double get gross => arNum(r['gross']);
   double get discount => arNum(r['discount']);
@@ -91,6 +93,7 @@ class _L {
 class _Sum {
   double qty = 0, gross = 0, discount = 0, net = 0, vat = 0, cost = 0;
   final Set<String> units = {};
+  _L? first;
   int n = 0;
   void add(_L l) {
     qty += l.qty;
@@ -100,6 +103,7 @@ class _Sum {
     vat += l.vat;
     cost += l.cost;
     units.add(l.unit);
+    first ??= l;
     n++;
   }
 
@@ -418,7 +422,7 @@ class _State extends State<SoSalesDailyScreen> {
     ];
     final spCol = ArCol(e ? 'Salesperson' : 'พนักงานขาย', 2.4);
     List<Object?> costCells(_Sum s) => [if (cost) s.cost, if (cost) s.gp, if (cost) s.gpPct];
-    List<Object?> qtyCells(_Sum s) => [s.oneUnit ? s.qty : null, s.oneUnit ? s.units.first : '', s.price, s.discount, s.net];
+    List<Object?> qtyCells(_Sum s) => [s.oneUnit ? s.qty : null, s.oneUnit ? s.first!.unitName(e) : '', s.price, s.discount, s.net];
     _Sum one(_L l) => _Sum()..add(l);
     Color? colorOf(_L l) => l.isReturn ? _returnColor : (l.free ? _freeColor : null);
 

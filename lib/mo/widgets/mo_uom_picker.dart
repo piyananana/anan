@@ -31,8 +31,8 @@ Future<ImItemUomOption?> pickProductionUom(BuildContext context, int? itemId, bo
           SimpleDialogOption(
             onPressed: () => Navigator.pop(c, o),
             child: Text(o.isBase
-                ? '${o.uomCode} — ${o.displayName(isEnglish)}'
-                : '${o.uomCode} — ${o.displayName(isEnglish)} (= ${fmt(o.factor)} $base)'),
+                ? o.displayName(isEnglish)
+                : '${o.displayName(isEnglish)} (= ${fmt(o.factor)} $base)'),
           ),
       ],
     ),

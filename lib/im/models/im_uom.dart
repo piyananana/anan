@@ -120,3 +120,15 @@ class ImUomSummary {
     );
   }
 }
+
+/// ชื่อหน่วยตามภาษา (ไม่แสดงรหัสหน่วย — user 2026-12-23) ใช้รหัสเฉพาะเมื่อหน่วยไม่มีชื่อเลย
+String uomNameText(String? th, String? en, bool isEnglish, [String? code]) {
+  final t = (th ?? '').trim(), n = (en ?? '').trim();
+  if (isEnglish && n.isNotEmpty) return n;
+  if (t.isNotEmpty) return t;
+  return n.isNotEmpty ? n : (code ?? '');
+}
+
+/// ชื่อหน่วยจากแถวข้อมูล API: คีย์ `<p>_name_th` / `<p>_name_en` (สำรอง `<p>_code`) — p เช่น uom, base_uom, unit, order_uom
+String uomNameOf(Map r, bool isEnglish, [String p = 'uom']) =>
+    uomNameText(r['${p}_name_th']?.toString(), r['${p}_name_en']?.toString(), isEnglish, r['${p}_code']?.toString());

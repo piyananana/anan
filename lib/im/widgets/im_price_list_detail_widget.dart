@@ -18,6 +18,7 @@ import '../widgets/im_price_group_list_widget.dart';
 import 'im_master_kit.dart';
 import '../../sa/utils/sa_menu_theme.dart';
 
+import '../models/im_uom.dart';
 // หน้ารายละเอียดตารางราคา (แบบ B, user 2026-11-25):
 //  - ตัวเลขสรุป: รายการราคา, มีผลวันนี้, หมดอายุแล้ว (กดกรอง), สินค้าขาย/ซื้อที่ยังไม่มีราคา (กดเพิ่มหลายสินค้า)
 //  - 4 กลุ่ม: ข้อมูลหลัก (รหัส/ชื่อไทย/ชื่ออังกฤษ) / การใช้งาน / ราคา-ภาษี / เพิ่มเติม
@@ -341,7 +342,7 @@ class ImPriceListDetailWidgetState extends State<ImPriceListDetailWidget> with I
       final uomId = d.uomId;
       if (uomId == null) continue;
       final allowed = (await _uomsFor(d.itemId)).map((u) => u.uomId).toSet();
-      if (!allowed.contains(uomId)) bad.add('${d.itemCode ?? d.itemId} (${d.uomCode ?? uomId})');
+      if (!allowed.contains(uomId)) bad.add('${d.itemCode ?? d.itemId} (${d.uomNameTh ?? d.uomCode ?? uomId})');
     }
     if (!mounted || _listType != v || bad.isEmpty) return;
     messenger.showSnackBar(SnackBar(
@@ -505,7 +506,7 @@ class ImPriceListDetailWidgetState extends State<ImPriceListDetailWidget> with I
                       controlAffinity: ListTileControlAffinity.leading,
                       value: picked.contains(m.id),
                       title: Text('${m.itemCode}  ${m.displayName(e)}', style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis),
-                      subtitle: Text('${m.categoryCode ?? ''}  ·  ${m.baseUomCode ?? '—'}', style: const TextStyle(fontSize: 11.5)),
+                      subtitle: Text('${m.categoryCode ?? ''}  ·  ${uomNameText(m.baseUomNameTh, m.baseUomNameEn, e, m.baseUomCode)}', style: const TextStyle(fontSize: 11.5)),
                       onChanged: (v) => setD(() => v == true ? picked.add(m.id) : picked.remove(m.id)),
                     );
                   },
@@ -792,7 +793,7 @@ class ImPriceListDetailWidgetState extends State<ImPriceListDetailWidget> with I
           isDense: true,
           style: textStyle,
           decoration: _cellDec(),
-          items: [for (final o in opts) DropdownMenuItem(value: o.uomId, child: Text(o.uomCode, overflow: TextOverflow.ellipsis))],
+          items: [for (final o in opts) DropdownMenuItem(value: o.uomId, child: Text(uomNameText(o.uomNameTh, o.uomNameEn, _isEnglish, o.uomCode), overflow: TextOverflow.ellipsis))],
           onChanged: (v) {
             final o = opts.firstWhere((x) => x.uomId == v);
             setState(() => _details[i] = _line(d, uomId: o.uomId, uomCode: o.uomCode, uomNameTh: o.uomNameTh, uomNameEn: o.uomNameEn));

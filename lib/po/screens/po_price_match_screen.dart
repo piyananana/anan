@@ -11,6 +11,7 @@ import '../../im/widgets/im_report_kit.dart';
 import '../../sa/widgets/sa_report_kit.dart';
 import '../widgets/po_purchase_filter.dart';
 import '../widgets/po_report_kit.dart';
+import '../../im/models/im_uom.dart';
 
 const _warnBg = Color(0xFFFBE3E1);
 
@@ -142,7 +143,7 @@ class _State extends PurchaseReportState<PoPriceMatchScreen> {
               '${d == null ? '' : purchaseYmd(d, e)}  $doc  ·  ${_group == 'item' ? l.vend(e) : l.item(e)}',
               '${l.r['po_doc_no'] ?? ''}',
               l.qty,
-              '${l.r['base_uom'] ?? ''}',
+              uomNameText(l.r['base_uom_name_th']?.toString(), l.r['base_uom_name_en']?.toString(), e, l.r['base_uom']?.toString()),
               l.po,
               l.recv,
               l.bill,

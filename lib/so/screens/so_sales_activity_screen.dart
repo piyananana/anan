@@ -25,6 +25,7 @@ import '../../sa/widgets/sa_report_kit.dart';
 import '../../utils/date_utils.dart';
 import '../widgets/so_report_kit.dart';
 import '../widgets/so_sales_lines_dialog.dart';
+import '../../im/models/im_uom.dart';
 
 String _ymd(DateTime d, bool e) => e ? arDmy.format(d) : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year + 543}';
 String _monLabel(DateTime m, bool e) {
@@ -524,7 +525,7 @@ class _State extends State<SoSalesActivityScreen> {
           final i = x as _It;
           return [
             i.label,
-            '${i.r['uom_code'] ?? ''}',
+            uomNameOf(i.r, e),
             i.last == null ? (e ? 'Never sold' : 'ไม่เคยขาย') : _ymd(i.last!, e),
             i.days,
             i.qty12,

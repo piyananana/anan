@@ -29,6 +29,7 @@ import '../services/im_std_cost_service.dart';
 import '../services/im_transaction_service.dart';
 import 'im_item_list_widget.dart';
 
+import '../models/im_uom.dart';
 class ImStdCostDetailWidget extends StatefulWidget {
   final int? transactionId;
   final bool viewOnly;
@@ -211,7 +212,7 @@ class _State extends State<ImStdCostDetailWidget> implements DocAppBarActionsHos
               code: '${l['item_code']}',
               name: (e && '${l['item_name_en'] ?? ''}'.trim().isNotEmpty ? l['item_name_en'] : l['item_name_th']) ?? '',
               costing: '${l['costing_method'] ?? ''}',
-              uom: l['uom_code'] as String?,
+              uom: uomNameOf(l, e),
               newCost: _nn(l['new_cost']),
               reason: l['reason'] as String?,
             )

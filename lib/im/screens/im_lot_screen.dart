@@ -14,6 +14,7 @@ import '../widgets/im_master_kit.dart';
 import '../services/im_lot_service.dart';
 import '../widgets/im_stock_count_kit.dart' show scList, scQty, scMoney, scDmy, scDmyHm, scItemName, scWhName;
 
+import '../models/im_uom.dart';
 class ImLotScreen extends StatefulWidget {
   const ImLotScreen({super.key});
   @override
@@ -142,7 +143,7 @@ class _State extends State<ImLotScreen> with AutomaticKeepAliveClientMixin, ImMa
                           if (_expiryChip(r, e) != null) _expiryChip(r, e)!,
                         ],
                         name: '${r['item_code']}  ${scItemName(r, e)}',
-                        meta: TextSpan(text: '${_expiryText(r, e)} · ${scQty(r['qty_on_hand'])} ${r['base_uom_code'] ?? ''}'),
+                        meta: TextSpan(text: '${_expiryText(r, e)} · ${scQty(r['qty_on_hand'])} ${uomNameOf(r, e, 'base_uom')}'),
                         selected: _selId == r['id'],
                         onTap: () => _open(r['id'] as int),
                       ),
@@ -279,7 +280,7 @@ class _State extends State<ImLotScreen> with AutomaticKeepAliveClientMixin, ImMa
     final log = scList(d['status_log']);
     final left = _daysLeft(d);
     final minDays = (d['min_remaining_shelf_days'] as num?)?.toInt() ?? 0;
-    final uom = '${d['base_uom_code'] ?? ''}';
+    final uom = uomNameOf(d, e, 'base_uom');
     return kPage(
       header: kHeaderBar(
         code: '${d['lot_no']}',

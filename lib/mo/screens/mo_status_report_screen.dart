@@ -16,6 +16,7 @@ import '../../sa/utils/sa_menu_theme.dart';
 import '../../sa/widgets/sa_report_kit.dart';
 import '../models/mo_header.dart';
 import '../widgets/mo_report_kit.dart';
+import '../../im/models/im_uom.dart';
 
 class MoStatusReportScreen extends StatefulWidget {
   const MoStatusReportScreen({super.key});
@@ -208,7 +209,7 @@ class _State extends State<MoStatusReportScreen> {
           '${r['doc_no']}',
           _groupBy == 'item' ? moHeaderStatusLabel(s, e) : _item(r, e),
           arDate(r['due_date']),
-          '${imQty(r['order_qty'])} ${r['uom_code'] ?? ''}',
+          '${imQty(r['order_qty'])} ${uomNameOf(r, e)}',
           _pct(r['issue_pct']),
           _pct(r['hours_pct']),
           '${imQty(r['primary_received'])} · ${_pct(r['receive_pct'])}',

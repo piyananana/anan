@@ -47,7 +47,8 @@ class MoHeaderListWidget extends StatelessWidget {
         warehouseNameEn: r.warehouseNameEn,
         dueDate: r.dueDate,
         totalQty: r.orderQty,
-        qtyUnit: r.uomCode,
+        qtyUnit: (r.uomNameTh ?? '').isNotEmpty ? r.uomNameTh : r.uomCode,
+        qtyUnitEn: r.uomNameEn,
         description: r.description,
       );
 

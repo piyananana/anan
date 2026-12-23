@@ -27,7 +27,8 @@ class OrderDocRow {
   final String? ref; // เลขที่อ้างอิง (เช่น ใบสั่งซื้อลูกค้า)
   final String? person; // ผู้จัดทำ / ผู้ขอ
   final double totalQty;
-  final String? qtyUnit; // หน่วยต่อท้ายจำนวน (ใบสั่งผลิต)
+  final String? qtyUnit; // หน่วยต่อท้ายจำนวน (ใบสั่งผลิต) — ชื่อหน่วยไทย
+  final String? qtyUnitEn; // ชื่อหน่วยอังกฤษ (ว่าง = ใช้ qtyUnit)
   final double valueLc; // ก่อน VAT
   final double? totalLc; // รวม VAT (null = ไม่มีคอลัมน์นี้)
   final String? description;
@@ -48,6 +49,7 @@ class OrderDocRow {
     this.person,
     required this.totalQty,
     this.qtyUnit,
+    this.qtyUnitEn,
     this.valueLc = 0,
     this.totalLc,
     this.description,
@@ -453,7 +455,7 @@ class _OrderDocListWidgetState extends State<OrderDocListWidget> with AutomaticK
         return (r.ref ?? '').trim().isEmpty ? docDash : Text(r.ref!, maxLines: 1, overflow: TextOverflow.ellipsis);
       case 'qty':
         if ((r.qtyUnit ?? '').isEmpty) return docNum(r.totalQty, _fmtQty);
-        return Text('${_fmtQty.format(r.totalQty)} ${r.qtyUnit}', textAlign: TextAlign.right, maxLines: 1, style: DocListKit.numStyle);
+        return Text('${_fmtQty.format(r.totalQty)} ${_isEnglish && (r.qtyUnitEn ?? '').isNotEmpty ? r.qtyUnitEn : r.qtyUnit}', textAlign: TextAlign.right, maxLines: 1, style: DocListKit.numStyle);
       case 'value':
         return docNum(r.valueLc, _fmtValue);
       case 'total':

@@ -18,6 +18,7 @@ import '../../sa/utils/sa_menu_scope.dart';
 import '../../sa/utils/sa_menu_theme.dart';
 import '../../sa/widgets/sa_report_kit.dart';
 import '../widgets/so_report_kit.dart';
+import '../../im/models/im_uom.dart';
 
 class SoPendingDeliveryReportScreen extends StatefulWidget {
   const SoPendingDeliveryReportScreen({super.key});
@@ -248,7 +249,7 @@ class _State extends State<SoPendingDeliveryReportScreen> {
           arNum(r['qty_ordered']),
           arNum(r['qty_delivered']),
           arNum(r['qty_outstanding']),
-          '${r['uom_code'] ?? ''}',
+          uomNameOf(r, e),
           stockText,
           foreign ? '${arMoney.format(arNum(r['outstanding_value_fc']))} $cur' : '',
           lc,

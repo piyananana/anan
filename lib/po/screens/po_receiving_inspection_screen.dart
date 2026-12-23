@@ -23,6 +23,7 @@ import '../../sa/utils/sa_menu_theme.dart';
 import '../../sa/widgets/sa_report_kit.dart';
 import '../widgets/po_inspection.dart';
 import '../widgets/po_report_kit.dart';
+import '../../im/models/im_uom.dart';
 
 const _warnBg = Color(0xFFFBE3E1);
 const _groups = ['vendor', 'item', 'category', 'month', 'reason'];
@@ -388,7 +389,7 @@ class _State extends State<PoReceivingInspectionScreen> {
         for (final l in groups[k]!) {
           final d = DateTime.tryParse('${l.r['doc_date']}');
           final other = _group == 'vendor' ? l.item(e) : l.vend(e);
-          final rej = l.rejected ? '  ·  ${e ? 'rejected' : 'ไม่ผ่าน'} ${NumberFormat('#,##0.####').format(arNum(l.r['rejected_qty']))} ${l.r['uom_code'] ?? ''} ${l.r['reason_id'] == null ? '' : '(${l.r['reason_code']})'}' : '';
+          final rej = l.rejected ? '  ·  ${e ? 'rejected' : 'ไม่ผ่าน'} ${NumberFormat('#,##0.####').format(arNum(l.r['rejected_qty']))} ${uomNameOf(l.r, e)} ${l.r['reason_id'] == null ? '' : '(${l.r['reason_code']})'}' : '';
           rows.add(ArRow(
               ArRowKind.detail,
               [

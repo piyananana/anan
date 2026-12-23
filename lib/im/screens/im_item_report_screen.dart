@@ -22,6 +22,7 @@ import '../services/im_price_list_service.dart';
 import '../widgets/im_master_kit.dart';
 import '../widgets/im_report_kit.dart';
 
+import '../models/im_uom.dart';
 enum _Section { generalInfo, uomInfo, warehouseInfo, glAccount, priceList }
 
 String _secLabel(_Section s, bool e) => switch (s) {
@@ -279,13 +280,13 @@ class _State extends State<ImItemReportScreen> {
         ];
       case _Section.uomInfo:
         if (i == null) return const [];
-        final base = '${e ? 'Base unit' : 'หน่วยหลัก'}: ${i.baseUomCode ?? ''} ${e && (i.baseUomNameEn ?? '').isNotEmpty ? i.baseUomNameEn : (i.baseUomNameTh ?? '')}';
+        final base = '${e ? 'Base unit' : 'หน่วยหลัก'}: ${uomNameText(i.baseUomNameTh, i.baseUomNameEn, e, i.baseUomCode)}';
         if (i.uomConversions.isEmpty) return ['$base  |  ${e ? '(no alternate units)' : '(ไม่มีหน่วยนับทางเลือก)'}'];
         return [
           base,
           for (final u in i.uomConversions)
             [
-              '${u.uomCode ?? ''} ${e && (u.uomNameEn ?? '').isNotEmpty ? u.uomNameEn : (u.uomNameTh ?? '')}',
+              uomNameText(u.uomNameTh, u.uomNameEn, e, u.uomCode),
               '= ${u.conversionFactor} ${e ? 'x base unit' : 'เท่าของหน่วยหลัก'}',
               if ((u.barcode ?? '').isNotEmpty) 'Barcode: ${u.barcode}',
               if (u.isPurchaseDefault) e ? '(purchase default)' : '(หน่วยซื้อตั้งต้น)',
@@ -325,7 +326,7 @@ class _State extends State<ImItemReportScreen> {
               '${x.priceListCode} ${x.priceListName}${imPriceInclVatSuffix(x.priceIncludesVat, e)}',
               imPriceListTypeLabel(x.listType, e),
               '${x.effectiveFrom != null ? df.format(x.effectiveFrom!) : '-'} - ${x.effectiveTo != null ? df.format(x.effectiveTo!) : '-'}',
-              '${e ? 'Price' : 'ราคา'} ${arMoney.format(x.unitPriceFc)} / ${x.uomCode ?? ''}',
+              '${e ? 'Price' : 'ราคา'} ${arMoney.format(x.unitPriceFc)} / ${uomNameText(x.uomNameTh, x.uomNameEn, e, x.uomCode)}',
               x.isActiveNow ? (e ? 'active' : 'ใช้งาน') : (e ? 'inactive' : 'ไม่ใช้งาน'),
               if (x.isDefault) e ? 'default' : 'ราคาเริ่มต้น',
             ].join('  '),
@@ -363,7 +364,7 @@ class _State extends State<ImItemReportScreen> {
           name,
           imItemTypeName('${r['item_type']}', e),
           imCostingName('${r['costing_method']}', e),
-          '${r['uom_code'] ?? ''}',
+          uomNameOf(r, e),
           q,
           arNum(r['stock_value']),
           r['last_movement_date'] == null ? '' : arDate(r['last_movement_date']),

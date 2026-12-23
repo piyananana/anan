@@ -17,6 +17,7 @@ import '../services/im_price_list_service.dart';
 import '../widgets/im_master_kit.dart';
 import '../widgets/im_report_kit.dart';
 
+import '../models/im_uom.dart';
 class ImPriceChangeReportScreen extends StatefulWidget {
   const ImPriceChangeReportScreen({super.key});
   @override
@@ -206,7 +207,7 @@ class _State extends State<ImPriceChangeReportScreen> {
         final name = imName(r, 'item_name_th', 'item_name_en', e);
         rows.add(ArRow(ArRowKind.detail, [
           '${r['item_code']}  $name',
-          '${r['uom_code'] ?? ''}${arNum(r['min_qty']) > 1 ? ' (>= ${imQty(r['min_qty'])})' : ''}',
+          '${uomNameOf(r, e)}${arNum(r['min_qty']) > 1 ? ' (>= ${imQty(r['min_qty'])})' : ''}',
           _typeName('${r['change_type']}', e),
           o,
           n,
