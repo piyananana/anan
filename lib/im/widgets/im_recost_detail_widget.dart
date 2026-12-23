@@ -86,6 +86,7 @@ class _State extends State<ImRecostDetailWidget> implements DocAppBarActionsHost
   DateTime _docDate = DateTime.now();
   DateTime _fromDate = DateTime(DateTime.now().year, DateTime.now().month, 1);
   bool _stale = false, _proposing = false;
+  List<Map<String, dynamic>> _skipped = []; // กลุ่ม FIFO ที่ระบบไม่คิด (เหตุผล)
   List<Account> _accounts = [];
   String _status = 'Draft';
   String? _voidReason, _voidDate, _glDocNos, _imDocNos;
@@ -186,6 +187,7 @@ class _State extends State<ImRecostDetailWidget> implements DocAppBarActionsHost
         _docDate = parseLocalDate(d['doc_date_txt'] ?? d['doc_date']);
         _fromDate = parseLocalDate(d['from_date_txt'] ?? d['from_date']);
         _stale = d['stale'] == true;
+        _skipped = ((d['skipped'] as List?) ?? const []).cast<Map<String, dynamic>>();
         _status = '${d['status']}';
         _voidReason = d['void_reason'] as String?;
         _voidDate = d['void_date'] == null ? null : _dateFmt.format(parseLocalDate(d['void_date']));
@@ -258,6 +260,7 @@ class _State extends State<ImRecostDetailWidget> implements DocAppBarActionsHost
             }(),
         ];
         _stale = false;
+        _skipped = ((r['skipped'] as List?) ?? const []).cast<Map<String, dynamic>>();
         // วันที่ลงรายการต้องไม่ก่อนเอกสารที่ปรับ
         for (final l in _lines) {
           final d = parseLocalDate(l.j['src_doc_date']);
@@ -771,7 +774,7 @@ class _State extends State<ImRecostDetailWidget> implements DocAppBarActionsHost
       );
 
   Widget _itemBox(_Line l) => Tooltip(
-        message: '${l.code}  ${l.name(_isEnglish)}',
+        message: '${l.code}  ${l.name(_isEnglish)}  (${l.j['costing'] ?? 'AVG'})',
         child: Container(
           height: _cellH,
           alignment: Alignment.centerLeft,
@@ -1024,9 +1027,34 @@ class _State extends State<ImRecostDetailWidget> implements DocAppBarActionsHost
           footer: footer,
           empty: Text(e ? 'No lines - pick the start date and press Calculate' : 'ยังไม่มีบรรทัด - เลือกวันที่เริ่มคำนวณแล้วกด "คำนวณข้อเสนอ"', style: const TextStyle(color: Colors.grey)),
         ),
+        if (_skipped.isNotEmpty && !_posted) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: const Color(0xFFFFF0D9), borderRadius: BorderRadius.circular(6)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(e ? 'FIFO items not recalculated' : 'สินค้า FIFO ที่ไม่ได้คำนวณใหม่',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF8A4B00))),
+              const SizedBox(height: 4),
+              for (final s in _skipped)
+                Text('- ${s['item_code'] ?? ''} @${s['warehouse_code'] ?? ''}: ${_skipReason('${s['reason']}', e)}', style: const TextStyle(fontSize: 12.5)),
+            ]),
+          ),
+        ],
       ],
     );
   }
+
+  String _skipReason(String r, bool e) => switch (r) {
+        'TRANSFER' => e ? 'has transfers in the period' : 'มีการโอนในช่วงนี้',
+        'CONSIGN_RETURN' => e ? 'has consignment returns in the period' : 'มีการคืนสินค้าฝากขายในช่วงนี้',
+        'COST_ADJ' => e ? 'has value adjustments in the period' : 'มีใบปรับมูลค่าในช่วงนี้',
+        'LANDED_COST' => e ? 'has landed cost allocations in the period' : 'มีใบปันต้นทุนแฝงในช่วงนี้',
+        'SHORT_LAYERS' => e ? 'cost layers run short in date order' : 'ชั้นต้นทุนไม่พอเมื่อเรียงตามวันที่',
+        'QTY_MISMATCH' => e ? 'replayed quantity does not match stock on hand' : 'จำนวนที่คำนวณไม่ตรงกับคงเหลือปัจจุบัน',
+        'PRIOR_RECOST' => e ? 'a posted recost starts later - start from that date or earlier' : 'มีใบคำนวณใหม่ที่โพสต์แล้วเริ่มหลังวันนี้ - เริ่มคำนวณไม่หลังวันที่ของใบนั้น',
+        _ => r,
+      };
 
   // หลังโพสต์: เอกสารสินค้า + รายการบัญชีต่อคลัง
   Widget _buildWarehouseSection() {
