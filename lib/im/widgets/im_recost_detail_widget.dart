@@ -883,7 +883,7 @@ class _State extends State<ImRecostDetailWidget> implements DocAppBarActionsHost
         ),
         InputDecorator(
           decoration: _hDec(e ? 'Scope' : 'ขอบเขต', forcedReadOnly: true),
-          child: Text(e ? 'Average-cost items, all warehouses' : 'สินค้าต้นทุนเฉลี่ย ทุกคลัง', maxLines: 1, overflow: TextOverflow.ellipsis),
+          child: Text(e ? 'AVG items, all wh.' : 'สินค้า AVG ทุกคลัง', maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
       ]),
       if (!_isReadOnly)
@@ -964,8 +964,8 @@ class _State extends State<ImRecostDetailWidget> implements DocAppBarActionsHost
     final e = _isEnglish;
     final cols = <(String, double, int, bool)>[
       ('#', 28, 0, false),
-      (e ? 'Item' : 'สินค้า', 0, 1, false),
-      (e ? 'Warehouse' : 'คลัง', 70, 1, false),
+      (e ? 'Item' : 'สินค้า', 230, 1, false),
+      (e ? 'Wh.' : 'คลัง', 64, 1, false),
       (e ? 'Document' : 'เอกสาร', 140, 2, false),
       (e ? 'Date' : 'วันที่', 86, 2, false),
       (e ? 'Qty' : 'จำนวน', 80, 2, true),
@@ -974,7 +974,7 @@ class _State extends State<ImRecostDetailWidget> implements DocAppBarActionsHost
       (e ? 'Recorded value' : 'มูลค่าเดิม', 110, 3, true),
       (e ? 'New value' : 'มูลค่าใหม่', 110, 3, true),
       (e ? 'Stock change' : 'สต็อกเปลี่ยน', 110, 3, true),
-      (e ? 'Counter account' : 'บัญชีฝั่งตรงข้าม', 230, 4, false),
+      (e ? 'Counter account' : 'บัญชีฝั่งตรงข้าม', 0, 4, false),
     ];
     final rows = <List<Widget>>[];
     double sum = 0;

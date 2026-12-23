@@ -111,6 +111,18 @@ class AuthService with ChangeNotifier {
       final token = prefs.getString(_authTokenKey);
       if (token == null) return false;
 
+      // เปิดแอปใหม่/รีโหลด: คืนฐานข้อมูลและผู้ใช้จาก prefs ก่อนสร้าง header
+      // (getAuthHeader ใช้ _selectedDatabase! — เดิมคืนหลัง check_token จึง null check ล้มทุกครั้งและเด้งไปหน้าเข้าสู่ระบบ)
+      if (_selectedDatabase == null) {
+        await getSelectedDatabase();
+        _selectedDatabase ??= prefs.getString(_databaseKey);
+      }
+      if (_selectedDatabase == null) return false;
+      if (_currentUser == null) {
+        final userJson = prefs.getString(_userKey);
+        if (userJson != null) _currentUser = User.fromJson(json.decode(userJson));
+      }
+
       final headers = await getAuthHeader();
       final response = await http.post(
         Uri.parse('$baseUrl/auth/check_token'),
