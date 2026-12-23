@@ -177,7 +177,7 @@ Future<MoBomDetail?> _showComponentDialog(BuildContext context, MoBomDetail? exi
                   child: buildFkField(
                     label: isEnglish ? 'UOM' : 'หน่วยนับ',
                     hasValue: uomId != null,
-                    displayText: '$uomCode — $uomName',
+                    displayText: (uomName ?? '').isNotEmpty ? uomName! : (uomCode ?? ''),
                     onSearch: () async {
                       final o = await pickProductionUom(ctx, componentItemId, isEnglish);
                       if (o != null) {
@@ -301,7 +301,7 @@ Future<MoBomOutputDetail?> _showOutputDialog(BuildContext context, MoBomOutputDe
                   child: buildFkField(
                     label: isEnglish ? 'UOM' : 'หน่วยนับ',
                     hasValue: uomId != null,
-                    displayText: '$uomCode — $uomName',
+                    displayText: (uomName ?? '').isNotEmpty ? uomName! : (uomCode ?? ''),
                     onSearch: () async {
                       final o = await pickProductionUom(ctx, outputItemId, isEnglish);
                       if (o != null) {
@@ -845,7 +845,7 @@ class MoBomDetailWidgetState extends State<MoBomDetailWidget> with ImMasterKit {
             kTxt(e ? 'Output qty per batch' : 'จำนวนผลผลิตต่อรอบ', _bomQtyCtrl, numeric: true),
             kFk(
               label: e ? 'Output UOM' : 'หน่วยนับผลผลิต',
-              text: '${_outputUomCode ?? ''} ${_outputUomName ?? ''}'.trim(),
+              text: (_outputUomName ?? '').isNotEmpty ? _outputUomName! : (_outputUomCode ?? ''),
               hasValue: _outputUomId != null,
               onSearch: _pickOutputUom,
               onClear: () => setState(() {
@@ -899,7 +899,7 @@ class MoBomDetailWidgetState extends State<MoBomDetailWidget> with ImMasterKit {
     return kCard(
       title: e ? 'Components (${_details.length})' : 'ส่วนประกอบ (${_details.length})',
       count: ro
-          ? (e ? 'Per batch of ${_qty.format(batch)} ${_outputUomCode ?? ''}' : 'ต่อรอบผลิต ${_qty.format(batch)} ${_outputUomName ?? _outputUomCode ?? ''}')
+          ? (e ? 'Per batch of ${_qty.format(batch)} ${_outputUomName ?? _outputUomCode ?? ''}' : 'ต่อรอบผลิต ${_qty.format(batch)} ${_outputUomName ?? _outputUomCode ?? ''}')
           : (e ? 'Tap a row to edit, move or delete' : 'กดที่แถวเพื่อแก้ไข เลื่อน หรือลบ'),
       trailing: ro ? null : kGhost(e ? 'Component' : 'ส่วนประกอบ', Icons.add, _addComponent),
       padding: EdgeInsets.zero,

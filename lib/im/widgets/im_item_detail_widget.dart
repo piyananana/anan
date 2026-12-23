@@ -93,7 +93,7 @@ Future<ImUomConversion?> _showUomConversionDialog(
                     child: Row(children: [
                       Expanded(
                         child: uomId != null
-                            ? Text('$uomCode — ${unitName()}', style: const TextStyle(fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis)
+                            ? Text(unitName().isNotEmpty ? unitName() : (uomCode ?? ''), style: const TextStyle(fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis)
                             : Text(isEnglish ? '— Not specified —' : '— ไม่ระบุ —', style: TextStyle(color: Colors.grey.shade600)),
                       ),
                       IconButton(
@@ -1520,7 +1520,7 @@ class ImItemDetailWidgetState extends State<ImItemDetailWidget> {
         _fk(
           label: isEnglish ? 'Base Unit' : 'หน่วยนับหลัก',
           hasValue: _baseUomId != null,
-          text: '$_baseUomCode  ${_baseUomName ?? ''}',
+          text: (_baseUomName ?? '').isNotEmpty ? _baseUomName! : (_baseUomCode ?? ''),
           onSearch: _pickUom,
           onClear: () => setState(() { _baseUomId = null; _baseUomCode = null; _baseUomName = null; }),
           // ใช้งานแล้ว = สต็อก/ต้นทุน/เอกสารเก่าคิดเป็นหน่วยนี้ เปลี่ยนไม่ได้
@@ -1658,7 +1658,7 @@ class ImItemDetailWidgetState extends State<ImItemDetailWidget> {
     ];
     final baseRow = <Widget>[
       Row(mainAxisSize: MainAxisSize.min, children: [
-        Flexible(child: _cell(_baseUomId == null ? '' : '$_baseUomCode  ${_baseUomName ?? ''}', bold: true)),
+        Flexible(child: _cell(_baseUomId == null ? '' : _baseUomLabel, bold: true)),
         const SizedBox(width: 6),
         _chip(isEnglish ? 'Base' : 'หลัก', _hRo, _gMore),
       ]),
@@ -1686,7 +1686,7 @@ class ImItemDetailWidgetState extends State<ImItemDetailWidget> {
         if (c.isReportDefault) (isEnglish ? 'Report' : 'รายงาน'),
       ].join(' · ');
       rows.add([
-        _cell('${c.uomCode ?? ''}  ${c.displayName(isEnglish)}', color: c.isActive ? null : Colors.grey),
+        _cell(c.displayName(isEnglish).isNotEmpty ? c.displayName(isEnglish) : (c.uomCode ?? ''), color: c.isActive ? null : Colors.grey),
         _cell('= ${NumberFormat('#,##0.######').format(c.conversionFactor)} $_baseUomLabel', mono: true),
         _cell(c.barcode ?? ''),
         _cell(uses),

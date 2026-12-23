@@ -159,7 +159,7 @@ class ImUomListWidgetState extends State<ImUomListWidget> with AutomaticKeepAliv
                             child: Icon(Icons.straighten, color: item.isActive ? Colors.teal.shade700 : Colors.grey, size: 20),
                           ),
                           title: Text(
-                            '${item.uomCode}  ${_uomName(item, isEnglish)}',
+                            _uomName(item, isEnglish).isNotEmpty ? _uomName(item, isEnglish) : item.uomCode,
                             style: TextStyle(fontWeight: FontWeight.bold, color: item.isActive ? null : Colors.grey),
                           ),
                           subtitle: Text(
