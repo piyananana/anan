@@ -489,13 +489,28 @@ class PrintFormPdf {
     // แล้ว pw.Column ทิ้งแถวสุดท้ายของหน้าไปทั้งแถว (แถวนั้นถูกนับเป็นของหน้านี้แล้ว จึงหายจากเอกสาร)
     final headH = e.showHeader ? e.headerHeight * _mm - 0.001 : 0.0;
     final rowH = e.rowHeight * _mm - 0.001;
-    pw.Widget cell(String s, PrintColumn c, double height, {bool bold = false}) => pw.Container(
-          width: c.w * _mm,
-          height: height,
-          padding: const pw.EdgeInsets.symmetric(horizontal: 1 * PdfPageFormat.mm),
-          alignment: c.align == 'R' ? pw.Alignment.centerRight : (c.align == 'C' ? pw.Alignment.center : pw.Alignment.centerLeft),
-          child: _text(s, e, align: c.align, maxLines: 1, bold: bold),
-        );
+    // มีคอลัมน์ 2 บรรทัด: ทุกช่องของแถวรายการชิดบน (บรรทัดแรกของทุกคอลัมน์อยู่ระดับเดียวกัน)
+    final twoLine = e.columns.any((c) => c.field2.isNotEmpty);
+    // แถว 2 บรรทัด: แบ่งความสูงแถวครึ่งบน/ครึ่งล่าง (ไม่ใช้ Column เพราะความสูงบรรทัดของฟอนต์ไทยเกินครึ่งแถว ทำให้บรรทัดที่ 2 ถูกทิ้ง)
+    pw.Widget cell(String s, PrintColumn c, double height, {bool bold = false, String? s2}) {
+      final al = c.align == 'R' ? pw.Alignment.centerRight : (c.align == 'C' ? pw.Alignment.center : pw.Alignment.centerLeft);
+      pw.Widget box(String text, double h) => pw.Container(
+            width: c.w * _mm,
+            height: h,
+            padding: const pw.EdgeInsets.symmetric(horizontal: 1 * PdfPageFormat.mm),
+            alignment: al,
+            child: _text(text, e, align: c.align, maxLines: 1, bold: bold),
+          );
+      if (s2 == null) return box(s, height);
+      return pw.SizedBox(
+        width: c.w * _mm,
+        height: height,
+        child: pw.Stack(overflow: pw.Overflow.visible, children: [
+          pw.Positioned(left: 0, top: 0, child: box(s, height / 2)),
+          if (s2.isNotEmpty) pw.Positioned(left: 0, top: height / 2, child: box(s2, height / 2)),
+        ]),
+      );
+    }
     final content = pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
       if (e.showHeader) pw.Row(children: [for (final c in e.columns) cell(c.title, c, headH, bold: true)]),
       for (final l in lines)
@@ -512,7 +527,11 @@ class PrintFormPdf {
             ),
           ])
         else
-          pw.Row(children: [for (final c in e.columns) cell(r.line(l, c.field, fmt: c.fmt, blankZero: c.blankZero), c, rowH, bold: e.bold)]),
+          pw.Row(children: [
+            for (final c in e.columns)
+              cell(r.line(l, c.field, fmt: c.fmt, blankZero: c.blankZero), c, rowH,
+                  bold: e.bold, s2: twoLine ? (c.field2.isEmpty ? '' : r.line(l, c.field2, blankZero: true)) : null),
+          ]),
     ]);
     return pw.SizedBox(
       width: w,

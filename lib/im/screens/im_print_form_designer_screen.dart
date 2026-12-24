@@ -1067,7 +1067,11 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> w
     return Stack(children: [
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (e.showHeader) Row(children: [for (final c in e.columns) cell(c.title, c, e.headerHeight * s, headStyle)]),
-        Row(children: [for (final c in e.columns) cell('[${_fieldLabel(c.field, line: true)}]', c, e.rowHeight * s, style)]),
+        Row(children: [
+          for (final c in e.columns)
+            cell(c.field2.isEmpty ? '[${_fieldLabel(c.field, line: true)}]' : '[${_fieldLabel(c.field, line: true)}] / [${_fieldLabel(c.field2, line: true)}]',
+                c, e.rowHeight * s, style),
+        ]),
       ]),
       Positioned.fill(child: CustomPaint(painter: _TablePainter(e, s, rows))),
     ]);
@@ -1609,6 +1613,33 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> w
               visualDensity: VisualDensity.compact,
               onPressed: () => _changed(() => e.columns.removeAt(i), true),
             ),
+          ]),
+          // บรรทัดที่ 2 ในช่องเดียวกัน (ตั้งความสูงแถวให้พอ 2 บรรทัด)
+          Row(children: [
+            Expanded(
+              child: InkWell(
+                onTap: () async {
+                  final k = await _pickField(src.lineFields, current: c.field2);
+                  if (k != null) _changed(() => c.field2 = k, true);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Text(
+                    c.field2.isEmpty
+                        ? t('+ บรรทัดที่ 2 (ไม่มี)', '+ Second line (none)')
+                        : t('บรรทัดที่ 2: ${_fieldLabel(c.field2, line: true)}', 'Second line: ${_fieldLabel(c.field2, line: true)}'),
+                    style: TextStyle(fontSize: 12, color: c.field2.isEmpty ? Colors.grey.shade600 : null),
+                  ),
+                ),
+              ),
+            ),
+            if (c.field2.isNotEmpty)
+              IconButton(
+                icon: const Icon(Icons.close, size: 14),
+                visualDensity: VisualDensity.compact,
+                tooltip: t('ไม่พิมพ์บรรทัดที่ 2', 'Remove second line'),
+                onPressed: () => _changed(() => c.field2 = '', true),
+              ),
           ]),
           _row([
             _txt('$key-title', t('หัวคอลัมน์', 'Title'), c.title, (v) => c.title = v),

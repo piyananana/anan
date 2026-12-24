@@ -134,8 +134,9 @@ class PrintColumn {
   String align; // L / C / R
   String fmt; // ว่าง = ตามชนิดฟิลด์
   bool blankZero;
+  String field2; // บรรทัดที่ 2 ในช่องเดียวกัน (ว่าง = ไม่มี) — เช่น ราคา/หน่วยบัญชีใต้ชื่อสินค้า
 
-  PrintColumn({required this.field, this.title = '', this.w = 20, this.align = 'L', this.fmt = '', this.blankZero = false});
+  PrintColumn({required this.field, this.title = '', this.w = 20, this.align = 'L', this.fmt = '', this.blankZero = false, this.field2 = ''});
 
   factory PrintColumn.fromJson(Map<String, dynamic> j) => PrintColumn(
         field: j['field'] ?? '',
@@ -144,12 +145,14 @@ class PrintColumn {
         align: j['align'] ?? 'L',
         fmt: j['fmt'] ?? '',
         blankZero: j['blankZero'] == true,
+        field2: j['field2'] ?? '',
       );
 
   Map<String, dynamic> toJson() => {
         'field': field, 'title': title, 'w': w, 'align': align,
         if (fmt.isNotEmpty) 'fmt': fmt,
         if (blankZero) 'blankZero': true,
+        if (field2.isNotEmpty) 'field2': field2,
       };
 
   PrintColumn copy() => PrintColumn.fromJson(toJson());
