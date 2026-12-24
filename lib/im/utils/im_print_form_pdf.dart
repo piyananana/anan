@@ -485,8 +485,10 @@ class PrintFormPdf {
     final fc = footerColumnIndex(e);
     final w = e.w * _mm;
     final h = e.h * _mm;
-    final headH = e.showHeader ? e.headerHeight * _mm : 0.0;
-    final rowH = e.rowHeight * _mm;
+    // ลบ 0.001 pt: ตารางสูงพอดีจำนวนแถว (สูง = หัว + แถว x n) ผลรวมทศนิยมเกินความสูงเล็กน้อย
+    // แล้ว pw.Column ทิ้งแถวสุดท้ายของหน้าไปทั้งแถว (แถวนั้นถูกนับเป็นของหน้านี้แล้ว จึงหายจากเอกสาร)
+    final headH = e.showHeader ? e.headerHeight * _mm - 0.001 : 0.0;
+    final rowH = e.rowHeight * _mm - 0.001;
     pw.Widget cell(String s, PrintColumn c, double height, {bool bold = false}) => pw.Container(
           width: c.w * _mm,
           height: height,

@@ -41,6 +41,7 @@ import '../../cd/widgets/cd_user_branch_picker.dart';
 import '../../sa/widgets/sa_doc_appbar_actions.dart';
 import '../../sa/widgets/sa_doc_list_kit.dart';
 import '../../gl/widgets/gl_dimension_picker_field.dart';
+import '../../im/widgets/im_print_form_runner.dart';
 
 class PoTransactionDetailWidget extends StatefulWidget {
   final int? transactionId;
@@ -967,6 +968,11 @@ class _PoTransactionDetailWidgetState extends State<PoTransactionDetailWidget> i
     }
     if (['Approved', 'PartiallyReceived', 'FullyReceived'].contains(_status) && _id != null && canApprove && !widget.viewOnly) {
       a.add(DocBarAction.primary(en ? 'Void' : 'ยกเลิก', guard(_actions.voidBlock, _voidDoc), DocBarColors.voidBg, tooltip: _actions.voidBlock?.text(en)));
+    }
+    // พิมพ์ใบสั่งซื้อ (แบบฟอร์มพิมพ์ PURCHASE_ORDER) — ร่าง/รออนุมัติพิมพ์ได้แบบลายน้ำ "ร่าง" ไม่นับครั้ง
+    // ฟอร์มเริ่มต้น/สิทธิ์เมนูพิมพ์ใบสั่งซื้อ ตรวจที่ backend (GET /print_form_source/for_doc?module=PO)
+    if (_id != null && const ['Draft', 'Submitted', 'Approved', 'PartiallyReceived', 'FullyReceived', 'Closed'].contains(_status)) {
+      a.insert(0, DocBarAction.secondary(en ? 'Print' : 'พิมพ์', busy ? null : () => showImQuickPrintDialog(context, module: 'PO', recordId: _id!), DocBarColors.save));
     }
     return a;
   }

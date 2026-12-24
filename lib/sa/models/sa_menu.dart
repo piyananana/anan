@@ -306,10 +306,11 @@ class Menu {
     'ImPrintPaymentVoucherScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'PAYMENT_VOUCHER'), // ใบสำคัญจ่าย ซื้อเงินสด IM '14'
     'ImPrintGoodsReceiptScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'GOODS_RECEIPT'), // ใบรับสินค้า IM 10-14
     'ImPrintPurchaseReturnScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'PURCHASE_RETURN'), // ใบคืน/ลดหนี้-เพิ่มหนี้ผู้ขาย IM 15/16/20/25
-    'ImPrintSalesCnDnScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'SALES_CN_DN'), // ใบลดหนี้/เพิ่มหนี้ลูกค้า IM 35/40/45 + AR 30/35/50
+    'ImPrintSalesCnDnScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'SALES_CN_DN'), // ใบลดหนี้/เพิ่มหนี้ลูกค้า IM 35/40/45 + AR 30/35/50/55
     'ImPrintStockMovementScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'STOCK_MOVEMENT'), // ใบเบิก/โอน/ปรับยอด/ผลิต IM 60-95 (พิมพ์ร่างได้)
     'ArPrintBillingNoteScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'BILLING_NOTE'), // ใบวางบิล AR 70 (user 2026-12-09)
     'ArPrintReceiptScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'AR_RECEIPT'), // ใบเสร็จรับเงิน AR 80 (user 2026-12-11)
+    'PoPrintPurchaseOrderScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'PURCHASE_ORDER'), // ใบสั่งซื้อ PO 10 (user 2026-12-23, พิมพ์ร่างได้)
     'UserDocumentScreen': (context) => const UserDocumentScreen(),
     'UserMenuScreen': (context) => const UserMenuScreen(),
     'UserScreen': (context) => const UserScreen(),
