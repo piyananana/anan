@@ -123,7 +123,12 @@ class _ImPrintFormPrintScreenState extends State<ImPrintFormPrintScreen> with Im
           ..clear()
           ..addAll([for (var i = 1; i <= f.copies.length; i++) i]);
       });
-      _loadFocus();
+      // บางแหล่งข้อมูลแสดงเอกสารตามฟอร์ม (ใบรับเงินมัดจำ มี VAT / ไม่มี VAT) — ค้นหาใหม่เมื่อเปลี่ยนฟอร์ม
+      if (_searched) {
+        await _search();
+      } else {
+        _loadFocus();
+      }
     } catch (e) {
       _snack('$e', error: true);
     }
@@ -146,6 +151,7 @@ class _ImPrintFormPrintScreenState extends State<ImPrintFormPrintScreen> with Im
         dateFrom: _dateFrom == null ? null : formatLocalDate(_dateFrom!),
         dateTo: _dateTo == null ? null : formatLocalDate(_dateTo!),
         includeDraft: src.allowDraft && _includeDraft,
+        formId: _form?.id,
       );
       if (!mounted) return;
       setState(() {

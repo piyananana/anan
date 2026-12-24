@@ -39,9 +39,12 @@ class ImPrintFormService {
     String? dateFrom,
     String? dateTo,
     bool includeDraft = false,
+    int? formId,
   }) async {
     final q = <String, String>{
       if (includeDraft) 'include_draft': '1',
+      // แหล่งที่จำกัดฟอร์มตามเอกสาร (ใบรับเงินมัดจำ มี/ไม่มี VAT) แสดงเฉพาะใบที่ใช้กับฟอร์มนี้ได้
+      if (formId != null) 'form_id': '$formId',
       if (docIds.isNotEmpty) 'doc_ids': docIds.join(','),
       if ((docNoFrom ?? '').isNotEmpty) 'doc_no_from': docNoFrom!,
       if ((docNoTo ?? '').isNotEmpty) 'doc_no_to': docNoTo!,

@@ -39,6 +39,7 @@ import '../../gl/widgets/gl_line_account_dims.dart';
 import '../../cd/models/cd_doc_salesperson.dart';
 import '../../cd/widgets/cd_salesperson_split_editor.dart';
 import '../../config/app_config.dart';
+import '../../im/widgets/im_print_form_runner.dart';
 import '../../sa/models/sa_credit_approval.dart';
 import '../../sa/services/sa_credit_approval_service.dart';
 import '../../sa/widgets/sa_credit_limit_panel.dart';
@@ -4007,6 +4008,10 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
     if (isPosted && widget.canDelete) {
       final msg = _voidBlockMessage(en);
       a.add(DocBarAction.primary(en ? 'Void' : 'ยกเลิก (Void)', msg == null ? _void : null, DocBarColors.voidBg, tooltip: msg));
+    }
+    // ใบรับเงินมัดจำที่โพสต์แล้ว: พิมพ์ (ระบบเลือกฟอร์มมี/ไม่มี VAT ตามเอกสาร)
+    if (isPosted && _isAdvanceReceipt && _transactionId != 0) {
+      a.insert(0, DocBarAction.secondary(en ? 'Print' : 'พิมพ์', () => showImQuickPrintDialog(context, module: 'AR', recordId: _transactionId), DocBarColors.save));
     }
     return a;
   }

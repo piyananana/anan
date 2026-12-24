@@ -584,10 +584,12 @@ class PrintDocInfo {
   final int printCount;
   final List<PrintForm> forms;
   final int? defaultFormId;
+  // มีฟอร์มของแหล่งข้อมูล แต่ไม่มีฟอร์มที่ใช้กับเอกสารนี้ได้ (เช่น ใบรับเงินมัดจำมี VAT แต่ยังไม่มีฟอร์มใบกำกับภาษี)
+  final String formNote;
 
   const PrintDocInfo({this.source, this.sourceNameTh = '', this.sourceNameEn = '', required this.allowed, this.reason = '',
       this.key = '', this.docNo = '', this.status = '', this.printable = false, this.isDraft = false, this.printCount = 0,
-      this.forms = const [], this.defaultFormId});
+      this.forms = const [], this.defaultFormId, this.formNote = ''});
 
   String sourceName(bool isEnglish) => isEnglish ? sourceNameEn : sourceNameTh;
 
@@ -605,6 +607,7 @@ class PrintDocInfo {
         printCount: (j['print_count'] as num?)?.toInt() ?? 0,
         forms: ((j['forms'] as List?) ?? []).map((e) => PrintForm.fromJson(e)).toList(),
         defaultFormId: (j['default_form_id'] as num?)?.toInt(),
+        formNote: j['form_note'] ?? '',
       );
 }
 

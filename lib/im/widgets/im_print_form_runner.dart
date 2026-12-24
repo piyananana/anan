@@ -218,6 +218,10 @@ Future<void> showImQuickPrintDialog(BuildContext context, {String module = 'IM',
     snack(t('เอกสารสถานะ ${info.status} ยังพิมพ์ไม่ได้ (ต้องโพสต์แล้ว)', 'A ${info.status} document cannot be printed yet (must be posted)'));
     return;
   }
+  if (info.forms.isEmpty && info.formNote.isNotEmpty) {
+    snack(t('${info.formNote} — สร้างที่หน้าจอออกแบบฟอร์ม', 'No form fits this document (e.g. tax invoice vs. non-VAT) — create one in the form designer'));
+    return;
+  }
   if (info.forms.isEmpty) {
     snack(t('ยังไม่มีแบบฟอร์มของ "${info.sourceName(false)}" — สร้างที่หน้าจอออกแบบฟอร์ม', 'No form for "${info.sourceName(true)}" yet — create one in the form designer'));
     return;
