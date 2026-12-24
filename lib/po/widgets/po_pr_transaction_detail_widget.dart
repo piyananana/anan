@@ -35,6 +35,7 @@ import '../../cd/widgets/cd_user_branch_picker.dart';
 import '../../sa/widgets/sa_doc_appbar_actions.dart';
 import '../../sa/widgets/sa_doc_list_kit.dart';
 import '../../gl/widgets/gl_dimension_picker_field.dart';
+import '../../im/widgets/im_print_form_runner.dart';
 
 class PrTransactionDetailWidget extends StatefulWidget {
   final int? transactionId;
@@ -649,6 +650,10 @@ class _PrTransactionDetailWidgetState extends State<PrTransactionDetailWidget> i
     if (['Approved', 'PartiallyConverted', 'FullyConverted'].contains(_status) && canApprove && _id != null && !widget.viewOnly) {
       a.add(DocBarAction.primary(en ? 'Void' : 'ยกเลิก', guard(_actions.voidBlock, _voidDoc), DocBarColors.voidBg, tooltip: _actions.voidBlock?.text(en)));
     }
+    // พิมพ์ใบขอซื้อ (แบบฟอร์มพิมพ์ PURCHASE_REQUISITION, key "PR:id") — ร่าง/รออนุมัติพิมพ์ได้แบบลายน้ำ "ร่าง" ไม่นับครั้ง
+    if (_id != null && const ['Draft', 'Submitted', 'Approved', 'PartiallyConverted', 'FullyConverted', 'Closed'].contains(_status)) {
+      a.insert(0, DocBarAction.secondary(en ? 'Print' : 'พิมพ์', busy ? null : () => showImQuickPrintDialog(context, module: 'PR', recordId: _id!), DocBarColors.save));
+    }
     return a;
   }
 
@@ -945,7 +950,7 @@ class _PrTransactionDetailWidgetState extends State<PrTransactionDetailWidget> i
       ]);
 
   Widget _cellField(TextEditingController c,
-          {bool numeric = true, String? allow, bool bold = false, Color? color, ValueChanged<String>? onChanged, bool forcedReadOnly = false}) =>
+          {bool numeric = true, String? allow, bool bold = false, Color? color, ValueChanged<String>? onChanged, bool forcedReadOnly = false, String? hint}) =>
       TextFormField(
         controller: c,
         readOnly: _isReadOnly || forcedReadOnly,
@@ -955,7 +960,8 @@ class _PrTransactionDetailWidgetState extends State<PrTransactionDetailWidget> i
         style: _numStyle.copyWith(
             fontWeight: bold ? FontWeight.bold : FontWeight.normal,
             color: color ?? (_isReadOnly || forcedReadOnly ? _ink2 : Colors.black87)),
-        decoration: _cDec(fill: _isReadOnly || forcedReadOnly ? _hRo : null),
+        decoration: _cDec(fill: _isReadOnly || forcedReadOnly ? _hRo : null)
+            .copyWith(hintText: _isReadOnly || forcedReadOnly ? null : hint, hintStyle: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
         onChanged: onChanged,
       );
 
@@ -1309,7 +1315,8 @@ class _PrTransactionDetailWidgetState extends State<PrTransactionDetailWidget> i
               isEnglish
                   ? 'Ordered ${_fmtQty.format(l.qtyConverted)} of ${_fmtQty.format(l.qtyRequested)}'
                   : 'สั่งซื้อแล้ว ${_fmtQty.format(l.qtyConverted)} จาก ${_fmtQty.format(l.qtyRequested)}'),
-        _cellField(l.remarkCtrl, numeric: false),
+        // หมายเหตุรายบรรทัด เช่น รหัส/ชื่อผู้ต้องการ (ผู้ต้องการอาจไม่ใช่ผู้ขอซื้อ) — พิมพ์ในคอลัมน์ "รหัส-ชื่อผู้ต้องการ" ของใบขอซื้อ
+        _cellField(l.remarkCtrl, numeric: false, hint: isEnglish ? 'e.g. requester code/name' : 'เช่น รหัส/ชื่อผู้ต้องการ'),
         AttachmentButton(moduleCode: 'pr_transaction_detail', entityId: l.id, readOnly: _isReadOnly),
         if (!_isReadOnly)
           IconButton(
