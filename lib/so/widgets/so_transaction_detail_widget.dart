@@ -46,6 +46,7 @@ import '../../cd/models/cd_branch.dart';
 import '../../cd/services/cd_branch_service.dart';
 import '../../cd/widgets/cd_user_branch_picker.dart';
 import '../../sa/widgets/sa_doc_appbar_actions.dart';
+import '../../im/widgets/im_print_form_runner.dart';
 import '../../sa/widgets/sa_doc_list_kit.dart';
 import '../../gl/widgets/gl_dimension_picker_field.dart';
 
@@ -1102,6 +1103,10 @@ class _SoTransactionDetailWidgetState extends State<SoTransactionDetailWidget> i
     }
     if (['Approved', 'PartiallyDelivered', 'FullyDelivered'].contains(_status) && _id != null && canApprove && !widget.viewOnly) {
       a.add(DocBarAction.primary(en ? 'Void' : 'ยกเลิก', guard(_actions.voidBlock, _voidDoc), DocBarColors.voidBg, tooltip: _actions.voidBlock?.text(en)));
+    }
+    // พิมพ์ใบสั่งขาย (แบบฟอร์มพิมพ์ SALES_ORDER, key "SO:id" ใช้ภายใน) — ร่าง/รออนุมัติพิมพ์ได้แบบลายน้ำ "ร่าง" ไม่นับครั้ง
+    if (_id != null && const ['Draft', 'Submitted', 'Approved', 'PartiallyDelivered', 'FullyDelivered', 'Closed'].contains(_status)) {
+      a.insert(0, DocBarAction.secondary(en ? 'Print' : 'พิมพ์', busy ? null : () => showImQuickPrintDialog(context, module: 'SO', recordId: _id!), DocBarColors.save));
     }
     return a;
   }
