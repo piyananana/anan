@@ -68,6 +68,8 @@ class QuoteTransactionHeader {
   final double billDiscountPercent;
   final double cashDiscountAmount;
   final String? description;
+  // ข้อมูลสำหรับพิมพ์ใบเสนอราคา: เรียน / CC / อ้างถึง (ของลูกค้า) / กำหนดวันส่งของ / สถานที่ส่งของ / กำหนดการชำระเงิน
+  final String? attentionTo, ccTo, customerRef, deliveryTerm, deliveryPlace, paymentTerm;
   // มิติหัวเอกสาร — SO ที่ดึงรายการจากใบเสนอราคาใช้เป็นค่าเริ่มต้น
   final int? dim1Id, dim2Id, dim3Id, dim4Id, dim5Id;
   final int? branchId;
@@ -118,6 +120,7 @@ class QuoteTransactionHeader {
     this.billDiscountPercent = 0,
     this.cashDiscountAmount = 0,
     this.description,
+    this.attentionTo, this.ccTo, this.customerRef, this.deliveryTerm, this.deliveryPlace, this.paymentTerm,
     this.dim1Id, this.dim2Id, this.dim3Id, this.dim4Id, this.dim5Id,
     this.branchId,
     this.branchCode,
@@ -168,6 +171,8 @@ class QuoteTransactionHeader {
       billDiscountPercent: toDouble(json['bill_discount_percent']),
       cashDiscountAmount: toDouble(json['cash_discount_amount']),
       description: json['description'],
+      attentionTo: json['attention_to'], ccTo: json['cc_to'], customerRef: json['customer_ref'],
+      deliveryTerm: json['delivery_term'], deliveryPlace: json['delivery_place'], paymentTerm: json['payment_term'],
       dim1Id: json['dim1_id'], dim2Id: json['dim2_id'], dim3Id: json['dim3_id'],
       dim4Id: json['dim4_id'], dim5Id: json['dim5_id'],
       branchId: json['branch_id'],
@@ -201,6 +206,9 @@ class QuoteTransactionHeader {
         'cash_discount_amount': cashDiscountAmount,
         if (validUntilDate != null) 'valid_until_date': formatLocalDate(validUntilDate!),
         if (description != null) 'description': description,
+        // ส่งทุกช่องเสมอ (ว่าง = ล้างค่า)
+        'attention_to': attentionTo ?? '', 'cc_to': ccTo ?? '', 'customer_ref': customerRef ?? '',
+        'delivery_term': deliveryTerm ?? '', 'delivery_place': deliveryPlace ?? '', 'payment_term': paymentTerm ?? '',
         // ส่งทุกช่องเสมอ — backend เขียนทับมิติด้วยค่าที่ส่งมา
         'dim1_id': dim1Id, 'dim2_id': dim2Id, 'dim3_id': dim3Id, 'dim4_id': dim4Id, 'dim5_id': dim5Id,
         if (branchId != null) 'branch_id': branchId,

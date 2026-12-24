@@ -43,6 +43,7 @@ import '../../sa/widgets/sa_doc_appbar_actions.dart';
 import '../../sa/widgets/sa_doc_list_kit.dart';
 import '../../gl/widgets/gl_dimension_picker_field.dart';
 import 'so_return_reason.dart';
+import '../../im/widgets/im_print_form_runner.dart';
 
 class QuoteTransactionDetailWidget extends StatefulWidget {
   final int? transactionId;
@@ -147,6 +148,22 @@ class _QuoteTransactionDetailWidgetState extends State<QuoteTransactionDetailWid
   ArCustomer? _customer;
   ImWarehouse? _warehouse;
   final _descCtrl = TextEditingController();
+  // ข้อมูลสำหรับพิมพ์ใบเสนอราคา
+  final _attnCtrl = TextEditingController();
+  final _ccCtrl = TextEditingController();
+  final _custRefCtrl = TextEditingController();
+  final _delivTermCtrl = TextEditingController();
+  final _delivPlaceCtrl = TextEditingController();
+  final _payTermCtrl = TextEditingController();
+  List<TextEditingController> get _termCtrls => [_attnCtrl, _ccCtrl, _custRefCtrl, _delivTermCtrl, _delivPlaceCtrl, _payTermCtrl];
+  void _setTerms(QuoteTransactionHeader? h) {
+    _attnCtrl.text = h?.attentionTo ?? '';
+    _ccCtrl.text = h?.ccTo ?? '';
+    _custRefCtrl.text = h?.customerRef ?? '';
+    _delivTermCtrl.text = h?.deliveryTerm ?? '';
+    _delivPlaceCtrl.text = h?.deliveryPlace ?? '';
+    _payTermCtrl.text = h?.paymentTerm ?? '';
+  }
   // ส่วนลดท้ายบิล — ปันส่วนเข้าแต่ละรายการ (มิเรอร์ backend applyOrderSalesDiscounts)
   final _billDiscPctCtrl = TextEditingController();
   final _cashDiscCtrl = TextEditingController();
@@ -257,6 +274,9 @@ class _QuoteTransactionDetailWidgetState extends State<QuoteTransactionDetailWid
   void dispose() {
     widget.actions?.detach(this);
     _descCtrl.dispose();
+    for (final c in _termCtrls) {
+      c.dispose();
+    }
     _billDiscPctCtrl.dispose();
     _cashDiscCtrl.dispose();
     for (final l in _lines) {
@@ -285,6 +305,7 @@ class _QuoteTransactionDetailWidgetState extends State<QuoteTransactionDetailWid
     _customer = null;
     _warehouse = null;
     _descCtrl.clear();
+    _setTerms(null);
     _dimSelections = {};
     _branchId = defaultDocBranchId();
     _status = 'Draft';
@@ -370,6 +391,7 @@ class _QuoteTransactionDetailWidgetState extends State<QuoteTransactionDetailWid
             ? ImWarehouse(id: h.warehouseId!, warehouseCode: h.warehouseCode ?? '', warehouseNameTh: h.warehouseNameTh ?? '', warehouseNameEn: h.warehouseNameEn)
             : null;
         _descCtrl.text = h.description ?? '';
+        _setTerms(h);
         _dimSelections = {1: h.dim1Id, 2: h.dim2Id, 3: h.dim3Id, 4: h.dim4Id, 5: h.dim5Id};
         _branchId = h.branchId;
         _status = 'Draft';
@@ -427,6 +449,7 @@ class _QuoteTransactionDetailWidgetState extends State<QuoteTransactionDetailWid
             ? ImWarehouse(id: h.warehouseId!, warehouseCode: h.warehouseCode ?? '', warehouseNameTh: h.warehouseNameTh ?? '', warehouseNameEn: h.warehouseNameEn)
             : null;
         _descCtrl.text = h.description ?? '';
+        _setTerms(h);
         _dimSelections = {1: h.dim1Id, 2: h.dim2Id, 3: h.dim3Id, 4: h.dim4Id, 5: h.dim5Id};
         _branchId = h.branchId;
         _status = h.status;
@@ -653,6 +676,8 @@ class _QuoteTransactionDetailWidgetState extends State<QuoteTransactionDetailWid
       customerId: _customer?.id, warehouseId: _warehouse?.id, validUntilDate: _validUntilDate,
       currencyId: _currency?.id, currencyCode: _currency?.currencyCode ?? CurrencyService.baseCode, exchangeRate: _exchangeRate,
       description: _descCtrl.text.trim().isEmpty ? null : _descCtrl.text.trim(),
+      attentionTo: _attnCtrl.text.trim(), ccTo: _ccCtrl.text.trim(), customerRef: _custRefCtrl.text.trim(),
+      deliveryTerm: _delivTermCtrl.text.trim(), deliveryPlace: _delivPlaceCtrl.text.trim(), paymentTerm: _payTermCtrl.text.trim(),
       dim1Id: _dimSelections[1], dim2Id: _dimSelections[2], dim3Id: _dimSelections[3],
       dim4Id: _dimSelections[4], dim5Id: _dimSelections[5],
       branchId: _branchId,
@@ -911,6 +936,10 @@ class _QuoteTransactionDetailWidgetState extends State<QuoteTransactionDetailWid
     }
     if (['Approved', 'PartiallyConverted', 'FullyConverted'].contains(_status) && canApprove && _id != null && !widget.viewOnly) {
       a.add(DocBarAction.primary(en ? 'Void' : 'ยกเลิก', guard(_actions.voidBlock, _voidDoc), DocBarColors.voidBg, tooltip: _actions.voidBlock?.text(en)));
+    }
+    // พิมพ์ใบเสนอราคา (แบบฟอร์มพิมพ์ SALES_QUOTATION, key "QT:id") — ร่าง/รออนุมัติพิมพ์ได้แบบลายน้ำ "ร่าง" ไม่นับครั้ง
+    if (_id != null && const ['Draft', 'Submitted', 'Approved', 'PartiallyConverted', 'FullyConverted', 'Closed'].contains(_status)) {
+      a.insert(0, DocBarAction.secondary(en ? 'Print' : 'พิมพ์', busy ? null : () => showImQuickPrintDialog(context, module: 'QT', recordId: _id!), DocBarColors.save));
     }
     return a;
   }
@@ -1487,6 +1516,11 @@ class _QuoteTransactionDetailWidgetState extends State<QuoteTransactionDetailWid
             })),
         onClear: () => setState(() => _warehouse = null),
       ),
+      _hRow([
+        _termField(_attnCtrl, isEnglish ? 'Attention' : 'เรียน'),
+        _termField(_ccCtrl, 'CC'),
+      ]),
+      _termField(_custRefCtrl, isEnglish ? 'Your Ref. (customer reference / project)' : 'อ้างถึง (อ้างอิงของลูกค้า / โครงการ)'),
     ]);
 
     // ③ การเงิน
@@ -1519,6 +1553,11 @@ class _QuoteTransactionDetailWidgetState extends State<QuoteTransactionDetailWid
           decoration: _hDec(isEnglish ? 'Exchange Rate' : 'อัตราแลกเปลี่ยน', auto: true, forcedReadOnly: isBase),
           onChanged: (v) => setState(() => _exchangeRate = double.tryParse(v) ?? 1),
         ),
+      ]),
+      _termField(_payTermCtrl, isEnglish ? 'Payment Term (blank = customer credit term)' : 'กำหนดการชำระเงิน (ว่าง = ตามเครดิตลูกค้า)'),
+      _hRow([
+        _termField(_delivTermCtrl, isEnglish ? 'Delivery Date / Term' : 'กำหนดวันส่งของ'),
+        _termField(_delivPlaceCtrl, isEnglish ? 'Delivery Place' : 'สถานที่ส่งของ'),
       ]),
     ]);
 
@@ -1560,6 +1599,13 @@ class _QuoteTransactionDetailWidgetState extends State<QuoteTransactionDetailWid
       ),
     );
   }
+
+  // ช่องข้อความสำหรับพิมพ์ใบเสนอราคา
+  Widget _termField(TextEditingController c, String label) => TextFormField(
+        controller: c,
+        readOnly: _isReadOnly,
+        decoration: _hDec(label),
+      );
 
   // แถบสรุปตอนย่อการ์ด — จุดสีบอกกลุ่มที่มา
   Widget _headerSummary(bool isEnglish) {

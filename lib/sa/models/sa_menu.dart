@@ -312,6 +312,7 @@ class Menu {
     'ArPrintReceiptScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'AR_RECEIPT'), // ใบเสร็จรับเงิน AR 80 (user 2026-12-11)
     'PoPrintPurchaseOrderScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'PURCHASE_ORDER'), // ใบสั่งซื้อ PO 10 (user 2026-12-23, พิมพ์ร่างได้)
     'PoPrintPurchaseRequisitionScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'PURCHASE_REQUISITION'), // ใบขอซื้อ PO 05 (user 2026-12-24, พิมพ์ร่างได้)
+    'SoPrintQuotationScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'SALES_QUOTATION'), // ใบเสนอราคา SO 05 (user 2026-12-24, พิมพ์ร่างได้)
     'UserDocumentScreen': (context) => const UserDocumentScreen(),
     'UserMenuScreen': (context) => const UserMenuScreen(),
     'UserScreen': (context) => const UserScreen(),

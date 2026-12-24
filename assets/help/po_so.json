@@ -899,8 +899,8 @@
  },
  "QuoteTransactionScreen": {
   "overview": {
-   "th": "ใบเสนอราคา: เสนอราคาให้ลูกค้า ไม่มีผลทางบัญชีหรือสต็อก\n\nสถานะ: ร่าง > รออนุมัติ > อนุมัติ > สั่งขาย (บางส่วน/ครบ) > ปิด\n- \"ใช้ได้ถึง\" เลยวันแล้วเป็น หมดอายุ\n- ดึงไปทำใบสั่งขายได้\n- ปิดใบที่ยังสั่งขายไม่ครบต้องเลือกเหตุผลที่ไม่ได้งาน (จากเมนูเหตุผลที่ไม่ได้งาน) พิมพ์หมายเหตุเพิ่มได้ ใบที่ปิดแล้วแสดงเหตุผลใต้หัวเอกสาร · ถอยการปิดแล้วเหตุผลถูกล้าง · ปิดใบหมดอายุหลายใบได้ที่หน้าปิดใบสั่งขาย\n\n## ส่วนประกอบ: หน้ารายการ\n1. แถบบน: ชื่อเมนู ปุ่ม ? และปุ่ม \"เพิ่มเอกสาร\"\n2. การ์ดเงื่อนไขการค้นหา: ช่วงวันที่ ลูกค้า พนักงานขาย สถานะ (รวมหมดอายุ) คำค้น ย่อเป็นแถบสรุปได้ มีปุ่ม ล้างเงื่อนไข สถานะไม่เลือก = ทุกสถานะยกเว้นลบแล้ว (เลือกได้หลายสถานะ)\n3. การ์ดรายการเอกสาร: เลขที่ วันที่ ลูกค้า ยืนราคาถึง ยอดรวม สถานะ พร้อมจำนวนเอกสาร กดแถวเพื่อเปิดเอกสาร\n\n## ส่วนประกอบ: หน้ารายละเอียด\n4. แถบบน: ลูกศรย้อนกลับ (ถ้ามีการแก้ไขที่ยังไม่บันทึก ระบบถามก่อน) ชื่อ \"เมนู > รายละเอียด\" และปุ่มคำสั่งของเอกสาร (บันทึกร่าง, ส่งขออนุมัติ, อนุมัติ/ไม่อนุมัติ, พิมพ์, ถอยเป็นร่าง, ปิดเอกสาร (เลือกเหตุผลที่ไม่ได้งานถ้ายังสั่งไม่ครบ), ยกเลิก, ลบ, ไฟล์แนบ ตามสถานะ) จอแคบปุ่มรองอยู่ในเมนู ⋮\n5. การ์ดหัวเอกสาร: เอกสาร (เลขที่ วันที่ ยืนราคาถึง สาขา) ลูกค้า พนักงานขาย และการ์ดยอดรวม แต่ละกลุ่มย่อเป็นแถบสรุปได้\n6. ตารางบรรทัด: สินค้า จำนวน ราคา (ตามตารางราคา) ส่วนลด VAT",
-   "en": "Quotation: prices offered to a customer; no accounting or stock effect.\n\nStatus: Draft > Waiting approval > Approved > Ordered (partly/fully) > Closed.\n- Past \"Valid until\" it is Expired.\n- Pull it into a sales order.\n- Closing a quote not fully ordered needs a lost reason (from the Lost Reasons menu) plus an optional note; a closed quote shows its reason below the header; reopening clears it. Expired quotes can be closed in bulk on the bulk close screen.\n\n## Parts: list page\n1. Top bar: menu name, ? button and \"Add Document\"\n2. Search criteria card: date range, customer, salesperson, status (incl. expired), search; collapses to a summary bar; Clear filters. No status selected = every status except deleted (several allowed)\n3. Document list card: number, date, customer, valid until, total, status with the count; click a row to open it\n\n## Parts: detail page\n4. Top bar: back arrow (asks first if there are unsaved changes), \"menu > details\" and the document buttons (Save draft, Submit for approval, Approve/Reject, Print, Reverse to draft, Close (lost reason if not fully ordered), Void, Delete, Attachments depending on status); on narrow screens secondary buttons move to the ⋮ menu\n5. Header cards: document (number, date, valid until, branch), customer, salespersons and the totals card; each group collapses to a summary line\n6. Lines table: item, quantity, price (from price lists), discount, VAT"
+   "th": "ใบเสนอราคา: เสนอราคาให้ลูกค้า ไม่มีผลทางบัญชีหรือสต็อก\n\nสถานะ: ร่าง > รออนุมัติ > อนุมัติ > สั่งขาย (บางส่วน/ครบ) > ปิด\n- \"ใช้ได้ถึง\" เลยวันแล้วเป็น หมดอายุ\n- ดึงไปทำใบสั่งขายได้\n- ปิดใบที่ยังสั่งขายไม่ครบต้องเลือกเหตุผลที่ไม่ได้งาน (จากเมนูเหตุผลที่ไม่ได้งาน) พิมพ์หมายเหตุเพิ่มได้ ใบที่ปิดแล้วแสดงเหตุผลใต้หัวเอกสาร · ถอยการปิดแล้วเหตุผลถูกล้าง · ปิดใบหมดอายุหลายใบได้ที่หน้าปิดใบสั่งขาย\n\n## ส่วนประกอบ: หน้ารายการ\n1. แถบบน: ชื่อเมนู ปุ่ม ? และปุ่ม \"เพิ่มเอกสาร\"\n2. การ์ดเงื่อนไขการค้นหา: ช่วงวันที่ ลูกค้า พนักงานขาย สถานะ (รวมหมดอายุ) คำค้น ย่อเป็นแถบสรุปได้ มีปุ่ม ล้างเงื่อนไข สถานะไม่เลือก = ทุกสถานะยกเว้นลบแล้ว (เลือกได้หลายสถานะ)\n3. การ์ดรายการเอกสาร: เลขที่ วันที่ ลูกค้า ยืนราคาถึง ยอดรวม สถานะ พร้อมจำนวนเอกสาร กดแถวเพื่อเปิดเอกสาร\n\n## ส่วนประกอบ: หน้ารายละเอียด\n4. แถบบน: ลูกศรย้อนกลับ (ถ้ามีการแก้ไขที่ยังไม่บันทึก ระบบถามก่อน) ชื่อ \"เมนู > รายละเอียด\" และปุ่มคำสั่งของเอกสาร (บันทึกร่าง, ส่งขออนุมัติ, อนุมัติ/ไม่อนุมัติ, พิมพ์, ถอยเป็นร่าง, ปิดเอกสาร (เลือกเหตุผลที่ไม่ได้งานถ้ายังสั่งไม่ครบ), ยกเลิก, ลบ, ไฟล์แนบ ตามสถานะ) จอแคบปุ่มรองอยู่ในเมนู ⋮\n5. การ์ดหัวเอกสาร: เอกสาร (เลขที่ วันที่ ยืนราคาถึง สาขา) ลูกค้า พนักงานขาย และการ์ดยอดรวม แต่ละกลุ่มย่อเป็นแถบสรุปได้\n6. ตารางบรรทัด: สินค้า จำนวน ราคา (ตามตารางราคา) ส่วนลด VAT\n\n## พิมพ์ใบเสนอราคา\n- กดปุ่ม \"พิมพ์\" บนหน้าใบเสนอราคา หรือใช้เมนู \"พิมพ์ใบเสนอราคา\" เพื่อพิมพ์ทีละหลายใบ\n- ฟอร์มเริ่มต้นคือ QT_A4 (A4 มีโลโก้บริษัท) แก้ไขหรือสร้างฟอร์มเพิ่มได้ที่เมนู \"สร้างฟอร์มเอกสารขาย\"\n- ใบที่อนุมัติแล้วขึ้นไปนับครั้งพิมพ์ ใบร่างหรือรออนุมัติพิมพ์ได้แบบมีลายน้ำ \"ร่าง\" และไม่นับครั้ง\n- \"คำอธิบาย\" ของเอกสารพิมพ์ในช่องเงื่อนไข / หมายเหตุ (ไม่เกิน 3 บรรทัด)",
+   "en": "Quotation: prices offered to a customer; no accounting or stock effect.\n\nStatus: Draft > Waiting approval > Approved > Ordered (partly/fully) > Closed.\n- Past \"Valid until\" it is Expired.\n- Pull it into a sales order.\n- Closing a quote not fully ordered needs a lost reason (from the Lost Reasons menu) plus an optional note; a closed quote shows its reason below the header; reopening clears it. Expired quotes can be closed in bulk on the bulk close screen.\n\n## Parts: list page\n1. Top bar: menu name, ? button and \"Add Document\"\n2. Search criteria card: date range, customer, salesperson, status (incl. expired), search; collapses to a summary bar; Clear filters. No status selected = every status except deleted (several allowed)\n3. Document list card: number, date, customer, valid until, total, status with the count; click a row to open it\n\n## Parts: detail page\n4. Top bar: back arrow (asks first if there are unsaved changes), \"menu > details\" and the document buttons (Save draft, Submit for approval, Approve/Reject, Print, Reverse to draft, Close (lost reason if not fully ordered), Void, Delete, Attachments depending on status); on narrow screens secondary buttons move to the ⋮ menu\n5. Header cards: document (number, date, valid until, branch), customer, salespersons and the totals card; each group collapses to a summary line\n6. Lines table: item, quantity, price (from price lists), discount, VAT\n\n## Print the quotation\n- Press \"Print\" on the quotation, or use the \"Print Quotation\" menu to print several at once.\n- The default form is QT_A4 (A4 with the company logo). Edit it or add forms in the \"Sales form designer\" menu.\n- Approved quotations count prints. Draft or pending quotations print with a \"Draft\" watermark and are not counted.\n- The document \"Description\" prints in the Condition / Remark box (up to 3 lines)."
   },
   "fields": [
    {
@@ -991,13 +991,46 @@
      "th": "เลือกตอนปิดใบเสนอราคาที่ยังออกใบสั่งขายไม่ครบ (บังคับ) ใช้วิเคราะห์ในรายงานสถานะใบเสนอราคา/ใบสั่งขาย แสดงอย่างเดียวหลังปิด",
      "en": "Chosen when closing a quotation not fully ordered (required); used in the Quote / SO Status report; read-only after closing"
     }
+   },
+   {
+    "th": "เรียน / CC",
+    "en": "Attention / CC",
+    "d": {
+     "th": "ชื่อผู้รับใบเสนอราคาฝั่งลูกค้า และผู้รับสำเนา พิมพ์ในใบเสนอราคา",
+     "en": "Who the quotation is addressed to at the customer, and who gets a copy. Printed on the quotation."
+    }
+   },
+   {
+    "th": "อ้างถึง",
+    "en": "Your Ref.",
+    "d": {
+     "th": "อ้างอิงของลูกค้า เช่น ชื่อโครงการหรือเลขที่ใบขอราคา พิมพ์ในใบเสนอราคา",
+     "en": "Customer reference, e.g. the project name or their request number. Printed on the quotation."
+    }
+   },
+   {
+    "th": "กำหนดการชำระเงิน",
+    "en": "Payment Term",
+    "d": {
+     "th": "เงื่อนไขการชำระเงินที่พิมพ์ในใบเสนอราคา ว่างไว้ = พิมพ์ตามเครดิตของลูกค้า",
+     "en": "Payment term printed on the quotation. Leave blank to print the customer credit term."
+    }
+   },
+   {
+    "th": "กำหนดวันส่งของ / สถานที่ส่งของ",
+    "en": "Delivery Date / Place",
+    "d": {
+     "th": "เช่น \"50 วันหลังจากได้รับใบสั่งซื้อ\" และ \"กรุงเทพฯ และปริมณฑล\" พิมพ์ในใบเสนอราคา",
+     "en": "E.g. \"50 days after receiving the PO\" and \"Bangkok and vicinity\". Printed on the quotation."
+    }
    }
   ],
   "related": [
    "SoTransactionScreen",
    "QuoteSoStatusReportScreen",
    "SoBulkCloseScreen",
-   "SoLostReasonScreen"
+   "SoLostReasonScreen",
+   "SoPrintQuotationScreen"
   ],
   "steps": {
    "th": "## สร้างใบเสนอราคา\n1. กด เพิ่มเอกสาร เลือกลูกค้า วันที่ยืนราคา\n2. เพิ่มสินค้า ระบบเติมราคาตามตารางราคา ใส่ส่วนลด\n3. บันทึก ส่งขออนุมัติ (ถ้ามี) แล้วพิมพ์ส่งลูกค้า\n4. ลูกค้าตกลง: สร้างใบสั่งขายอ้างอิงใบเสนอราคา\n\n## ปัญหาที่พบบ่อย\n- ใบเสนอราคาหมดอายุ: ใช้หน้าปิดเอกสารขายหลายใบเพื่อปิดใบที่หมดอายุ\n- ราคาแก้ไม่ได้: ราคาถูกล็อกตามตารางราคา เว้นผู้ดูแลระบบ",
@@ -2005,5 +2038,8 @@
    "QuoteSoStatusReportScreen",
    "SoReturnReasonScreen"
   ]
+ },
+ "SoPrintQuotationScreen": {
+  "sameAs": "ImPrintSalesInvoiceScreen"
  }
 }
