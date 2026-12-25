@@ -11,6 +11,7 @@ import '../models/ap_transaction.dart';
 import '../models/ap_vendor.dart';
 import '../models/ap_gl_account_setup.dart';
 import '../services/ap_transaction_service.dart';
+import '../services/ap_payment_policy_service.dart';
 import '../services/ap_vendor_service.dart';
 import '../../gl/models/gl_account.dart';
 import '../../gl/services/gl_account_service.dart';
@@ -224,9 +225,12 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
 
   // RA(70) ต้องขออนุมัติเสมอ; Payment(80) ต้องขออนุมัติเมื่อไม่มีเลขที่อ้างอิง
   // (ไม่ได้ดึงมาจาก RA หรือใบอนุมัติจ่าย ap_payment_run ซึ่งผ่านการอนุมัติมาแล้ว) — backend ตรวจซ้ำว่าเลขอ้างอิงมีจริง
+  // นโยบายการจ่าย: ยอดจ่ายสุทธิ (สกุลเงินหลัก) ไม่เกินเกณฑ์ "ไม่ต้องอนุมัติ" -> Post ได้เลย (backend ตรวจซ้ำ)
+  ApPaymentPolicy? _payPolicy;
+  bool get _underNoApprovalLimit => _isPayment && (_payPolicy?.underNoApprovalLimit(_totalAmountFc * _exchangeRate) ?? false);
   bool get _canRequestApproval {
     if (_isRA) return true;
-    if (_isPayment) return _refNoCtrl.text.trim().isEmpty;
+    if (_isPayment) return _refNoCtrl.text.trim().isEmpty && !_underNoApprovalLimit;
     return false;
   }
 
@@ -286,6 +290,9 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
 
   Future<void> _initMasterData() async {
     setState(() => _isLoading = true);
+    ApPaymentPolicyService().fetch().then((p) {
+      if (mounted) setState(() => _payPolicy = p);
+    }).catchError((_) {});
     try {
       final results = await Future.wait([
         _service.fetchDocTypesByUser(),
@@ -1877,6 +1884,9 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
                     : (isEnglish ? 'No reference · approval required' : 'ไม่มีเลขอ้างอิง · ต้องขออนุมัติ'),
                 const Color(0xFF8A4B00),
                 const Color(0xFFFFF0D9)),
+          // นโยบายการจ่าย: ยอดไม่เกินเกณฑ์ "ไม่ต้องอนุมัติ"
+          if (_status == 'Draft' && _underNoApprovalLimit && _refNoCtrl.text.trim().isEmpty)
+            _chip(isEnglish ? 'Within no-approval limit' : 'ยอดไม่เกินเกณฑ์ · ไม่ต้องอนุมัติ', const Color(0xFF1B5E20), const Color(0xFFE8F5E9)),
         ]),
       ),
       OutlinedButton.icon(

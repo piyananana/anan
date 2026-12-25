@@ -1,8 +1,8 @@
 {
  "ApTransactionScreen": {
   "overview": {
-   "th": "เอกสารเจ้าหนี้ทุกประเภทในหน้าจอเดียว เลือกประเภทเอกสารตอนสร้าง ระบบแสดงช่องที่ประเภทนั้นใช้\n\n## ประเภทเอกสาร\n- ใบตั้งหนี้: ตั้งหนี้ผู้ขายจากค่าสินค้า/บริการ หักเงินมัดจำได้\n- ลดหนี้ / เพิ่มหนี้: ผู้ขายลดหรือเพิ่มยอดหนี้\n- จ่ายเงินมัดจำ / รับคืนเงินมัดจำ\n- ใบแจ้งชำระ: รวมใบตั้งหนี้ที่จะจ่ายเพื่อขออนุมัติ (ไม่ลงบัญชี ต้องอนุมัติก่อน Post เสมอ)\n- จ่ายชำระ: จ่ายเงินและจับคู่กับใบตั้งหนี้ค้าง หักมัดจำ หักภาษี ณ ที่จ่าย\n\n## การอนุมัติจ่าย\nใบจ่ายชำระต้องขออนุมัติก่อน Post ยกเว้นเมื่อเลขที่อ้างอิงเป็นใบแจ้งชำระที่ Post แล้วของผู้ขายรายเดียวกัน หรือเป็นใบขออนุมัติจ่ายที่อนุมัติแล้ว ผู้อนุมัติต้องมีวงเงินอนุมัติจ่ายพอกับยอด\n\nเอกสารที่ตั้งหนี้จากการรับสินค้า (หน้าเอกสารสินค้า) จะมาแสดงที่นี่ด้วย\n\n## ส่วนประกอบ: หน้ารายการ\n1. แถบบน: ชื่อเมนู ปุ่ม ? และปุ่ม \"เพิ่มเอกสาร\"\n2. การ์ดเงื่อนไขการค้นหา: ช่วงวันที่ ประเภทเอกสาร ผู้ขาย สถานะ สาขา และคำค้น ย่อเป็นแถบสรุปได้ มีปุ่ม ล้างเงื่อนไข สถานะไม่เลือก = ทุกสถานะยกเว้นลบแล้ว (เลือกได้หลายสถานะ)\n3. การ์ดรายการเอกสาร: เลขที่ ประเภท วันที่ ผู้ขาย เลขที่ใบกำกับผู้ขาย ครบกำหนด ยอดรวม คงค้าง สถานะ พร้อมจำนวนเอกสาร กดแถวเพื่อเปิดเอกสาร\n\n## ส่วนประกอบ: หน้ารายละเอียด\n4. แถบบน: ลูกศรย้อนกลับ (ถ้ามีการแก้ไขที่ยังไม่บันทึก ระบบถามก่อน) ชื่อ \"เมนู > รายละเอียด\" และปุ่มคำสั่งของเอกสาร (บันทึกร่าง, Post, ส่งขออนุมัติ, พิมพ์, ถอยเป็นร่าง, ยกเลิก, ลบ, ไฟล์แนบ, ตัวอย่าง GL Entry ตามสถานะ) จอแคบปุ่มรองอยู่ในเมนู ⋮\n5. การ์ดหัวเอกสาร: เอกสาร (ประเภท เลขที่ วันที่ สาขา), ผู้ขาย (ใบกำกับภาษีผู้ขาย เครดิต ครบกำหนด), สกุลเงินและอ้างอิง และการ์ดยอดรวม แต่ละกลุ่มย่อเป็นแถบสรุปได้\n6. ตารางบรรทัด: รายการ บัญชีค่าใช้จ่าย ราคา ส่วนลด VAT มิติ (ใบจ่ายชำระ: ใบตั้งหนี้ที่จับคู่ หักลดหนี้ ภาษีหัก ณ ที่จ่าย วิธีจ่าย)\n\n## สถานะเอกสาร\n- ร่าง: แก้ไขได้\n- รออนุมัติ: เมนูตั้งให้ต้องอนุมัติ (ใบจ่ายชำระตรวจวงเงินอนุมัติจ่าย)\n- ผ่านรายการ: ลงบัญชีและยอดเจ้าหนี้แล้ว\n- ยกเลิก: กลับรายการแล้ว",
-   "en": "All payable documents on one screen. Choose the document type when creating; only the fields that type uses are shown.\n\n## Document types\n- Bill: records a payable for goods/services; can deduct deposits.\n- Credit note / Debit note: the vendor reduces or adds to the payable.\n- Deposit paid / Deposit refund.\n- Remittance advice: groups bills to be paid for approval (no GL; always needs approval before Post).\n- Payment: pays and matches open bills, deducts deposits and withholding tax.\n\n## Payment approval\nA payment needs approval before Post unless its reference number is a posted remittance advice of the same vendor or an approved payment run. The approver's payment limit must cover the amount.\n\nBills created from goods receipts (inventory documents) also appear here.\n\n## Parts: list page\n1. Top bar: menu name, ? button and \"Add Document\"\n2. Search criteria card: date range, document type, vendor, status, branch and search; collapses to a summary bar; Clear filters. No status selected = every status except deleted (several allowed)\n3. Document list card: number, type, date, vendor, vendor invoice no., due, total, outstanding, status with the count; click a row to open it\n\n## Parts: detail page\n4. Top bar: back arrow (asks first if there are unsaved changes), \"menu > details\" and the document buttons (Save draft, Post, Submit for approval, Print, Reverse to draft, Void, Delete, Attachments, GL entry preview depending on status); on narrow screens secondary buttons move to the ⋮ menu\n5. Header cards: document (type, number, date, branch), vendor (vendor tax invoice, credit, due), currency and references, and the totals card; each group collapses to a summary line\n6. Lines table: lines with expense account, price, discount, VAT, dimensions (payments: matched bills, credit notes, WHT, payment methods)\n\n## Document status\n- Draft: editable\n- Awaiting approval: the menu requires approval (payments check payment limits)\n- Posted: in the GL and AP balances\n- Void: reversed"
+   "th": "เอกสารเจ้าหนี้ทุกประเภทในหน้าจอเดียว เลือกประเภทเอกสารตอนสร้าง ระบบแสดงช่องที่ประเภทนั้นใช้\n\n## ประเภทเอกสาร\n- ใบตั้งหนี้: ตั้งหนี้ผู้ขายจากค่าสินค้า/บริการ หักเงินมัดจำได้\n- ลดหนี้ / เพิ่มหนี้: ผู้ขายลดหรือเพิ่มยอดหนี้\n- จ่ายเงินมัดจำ / รับคืนเงินมัดจำ\n- ใบแจ้งชำระ: รวมใบตั้งหนี้ที่จะจ่ายเพื่อขออนุมัติ (ไม่ลงบัญชี ต้องอนุมัติก่อน Post เสมอ)\n- จ่ายชำระ: จ่ายเงินและจับคู่กับใบตั้งหนี้ค้าง หักมัดจำ หักภาษี ณ ที่จ่าย\n\n## การอนุมัติจ่าย\nใบจ่ายชำระต้องขออนุมัติก่อน Post ยกเว้นเมื่อเลขที่อ้างอิงเป็นใบแจ้งชำระที่ Post แล้วของผู้ขายรายเดียวกัน หรือเป็นใบขออนุมัติจ่ายที่อนุมัติแล้ว ผู้อนุมัติต้องมีวงเงินอนุมัติจ่ายพอกับยอด\n\nตามเมนู \"นโยบายการจ่าย\": ใบจ่ายชำระที่ยอดจ่ายสุทธิไม่เกินเกณฑ์ \"ไม่ต้องอนุมัติ\" Post ได้ทันที (หัวเอกสารแสดงป้าย \"ยอดไม่เกินเกณฑ์ · ไม่ต้องอนุมัติ\") และถ้านโยบายไม่ให้ผู้จัดทำอนุมัติเอง ระบบจะตัดผู้จัดทำออกจากคิวอนุมัติ\n\nเอกสารที่ตั้งหนี้จากการรับสินค้า (หน้าเอกสารสินค้า) จะมาแสดงที่นี่ด้วย\n\n## ส่วนประกอบ: หน้ารายการ\n1. แถบบน: ชื่อเมนู ปุ่ม ? และปุ่ม \"เพิ่มเอกสาร\"\n2. การ์ดเงื่อนไขการค้นหา: ช่วงวันที่ ประเภทเอกสาร ผู้ขาย สถานะ สาขา และคำค้น ย่อเป็นแถบสรุปได้ มีปุ่ม ล้างเงื่อนไข สถานะไม่เลือก = ทุกสถานะยกเว้นลบแล้ว (เลือกได้หลายสถานะ)\n3. การ์ดรายการเอกสาร: เลขที่ ประเภท วันที่ ผู้ขาย เลขที่ใบกำกับผู้ขาย ครบกำหนด ยอดรวม คงค้าง สถานะ พร้อมจำนวนเอกสาร กดแถวเพื่อเปิดเอกสาร\n\n## ส่วนประกอบ: หน้ารายละเอียด\n4. แถบบน: ลูกศรย้อนกลับ (ถ้ามีการแก้ไขที่ยังไม่บันทึก ระบบถามก่อน) ชื่อ \"เมนู > รายละเอียด\" และปุ่มคำสั่งของเอกสาร (บันทึกร่าง, Post, ส่งขออนุมัติ, พิมพ์, ถอยเป็นร่าง, ยกเลิก, ลบ, ไฟล์แนบ, ตัวอย่าง GL Entry ตามสถานะ) จอแคบปุ่มรองอยู่ในเมนู ⋮\n5. การ์ดหัวเอกสาร: เอกสาร (ประเภท เลขที่ วันที่ สาขา), ผู้ขาย (ใบกำกับภาษีผู้ขาย เครดิต ครบกำหนด), สกุลเงินและอ้างอิง และการ์ดยอดรวม แต่ละกลุ่มย่อเป็นแถบสรุปได้\n6. ตารางบรรทัด: รายการ บัญชีค่าใช้จ่าย ราคา ส่วนลด VAT มิติ (ใบจ่ายชำระ: ใบตั้งหนี้ที่จับคู่ หักลดหนี้ ภาษีหัก ณ ที่จ่าย วิธีจ่าย)\n\n## สถานะเอกสาร\n- ร่าง: แก้ไขได้\n- รออนุมัติ: เมนูตั้งให้ต้องอนุมัติ (ใบจ่ายชำระตรวจวงเงินอนุมัติจ่าย)\n- ผ่านรายการ: ลงบัญชีและยอดเจ้าหนี้แล้ว\n- ยกเลิก: กลับรายการแล้ว",
+   "en": "All payable documents on one screen. Choose the document type when creating; only the fields that type uses are shown.\n\n## Document types\n- Bill: records a payable for goods/services; can deduct deposits.\n- Credit note / Debit note: the vendor reduces or adds to the payable.\n- Deposit paid / Deposit refund.\n- Remittance advice: groups bills to be paid for approval (no GL; always needs approval before Post).\n- Payment: pays and matches open bills, deducts deposits and withholding tax.\n\n## Payment approval\nA payment needs approval before Post unless its reference number is a posted remittance advice of the same vendor or an approved payment run. The approver's payment limit must cover the amount.\n\nPayment policy menu: a payment whose net amount is within the no-approval limit can be posted straight away (the header shows \"Within no-approval limit\"), and when the policy does not let preparers approve their own documents, the preparer is left out of the approval queue.\n\nBills created from goods receipts (inventory documents) also appear here.\n\n## Parts: list page\n1. Top bar: menu name, ? button and \"Add Document\"\n2. Search criteria card: date range, document type, vendor, status, branch and search; collapses to a summary bar; Clear filters. No status selected = every status except deleted (several allowed)\n3. Document list card: number, type, date, vendor, vendor invoice no., due, total, outstanding, status with the count; click a row to open it\n\n## Parts: detail page\n4. Top bar: back arrow (asks first if there are unsaved changes), \"menu > details\" and the document buttons (Save draft, Post, Submit for approval, Print, Reverse to draft, Void, Delete, Attachments, GL entry preview depending on status); on narrow screens secondary buttons move to the ⋮ menu\n5. Header cards: document (type, number, date, branch), vendor (vendor tax invoice, credit, due), currency and references, and the totals card; each group collapses to a summary line\n6. Lines table: lines with expense account, price, discount, VAT, dimensions (payments: matched bills, credit notes, WHT, payment methods)\n\n## Document status\n- Draft: editable\n- Awaiting approval: the menu requires approval (payments check payment limits)\n- Posted: in the GL and AP balances\n- Void: reversed"
   },
   "fields": [
    {
@@ -244,7 +244,8 @@
    "ApPaymentRunScreen",
    "ApBulkPaymentScreen",
    "ApAgingReportScreen",
-   "ApTransactionReportScreen"
+   "ApTransactionReportScreen",
+   "ApPaymentPolicyScreen"
   ]
  },
  "ApPaymentRunScreen": {
@@ -331,7 +332,8 @@
    "ApTransactionScreen",
    "ApBulkPaymentScreen",
    "ApDueReportScreen",
-   "ApRemittanceAdviceScreen"
+   "ApRemittanceAdviceScreen",
+   "ApPaymentPolicyScreen"
   ]
  },
  "ApBulkPaymentScreen": {
@@ -394,13 +396,14 @@
   "related": [
    "ApPaymentRunScreen",
    "ApTransactionScreen",
-   "ApPaymentReportScreen"
+   "ApPaymentReportScreen",
+   "ApPaymentPolicyScreen"
   ]
  },
  "ApRemittanceAdviceScreen": {
   "overview": {
-   "th": "พิมพ์ใบแจ้งการชำระเงิน (Remittance Advice) ส่งให้ผู้รับเงิน จากรายการจ่ายของใบจ่ายชำระ/จ่ายมัดจำ AP คืนเงินลูกค้า AR และรายการจ่าย CM ด้วยแบบฟอร์มที่ออกแบบเองได้ (เมนูออกแบบแบบฟอร์ม AP แหล่งข้อมูล \"ใบขออนุมัติจ่าย/แจ้งชำระเงิน\") ฟอร์มเริ่มต้นคือ RA_A4_LOGO มีโลโก้\n\n## ส่วนประกอบของหน้าจอ\n1. เลือกแบบฟอร์ม และประเภทเอกสารต้นทางที่มีสิทธิ์\n2. เงื่อนไข: ช่วงวันที่จ่าย ช่วงเลขที่เอกสาร\n3. รายการจ่าย: ติ๊กเลือกหลายรายการ ดูจำนวนครั้งที่พิมพ์แล้ว\n4. ตัวอย่างพิมพ์ / ประวัติการพิมพ์ แล้วกดพิมพ์ (พิมพ์ซ้ำต้องใส่เหตุผล)\n\nใบแจ้งแสดงผู้รับเงิน บัญชีรับเงิน วิธีชำระ เลขที่เช็ค จ่ายจากบัญชี ใบแจ้งหนี้ที่จ่าย (หรือเอกสารต้นทาง) ยอดชำระครั้งนี้ หัก ณ ที่จ่าย และยอดชำระทั้งสิ้น",
-   "en": "Prints remittance advices for payees from the payments of AP payments/deposits, AR customer refunds and CM payments, using a form you can design (AP print form designer, source \"Remittance Advice\"). The default form is RA_A4_LOGO with the company logo.\n\n## Parts of the screen\n1. Choose the form and the source document types you are allowed to print\n2. Conditions: payment date range, document number range\n3. Payments: tick several; the print count is shown\n4. Preview / print history, then Print (reprints need a reason)\n\nEach advice shows the payee, receiving account, method, cheque no., paying account, the invoices paid (or the source document), this payment, withholding tax and the total paid."
+   "th": "พิมพ์ใบแจ้งการชำระเงิน (Remittance Advice) ส่งให้ผู้รับเงิน หลังจ่ายเงินแล้ว จากรายการจ่ายของใบจ่ายชำระ/จ่ายมัดจำ AP จ่ายชำระทีละหลายราย (1 ใบต่อผู้ขายต่อชุด) คืนเงินลูกค้า AR และรายการจ่าย CM ด้วยแบบฟอร์มที่ออกแบบเองได้ (เมนูออกแบบแบบฟอร์ม AP แหล่งข้อมูล \"ใบแจ้งการชำระเงิน\")\n\nเลขที่ใบแจ้ง: จ่ายผ่านใบขออนุมัติจ่าย = \"เลขที่ใบขออนุมัติจ่าย-ลำดับผู้ขายในใบ\" (เช่น PR-20261225-001-2) จ่ายทีละหลายราย = \"เลขที่ชุดจ่าย-ลำดับ\" จ่ายรายใบ = เลขที่ใบจ่ายชำระ ฟอร์มเริ่มต้นคือ RA_A4_LOGO มีโลโก้\n\n## ส่วนประกอบของหน้าจอ\n1. เลือกแบบฟอร์ม และประเภทเอกสารต้นทางที่มีสิทธิ์\n2. เงื่อนไข: ช่วงวันที่จ่าย ช่วงเลขที่เอกสาร\n3. รายการจ่าย: ติ๊กเลือกหลายรายการ ดูจำนวนครั้งที่พิมพ์แล้ว\n4. ตัวอย่างพิมพ์ / ประวัติการพิมพ์ แล้วกดพิมพ์ (พิมพ์ซ้ำต้องใส่เหตุผล)\n\nใบแจ้งแสดงผู้รับเงิน บัญชีรับเงิน วิธีชำระ เลขที่เช็ค จ่ายจากบัญชี ใบแจ้งหนี้ที่จ่าย (หรือเอกสารต้นทาง) ยอดชำระครั้งนี้ หัก ณ ที่จ่าย และยอดชำระทั้งสิ้น",
+   "en": "Prints remittance advices for payees from the payments of AP payments/deposits, AR customer refunds and CM payments, using a form you can design (AP print form designer, source \"Remittance Advice\"). The default form is RA_A4_LOGO with the company logo.\n\nNotice number: paid through a payment run = \"run number-vendor sequence\" (e.g. PR-20261225-001-2); bulk payment = \"batch number-sequence\" (one notice per vendor per batch); single payment = the payment document number.\n\n## Parts of the screen\n1. Choose the form and the source document types you are allowed to print\n2. Conditions: payment date range, document number range\n3. Payments: tick several; the print count is shown\n4. Preview / print history, then Print (reprints need a reason)\n\nEach advice shows the payee, receiving account, method, cheque no., paying account, the invoices paid (or the source document), this payment, withholding tax and the total paid."
   },
   "steps": {
    "th": "1. เลือกแบบฟอร์มและช่วงวันที่จ่าย แล้วค้นหา\n2. ติ๊กรายการจ่ายที่ต้องการ\n3. ดูตัวอย่าง แล้วพิมพ์\n\n## ปัญหาที่พบบ่อย\n- ไม่พบรายการ: ยังไม่มีสิทธิ์ประเภทเอกสารต้นทางของรายการจ่ายนั้น หรือรายการถูกยกเลิกแล้ว\n- ต้องการเปลี่ยนหน้าตา: แก้ที่เมนูออกแบบแบบฟอร์ม AP",
@@ -1130,6 +1133,47 @@
    "ArApNettingScreen",
    "ArAgingReportScreen",
    "ApAgingReportScreen"
+  ]
+ },
+ "ApPaymentPolicyScreen": {
+  "overview": {
+   "th": "กำหนดระดับการควบคุมการจ่ายชำระเจ้าหนี้ของบริษัท (เล็ก / กลาง / ใหญ่) เลือกระดับแล้วระบบใส่ค่าเริ่มต้นให้ ปรับรายข้อต่อได้ ค่าเริ่มต้นของระบบคือระดับกลาง\n\n- เล็ก: ใบจ่ายชำระยอดไม่เกิน 50,000 Post ได้โดยไม่ต้องอนุมัติ ผู้จัดทำอนุมัติเองได้\n- กลาง: อนุมัติทุกใบ ผู้จัดทำอนุมัติเองไม่ได้\n- ใหญ่: เหมือนกลาง (การแยกผู้ปล่อยจ่าย ล็อกไฟล์ธนาคาร และควบคุมการเปลี่ยนบัญชีผู้ขายจะเพิ่มในเฟสถัดไป)\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อเมนู ปุ่ม ? ปุ่มรีเฟรช และปุ่ม แก้ไข / บันทึก / ยกเลิก\n2. การ์ดสรุป: ระดับที่บันทึกไว้ เกณฑ์ไม่ต้องอนุมัติ ผู้จัดทำอนุมัติเองได้หรือไม่ และผู้แก้ไขล่าสุด\n3. ระดับการควบคุม: การ์ด 3 ระดับ กดเลือกได้ขณะแก้ไข\n4. กฎการอนุมัติ: เกณฑ์ยอดใบจ่ายชำระรายใบ และผู้จัดทำอนุมัติเองได้หรือไม่",
+   "en": "Sets how tightly AP payments are controlled (Small / Medium / Large). Choosing a level fills in its defaults, which you can still adjust. The system default is Medium.\n\n- Small: payments up to 50,000 can be posted without approval; the preparer may approve their own documents\n- Medium: every payment is approved; the preparer may not approve their own documents\n- Large: same as Medium for now (a separate releaser, locked bank files and vendor bank-change control come in a later phase)\n\n## Screen parts\n1. Top bar: menu title, ? button, Refresh, and Edit / Save / Cancel\n2. Summary tiles: saved level, no-approval limit, whether preparers may self-approve, last changed by\n3. Control level: three level cards, selectable while editing\n4. Approval rules: the single-payment limit and the self-approval switch"
+  },
+  "fields": [
+   {
+    "th": "ระดับการควบคุม",
+    "en": "Control level",
+    "d": {
+     "th": "ชุดค่าเริ่มต้น เล็ก / กลาง / ใหญ่",
+     "en": "Default set: Small / Medium / Large."
+    }
+   },
+   {
+    "th": "Post ได้โดยไม่ต้องอนุมัติ ถ้ายอดจ่ายสุทธิไม่เกิน",
+    "en": "Post without approval when net payment is at most",
+    "d": {
+     "th": "ใช้กับใบจ่ายชำระในธุรกรรมเจ้าหนี้ เทียบยอดจ่ายสุทธิสกุลเงินหลัก 0 = ต้องอนุมัติทุกใบ",
+     "en": "Applies to payments in AP Transaction, compared with the net payment in base currency. 0 = approve every payment."
+    }
+   },
+   {
+    "th": "ผู้จัดทำอนุมัติเอกสารของตัวเองได้",
+    "en": "The preparer may approve their own document",
+    "d": {
+     "th": "ปิด = ตัดผู้จัดทำออกจากคิวอนุมัติของใบแจ้งชำระ/ใบจ่ายชำระ ใบขออนุมัติจ่าย และจ่ายชำระทีละหลายราย ถ้าผู้อนุมัติมีเพียงผู้จัดทำ จะส่งขออนุมัติไม่ได้",
+     "en": "Off = the preparer is left out of the approval queue for payment notices/payments, payment runs and bulk payments. If the preparer is the only approver, sending for approval is refused."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ตั้งนโยบายการจ่าย\n1. กด แก้ไข\n2. เลือกระดับที่ใกล้กับองค์กร ระบบใส่ค่าเริ่มต้นให้\n3. ปรับเกณฑ์ยอดไม่ต้องอนุมัติ และสิทธิ์อนุมัติเอง ถ้าต้องการ\n4. กด บันทึก มีผลกับเอกสารที่ Post หรือส่งอนุมัติหลังจากนี้\n\n## ปัญหาที่พบบ่อย\n- ส่งขออนุมัติไม่ได้ \"ผู้อนุมัติมีเพียงผู้จัดทำ\": เพิ่มผู้อนุมัติคนอื่นที่หน้าตั้งค่าผู้อนุมัติ หรือเปิดให้ผู้จัดทำอนุมัติเอง\n- อนุมัติไม่ได้ \"ผู้จัดทำอนุมัติเอกสารจ่ายของตัวเองไม่ได้\": ให้ผู้อนุมัติคนอื่นอนุมัติ",
+   "en": "## Set the payment policy\n1. Press Edit\n2. Pick the level closest to your organisation; its defaults are filled in\n3. Adjust the no-approval limit and self-approval if needed\n4. Press Save; it applies to documents posted or sent for approval from now on\n\n## Common problems\n- Cannot send for approval, \"the only approver is the preparer\": add another approver in approver setup, or allow self-approval\n- Cannot approve, \"the preparer cannot approve their own payment document\": another approver must approve"
+  },
+  "related": [
+   "ApTransactionScreen",
+   "ApPaymentRunScreen",
+   "ApBulkPaymentScreen"
   ]
  }
 }
