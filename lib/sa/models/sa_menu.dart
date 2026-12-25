@@ -226,7 +226,6 @@ import '../../ap/screens/ap_credit_limit_report_screen.dart';
 import '../../ap/screens/ap_year_end_setup_screen.dart';
 import '../../ap/screens/ap_pre_close_check_screen.dart';
 import '../../ap/screens/ap_fx_revaluation_screen.dart';
-import '../../ap/screens/ap_remittance_advice_screen.dart';
 import '../../ap/screens/ap_wht_certificate_screen.dart';
 import '../../ap/screens/ap_wht_cert_running_screen.dart';
 import '../../ap/screens/ap_wht_filing_screen.dart';
@@ -550,7 +549,7 @@ class Menu {
     'ApYearEndSetupScreen':     (context) => const ApYearEndSetupScreen(),
     'ApPreCloseCheckScreen':    (context) => const ApPreCloseCheckScreen(),
     'ApFxRevaluationScreen':    (context) => const ApFxRevaluationScreen(),
-    'ApRemittanceAdviceScreen': (context) => const ApRemittanceAdviceScreen(),
+    'ApRemittanceAdviceScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'REMITTANCE_ADVICE'), // ใบขออนุมัติจ่าย/แจ้งชำระเงิน — ระบบแบบฟอร์ม (user 2026-12-25)
     'ApWhtCertificateScreen': (context) => const ApWhtCertificateScreen(),
     'ApWhtCertRunningScreen': (context) => const ApWhtCertRunningScreen(),
     'ApWhtFilingScreen': (context) => const ApWhtFilingScreen(),

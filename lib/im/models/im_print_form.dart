@@ -55,7 +55,7 @@ class PrintDataSource {
   final String nameTh;
   final String nameEn;
   final List<PrintField> fields;
-  final String party; // customer / vendor / warehouse — หัวคอลัมน์คู่ค้าในหน้าพิมพ์
+  final String party; // customer / vendor / warehouse / requester / payee / other — หัวคอลัมน์คู่ค้าในหน้าพิมพ์
   final String? menu; // เมนูพิมพ์ของแหล่งข้อมูล (สิทธิ์ปุ่มพิมพ์ด่วน)
   final bool allowDraft; // เอกสารภายในพิมพ์ร่างได้ (ลายน้ำ "ร่าง" ไม่นับครั้ง)
 
@@ -73,6 +73,7 @@ class PrintDataSource {
         'vendor' => isEnglish ? 'Vendor' : 'ผู้ขาย',
         'warehouse' => isEnglish ? 'Warehouse' : 'คลังสินค้า',
         'requester' => isEnglish ? 'Requester' : 'ผู้ขอซื้อ', // ใบขอซื้อ
+        'payee' => isEnglish ? 'Payee' : 'ผู้รับเงิน', // ใบขออนุมัติจ่าย/แจ้งชำระเงิน
         'other' => isEnglish ? 'Source doc / description' : 'เอกสารต้นทาง / คำอธิบาย', // ใบสำคัญ GL
         _ => isEnglish ? 'Customer' : 'ลูกค้า',
       };

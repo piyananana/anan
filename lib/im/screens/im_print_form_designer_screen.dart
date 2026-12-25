@@ -666,7 +666,9 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> w
 
   Widget _buildFormList() {
     final q = _search.trim().toLowerCase();
-    final srcs = _sources.where((s) => _group == 'all' || s.party == _group).toList();
+    // ผู้รับเงิน (ใบแจ้งชำระ) / ผู้ขอซื้อ อยู่กลุ่มซื้อ/รับ
+    bool inGroup(PrintDataSource s) => s.party == _group || (_group == 'vendor' && (s.party == 'payee' || s.party == 'requester'));
+    final srcs = _sources.where((s) => _group == 'all' || inGroup(s)).toList();
     final groups = <(PrintDataSource, List<PrintForm>)>[];
     var total = 0;
     for (final s in srcs) {
@@ -685,7 +687,7 @@ class _ImPrintFormDesignerScreenState extends State<ImPrintFormDesignerScreen> w
           ImMasterFilterChip(label: t('ทุกแหล่งข้อมูล', 'All sources'), on: _group == 'all', onTap: () => setState(() => _group = 'all')),
           // แสดงเฉพาะกลุ่มที่โมดูลนี้มีแหล่งข้อมูล
           for (final (g, th, en) in const [('customer', 'ขาย', 'Sales'), ('vendor', 'ซื้อ/รับ', 'Purchasing'), ('warehouse', 'ภายใน', 'Internal')])
-            if (_sources.any((s) => s.party == g))
+            if (_sources.any((s) => s.party == g || (g == 'vendor' && (s.party == 'payee' || s.party == 'requester'))))
               ImMasterFilterChip(label: t(th, en), on: _group == g, onTap: () => setState(() => _group = g)),
         ],
         countText: t('$total แบบฟอร์ม', '$total forms'),

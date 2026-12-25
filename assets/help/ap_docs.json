@@ -399,16 +399,17 @@
  },
  "ApRemittanceAdviceScreen": {
   "overview": {
-   "th": "พิมพ์ใบแจ้งการชำระเงิน (Remittance Advice) ส่งให้ผู้ขาย จากรายการจ่ายในช่วงวันที่ กรองวิธีจ่าย บัญชีธนาคารที่จ่าย และสถานะ (เคลียร์แล้ว/รอเคลียร์) ติ๊กเลือกหลายรายการแล้วดูตัวอย่างพิมพ์ ใบแจ้งแสดงใบตั้งหนี้ที่จ่ายและยอดชำระครั้งนี้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อรายงานและปุ่ม ? ปุ่มพิมพ์ที่เลือก N ใบ (ใช้ได้หลังประมวลผล)\n2. แผงเงื่อนไขด้านซ้าย: ช่วงวันที่จ่าย ผู้ขาย กลุ่ม ประเภทผู้ขาย วิธีจ่าย บัญชีธนาคารที่จ่าย สถานะ (เคลียร์แล้ว/รอเคลียร์) ด้านบนมีแถบเงื่อนไขที่บันทึกไว้ และปุ่ม \"ประมวลผล\" ที่ด้านล่าง กด \"ย่อเงื่อนไข\" เพื่อเพิ่มพื้นที่ผลลัพธ์\n3. บรรทัดเงื่อนไข: สรุปเงื่อนไขที่ใช้ประมวลผลครั้งล่าสุด\n6. ตารางผลลัพธ์: แท็บ รายการจ่าย (ติ๊กเลือก) และแท็บ ตัวอย่างพิมพ์ (ที่เลือก) ใบแจ้งแสดงผู้รับเงิน บัญชีรับเงิน ใบตั้งหนี้ที่จ่าย และยอดชำระครั้งนี้ เลื่อนได้ทั้งแนวตั้งและแนวนอน",
-   "en": "Prints remittance advices for vendors from the payments in a date range; filter by method, paying bank account and status (cleared/pending). Tick several payments and preview the print; each advice lists the bills paid and this payment.\n\n## Parts of the screen\n1. Top bar: report name, the ? button, Print selected N (after processing)\n2. Left condition panel: payment date range, vendor, group, vendor type, method, paying bank account, status (cleared/uncleared). Saved conditions are at the top and \"Generate\" at the bottom; \"Hide conditions\" gives the result more room\n3. Condition line: summary of the conditions of the last run\n6. Result table: Payments tab (tick rows) and Print preview (selected); each advice shows the payee, receiving account, bills paid and amount paid; scrolls both ways"
+   "th": "พิมพ์ใบแจ้งการชำระเงิน (Remittance Advice) ส่งให้ผู้รับเงิน จากรายการจ่ายของใบจ่ายชำระ/จ่ายมัดจำ AP คืนเงินลูกค้า AR และรายการจ่าย CM ด้วยแบบฟอร์มที่ออกแบบเองได้ (เมนูออกแบบแบบฟอร์ม AP แหล่งข้อมูล \"ใบขออนุมัติจ่าย/แจ้งชำระเงิน\") ฟอร์มเริ่มต้นคือ RA_A4_LOGO มีโลโก้\n\n## ส่วนประกอบของหน้าจอ\n1. เลือกแบบฟอร์ม และประเภทเอกสารต้นทางที่มีสิทธิ์\n2. เงื่อนไข: ช่วงวันที่จ่าย ช่วงเลขที่เอกสาร\n3. รายการจ่าย: ติ๊กเลือกหลายรายการ ดูจำนวนครั้งที่พิมพ์แล้ว\n4. ตัวอย่างพิมพ์ / ประวัติการพิมพ์ แล้วกดพิมพ์ (พิมพ์ซ้ำต้องใส่เหตุผล)\n\nใบแจ้งแสดงผู้รับเงิน บัญชีรับเงิน วิธีชำระ เลขที่เช็ค จ่ายจากบัญชี ใบแจ้งหนี้ที่จ่าย (หรือเอกสารต้นทาง) ยอดชำระครั้งนี้ หัก ณ ที่จ่าย และยอดชำระทั้งสิ้น",
+   "en": "Prints remittance advices for payees from the payments of AP payments/deposits, AR customer refunds and CM payments, using a form you can design (AP print form designer, source \"Remittance Advice\"). The default form is RA_A4_LOGO with the company logo.\n\n## Parts of the screen\n1. Choose the form and the source document types you are allowed to print\n2. Conditions: payment date range, document number range\n3. Payments: tick several; the print count is shown\n4. Preview / print history, then Print (reprints need a reason)\n\nEach advice shows the payee, receiving account, method, cheque no., paying account, the invoices paid (or the source document), this payment, withholding tax and the total paid."
   },
   "steps": {
-   "th": "1. เลือกช่วงวันที่จ่ายและตัวกรอง\n2. ติ๊กรายการจ่ายที่ต้องการ\n3. เปิดแท็บตัวอย่างพิมพ์ แล้วพิมพ์\n\n## ปัญหาที่พบบ่อย\n- \"กรุณาเลือกรายการก่อน\": ติ๊กรายการจ่ายในแท็บรายการจ่ายก่อนเปิดตัวอย่างพิมพ์",
-   "en": "1. Choose the payment date range and filters.\n2. Tick the payments.\n3. Open the print preview tab and print.\n\n## Common problems\n- \"Please select rows first\": tick payments in the Payments tab before the preview"
+   "th": "1. เลือกแบบฟอร์มและช่วงวันที่จ่าย แล้วค้นหา\n2. ติ๊กรายการจ่ายที่ต้องการ\n3. ดูตัวอย่าง แล้วพิมพ์\n\n## ปัญหาที่พบบ่อย\n- ไม่พบรายการ: ยังไม่มีสิทธิ์ประเภทเอกสารต้นทางของรายการจ่ายนั้น หรือรายการถูกยกเลิกแล้ว\n- ต้องการเปลี่ยนหน้าตา: แก้ที่เมนูออกแบบแบบฟอร์ม AP",
+   "en": "1. Choose the form and the payment date range, then search.\n2. Tick the payments.\n3. Preview, then print.\n\n## Common problems\n- Nothing found: you lack rights to the source document type, or the payment was cancelled\n- To change the layout: use the AP print form designer"
   },
   "related": [
    "ApTransactionScreen",
-   "ApPaymentReportScreen"
+   "ApPaymentReportScreen",
+   "ApPrintFormDesignerScreen"
   ]
  },
  "ApWhtCertificateScreen": {
