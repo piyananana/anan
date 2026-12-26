@@ -234,6 +234,8 @@ class _ApBulkPaymentScreenState extends State<ApBulkPaymentScreen> with ImMaster
       : '* บัญชีเจ้าหนี้จากผู้ขาย (หรือการตั้งค่าบัญชีของเอกสารจ่ายชำระ AP) บัญชีธนาคารจากบัญชีที่เลือก และรับรู้ VAT รอตัดบัญชีตามสัดส่วนที่จ่าย';
 
   // ── สร้างชุดใหม่ ──
+  // เลิกใช้ปุ่มสร้างชุดจ่ายใหม่แล้ว (เฟส 2 การจ่ายชำระใหม่ 2026-12-25) — backend ปฏิเสธการสร้างชุดใหม่อยู่แล้ว
+  // ignore: unused_element
   void _startNew() {
     setState(() {
       _creating = true;
@@ -677,19 +679,23 @@ class _ApBulkPaymentScreenState extends State<ApBulkPaymentScreen> with ImMaster
   Widget build(BuildContext context) {
     _isEnglish = context.watch<LanguageProvider>().isEnglish;
     final e = _isEnglish;
-    final canCreate = MenuScope.of(context)?.canCreate ?? true;
     return ImMasterShell(
       isEnglish: e,
       initialListWidth: 300,
       barActions: [
         IconButton(icon: const Icon(Icons.refresh), tooltip: e ? 'Refresh' : 'รีเฟรช', onPressed: _busy ? null : _loadBatches),
-        if (canCreate) ImKit.barButton(context, e ? 'New batch' : 'สร้างชุดจ่าย', Icons.add, _startNew, primary: true),
+        // เลิกสร้างชุดจ่ายใหม่ — ยุบเข้าใบขออนุมัติจ่าย (เฟส 2 การจ่ายชำระใหม่ 2026-12-25); ชุดเดิมดำเนินการต่อ/ดูย้อนหลังได้
+        ImKit.barButton(context, e ? 'Use Payment Run' : 'ไปข้อมูลขออนุมัติจ่าย', Icons.open_in_new,
+            () => ImKit.openMenu(context, 'ApPaymentRunScreen', 'ข้อมูลขออนุมัติจ่าย', 'Payment Approval Information', e), primary: true),
       ],
       list: _list(e),
       detail: _creating
           ? _newPage(e)
           : _selId == null
-              ? kPlaceholder(Icons.payments_outlined, e ? 'Select a batch or press New batch' : 'เลือกชุดจ่าย หรือกด "สร้างชุดจ่าย"')
+              ? kPlaceholder(Icons.payments_outlined,
+                  e
+                      ? 'New batches are no longer created here. Use Payment Run (it handles withholding tax and deposits). Existing batches can still be approved, paid, reversed and viewed.'
+                      : 'เลิกสร้างชุดจ่ายใหม่แล้ว ให้ใช้เมนู "ข้อมูลขออนุมัติจ่าย" แทน (รองรับหัก ณ ที่จ่ายและหักมัดจำ) ชุดจ่ายเดิมยังอนุมัติ จ่าย ถอย และดูย้อนหลังได้')
               : _viewPage(e),
     );
   }

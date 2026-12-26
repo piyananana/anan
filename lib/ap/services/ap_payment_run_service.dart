@@ -163,6 +163,28 @@ class ApPaymentRunService {
     throw Exception('โหลดใบแจ้งหนี้ล้มเหลว: ${resp.statusCode}');
   }
 
+  /// ประเภทภาษีหัก ณ ที่จ่าย + ใบมัดจำที่ยังหักได้ของผู้ขาย (runId = ฉบับที่กำลังแก้ — มัดจำที่ฉบับนี้กันไว้นับว่าหักได้)
+  Future<({List<ApRunWhtType> whtTypes, List<ApRunAdvance> advances})> fetchDeductionOptions(int vendorId, {int? runId}) async {
+    final headers = await _auth.getAuthHeader();
+    final uri = Uri.parse('$_base/ap_payment_run/deduction_options')
+        .replace(queryParameters: {'vendor_id': '$vendorId', if (runId != null) 'run_id': '$runId'});
+    final resp = await http.get(uri, headers: headers);
+    if (resp.statusCode != 200) throw Exception(_msg(resp.body));
+    final j = jsonDecode(resp.body) as Map<String, dynamic>;
+    return (
+      whtTypes: [for (final x in (j['wht_types'] as List? ?? const [])) ApRunWhtType.fromJson(x as Map<String, dynamic>)],
+      advances: [for (final x in (j['advances'] as List? ?? const [])) ApRunAdvance.fromJson(x as Map<String, dynamic>)],
+    );
+  }
+
+  /// บัญชีธนาคารที่ใช้จ่ายได้
+  Future<List<ApRunBankAccount>> fetchBankAccounts() async {
+    final headers = await _auth.getAuthHeader();
+    final resp = await http.get(Uri.parse('$_base/ap_payment_run/bank_accounts'), headers: headers);
+    if (resp.statusCode != 200) throw Exception(_msg(resp.body));
+    return [for (final x in (jsonDecode(resp.body) as List)) ApRunBankAccount.fromJson(x as Map<String, dynamic>)];
+  }
+
   String _msg(String body) {
     try { return jsonDecode(body)['message'] ?? body; } catch (_) { return body; }
   }

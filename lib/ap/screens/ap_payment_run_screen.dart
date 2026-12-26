@@ -17,6 +17,8 @@ import '../models/ap_payment_run.dart';
 import '../models/ap_vendor.dart';
 import '../services/ap_payment_run_service.dart';
 import '../services/ap_vendor_service.dart';
+import '../widgets/ap_payment_run_deduction_dialog.dart';
+import '../widgets/ap_payment_run_invoice_picker.dart';
 import '../../cm/models/cm_bank_file_format.dart';
 import '../../cm/services/cm_bank_file_format_service.dart';
 import '../../cm/models/cm_payment_method.dart';
@@ -31,7 +33,6 @@ import '../../sa/services/sa_company_service.dart';
 import '../../sa/services/sa_language_provider.dart';
 import '../../sa/utils/sa_app_l10n.dart';
 import '../../sa/utils/sa_menu_scope.dart';
-import '../../utils/date_utils.dart';
 import '../../utils/file_download.dart';
 import '../../sa/widgets/sa_doc_approval_panel.dart';
 import '../../cd/services/cd_currency_service.dart';
@@ -297,6 +298,10 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
   DateTime? _lastAppliedDueDateFilter;
 
   late List<_LineRow> _lineRows;
+  // การหักต่อผู้ขาย (หัก ณ ที่จ่าย / หักมัดจำ) + จ่ายจากบัญชีธนาคาร — เฟส 2 การจ่ายชำระใหม่ 2026-12-25
+  List<ApPaymentRunDeduction> _deductions = [];
+  int? _bankAccountId;
+  List<ApRunBankAccount> _bankAccounts = [];
   bool _saving = false;
   bool _readOnly = false;
   bool _isEnglish = false;
@@ -314,6 +319,41 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
     _loadCheckPrintConfigs();
     _loadVendors();
     _loadPaymentMethods();
+    _loadBankAccounts();
+  }
+
+  Future<void> _loadBankAccounts() async {
+    try {
+      final rows = await widget.svc.fetchBankAccounts();
+      if (mounted) setState(() => _bankAccounts = rows);
+    } catch (_) {}
+  }
+
+  double _amtOf(_LineRow r) => double.tryParse(r.amtCtrl.text.replaceAll(',', '')) ?? r.source.paymentAmountLc;
+  double _grossOf(int vendorId) => _lineRows.where((r) => r.source.vendorId == vendorId).fold(0.0, (s, r) => s + _amtOf(r));
+  List<ApPaymentRunDeduction> _dedOf(int vendorId) => _deductions.where((d) => d.vendorId == vendorId).toList();
+  double get _totalWht => _deductions.where((d) => d.isWht).fold(0.0, (s, d) => s + d.amountLc);
+  double get _totalAdvance => _deductions.where((d) => !d.isWht).fold(0.0, (s, d) => s + d.amountLc);
+  double get _netPayment => ((_totalPayment - _totalWht - _totalAdvance) * 100).round() / 100;
+
+  // ประเภทการชำระที่จ่ายผ่านธนาคาร ต้องเลือกบัญชีธนาคารที่จ่าย (backend ตรวจตอนส่งอนุมัติ/ส่งชำระ)
+  bool get _needsBank => const ['TRANSFER', 'CHECK', 'MOBILE_BANKING'].contains(_selectedPaymentMethod?.methodType.toUpperCase());
+
+  Future<void> _editDeductions(int vendorId, String vendorLabel) async {
+    final out = await showDialog<List<ApPaymentRunDeduction>>(
+      context: context,
+      builder: (_) => ApPaymentRunDeductionDialog(
+        svc: widget.svc,
+        runId: widget.run?.id,
+        vendorId: vendorId,
+        vendorLabel: vendorLabel,
+        grossAmount: _grossOf(vendorId),
+        current: _dedOf(vendorId),
+        isEnglish: _isEnglish,
+      ),
+    );
+    if (out == null || !mounted) return;
+    setState(() => _deductions = [..._deductions.where((d) => d.vendorId != vendorId), ...out]);
   }
 
   Future<void> _loadCheckPrintConfigs() async {
@@ -369,6 +409,8 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
     _lastAppliedPaymentMethodId = r?.paymentMethodId;
     _lastAppliedDueDateFilter = r?.dueDateFilter;
     _lineRows = (r?.lines ?? []).map(_LineRow.new).toList();
+    _deductions = [...?r?.deductions];
+    _bankAccountId = r?.cmBankAccountId;
   }
 
   @override
@@ -403,7 +445,10 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
       paymentDate: _paymentDate,
       paymentMethodId: _paymentMethodId,
       dueDateFilter: _dueDateFilter,
+      cmBankAccountId: _bankAccountId,
       lines: lines,
+      // การหักของผู้ขายที่ไม่มีใบตั้งหนี้เหลือในใบแล้วไม่ส่ง
+      deductions: _deductions.where((d) => lines.any((l) => l.vendorId == d.vendorId)).toList(),
     );
     setState(() => _saving = true);
     try {
@@ -1090,10 +1135,17 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
                     ? 'This will create $vendorCount payment transaction(s), one per vendor'
                     : 'ระบบจะสร้างธุรกรรมจ่ายชำระ $vendorCount ใบ (1 ใบต่อ 1 เจ้าหนี้)',
                 style: const TextStyle(fontSize: 13)),
+            if (run.deductions.isNotEmpty)
+              Text(
+                isEnglish
+                    ? 'Bills: ${_fmt.format(run.grossAmountLc)} · deductions (WHT / deposit): ${_fmt.format(run.grossAmountLc - run.totalAmountLc)}'
+                    : 'ยอดใบตั้งหนี้: ${_fmt.format(run.grossAmountLc)} · หัก ณ ที่จ่าย/มัดจำ: ${_fmt.format(run.grossAmountLc - run.totalAmountLc)}',
+                style: const TextStyle(fontSize: 13),
+              ),
             Text(
               isEnglish
-                  ? 'Total amount: ${_fmt.format(run.totalAmountLc)} ${CurrencyService.baseCode}'
-                  : 'ยอดรวม: ${_fmt.format(run.totalAmountLc)} ${CurrencyService.baseCode}',
+                  ? 'Net payment: ${_fmt.format(run.totalAmountLc)} ${CurrencyService.baseCode}'
+                  : 'ยอดจ่ายสุทธิ: ${_fmt.format(run.totalAmountLc)} ${CurrencyService.baseCode}',
               style: const TextStyle(fontSize: 13),
             ),
           ],
@@ -1178,12 +1230,15 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
     final existingTxnIds = _lineRows.map((r) => r.source.apTransactionId).toSet();
     final added = await showDialog<List<ApPaymentRunLine>>(
       context: context,
-      builder: (ctx) => _InvoicePickerDialog(
+      builder: (ctx) => ApPaymentRunInvoicePicker(
         svc: widget.svc,
         runId: widget.run?.id,
         existingTxnIds: existingTxnIds,
         paymentMethodId: _paymentMethodId,
+        paymentMethodName: _selectedPaymentMethod?.displayName,
         dueDateMax: _dueDateFilter,
+        transfer: _selectedPaymentMethod?.methodType == 'TRANSFER',
+        isEnglish: _isEnglish,
       ),
     );
     if (added == null || added.isEmpty || !mounted) return;
@@ -1191,6 +1246,9 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
       for (final line in added) {
         _lineRows.add(_LineRow(line));
       }
+      // ตัวกรองที่ใช้เลือกใบครั้งล่าสุด — ปุ่มบันทึกของใบใหม่เปิดเมื่อมีรายการ
+      _lastAppliedPaymentMethodId = _paymentMethodId;
+      _lastAppliedDueDateFilter = _dueDateFilter;
     });
   }
 
@@ -1228,6 +1286,11 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
         Row(mainAxisSize: MainAxisSize.min, children: [
           Flexible(child: kCell('${f.vendorCode}  ${_vendorLabel(f.vendorId, f.vendorNameTh)}  (${g.value.length})', bold: true)),
           if (noBank && transfer) ...[const SizedBox(width: 6), ImKit.chip(e ? 'no bank account' : 'ไม่มีบัญชีธนาคาร', ImKit.redSoft, ImKit.red)],
+          if (_isDraft) ...[
+            const SizedBox(width: 6),
+            kGhost(e ? 'WHT / deposit' : 'หัก ณ ที่จ่าย / มัดจำ', Icons.content_cut,
+                () => _editDeductions(f.vendorId, '${f.vendorCode}  ${_vendorLabel(f.vendorId, f.vendorNameTh)}')),
+          ],
         ]),
         kCell([if ((f.bankName ?? '').isNotEmpty) f.bankName!, if ((f.accountNumber ?? '').isNotEmpty) f.accountNumber!].join(' '), color: ImKit.ink2),
         kCell(''),
@@ -1270,10 +1333,40 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
               onPressed: () => setState(() {
                 _lineRows.remove(r);
                 r.dispose();
+                // ผู้ขายไม่มีใบเหลือแล้ว ล้างการหักของผู้ขายรายนั้น
+                if (!_lineRows.any((x) => x.source.vendorId == s.vendorId)) _deductions.removeWhere((d) => d.vendorId == s.vendorId);
               }),
             ),
         ]);
         colors.add(null);
+      }
+      // การหักของผู้ขาย + ยอดจ่ายสุทธิ
+      final ded = _dedOf(f.vendorId);
+      for (final d in ded) {
+        final label = d.isWht
+            ? '${e ? 'Less WHT' : 'หัก ณ ที่จ่าย'} ${d.whtType ?? ''} ${d.whtRate.toStringAsFixed(d.whtRate % 1 == 0 ? 0 : 2)}% (${e ? 'base' : 'ฐาน'} ${_fmt.format(d.baseAmountLc)})'
+            : '${e ? 'Less deposit' : 'หักเงินมัดจำ'} ${d.advanceDocNo ?? ''}';
+        rows.add([
+          Padding(padding: const EdgeInsets.only(left: 20), child: kCell(label, color: ImKit.amber)),
+          kCell(''),
+          kCell(''),
+          kCell(''),
+          kCell('-${_fmt.format(d.amountLc)}', mono: true, color: ImKit.amber),
+          if (_isDraft) const SizedBox(),
+        ]);
+        colors.add(null);
+      }
+      if (ded.isNotEmpty) {
+        final net = _grossOf(f.vendorId) - ded.fold(0.0, (s, d) => s + d.amountLc);
+        rows.add([
+          Padding(padding: const EdgeInsets.only(left: 20), child: kCell(e ? 'Net payment' : 'ยอดจ่ายสุทธิ', bold: true)),
+          kCell(''),
+          kCell(''),
+          kCell(''),
+          kCell(_fmt.format(net), mono: true, bold: true, color: net < -0.005 ? ImKit.red : null),
+          if (_isDraft) const SizedBox(),
+        ]);
+        colors.add(const Color(0xFFFBF7EC));
       }
     }
     return kCard(
@@ -1282,7 +1375,8 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
           ? (e ? 'Grouped by vendor · edit amounts while draft' : 'จัดกลุ่มตามผู้ขาย · แก้ยอดจ่ายได้ขณะเป็นร่าง')
           : (e ? 'Grouped by vendor' : 'จัดกลุ่มตามผู้ขาย'),
       trailing: _isDraft
-          ? kGhost(e ? 'Select bills' : 'เลือกใบตั้งหนี้', Icons.add, _canPickOrSave ? _openInvoicePicker : null)
+          // เลือกใบได้ทุกครั้งที่เป็นร่าง (เดิมต้องเปลี่ยนประเภทการชำระ/วันครบกำหนดก่อนปุ่มจึงเปิด — ผู้ใช้แจ้ง 2026-12-25)
+          ? kGhost(e ? 'Select bills' : 'เลือกใบตั้งหนี้', Icons.add, _isDraft ? _openInvoicePicker : null)
           : null,
       padding: EdgeInsets.zero,
       child: kTable([
@@ -1313,12 +1407,29 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
           ];
         }(),
       [
-        kCell(cr != null ? '${cr.glAccountCode ?? ''}  ${cr.glAccountName ?? cr.displayName}' : (e ? '(no payment method selected)' : '(ยังไม่ได้เลือกประเภทการชำระ)'),
-            bold: true, color: cr != null ? null : ImKit.amber),
+        // จ่ายจากบัญชีธนาคาร -> บัญชีแยกประเภทของบัญชีธนาคาร (ตามใบจ่ายชำระ) ไม่งั้นบัญชีของประเภทการชำระ
+        _bankAccountId != null
+            ? kCell(_bankAccounts.where((b) => b.id == _bankAccountId).map((b) => b.label(e)).firstOrNull ?? '', bold: true)
+            : kCell(cr != null ? '${cr.glAccountCode ?? ''}  ${cr.glAccountName ?? cr.displayName}' : (e ? '(no payment method selected)' : '(ยังไม่ได้เลือกประเภทการชำระ)'),
+                bold: true, color: cr != null ? null : ImKit.amber),
         kCell(cr?.displayName ?? '', color: ImKit.ink2),
         kCell(''),
-        kCell(_fmt.format(_totalPayment), mono: true, bold: true),
+        kCell(_fmt.format(_netPayment), mono: true, bold: true),
       ],
+      if (_totalWht > 0)
+        [
+          kCell(e ? 'Withholding tax payable (AP setup)' : 'ภาษีหัก ณ ที่จ่ายค้างจ่าย (ตามตั้งค่าเอกสารเจ้าหนี้)', bold: true),
+          kCell(e ? 'WHT' : 'หัก ณ ที่จ่าย', color: ImKit.ink2),
+          kCell(''),
+          kCell(_fmt.format(_totalWht), mono: true, bold: true),
+        ],
+      if (_totalAdvance > 0)
+        [
+          kCell(e ? 'Deposits paid (AP setup)' : 'เงินมัดจำจ่าย (ตามตั้งค่าเอกสารเจ้าหนี้)', bold: true),
+          kCell(e ? 'Deposit deduction' : 'หักเงินมัดจำ', color: ImKit.ink2),
+          kCell(''),
+          kCell(_fmt.format(_totalAdvance), mono: true, bold: true),
+        ],
     ];
     return kCard(
       title: e ? 'Journal' : 'รายการบัญชี',
@@ -1356,7 +1467,7 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
       if (['Approved', 'Completed'].contains(status) && hasLines && _bankFmtId != null)
         DocBarAction(e ? 'Bank file' : 'สร้างไฟล์ธนาคาร', _saving ? null : _generateBankFile, fg: kInk),
       if (_isDraft)
-        DocBarAction(e ? 'Save' : 'บันทึก', _saving || !(_canPickOrSave || widget.run != null) ? null : _save,
+        DocBarAction(e ? 'Save' : 'บันทึก', _saving || !(_canPickOrSave || widget.run != null || _lineRows.isNotEmpty) ? null : _save,
             fg: widget.run != null && status == 'Draft' ? kInk : const Color(0xFF0B3A2A), bg: widget.run != null && status == 'Draft' ? Colors.white : ImKit.gold, primary: widget.run == null),
       if (widget.run != null && status == 'Draft') DocBarAction(e ? 'Submit for approval' : 'ส่งอนุมัติ', _saving ? null : _submit, fg: const Color(0xFF0B3A2A), bg: ImKit.gold, primary: true),
       if (status == 'Approved' && hasLines) DocBarAction(e ? 'Send for payment' : 'ส่งชำระ', _saving ? null : _sendForPayment, fg: const Color(0xFF0B3A2A), bg: ImKit.gold, primary: true),
@@ -1395,7 +1506,14 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
       ),
       top: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         kKpis([
-          ImKpi(e ? 'Total to pay' : 'ยอดจ่ายรวม', _fmt.format(_totalPayment), e ? '$vendors vendors · ${_lineRows.length} bills' : '$vendors ผู้ขาย · ${_lineRows.length} ใบ'),
+          ImKpi(
+              e ? 'Net payment' : 'ยอดจ่ายสุทธิ',
+              _fmt.format(_netPayment),
+              _totalWht + _totalAdvance > 0
+                  ? (e
+                      ? 'bills ${_fmt.format(_totalPayment)} · WHT ${_fmt.format(_totalWht)} · deposit ${_fmt.format(_totalAdvance)}'
+                      : 'ใบตั้งหนี้ ${_fmt.format(_totalPayment)} · หัก ณ ที่จ่าย ${_fmt.format(_totalWht)} · มัดจำ ${_fmt.format(_totalAdvance)}')
+                  : (e ? '$vendors vendors · ${_lineRows.length} bills' : '$vendors ผู้ขาย · ${_lineRows.length} ใบ')),
           ImKpi(e ? 'Partial payments' : 'จ่ายบางส่วน', '$partial', e ? 'less than the bill amount' : 'ยอดจ่ายน้อยกว่ายอดใบตั้งหนี้', warn: partial > 0),
           if (transfer) ImKpi(e ? 'No bank account' : 'ไม่มีบัญชีธนาคาร', '${noBank.length}', noBank.isEmpty ? (e ? 'all vendors can be paid by transfer' : 'โอนได้ทุกราย') : noBank.take(3).join(', '), warn: noBank.isNotEmpty),
           ImKpi(e ? 'Already overdue' : 'เกินกำหนดแล้ว', _fmt.format(overdue.fold(0.0, (s, r) => s + amt(r))), e ? '${overdue.length} bills' : '${overdue.length} ใบ'),
@@ -1457,6 +1575,27 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
               ),
             ]),
             const SizedBox(height: 8),
+            kRow([
+              DropdownButtonFormField<int?>(
+                value: _bankAccounts.any((b) => b.id == _bankAccountId) ? _bankAccountId : null,
+                isExpanded: true,
+                decoration: kDec(_needsBank ? (e ? 'Pay from bank account *' : 'จ่ายจากบัญชีธนาคาร *') : (e ? 'Pay from bank account' : 'จ่ายจากบัญชีธนาคาร')),
+                items: [
+                  DropdownMenuItem(value: null, child: Text(e ? '(Not specified)' : '(ไม่ระบุ)')),
+                  ..._bankAccounts.map((b) => DropdownMenuItem(value: b.id, child: Text(b.label(e), overflow: TextOverflow.ellipsis))),
+                ],
+                onChanged: _readOnly ? null : (v) => setState(() => _bankAccountId = v),
+              ),
+            ]),
+            if (_needsBank && _bankAccountId == null && _lineRows.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              kNote(
+                  e
+                      ? 'Choose the paying bank account before sending for approval — it records the bank item for reconciliation and the cheque register.'
+                      : 'เลือกบัญชีธนาคารที่จ่ายก่อนส่งอนุมัติ — ระบบใช้บันทึกรายการธนาคารสำหรับกระทบยอดและทะเบียนเช็ค',
+                  color: ImKit.amber),
+            ],
+            const SizedBox(height: 8),
             kTxt(e ? 'Description' : 'คำอธิบาย', _descCtrl),
             if (_isDraft && _filtersChanged && _lineRows.isNotEmpty) ...[
               const SizedBox(height: 6),
@@ -1492,368 +1631,6 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
           _ => _linesCard(e),
         }),
       ],
-    );
-  }
-}
-
-class _InvoicePickerDialog extends StatefulWidget {
-  final int? runId; // ฉบับที่กำลังแก้ — ไม่นับว่าซ้ำ
-  final ApPaymentRunService svc;
-  final Set<int> existingTxnIds;
-  final int? paymentMethodId;
-  final DateTime? dueDateMax;
-
-  const _InvoicePickerDialog({
-    this.runId,
-    required this.svc,
-    required this.existingTxnIds,
-    this.paymentMethodId,
-    this.dueDateMax,
-  });
-
-  @override
-  State<_InvoicePickerDialog> createState() => _InvoicePickerDialogState();
-}
-
-class _InvoicePickerDialogState extends State<_InvoicePickerDialog> {
-  final _vendorCtrl = TextEditingController();
-  final _refNoCtrl = TextEditingController();
-  DateTime? _dateFrom;
-  DateTime? _dateTo;
-
-  List<ApOpenInvoice> _invoices = [];
-  final Set<int> _selected = {};
-  bool _loading = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _search();
-  }
-
-  @override
-  void dispose() {
-    _vendorCtrl.dispose();
-    _refNoCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _search() async {
-    setState(() => _loading = true);
-    try {
-      final rows = await widget.svc.fetchOpenInvoices(
-        vendorCode: _vendorCtrl.text.trim().isEmpty ? null : _vendorCtrl.text.trim(),
-        dateFrom: _dateFrom == null ? null : formatLocalDate(_dateFrom!),
-        dateTo:   _dateTo   == null ? null : formatLocalDate(_dateTo!),
-        paymentMethodId: widget.paymentMethodId,
-        dueDateMax: widget.dueDateMax == null ? null : formatLocalDate(widget.dueDateMax!),
-        refNo: _refNoCtrl.text.trim().isEmpty ? null : _refNoCtrl.text.trim(),
-        runId: widget.runId,
-      );
-      if (mounted) {
-        setState(() {
-          _invoices = rows.where((r) => !widget.existingTxnIds.contains(r.txnId)).toList();
-          _loading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  void _addSelected() {
-    final lines = _invoices
-        .where((inv) => _selected.contains(inv.txnId))
-        .map((inv) => ApPaymentRunLine(
-              apTransactionId: inv.txnId,
-              vendorId: inv.vendorId,
-              vendorCode: inv.vendorCode,
-              vendorNameTh: inv.vendorNameTh,
-              bankName: inv.bankName,
-              bankBranchName: inv.bankBranchName,
-              accountNumber: inv.accountNumber,
-              accountName: inv.accountName,
-              invoiceNo: inv.docNo,
-              invoiceDate: inv.docDate,
-              dueDate: inv.dueDate,
-              invoiceAmountLc: inv.totalAmountLc,
-              paymentAmountLc: inv.balanceAmountLc,
-              currencyCode: inv.currencyCode,
-              exchangeRate: inv.exchangeRate,
-            ))
-        .toList();
-    Navigator.of(context).pop(lines);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    final l = AppL10n(isEnglish);
-    return Dialog(
-      child: SizedBox(
-        width: 900,
-        height: 600,
-        child: Column(children: [
-          // Title
-          Container(
-            color: Colors.blue[700],
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: Row(children: [
-              const Icon(Icons.receipt_long, color: Colors.white, size: 18),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(isEnglish ? 'Select Invoices' : 'เลือกใบแจ้งหนี้',
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14)),
-              ),
-              IconButton(
-                  icon: const Icon(Icons.close, color: Colors.white, size: 18),
-                  onPressed: () => Navigator.of(context).pop(null)),
-            ]),
-          ),
-          if (widget.paymentMethodId != null || widget.dueDateMax != null)
-            Container(
-              width: double.infinity,
-              color: Colors.amber.shade50,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: Text(
-                isEnglish
-                    ? 'Scoped by the payment approval note\'s filters: '
-                        '${widget.paymentMethodId != null ? 'payment method' : ''}'
-                        '${widget.paymentMethodId != null && widget.dueDateMax != null ? ', ' : ''}'
-                        '${widget.dueDateMax != null ? 'due date on/before ${formatLocalDate(widget.dueDateMax!)}' : ''}'
-                    : 'กรองตามใบอนุมัติจ่าย: '
-                        '${widget.paymentMethodId != null ? 'ประเภทการชำระ' : ''}'
-                        '${widget.paymentMethodId != null && widget.dueDateMax != null ? ', ' : ''}'
-                        '${widget.dueDateMax != null ? 'ครบกำหนดชำระไม่เกิน ${formatLocalDate(widget.dueDateMax!)}' : ''}',
-                style: TextStyle(fontSize: 11, color: Colors.amber.shade900),
-              ),
-            ),
-          // Filter row
-          Container(
-            color: Colors.blue.shade50,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(children: [
-              SizedBox(
-                width: 180,
-                child: TextField(
-                  autofocus: true,
-                  controller: _vendorCtrl,
-                  decoration: InputDecoration(
-                      labelText: isEnglish ? 'Vendor Code' : 'รหัสเจ้าหนี้',
-                      isDense: true,
-                      border: const OutlineInputBorder(),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6)),
-                  onSubmitted: (_) => _search(),
-                ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 180,
-                child: TextField(
-                  controller: _refNoCtrl,
-                  decoration: InputDecoration(
-                      labelText: isEnglish ? 'Vendor Invoice No.' : 'เลขที่ใบกำกับผู้ขาย',
-                      isDense: true,
-                      border: const OutlineInputBorder(),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6)),
-                  onSubmitted: (_) => _search(),
-                ),
-              ),
-              const SizedBox(width: 8),
-              _DateBtn(
-                label: isEnglish ? 'From Date' : 'วันที่จาก',
-                date: _dateFrom,
-                onPick: (d) => setState(() => _dateFrom = d),
-              ),
-              const SizedBox(width: 8),
-              _DateBtn(
-                label: isEnglish ? 'To Date' : 'วันที่ถึง',
-                date: _dateTo,
-                onPick: (d) => setState(() => _dateTo = d),
-              ),
-              const SizedBox(width: 8),
-              ElevatedButton.icon(
-                icon: const Icon(Icons.search, size: 16),
-                label: Text(l.search),
-                onPressed: _search,
-              ),
-              const Spacer(),
-              Text(
-                  isEnglish
-                      ? '${_selected.length} selected'
-                      : '${_selected.length} รายการที่เลือก',
-                  style: TextStyle(color: Colors.grey[600], fontSize: 12)),
-            ]),
-          ),
-          // Table header
-          Container(
-            color: Colors.blue[100],
-            child: Row(children: [
-              SizedBox(width: 40, child: Checkbox(
-                tristate: true,
-                value: _selected.isEmpty ? false : (_selected.length == _invoices.length ? true : null),
-                onChanged: (v) => setState(() {
-                  if (v == true) {
-                    _selected.addAll(_invoices.where((i) => i.inRef == null).map((i) => i.txnId));
-                  } else {
-                    _selected.clear();
-                  }
-                }),
-              )),
-              _ph(isEnglish ? 'Vendor Code' : 'รหัสเจ้าหนี้', 110),
-              _ph(isEnglish ? 'Vendor Name' : 'ชื่อเจ้าหนี้', 160),
-              _ph(isEnglish ? 'Account No.' : 'เลขที่บัญชี', 120),
-              _ph(isEnglish ? 'Invoice No.' : 'เลขที่ใบแจ้งหนี้', 130),
-              _ph(isEnglish ? 'Vendor Invoice No.' : 'เลขที่ใบกำกับผู้ขาย', 130),
-              _ph(isEnglish ? 'Invoice Date' : 'วันที่ใบ', 90),
-              _ph(isEnglish ? 'Due Date' : 'วันครบกำหนด', 90),
-              _ph(isEnglish ? 'Invoice Amount' : 'ยอดใบแจ้งหนี้', 110, right: true),
-              _ph(isEnglish ? 'Balance' : 'ยอดคงเหลือ', 110, right: true),
-            ]),
-          ),
-          // Rows
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _invoices.isEmpty
-                    ? Center(child: Text(
-                        isEnglish ? 'No outstanding invoices found' : 'ไม่พบใบแจ้งหนี้ที่ค้างชำระ',
-                        style: TextStyle(color: Colors.grey[500])))
-                    : ListView.builder(
-                        itemCount: _invoices.length,
-                        itemBuilder: (ctx, i) {
-                          final inv = _invoices[i];
-                          final sel = _selected.contains(inv.txnId);
-                          return Container(
-                            decoration: BoxDecoration(
-                                color: sel ? Colors.blue.shade50 : null,
-                                border: const Border(
-                                    bottom: BorderSide(color: Color(0xFFE0E0E0)))),
-                            child: InkWell(
-                              onTap: inv.inRef != null ? null : () => setState(() {
-                                if (sel) {
-                                  _selected.remove(inv.txnId);
-                                } else {
-                                  _selected.add(inv.txnId);
-                                }
-                              }),
-                              child: Row(children: [
-                                SizedBox(width: 40,
-                                    child: Checkbox(
-                                        value: sel,
-                                        onChanged: inv.inRef != null ? null : (v) => setState(() {
-                                              if (v == true) {
-                                                _selected.add(inv.txnId);
-                                              } else {
-                                                _selected.remove(inv.txnId);
-                                              }
-                                            }))),
-                                _pd(inv.vendorCode, 110),
-                                _pd(
-                                    isEnglish && (inv.vendorNameEn ?? '').isNotEmpty
-                                        ? inv.vendorNameEn!
-                                        : inv.vendorNameTh,
-                                    160),
-                                _pd(inv.accountNumber ?? '', 120),
-                                _pd(inv.inRef == null ? inv.docNo : '${inv.docNo}\n(${isEnglish ? 'in' : 'อยู่ใน'} ${inv.inRef})', 130),
-                                _pd(inv.refNo ?? '', 130),
-                                _pd(_fmtDate(inv.docDate), 90),
-                                _pd(_fmtDate(inv.dueDate), 90),
-                                _pd(_fmt.format(inv.totalAmountLc), 110, right: true),
-                                _pd(_fmt.format(inv.balanceAmountLc), 110,
-                                    right: true,
-                                    color: Colors.blue[700]),
-                              ]),
-                            ),
-                          );
-                        }),
-          ),
-          // Footer
-          Container(
-            padding: const EdgeInsets.all(10),
-            child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-              TextButton(
-                  onPressed: () => Navigator.of(context).pop(null),
-                  child: Text(l.cancel)),
-              const SizedBox(width: 8),
-              ElevatedButton.icon(
-                icon: const Icon(Icons.check, size: 16),
-                label: Text(isEnglish
-                    ? 'Add ${_selected.length} items'
-                    : 'เพิ่ม ${_selected.length} รายการ'),
-                style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue[600],
-                    foregroundColor: Colors.white),
-                onPressed: _selected.isEmpty ? null : _addSelected,
-              ),
-            ]),
-          ),
-        ]),
-      ),
-    );
-  }
-
-  Widget _ph(String label, double w, {bool right = false}) => Container(
-        width: w,
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-        alignment: right ? Alignment.centerRight : Alignment.centerLeft,
-        child: Text(label,
-            style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                color: Colors.blue[800])),
-      );
-
-  Widget _pd(String text, double w, {bool right = false, Color? color}) => Container(
-        width: w,
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-        alignment: right ? Alignment.centerRight : Alignment.centerLeft,
-        child: Text(text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, color: color)),
-      );
-}
-
-// ── Small date button ─────────────────────────────────────────────────────────
-class _DateBtn extends StatelessWidget {
-  final String label;
-  final DateTime? date;
-  final ValueChanged<DateTime?> onPick;
-  const _DateBtn({required this.label, required this.date, required this.onPick});
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () async {
-        final d = await showDatePicker(
-          context: context,
-          initialDate: date ?? DateTime.now(),
-          firstDate: DateTime(2000),
-          lastDate: DateTime(2099),
-        );
-        onPick(d);
-      },
-      child: InputDecorator(
-        decoration: InputDecoration(
-            labelText: label,
-            isDense: true,
-            border: const OutlineInputBorder(),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            suffixIcon: date != null
-                ? GestureDetector(
-                    onTap: () => onPick(null),
-                    child: const Icon(Icons.clear, size: 14))
-                : null),
-        child: SizedBox(
-          width: 90,
-          child: Text(date == null ? '' : DateFormat('dd/MM/yyyy').format(date!),
-              style: const TextStyle(fontSize: 12)),
-        ),
-      ),
     );
   }
 }

@@ -199,6 +199,107 @@ class ApPaymentRunLine {
       );
 }
 
+// ── การหักต่อผู้ขาย (หัก ณ ที่จ่าย / หักมัดจำ) — เฟส 2 การจ่ายชำระใหม่ 2026-12-25 ─────────────
+class ApPaymentRunDeduction {
+  final int vendorId;
+
+  /// 'WHT' หรือ 'ADVANCE'
+  final String kind;
+  final int? whtTypeId;
+  final String? whtType;
+  final String? incomeType;
+  final double whtRate;
+  final double baseAmountLc;
+  final int? advanceId;
+  final String? advanceDocNo;
+  final double amountLc;
+
+  const ApPaymentRunDeduction({
+    required this.vendorId,
+    required this.kind,
+    this.whtTypeId,
+    this.whtType,
+    this.incomeType,
+    this.whtRate = 0,
+    this.baseAmountLc = 0,
+    this.advanceId,
+    this.advanceDocNo,
+    required this.amountLc,
+  });
+
+  bool get isWht => kind == 'WHT';
+
+  factory ApPaymentRunDeduction.fromJson(Map<String, dynamic> j) => ApPaymentRunDeduction(
+        vendorId: j['vendor_id'] as int,
+        kind: (j['kind'] ?? 'WHT').toString(),
+        whtTypeId: j['wht_type_id'] as int?,
+        whtType: j['wht_type']?.toString(),
+        incomeType: j['income_type']?.toString(),
+        whtRate: _d(j['wht_rate']),
+        baseAmountLc: _d(j['base_amount_lc']),
+        advanceId: j['advance_id'] as int?,
+        advanceDocNo: j['advance_doc_no']?.toString(),
+        amountLc: _d(j['amount_lc']),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'vendor_id': vendorId,
+        'kind': kind,
+        'wht_type_id': whtTypeId,
+        'wht_type': whtType,
+        'income_type': incomeType,
+        'wht_rate': whtRate,
+        'base_amount_lc': baseAmountLc,
+        'advance_id': advanceId,
+        'advance_doc_no': advanceDocNo,
+        'amount_lc': amountLc,
+      };
+}
+
+/// ประเภทภาษีหัก ณ ที่จ่าย (ตัวเลือกในหน้าต่างการหัก)
+class ApRunWhtType {
+  final int id;
+  final String code, name;
+  final String? nameEn, incomeType;
+  final double rate;
+  const ApRunWhtType(this.id, this.code, this.name, this.nameEn, this.incomeType, this.rate);
+  String label(bool e) =>
+      '$code  ${e && (nameEn ?? '').isNotEmpty ? nameEn : name} (${rate.toStringAsFixed(rate % 1 == 0 ? 0 : 2)}%)';
+  factory ApRunWhtType.fromJson(Map<String, dynamic> j) => ApRunWhtType(j['id'] as int, (j['wht_code'] ?? '').toString(),
+      (j['wht_name'] ?? '').toString(), j['wht_name_en']?.toString(), j['income_type']?.toString(), _d(j['wht_rate']));
+}
+
+/// ใบจ่ายเงินมัดจำของผู้ขายที่ยังหักได้
+class ApRunAdvance {
+  final int id;
+  final String docNo;
+  final DateTime? docDate;
+  final String? refPoDocNo;
+
+  /// ยอดที่ยังหักได้ (คงเหลือ - ที่ใบขออนุมัติจ่ายอื่นกันไว้)
+  final double availableLc;
+  const ApRunAdvance(this.id, this.docNo, this.docDate, this.refPoDocNo, this.availableLc);
+  factory ApRunAdvance.fromJson(Map<String, dynamic> j) => ApRunAdvance(j['id'] as int, (j['doc_no'] ?? '').toString(),
+      parseLocalDateNullable(j['doc_date']), j['ref_po_doc_no']?.toString(), _d(j['available_lc']));
+}
+
+/// บัญชีธนาคารที่จ่าย (ไม่รวมกองเงินสดย่อย)
+class ApRunBankAccount {
+  final int id;
+  final String code, nameTh, number;
+  final String? nameEn, bankTh, bankEn;
+  const ApRunBankAccount(this.id, this.code, this.nameTh, this.number, this.nameEn, this.bankTh, this.bankEn);
+  String label(bool e) => [code, (e ? (bankEn ?? bankTh) : bankTh) ?? '', number].where((x) => x.isNotEmpty).join('  ');
+  factory ApRunBankAccount.fromJson(Map<String, dynamic> j) => ApRunBankAccount(
+      j['id'] as int,
+      (j['account_code'] ?? '').toString(),
+      (j['account_name_th'] ?? '').toString(),
+      (j['account_number'] ?? '').toString(),
+      j['account_name_en']?.toString(),
+      j['bank_name_th']?.toString(),
+      j['bank_name_en']?.toString());
+}
+
 // ── Payment run header ────────────────────────────────────────────────────────
 class ApPaymentRun {
   final int? id;
@@ -215,9 +316,15 @@ class ApPaymentRun {
   final String? paymentMethodCode;
   final String? paymentMethodName;
   final DateTime? dueDateFilter;
+  /// ยอดจ่ายสุทธิ (หลังหัก ณ ที่จ่าย/มัดจำ = เงินออกจริง)
   final double totalAmountLc;
+  /// ยอดจ่ายก่อนหัก (รวมยอดจ่ายใบตั้งหนี้)
+  final double grossAmountLc;
+  /// จ่ายจากบัญชีธนาคาร (ต้องระบุเมื่อโอน/เช็ค)
+  final int? cmBankAccountId;
   final String status;
   final List<ApPaymentRunLine> lines;
+  final List<ApPaymentRunDeduction> deductions;
   // คิวผู้อนุมัติที่ตารางกลาง doc_approval — ALL / ANY + ขั้นตอนแต่ละลำดับ
   final String? approvalMode;
   final List<DocApprovalStep> approvals;
@@ -245,8 +352,11 @@ class ApPaymentRun {
     this.paymentMethodName,
     this.dueDateFilter,
     this.totalAmountLc = 0,
+    this.grossAmountLc = 0,
+    this.cmBankAccountId,
     this.status = 'Draft',
     this.lines = const [],
+    this.deductions = const [],
     this.approvalMode,
     this.approvals = const [],
     this.voidReason,
@@ -273,9 +383,14 @@ class ApPaymentRun {
         paymentMethodName: json['payment_method_name'],
         dueDateFilter: parseLocalDateNullable(json['due_date_filter']),
         totalAmountLc: _d(json['total_amount_lc'], 0),
+        grossAmountLc: _d(json['gross_amount_lc'] ?? json['total_amount_lc'], 0),
+        cmBankAccountId: json['cm_bank_account_id'] as int?,
         status: json['status'] ?? 'Draft',
         lines: (json['lines'] as List<dynamic>? ?? [])
             .map((e) => ApPaymentRunLine.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        deductions: (json['deductions'] as List<dynamic>? ?? [])
+            .map((e) => ApPaymentRunDeduction.fromJson(e as Map<String, dynamic>))
             .toList(),
         approvalMode: json['approval_mode'] as String?,
         approvals: DocApprovalStep.listFromJson(json['approvals']),
@@ -296,6 +411,8 @@ class ApPaymentRun {
         'payment_date': paymentDate != null ? formatLocalDate(paymentDate!) : null,
         'payment_method_id': paymentMethodId,
         'due_date_filter': dueDateFilter != null ? formatLocalDate(dueDateFilter!) : null,
+        'cm_bank_account_id': cmBankAccountId,
         'lines': lines.map((l) => l.toJson()).toList(),
+        'deductions': deductions.map((d) => d.toJson()).toList(),
       };
 }
