@@ -25,6 +25,7 @@ class ApPaymentPolicyScreen extends StatefulWidget {
 class _ApPaymentPolicyScreenState extends State<ApPaymentPolicyScreen> with ImMasterKit {
   final _service = ApPaymentPolicyService();
   final _maxCtrl = TextEditingController();
+  final _holdCtrl = TextEditingController();
   static final _money = NumberFormat('#,##0.00');
   static final _dtFmt = DateFormat('dd/MM/yyyy HH:mm');
 
@@ -36,6 +37,9 @@ class _ApPaymentPolicyScreenState extends State<ApPaymentPolicyScreen> with ImMa
   ApPaymentPolicy? _policy;
   String _level = 'M';
   bool _self = false;
+  bool _releaser = false;
+  bool _bankApproval = false;
+  List<ApPolicyUser> _releasers = [];
 
   @override
   bool get kitEnglish => _isEnglish;
@@ -51,6 +55,7 @@ class _ApPaymentPolicyScreenState extends State<ApPaymentPolicyScreen> with ImMa
   @override
   void dispose() {
     _maxCtrl.dispose();
+    _holdCtrl.dispose();
     super.dispose();
   }
 
@@ -76,7 +81,13 @@ class _ApPaymentPolicyScreenState extends State<ApPaymentPolicyScreen> with ImMa
     _level = p.controlLevel;
     _self = p.allowSelfApprove;
     _maxCtrl.text = p.noApprovalMaxAmount == 0 ? '0' : _money.format(p.noApprovalMaxAmount);
+    _releaser = p.requireReleaser;
+    _bankApproval = p.bankChangeApproval;
+    _holdCtrl.text = '${p.bankChangeHoldDays}';
+    _releasers = [...p.releasers];
   }
+
+  int get _holdDays => int.tryParse(_holdCtrl.text.trim()) ?? 0;
 
   double get _max => double.tryParse(_maxCtrl.text.replaceAll(',', '').trim()) ?? 0;
 
@@ -88,6 +99,9 @@ class _ApPaymentPolicyScreenState extends State<ApPaymentPolicyScreen> with ImMa
       if (preset != null) {
         _self = preset.self;
         _maxCtrl.text = preset.max == 0 ? '0' : _money.format(preset.max);
+        _releaser = preset.releaser;
+        _bankApproval = preset.bankApproval;
+        _holdCtrl.text = '${preset.holdDays}';
       }
     });
   }
@@ -101,9 +115,22 @@ class _ApPaymentPolicyScreenState extends State<ApPaymentPolicyScreen> with ImMa
           content: Text(e ? 'Enter a valid amount (0 or more)' : 'กรุณาระบุยอดเงินให้ถูกต้อง (0 ขึ้นไป)'), backgroundColor: Colors.red));
       return;
     }
+    if (_releaser && _releasers.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(e ? 'Choose at least one releaser' : 'ต้องเลือกผู้ปล่อยจ่ายอย่างน้อย 1 คน'), backgroundColor: Colors.red));
+      return;
+    }
     setState(() => _isSaving = true);
     try {
-      final saved = await _savePolicy(ApPaymentPolicy(controlLevel: _level, noApprovalMaxAmount: v, allowSelfApprove: _self));
+      final saved = await _savePolicy(ApPaymentPolicy(
+        controlLevel: _level,
+        noApprovalMaxAmount: v,
+        allowSelfApprove: _self,
+        requireReleaser: _releaser,
+        bankChangeApproval: _bankApproval,
+        bankChangeHoldDays: _bankApproval ? _holdDays.clamp(0, 90) : 0,
+        releasers: _releasers,
+      ));
       _policy = saved;
       _apply(saved);
       _editing = false;
@@ -128,7 +155,31 @@ class _ApPaymentPolicyScreenState extends State<ApPaymentPolicyScreen> with ImMa
       auth.logout();
       throw Exception('Unauthorized');
     }
-    throw Exception(res.body);
+    String msg = res.body;
+    try {
+      msg = (json.decode(res.body) as Map)['message']?.toString() ?? msg;
+    } catch (_) {}
+    throw Exception(msg);
+  }
+
+  // เพิ่มผู้ปล่อยจ่าย — เลือกจากผู้ใช้ที่ใช้งานอยู่
+  Future<void> _addReleasers() async {
+    final e = _isEnglish;
+    List<ApPolicyUser> users;
+    try {
+      users = await _service.fetchUsers();
+    } catch (err) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$err'), backgroundColor: Colors.red));
+      return;
+    }
+    if (!mounted) return;
+    final have = _releasers.map((r) => r.id).toSet();
+    final picked = await showDialog<List<ApPolicyUser>>(
+      context: context,
+      builder: (ctx) => _UserPickDialog(users: users.where((u) => !have.contains(u.id)).toList(), isEnglish: e),
+    );
+    if (picked == null || picked.isEmpty) return;
+    setState(() => _releasers = [..._releasers, ...picked]..sort((a, b) => a.userName.compareTo(b.userName)));
   }
 
   void _cancel() {
@@ -166,6 +217,9 @@ class _ApPaymentPolicyScreenState extends State<ApPaymentPolicyScreen> with ImMa
                 ? (e ? 'No approval up to ${_money.format(preset.max)}' : 'ไม่ต้องอนุมัติถ้าไม่เกิน ${_money.format(preset.max)}')
                 : (e ? 'Approve every payment' : 'อนุมัติทุกใบ'),
             preset.self ? (e ? 'preparer may approve' : 'ผู้จัดทำอนุมัติเองได้') : (e ? 'preparer may not approve' : 'ผู้จัดทำอนุมัติเองไม่ได้'),
+            if (preset.releaser) e ? 'separate releaser' : 'แยกผู้ปล่อยจ่าย',
+            if (preset.bankApproval)
+              e ? 'vendor bank change approval, ${preset.holdDays}-day hold' : 'เปลี่ยนบัญชีผู้ขายต้องอนุมัติ พักโอน ${preset.holdDays} วัน',
           ].join(' · ');
     return InkWell(
       borderRadius: BorderRadius.circular(10),
@@ -263,6 +317,75 @@ class _ApPaymentPolicyScreenState extends State<ApPaymentPolicyScreen> with ImMa
     );
   }
 
+  Widget _buildReleaseCard(bool e) {
+    final ro = kitReadOnly;
+    return kCard(
+      title: e ? 'Release and vendor bank accounts' : 'การปล่อยจ่ายและบัญชีผู้ขาย',
+      child: kGroups([
+        kGroup(3, e ? 'Releaser' : 'ผู้ปล่อยจ่าย', ImKit.gParty, [
+          kChecks([
+            kCk(e ? 'A separate releaser must send approved payment runs for payment' : 'ต้องมีผู้ปล่อยจ่ายแยก (ส่งชำระใบขออนุมัติจ่ายที่อนุมัติแล้ว)', _releaser,
+                ro ? null : (v) => setState(() => _releaser = v)),
+          ]),
+          if (_releaser) ...[
+            Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              for (final u in _releasers)
+                InputChip(
+                  label: Text(u.label, style: const TextStyle(fontSize: 12.5)),
+                  onDeleted: ro ? null : () => setState(() => _releasers = _releasers.where((x) => x.id != u.id).toList()),
+                ),
+              if (_releasers.isEmpty)
+                Text(e ? 'No releaser yet' : 'ยังไม่มีผู้ปล่อยจ่าย', style: const TextStyle(fontSize: 12.5, color: ImKit.red)),
+              if (!ro)
+                TextButton.icon(
+                  onPressed: _addReleasers,
+                  icon: const Icon(Icons.person_add_alt, size: 18),
+                  label: Text(e ? 'Add releaser' : 'เพิ่มผู้ปล่อยจ่าย'),
+                ),
+            ]),
+          ],
+          kNote(
+              _releaser
+                  ? (e
+                      ? 'Only the people listed can send approved payment runs for payment and create or cancel bank files, and never for a run they prepared or approved.'
+                      : 'เฉพาะผู้ที่อยู่ในรายชื่อเท่านั้นที่ส่งชำระใบขออนุมัติจ่ายที่อนุมัติแล้ว และสร้าง/ยกเลิกไฟล์โอนได้ โดยต้องไม่ใช่ผู้จัดทำหรือผู้อนุมัติของใบนั้น')
+                  : (e
+                      ? 'Anyone with access can send an approved payment run for payment.'
+                      : 'ผู้มีสิทธิ์เมนูส่งชำระใบขออนุมัติจ่ายที่อนุมัติแล้วได้'),
+              color: ImKit.ink2),
+        ]),
+        kGroup(4, e ? 'Vendor bank account changes' : 'เปลี่ยนบัญชีรับเงินของผู้ขาย', ImKit.gDoc, [
+          kChecks([
+            kCk(e ? 'A change needs approval by someone else' : 'เปลี่ยนบัญชีต้องให้ผู้อื่นอนุมัติ', _bankApproval,
+                ro ? null : (v) => setState(() => _bankApproval = v)),
+          ]),
+          if (_bankApproval)
+            kRow([
+              TextField(
+                controller: _holdCtrl,
+                readOnly: ro,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                textAlign: TextAlign.right,
+                style: const TextStyle(fontSize: ImKit.font),
+                decoration: kDec(e ? 'Hold transfers to the new account for (days)' : 'พักการโอนเข้าบัญชีใหม่ (วัน) หลังอนุมัติ', editable: !ro),
+                onChanged: (_) => setState(() {}),
+              ),
+            ]),
+          kNote(
+              _bankApproval
+                  ? (e
+                      ? 'Until approved, and for $_holdDays day(s) after, transfers to that vendor are blocked. Cheques and cash are not affected. Rejecting restores the old account.'
+                      : 'ระหว่างรออนุมัติ และอีก $_holdDays วันหลังอนุมัติ โอนเงินให้ผู้ขายรายนั้นไม่ได้ (เช็ค/เงินสดจ่ายได้) ถ้าไม่อนุมัติ ระบบคืนบัญชีเดิมให้')
+                  : (e
+                      ? 'Changes take effect immediately. Every change is still logged in Payment Release Center.'
+                      : 'เปลี่ยนแล้วใช้ได้ทันที ระบบยังเก็บประวัติทุกครั้งในหน้า "ศูนย์ปล่อยจ่าย"'),
+              color: ImKit.ink2),
+        ]),
+      ]),
+    );
+  }
+
   Widget? _kpis(bool e) {
     final p = _policy;
     if (p == null) return null;
@@ -312,6 +435,7 @@ class _ApPaymentPolicyScreenState extends State<ApPaymentPolicyScreen> with ImMa
         sections: [
           (0, e ? 'Level' : 'ระดับ', _buildLevelCard(e)),
           (1, e ? 'Approval' : 'การอนุมัติ', _buildApprovalCard(e)),
+          (2, e ? 'Release' : 'ปล่อยจ่าย', _buildReleaseCard(e)),
         ],
       );
     }
@@ -336,6 +460,69 @@ class _ApPaymentPolicyScreenState extends State<ApPaymentPolicyScreen> with ImMa
         ],
       ),
       body: body,
+    );
+  }
+}
+
+/// เลือกผู้ใช้หลายคน (ผู้ปล่อยจ่าย)
+class _UserPickDialog extends StatefulWidget {
+  final List<ApPolicyUser> users;
+  final bool isEnglish;
+  const _UserPickDialog({required this.users, required this.isEnglish});
+
+  @override
+  State<_UserPickDialog> createState() => _UserPickDialogState();
+}
+
+class _UserPickDialogState extends State<_UserPickDialog> {
+  String _q = '';
+  final Set<int> _sel = {};
+
+  @override
+  Widget build(BuildContext context) {
+    final e = widget.isEnglish;
+    final q = _q.toLowerCase();
+    final rows = widget.users.where((u) => q.isEmpty || u.label.toLowerCase().contains(q)).toList();
+    return AlertDialog(
+      title: Text(e ? 'Add releasers' : 'เพิ่มผู้ปล่อยจ่าย'),
+      content: SizedBox(
+        width: 460,
+        height: 420,
+        child: Column(children: [
+          TextField(
+            autofocus: true,
+            decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search, size: 20),
+                hintText: e ? 'Search user name' : 'ค้นหาชื่อผู้ใช้',
+                isDense: true,
+                border: const OutlineInputBorder()),
+            onChanged: (v) => setState(() => _q = v.trim()),
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: ListView.builder(
+              itemCount: rows.length,
+              itemBuilder: (_, i) {
+                final u = rows[i];
+                return CheckboxListTile(
+                  dense: true,
+                  value: _sel.contains(u.id),
+                  title: Text(u.userName, style: const TextStyle(fontSize: 13.5)),
+                  subtitle: u.fullName.trim().isEmpty ? null : Text(u.fullName, style: const TextStyle(fontSize: 12)),
+                  onChanged: (v) => setState(() => v == true ? _sel.add(u.id) : _sel.remove(u.id)),
+                );
+              },
+            ),
+          ),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(e ? 'Cancel' : 'ยกเลิก')),
+        ElevatedButton(
+          onPressed: _sel.isEmpty ? null : () => Navigator.pop(context, widget.users.where((u) => _sel.contains(u.id)).toList()),
+          child: Text(e ? 'Add ${_sel.length}' : 'เพิ่ม ${_sel.length} คน'),
+        ),
+      ],
     );
   }
 }

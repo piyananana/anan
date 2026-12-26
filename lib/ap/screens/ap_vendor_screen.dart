@@ -162,7 +162,17 @@ class _ApVendorScreenState extends State<ApVendorScreen> with AutomaticKeepAlive
       } else {
         saved = await _svc.updateRow(row);
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isEnglish ? 'Saved successfully' : 'บันทึกสำเร็จ')));
+          // เปลี่ยนบัญชีรับเงินแล้วนโยบายบังคับอนุมัติ (เฟส 3) — แจ้งให้รู้ว่าโอนให้ผู้ขายรายนี้ไม่ได้จนกว่าจะอนุมัติ
+          final pending = saved.bankChangeStatus == 'Pending' && _selected?.bankChangeStatus != 'Pending';
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(pending
+                ? (isEnglish
+                    ? 'Saved. The bank account change awaits approval in Payment Release Center; transfers to this vendor are blocked until then.'
+                    : 'บันทึกแล้ว บัญชีรับเงินที่เปลี่ยนต้องรออนุมัติที่เมนู "ศูนย์ปล่อยจ่าย" ระหว่างนี้โอนเงินให้ผู้ขายรายนี้ไม่ได้')
+                : (isEnglish ? 'Saved successfully' : 'บันทึกสำเร็จ')),
+            backgroundColor: pending ? Colors.orange.shade800 : null,
+            duration: Duration(seconds: pending ? 7 : 3),
+          ));
         }
       }
       _listKey.currentState?.refresh();

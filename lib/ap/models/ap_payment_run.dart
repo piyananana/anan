@@ -50,6 +50,13 @@ class ApOpenInvoice {
   /// อยู่ในใบขออนุมัติจ่าย/ชุดจ่ายอื่นที่ยังไม่จ่าย (เลขที่) — null = เลือกได้
   final String? inRef;
 
+  /// เฟส 3: ระงับการจ่ายรายผู้ขาย / รายใบ (เหตุผล) และการเปลี่ยนบัญชีผู้ขายที่ยังมีผล ('Pending' รออนุมัติ / 'Approved' อยู่ในช่วงพักโอน)
+  final bool vendorHold;
+  final String? vendorHoldReason;
+  final bool invoiceHold;
+  final String? invoiceHoldReason;
+  final String? bankChangeStatus;
+
   const ApOpenInvoice({
     required this.txnId,
     required this.docNo,
@@ -69,6 +76,11 @@ class ApOpenInvoice {
     this.accountNumber,
     this.accountName,
     this.inRef,
+    this.vendorHold = false,
+    this.vendorHoldReason,
+    this.invoiceHold = false,
+    this.invoiceHoldReason,
+    this.bankChangeStatus,
   });
 
   factory ApOpenInvoice.fromJson(Map<String, dynamic> json) => ApOpenInvoice(
@@ -90,6 +102,11 @@ class ApOpenInvoice {
         accountNumber: json['account_number'],
         accountName: json['account_name'],
         inRef: (json['in_run_no'] ?? json['in_bulk_no'])?.toString(),
+        vendorHold: json['vendor_hold'] == true,
+        vendorHoldReason: json['vendor_hold_reason']?.toString(),
+        invoiceHold: json['invoice_hold'] == true,
+        invoiceHoldReason: json['invoice_hold_reason']?.toString(),
+        bankChangeStatus: json['bank_change_status']?.toString(),
       );
 }
 
@@ -329,6 +346,9 @@ class ApPaymentRun {
   final String? approvalMode;
   final List<DocApprovalStep> approvals;
   final String? voidReason;
+
+  /// เฟส 3: เหตุที่ผู้ใช้นี้ส่งชำระ (ปล่อยจ่าย) ไม่ได้ตามนโยบายผู้ปล่อยจ่าย — null = ได้
+  final String? releaseBlock;
   // ถอย / ยกเลิก / ลบ + ประวัติ (เฉพาะ fetchRow)
   final DocActions actions;
   final int? glEntryId;
@@ -360,6 +380,7 @@ class ApPaymentRun {
     this.approvalMode,
     this.approvals = const [],
     this.voidReason,
+    this.releaseBlock,
     this.actions = const DocActions(),
     this.glEntryId,
     this.glDocNo,
@@ -395,6 +416,7 @@ class ApPaymentRun {
         approvalMode: json['approval_mode'] as String?,
         approvals: DocApprovalStep.listFromJson(json['approvals']),
         voidReason: json['void_reason'],
+        releaseBlock: json['release_block']?.toString(),
         actions: DocActions.fromJson(json),
         glEntryId: json['gl_entry_id'],
         glDocNo: json['gl_doc_no'],

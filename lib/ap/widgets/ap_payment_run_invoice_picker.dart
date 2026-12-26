@@ -91,7 +91,7 @@ class _ApPaymentRunInvoicePickerState extends State<ApPaymentRunInvoicePicker> {
       if (!mounted) return;
       setState(() {
         _all = rows.where((r) => !widget.existingTxnIds.contains(r.txnId)).toList();
-        _selected.removeWhere((id) => !_all.any((r) => r.txnId == id && r.inRef == null));
+        _selected.removeWhere((id) => !_all.any((r) => r.txnId == id && !_locked(r)));
         _loading = false;
       });
       _searchFocus.requestFocus();
@@ -143,10 +143,14 @@ class _ApPaymentRunInvoicePickerState extends State<ApPaymentRunInvoicePicker> {
     return list;
   }
 
+  /// เลือกไม่ได้: อยู่ในฉบับอื่น / ระงับจ่าย / (โอน) บัญชีผู้ขายรออนุมัติหรืออยู่ในช่วงพัก
+  bool _locked(ApOpenInvoice r) =>
+      r.inRef != null || r.vendorHold || r.invoiceHold || (widget.transfer && r.bankChangeStatus != null);
+
   void _toggle(ApOpenInvoice r, bool on) => setState(() => on ? _selected.add(r.txnId) : _selected.remove(r.txnId));
 
   void _toggleMany(Iterable<ApOpenInvoice> rows, bool on) => setState(() {
-        for (final r in rows.where((x) => x.inRef == null)) {
+        for (final r in rows.where((x) => !_locked(x))) {
           on ? _selected.add(r.txnId) : _selected.remove(r.txnId);
         }
       });
@@ -242,7 +246,7 @@ class _ApPaymentRunInvoicePickerState extends State<ApPaymentRunInvoicePicker> {
   static const _hStyle = TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: ImKit.im);
 
   Widget _invoiceRow(ApOpenInvoice r) {
-    final taken = r.inRef != null;
+    final taken = _locked(r);
     final sel = _selected.contains(r.txnId);
     return InkWell(
       onTap: taken ? null : () => _toggle(r, !sel),
@@ -264,7 +268,14 @@ class _ApPaymentRunInvoicePickerState extends State<ApPaymentRunInvoicePicker> {
                 0,
                 Row(mainAxisSize: MainAxisSize.min, children: [
                   Flexible(child: Text(r.docNo, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
-                  if (taken) ...[const SizedBox(width: 6), Flexible(child: ImKit.chip('${e ? 'in' : 'อยู่ใน'} ${r.inRef}', ImKit.goldSoft, ImKit.amber))],
+                  if (r.inRef != null) ...[const SizedBox(width: 6), Flexible(child: ImKit.chip('${e ? 'in' : 'อยู่ใน'} ${r.inRef}', ImKit.goldSoft, ImKit.amber))],
+                  if (r.invoiceHold) ...[
+                    const SizedBox(width: 6),
+                    Flexible(
+                        child: Tooltip(
+                            message: r.invoiceHoldReason ?? '',
+                            child: ImKit.chip(e ? 'on hold' : 'ระงับจ่าย', ImKit.redSoft, ImKit.red))),
+                  ],
                 ])),
             _cell(1, Text(r.refNo ?? '', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: ImKit.ink2))),
             _cell(2, Text(_dFmt.format(r.docDate), style: const TextStyle(fontSize: 12.5, color: ImKit.ink2))),
@@ -279,7 +290,7 @@ class _ApPaymentRunInvoicePickerState extends State<ApPaymentRunInvoicePicker> {
 
   Widget _vendorRow(List<ApOpenInvoice> rows) {
     final f = rows.first;
-    final pickable = rows.where((r) => r.inRef == null).toList();
+    final pickable = rows.where((r) => !_locked(r)).toList();
     final nSel = pickable.where((r) => _selected.contains(r.txnId)).length;
     final noBank = (f.accountNumber ?? '').trim().isEmpty;
     final overdue = rows.where((r) => r.dueDate != null && r.dueDate!.isBefore(_today)).length;
@@ -303,6 +314,17 @@ class _ApPaymentRunInvoicePickerState extends State<ApPaymentRunInvoicePicker> {
               Text('${f.vendorCode}  ${_vendorName(f)}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
               Text(e ? '${rows.length} bills' : '${rows.length} ใบ', style: const TextStyle(fontSize: 12, color: ImKit.ink2)),
               if (overdue > 0) ImKit.chip(e ? '$overdue overdue' : 'เกินกำหนด $overdue', ImKit.redSoft, ImKit.red),
+              if (f.vendorHold)
+                Tooltip(
+                    message: f.vendorHoldReason ?? '',
+                    child: ImKit.chip(e ? 'vendor on hold' : 'ระงับจ่ายผู้ขาย', ImKit.redSoft, ImKit.red)),
+              if (f.bankChangeStatus != null)
+                ImKit.chip(
+                    f.bankChangeStatus == 'Pending'
+                        ? (e ? 'bank change pending' : 'บัญชีเปลี่ยน รออนุมัติ')
+                        : (e ? 'new bank account on hold' : 'บัญชีใหม่ อยู่ในช่วงพักโอน'),
+                    ImKit.goldSoft,
+                    ImKit.amber),
               if (noBank && widget.transfer) ImKit.chip(e ? 'no bank account' : 'ไม่มีบัญชีธนาคาร', ImKit.redSoft, ImKit.red),
               if (!noBank)
                 Text([f.bankName ?? '', f.accountNumber ?? ''].where((x) => x.isNotEmpty).join(' '),
@@ -321,7 +343,7 @@ class _ApPaymentRunInvoicePickerState extends State<ApPaymentRunInvoicePicker> {
     final shown = _shown;
     final shownVendors = shown.map((r) => r.vendorId).toSet().length;
     final shownTotal = shown.fold(0.0, (s, r) => s + r.balanceAmountLc);
-    final pickableShown = shown.where((r) => r.inRef == null).toList();
+    final pickableShown = shown.where((r) => !_locked(r)).toList();
     final selRows = _all.where((r) => _selected.contains(r.txnId)).toList();
     final selTotal = selRows.fold(0.0, (s, r) => s + r.balanceAmountLc);
     final selVendors = selRows.map((r) => r.vendorId).toSet().length;

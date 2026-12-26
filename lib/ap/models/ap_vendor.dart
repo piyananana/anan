@@ -195,6 +195,14 @@ class ApVendor {
   final String currencyCode;
   final bool isActive;
   final String? remark;
+
+  /// เฟส 3 การจ่ายชำระใหม่ (อ่านอย่างเดียว): การเปลี่ยนบัญชีรับเงินที่ยังมีผล — 'Pending' รออนุมัติ / 'Approved' อยู่ในช่วงพักโอน
+  final String? bankChangeStatus;
+  final DateTime? bankChangeEffectiveAt;
+
+  /// ระงับการจ่าย (ตั้งที่หน้าศูนย์ปล่อยจ่าย)
+  final bool paymentHold;
+  final String? paymentHoldReason;
   final int? apAccountId;
   final String? apAccountCode;
   final String? apAccountNameThai;
@@ -235,6 +243,10 @@ class ApVendor {
     this.currencyCode = 'THB',
     this.isActive = true,
     this.remark,
+    this.bankChangeStatus,
+    this.bankChangeEffectiveAt,
+    this.paymentHold = false,
+    this.paymentHoldReason,
     this.apAccountId,
     this.apAccountCode,
     this.apAccountNameThai,
@@ -275,6 +287,12 @@ class ApVendor {
         currencyCode: json['currency_code'] ?? CurrencyService.baseCode,
         isActive: json['is_active'] ?? true,
         remark: json['remark'],
+        bankChangeStatus: (json['bank_change'] is Map) ? json['bank_change']['status']?.toString() : null,
+        bankChangeEffectiveAt: (json['bank_change'] is Map && json['bank_change']['effective_at'] != null)
+            ? DateTime.tryParse(json['bank_change']['effective_at'].toString())?.toLocal()
+            : null,
+        paymentHold: json['payment_hold'] == true,
+        paymentHoldReason: json['payment_hold_reason']?.toString(),
         apAccountId: json['ap_account_id'],
         apAccountCode: json['ap_account_code'],
         apAccountNameThai: json['ap_account_name_thai'],

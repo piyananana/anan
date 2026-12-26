@@ -250,8 +250,8 @@
  },
  "ApPaymentRunScreen": {
   "overview": {
-   "th": "ใบขออนุมัติจ่าย (Payment Run): รวมใบตั้งหนี้ที่ถึงกำหนดของหลายผู้ขายเพื่อขออนุมัติ แล้วสร้างใบจ่ายชำระให้อัตโนมัติ\n\nสถานะ: ร่าง > รออนุมัติ > อนุมัติแล้ว > จ่ายแล้ว\n- ส่งชำระ: สร้างใบจ่ายชำระ 1 ใบต่อผู้ขาย (บันทึกร่างหรือบันทึกและ Post) อ้างอิงเลขที่ใบนี้ จึงไม่ต้องขออนุมัติซ้ำ\n- การหักต่อผู้ขาย: กด \"หัก ณ ที่จ่าย / มัดจำ\" ที่แถวผู้ขาย ใส่ภาษีหัก ณ ที่จ่าย (หลายประเภทได้) และหักเงินมัดจำจ่ายที่ยังเหลือ รายการแสดงยอดจ่ายสุทธิของผู้ขาย ตอนส่งชำระระบบใส่ภาษีและการหักมัดจำในใบจ่ายชำระให้ (ออก 50 ทวิ และยื่น ภ.ง.ด. ได้)\n- ยอดของใบ = ยอดจ่ายสุทธิ (เงินออกจริง) ใช้เทียบวงเงินอนุมัติจ่าย\n- จ่ายจากบัญชีธนาคาร: ต้องเลือกเมื่อประเภทการชำระเป็นโอน/เช็ค ระบบใช้บันทึกรายการธนาคาร ทะเบียนเช็ค และกระทบยอด ธนาคารตัดยอดก้อนเดียวทั้งรอบ หน้ากระทบยอดเงินฝากจะแนะนำจับคู่ทั้งรอบให้ (เช็คแยกรายใบ)\n- มัดจำที่กันไว้ในใบขออนุมัติจ่ายอื่นที่ยังไม่จ่ายหักซ้ำไม่ได้\n- พิมพ์ใบขออนุมัติจ่าย และสร้างไฟล์ธนาคาร (โอนเงิน) ได้\n- ใบตั้งหนี้ที่อยู่ในใบขออนุมัติจ่ายหรือชุดจ่ายอื่นที่ยังไม่จ่ายเลือกซ้ำไม่ได้\n- ถอยการส่งชำระได้เมื่อใบจ่ายชำระที่สร้างไว้ถูกยกเลิก/ลบหมดแล้ว\n\n## ส่วนประกอบ: หน้ารายการ\n1. แถบบน: ชื่อเมนู ปุ่ม ? และปุ่ม \"สร้างใหม่\"\n2. การ์ดเงื่อนไขการค้นหา: ช่วงวันที่ สถานะ และค้นหา ย่อเป็นแถบสรุปได้ มีปุ่ม ล้างเงื่อนไข สถานะไม่เลือก = ทุกสถานะยกเว้นลบแล้ว (เลือกได้หลายสถานะ)\n3. การ์ดรายการเอกสาร: เลขที่ วันที่ วันที่จ่าย จำนวนผู้ขาย ยอดรวม สถานะ พร้อมจำนวนเอกสาร กดแถวเพื่อเปิดเอกสาร\n\n## ส่วนประกอบ: หน้ารายละเอียด\n4. แถบบน: ลูกศรย้อนกลับ (ถ้ามีการแก้ไขที่ยังไม่บันทึก ระบบถามก่อน) ชื่อ \"เมนู > รายละเอียด\" และปุ่มคำสั่งของเอกสาร (บันทึก, ส่งอนุมัติ, อนุมัติ, สร้างไฟล์ธนาคาร, พิมพ์, ส่งชำระ, ถอยการส่งชำระ) จอแคบปุ่มรองอยู่ในเมนู ⋮\n5. การ์ดหัวเอกสาร: ข้อมูลใบขออนุมัติจ่าย (วันที่ วันที่จ่าย ครบกำหนดไม่เกิน ประเภทการชำระ รูปแบบไฟล์ธนาคาร/เช็ค คำอธิบาย) แต่ละกลุ่มย่อเป็นแถบสรุปได้\n6. ตารางบรรทัด: ใบตั้งหนี้ที่เลือก จัดตามผู้ขาย ยอดคงค้าง ยอดจ่าย และป้ายผู้ขายที่ไม่มีบัญชีธนาคาร",
-   "en": "Payment run: groups due bills of many vendors for approval, then creates the payments automatically.\n\nStatus: Draft > Awaiting approval > Approved > Paid.\n- Send for payment: creates one payment per vendor (draft or posted) referencing this run, so no second approval is needed.\n- Per-vendor deductions: press \"WHT / deposit\" on the vendor row to add withholding tax (several types allowed) and deduct open deposits. The bills tab shows each vendor's net payment, and Send for payment puts the tax and deposit deduction on the payment documents (50 Bis certificate and PND filing work as usual).\n- The run amount is the net payment (cash out), which is compared with the approver's payment limit.\n- Pay from bank account: required for transfer/cheque. It records the bank item, cheque register and reconciliation; when the bank debits the whole run at once, Bank Reconciliation suggests matching the whole run (cheques stay one by one).\n- A deposit reserved in another unpaid run cannot be deducted again.\n- Print the payment approval and create the bank transfer file.\n- Bills already in another unpaid run or batch cannot be selected again.\n- Sending can be reversed once the payments it created are voided/deleted.\n\n## Parts: list page\n1. Top bar: menu name, ? button and \"New\"\n2. Search criteria card: date range, status, search; collapses to a summary bar; Clear filters. No status selected = every status except deleted (several allowed)\n3. Document list card: number, date, payment date, vendors, total, status with the count; click a row to open it\n\n## Parts: detail page\n4. Top bar: back arrow (asks first if there are unsaved changes), \"menu > details\" and the document buttons (Save, Submit, Approve, Bank file, Print, Send for payment, Undo sending); on narrow screens secondary buttons move to the ⋮ menu\n5. Header cards: run data (date, payment date, due on/before, payment method, bank file/cheque format, description); each group collapses to a summary line\n6. Lines table: selected bills grouped by vendor, outstanding, amount to pay and a badge for vendors without a bank account"
+   "th": "ใบขออนุมัติจ่าย (Payment Run): รวมใบตั้งหนี้ที่ถึงกำหนดของหลายผู้ขายเพื่อขออนุมัติ แล้วสร้างใบจ่ายชำระให้อัตโนมัติ\n\nสถานะ: ร่าง > รออนุมัติ > อนุมัติแล้ว > จ่ายแล้ว\n- ส่งชำระ: สร้างใบจ่ายชำระ 1 ใบต่อผู้ขาย (บันทึกร่างหรือบันทึกและ Post) อ้างอิงเลขที่ใบนี้ จึงไม่ต้องขออนุมัติซ้ำ\n- การหักต่อผู้ขาย: กด \"หัก ณ ที่จ่าย / มัดจำ\" ที่แถวผู้ขาย ใส่ภาษีหัก ณ ที่จ่าย (หลายประเภทได้) และหักเงินมัดจำจ่ายที่ยังเหลือ รายการแสดงยอดจ่ายสุทธิของผู้ขาย ตอนส่งชำระระบบใส่ภาษีและการหักมัดจำในใบจ่ายชำระให้ (ออก 50 ทวิ และยื่น ภ.ง.ด. ได้)\n- ยอดของใบ = ยอดจ่ายสุทธิ (เงินออกจริง) ใช้เทียบวงเงินอนุมัติจ่าย\n- จ่ายจากบัญชีธนาคาร: ต้องเลือกเมื่อประเภทการชำระเป็นโอน/เช็ค ระบบใช้บันทึกรายการธนาคาร ทะเบียนเช็ค และกระทบยอด ธนาคารตัดยอดก้อนเดียวทั้งรอบ หน้ากระทบยอดเงินฝากจะแนะนำจับคู่ทั้งรอบให้ (เช็คแยกรายใบ)\n- มัดจำที่กันไว้ในใบขออนุมัติจ่ายอื่นที่ยังไม่จ่ายหักซ้ำไม่ได้\n- พิมพ์ใบขออนุมัติจ่ายได้ ส่วนไฟล์โอนธนาคารสร้างที่เมนู \"ศูนย์ปล่อยจ่าย\" หลังส่งชำระ (ใช้ยอดสุทธิต่อผู้ขายจากใบจ่ายชำระจริง และล็อกไฟล์)\n- ผู้ขายหรือใบตั้งหนี้ที่ระงับจ่าย และผู้ขายที่เปลี่ยนบัญชีแล้วรออนุมัติ (กรณีโอน) เลือกเข้าใบไม่ได้ ส่งอนุมัติและส่งชำระไม่ได้\n- นโยบายกำหนดให้มีผู้ปล่อยจ่ายแยก: ปุ่ม \"ส่งชำระ\" กดได้เฉพาะผู้ปล่อยจ่ายที่ไม่ใช่ผู้จัดทำ/ผู้อนุมัติ ระบบแสดงเหตุผลใต้การ์ดสรุป\n- ใบตั้งหนี้ที่อยู่ในใบขออนุมัติจ่ายหรือชุดจ่ายอื่นที่ยังไม่จ่ายเลือกซ้ำไม่ได้\n- ถอยการส่งชำระได้เมื่อใบจ่ายชำระที่สร้างไว้ถูกยกเลิก/ลบหมดแล้ว\n\n## ส่วนประกอบ: หน้ารายการ\n1. แถบบน: ชื่อเมนู ปุ่ม ? และปุ่ม \"สร้างใหม่\"\n2. การ์ดเงื่อนไขการค้นหา: ช่วงวันที่ สถานะ และค้นหา ย่อเป็นแถบสรุปได้ มีปุ่ม ล้างเงื่อนไข สถานะไม่เลือก = ทุกสถานะยกเว้นลบแล้ว (เลือกได้หลายสถานะ)\n3. การ์ดรายการเอกสาร: เลขที่ วันที่ วันที่จ่าย จำนวนผู้ขาย ยอดรวม สถานะ พร้อมจำนวนเอกสาร กดแถวเพื่อเปิดเอกสาร\n\n## ส่วนประกอบ: หน้ารายละเอียด\n4. แถบบน: ลูกศรย้อนกลับ (ถ้ามีการแก้ไขที่ยังไม่บันทึก ระบบถามก่อน) ชื่อ \"เมนู > รายละเอียด\" และปุ่มคำสั่งของเอกสาร (บันทึก, ส่งอนุมัติ, อนุมัติ, สร้างไฟล์ธนาคาร, พิมพ์, ส่งชำระ, ถอยการส่งชำระ) จอแคบปุ่มรองอยู่ในเมนู ⋮\n5. การ์ดหัวเอกสาร: ข้อมูลใบขออนุมัติจ่าย (วันที่ วันที่จ่าย ครบกำหนดไม่เกิน ประเภทการชำระ รูปแบบไฟล์ธนาคาร/เช็ค คำอธิบาย) แต่ละกลุ่มย่อเป็นแถบสรุปได้\n6. ตารางบรรทัด: ใบตั้งหนี้ที่เลือก จัดตามผู้ขาย ยอดคงค้าง ยอดจ่าย และป้ายผู้ขายที่ไม่มีบัญชีธนาคาร",
+   "en": "Payment run: groups due bills of many vendors for approval, then creates the payments automatically.\n\nStatus: Draft > Awaiting approval > Approved > Paid.\n- Send for payment: creates one payment per vendor (draft or posted) referencing this run, so no second approval is needed.\n- Per-vendor deductions: press \"WHT / deposit\" on the vendor row to add withholding tax (several types allowed) and deduct open deposits. The bills tab shows each vendor's net payment, and Send for payment puts the tax and deposit deduction on the payment documents (50 Bis certificate and PND filing work as usual).\n- The run amount is the net payment (cash out), which is compared with the approver's payment limit.\n- Pay from bank account: required for transfer/cheque. It records the bank item, cheque register and reconciliation; when the bank debits the whole run at once, Bank Reconciliation suggests matching the whole run (cheques stay one by one).\n- A deposit reserved in another unpaid run cannot be deducted again.\n- Print the payment approval. Bank transfer files are created in Payment Release Center after sending for payment (net per vendor from the actual payments, and the file is locked).\n- Vendors or bills on hold, and vendors whose bank change awaits approval (for transfers), cannot be picked, sent for approval or sent for payment.\n- When the policy requires a separate releaser, only a releaser who did not prepare or approve the run can press Send for payment; the reason shows under the summary.\n- Bills already in another unpaid run or batch cannot be selected again.\n- Sending can be reversed once the payments it created are voided/deleted.\n\n## Parts: list page\n1. Top bar: menu name, ? button and \"New\"\n2. Search criteria card: date range, status, search; collapses to a summary bar; Clear filters. No status selected = every status except deleted (several allowed)\n3. Document list card: number, date, payment date, vendors, total, status with the count; click a row to open it\n\n## Parts: detail page\n4. Top bar: back arrow (asks first if there are unsaved changes), \"menu > details\" and the document buttons (Save, Submit, Approve, Bank file, Print, Send for payment, Undo sending); on narrow screens secondary buttons move to the ⋮ menu\n5. Header cards: run data (date, payment date, due on/before, payment method, bank file/cheque format, description); each group collapses to a summary line\n6. Lines table: selected bills grouped by vendor, outstanding, amount to pay and a badge for vendors without a bank account"
   },
   "fields": [
    {
@@ -320,8 +320,8 @@
    }
   ],
   "steps": {
-   "th": "1. กด \"สร้างใหม่\" ใส่วันที่จ่าย ครบกำหนดไม่เกิน และประเภทการชำระ\n2. กด \"เลือกใบตั้งหนี้\" ติ๊กใบที่จะจ่าย แก้ยอดจ่ายถ้าจ่ายบางส่วน\n3. ถ้ามีภาษีหัก ณ ที่จ่ายหรือเงินมัดจำ กด \"หัก ณ ที่จ่าย / มัดจำ\" ที่แถวผู้ขาย แล้วเลือกบัญชีธนาคารที่จ่าย\n4. บันทึก แล้ว \"ส่งอนุมัติ\"\n5. เมื่ออนุมัติแล้ว สร้างไฟล์ธนาคาร/พิมพ์ใบขออนุมัติจ่าย\n6. กด \"ส่งชำระ\" เลือกประเภทเอกสารจ่ายชำระ แล้วบันทึกร่างหรือบันทึกและ Post",
-   "en": "1. Press \"New\"; enter the payment date, due-on/before date and payment method.\n2. Press \"Select bills\", tick the bills, edit amounts for partial payments.\n3. For withholding tax or deposits, press \"WHT / deposit\" on the vendor row; choose the paying bank account.\n4. Save, then \"Submit for approval\".\n5. Once approved, create the bank file / print the run.\n6. Press \"Send for payment\", choose the payment document type, then save as draft or save & post."
+   "th": "1. กด \"สร้างใหม่\" ใส่วันที่จ่าย ครบกำหนดไม่เกิน และประเภทการชำระ\n2. กด \"เลือกใบตั้งหนี้\" ติ๊กใบที่จะจ่าย แก้ยอดจ่ายถ้าจ่ายบางส่วน\n3. ถ้ามีภาษีหัก ณ ที่จ่ายหรือเงินมัดจำ กด \"หัก ณ ที่จ่าย / มัดจำ\" ที่แถวผู้ขาย แล้วเลือกบัญชีธนาคารที่จ่าย\n4. บันทึก แล้ว \"ส่งอนุมัติ\"\n5. เมื่ออนุมัติแล้ว พิมพ์ใบขออนุมัติจ่ายถ้าต้องการ\n6. กด \"ส่งชำระ\" (หรือ \"ปล่อยจ่าย\" ที่ศูนย์ปล่อยจ่าย) เลือกประเภทเอกสารจ่ายชำระ แล้วบันทึกร่างหรือบันทึกและ Post\n7. ถ้าโอน ไปที่ศูนย์ปล่อยจ่าย > ไฟล์โอนรอสร้าง กด \"สร้างไฟล์\" แล้วส่งไฟล์ให้ธนาคาร",
+   "en": "1. Press \"New\"; enter the payment date, due-on/before date and payment method.\n2. Press \"Select bills\", tick the bills, edit amounts for partial payments.\n3. For withholding tax or deposits, press \"WHT / deposit\" on the vendor row; choose the paying bank account.\n4. Save, then \"Submit for approval\".\n5. Once approved, print the payment approval if needed\n6. Press \"Send for payment\" (or \"Release\" in Payment Release Center), pick the payment document type, then save as draft or save and post\n7. For transfers, go to Payment Release Center > Bank files to create, press \"Create file\" and send it to the bank"
   },
   "gl": {
    "th": "ใบขออนุมัติจ่ายไม่ลงบัญชี รายการบัญชีเกิดที่ใบจ่ายชำระที่สร้างตอนส่งชำระ: Dr เจ้าหนี้ / Cr เงินสด/ธนาคารตามประเภทการชำระ",
@@ -333,7 +333,8 @@
    "ApBulkPaymentScreen",
    "ApDueReportScreen",
    "ApRemittanceAdviceScreen",
-   "ApPaymentPolicyScreen"
+   "ApPaymentPolicyScreen",
+   "ApPaymentReleaseScreen"
   ]
  },
  "ApBulkPaymentScreen": {
@@ -1137,8 +1138,8 @@
  },
  "ApPaymentPolicyScreen": {
   "overview": {
-   "th": "กำหนดระดับการควบคุมการจ่ายชำระเจ้าหนี้ของบริษัท (เล็ก / กลาง / ใหญ่) เลือกระดับแล้วระบบใส่ค่าเริ่มต้นให้ ปรับรายข้อต่อได้ ค่าเริ่มต้นของระบบคือระดับกลาง\n\n- เล็ก: ใบจ่ายชำระยอดไม่เกิน 50,000 Post ได้โดยไม่ต้องอนุมัติ ผู้จัดทำอนุมัติเองได้\n- กลาง: อนุมัติทุกใบ ผู้จัดทำอนุมัติเองไม่ได้\n- ใหญ่: เหมือนกลาง (การแยกผู้ปล่อยจ่าย ล็อกไฟล์ธนาคาร และควบคุมการเปลี่ยนบัญชีผู้ขายจะเพิ่มในเฟสถัดไป)\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อเมนู ปุ่ม ? ปุ่มรีเฟรช และปุ่ม แก้ไข / บันทึก / ยกเลิก\n2. การ์ดสรุป: ระดับที่บันทึกไว้ เกณฑ์ไม่ต้องอนุมัติ ผู้จัดทำอนุมัติเองได้หรือไม่ และผู้แก้ไขล่าสุด\n3. ระดับการควบคุม: การ์ด 3 ระดับ กดเลือกได้ขณะแก้ไข\n4. กฎการอนุมัติ: เกณฑ์ยอดใบจ่ายชำระรายใบ และผู้จัดทำอนุมัติเองได้หรือไม่",
-   "en": "Sets how tightly AP payments are controlled (Small / Medium / Large). Choosing a level fills in its defaults, which you can still adjust. The system default is Medium.\n\n- Small: payments up to 50,000 can be posted without approval; the preparer may approve their own documents\n- Medium: every payment is approved; the preparer may not approve their own documents\n- Large: same as Medium for now (a separate releaser, locked bank files and vendor bank-change control come in a later phase)\n\n## Screen parts\n1. Top bar: menu title, ? button, Refresh, and Edit / Save / Cancel\n2. Summary tiles: saved level, no-approval limit, whether preparers may self-approve, last changed by\n3. Control level: three level cards, selectable while editing\n4. Approval rules: the single-payment limit and the self-approval switch"
+   "th": "กำหนดระดับการควบคุมการจ่ายชำระเจ้าหนี้ของบริษัท (เล็ก / กลาง / ใหญ่) เลือกระดับแล้วระบบใส่ค่าเริ่มต้นให้ ปรับรายข้อต่อได้ ค่าเริ่มต้นของระบบคือระดับกลาง\n\n- เล็ก: ใบจ่ายชำระยอดไม่เกิน 50,000 Post ได้โดยไม่ต้องอนุมัติ ผู้จัดทำอนุมัติเองได้\n- กลาง: อนุมัติทุกใบ ผู้จัดทำอนุมัติเองไม่ได้\n- ใหญ่: เหมือนกลาง และต้องมีผู้ปล่อยจ่ายแยก เปลี่ยนบัญชีรับเงินของผู้ขายต้องให้ผู้อื่นอนุมัติ และพักการโอนเข้าบัญชีใหม่ 3 วัน\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อเมนู ปุ่ม ? ปุ่มรีเฟรช และปุ่ม แก้ไข / บันทึก / ยกเลิก\n2. การ์ดสรุป: ระดับที่บันทึกไว้ เกณฑ์ไม่ต้องอนุมัติ ผู้จัดทำอนุมัติเองได้หรือไม่ และผู้แก้ไขล่าสุด\n3. ระดับการควบคุม: การ์ด 3 ระดับ กดเลือกได้ขณะแก้ไข\n4. กฎการอนุมัติ: เกณฑ์ยอดใบจ่ายชำระรายใบ และผู้จัดทำอนุมัติเองได้หรือไม่\n5. การปล่อยจ่ายและบัญชีผู้ขาย: ต้องมีผู้ปล่อยจ่ายแยก (พร้อมรายชื่อผู้ปล่อยจ่าย) เปลี่ยนบัญชีผู้ขายต้องอนุมัติ และจำนวนวันพักโอน",
+   "en": "Sets how tightly AP payments are controlled (Small / Medium / Large). Choosing a level fills in its defaults, which you can still adjust. The system default is Medium.\n\n- Small: payments up to 50,000 can be posted without approval; the preparer may approve their own documents\n- Medium: every payment is approved; the preparer may not approve their own documents\n- Large: as Medium, plus a separate releaser, approval of vendor bank account changes by someone else, and a 3-day hold on transfers to a new account\n\n## Screen parts\n1. Top bar: menu title, ? button, Refresh, and Edit / Save / Cancel\n2. Summary tiles: saved level, no-approval limit, whether preparers may self-approve, last changed by\n3. Control level: three level cards, selectable while editing\n4. Approval rules: the single-payment limit and the self-approval switch\n5. Release and vendor bank accounts: separate releaser (with the releaser list), approval of vendor bank changes, and the hold days"
   },
   "fields": [
    {
@@ -1164,16 +1165,109 @@
      "th": "ปิด = ตัดผู้จัดทำออกจากคิวอนุมัติของใบแจ้งชำระ/ใบจ่ายชำระ ใบขออนุมัติจ่าย และจ่ายชำระทีละหลายราย ถ้าผู้อนุมัติมีเพียงผู้จัดทำ จะส่งขออนุมัติไม่ได้",
      "en": "Off = the preparer is left out of the approval queue for payment notices/payments, payment runs and bulk payments. If the preparer is the only approver, sending for approval is refused."
     }
+   },
+   {
+    "th": "ต้องมีผู้ปล่อยจ่ายแยก",
+    "en": "A separate releaser must send approved payment runs for payment",
+    "d": {
+     "th": "เปิด = ส่งชำระใบขออนุมัติจ่าย และสร้าง/ยกเลิกไฟล์โอนได้เฉพาะผู้ปล่อยจ่ายในรายชื่อ และต้องไม่ใช่ผู้จัดทำหรือผู้อนุมัติของใบนั้น ต้องเลือกผู้ปล่อยจ่ายอย่างน้อย 1 คน",
+     "en": "On = only listed releasers can send approved payment runs for payment and create or cancel bank files, never for a run they prepared or approved. At least one releaser is required."
+    }
+   },
+   {
+    "th": "เปลี่ยนบัญชีต้องให้ผู้อื่นอนุมัติ",
+    "en": "A change needs approval by someone else",
+    "d": {
+     "th": "เปิด = แก้บัญชีรับเงินในหน้าผู้ขายแล้วต้องรออนุมัติที่ศูนย์ปล่อยจ่าย ผู้แก้อนุมัติเองไม่ได้ ระหว่างรอโอนให้ผู้ขายรายนั้นไม่ได้ (เช็ค/เงินสดจ่ายได้) ไม่อนุมัติ = คืนบัญชีเดิม ใส่บัญชีครั้งแรกไม่ต้องอนุมัติ",
+     "en": "On = a bank account edited on the vendor screen waits for approval in Payment Release Center; the editor cannot approve it. Transfers to that vendor are blocked meanwhile (cheques/cash still work). Rejecting restores the old account. A vendor's first account needs no approval."
+    }
+   },
+   {
+    "th": "พักการโอนเข้าบัญชีใหม่ (วัน) หลังอนุมัติ",
+    "en": "Hold transfers to the new account for (days)",
+    "d": {
+     "th": "จำนวนวันหลังอนุมัติที่ยังโอนเข้าบัญชีใหม่ไม่ได้ ใช้ตรวจสอบกับผู้ขายก่อนจ่ายจริง 0 = โอนได้ทันทีหลังอนุมัติ",
+     "en": "Days after approval during which transfers to the new account stay blocked, to confirm with the vendor first. 0 = transfers allowed right after approval."
+    }
    }
   ],
   "steps": {
-   "th": "## ตั้งนโยบายการจ่าย\n1. กด แก้ไข\n2. เลือกระดับที่ใกล้กับองค์กร ระบบใส่ค่าเริ่มต้นให้\n3. ปรับเกณฑ์ยอดไม่ต้องอนุมัติ และสิทธิ์อนุมัติเอง ถ้าต้องการ\n4. กด บันทึก มีผลกับเอกสารที่ Post หรือส่งอนุมัติหลังจากนี้\n\n## ปัญหาที่พบบ่อย\n- ส่งขออนุมัติไม่ได้ \"ผู้อนุมัติมีเพียงผู้จัดทำ\": เพิ่มผู้อนุมัติคนอื่นที่หน้าตั้งค่าผู้อนุมัติ หรือเปิดให้ผู้จัดทำอนุมัติเอง\n- อนุมัติไม่ได้ \"ผู้จัดทำอนุมัติเอกสารจ่ายของตัวเองไม่ได้\": ให้ผู้อนุมัติคนอื่นอนุมัติ",
-   "en": "## Set the payment policy\n1. Press Edit\n2. Pick the level closest to your organisation; its defaults are filled in\n3. Adjust the no-approval limit and self-approval if needed\n4. Press Save; it applies to documents posted or sent for approval from now on\n\n## Common problems\n- Cannot send for approval, \"the only approver is the preparer\": add another approver in approver setup, or allow self-approval\n- Cannot approve, \"the preparer cannot approve their own payment document\": another approver must approve"
+   "th": "## ตั้งนโยบายการจ่าย\n1. กด แก้ไข\n2. เลือกระดับที่ใกล้กับองค์กร ระบบใส่ค่าเริ่มต้นให้\n3. ปรับเกณฑ์ยอดไม่ต้องอนุมัติ และสิทธิ์อนุมัติเอง ถ้าต้องการ\n4. กด บันทึก มีผลกับเอกสารที่ Post หรือส่งอนุมัติหลังจากนี้\n\n## ปัญหาที่พบบ่อย\n- ส่งขออนุมัติไม่ได้ \"ผู้อนุมัติมีเพียงผู้จัดทำ\": เพิ่มผู้อนุมัติคนอื่นที่หน้าตั้งค่าผู้อนุมัติ หรือเปิดให้ผู้จัดทำอนุมัติเอง\n- อนุมัติไม่ได้ \"ผู้จัดทำอนุมัติเอกสารจ่ายของตัวเองไม่ได้\": ให้ผู้อนุมัติคนอื่นอนุมัติ\n- ปล่อยจ่ายไม่ได้ \"ไม่อยู่ในรายชื่อผู้ปล่อยจ่าย\": เพิ่มชื่อในการ์ดการปล่อยจ่าย หรือให้ผู้ปล่อยจ่ายทำ\n- ผู้ปล่อยจ่ายต้องไม่ใช่ผู้จัดทำหรือผู้อนุมัติของใบนั้น จึงควรมีผู้ปล่อยจ่ายอย่างน้อย 2 คน",
+   "en": "## Set the payment policy\n1. Press Edit\n2. Pick the level closest to your organisation; its defaults are filled in\n3. Adjust the no-approval limit and self-approval if needed\n4. Press Save; it applies to documents posted or sent for approval from now on\n\n## Common problems\n- Cannot send for approval, \"the only approver is the preparer\": add another approver in approver setup, or allow self-approval\n- Cannot approve, \"the preparer cannot approve their own payment document\": another approver must approve\n- Cannot release, \"not in the releaser list\": add the user in the release card, or ask a releaser\n- A releaser cannot release a run they prepared or approved, so keep at least two releasers"
   },
   "related": [
    "ApTransactionScreen",
    "ApPaymentRunScreen",
-   "ApBulkPaymentScreen"
+   "ApBulkPaymentScreen",
+   "ApPaymentReleaseScreen"
+  ]
+ },
+ "ApPaymentReleaseScreen": {
+  "overview": {
+   "th": "ศูนย์ปล่อยจ่าย: ที่ทำงานของฝ่ายการเงินหลังใบขออนุมัติจ่ายได้รับอนุมัติ รวมทุกงานที่ต้องทำก่อนเงินออกจากบัญชี และงานควบคุมการจ่าย\n\n- ปล่อยจ่าย = ส่งชำระ: สร้างใบจ่ายชำระ 1 ใบต่อผู้ขาย ถ้านโยบายกำหนดให้มีผู้ปล่อยจ่ายแยก เฉพาะผู้ปล่อยจ่ายที่ไม่ใช่ผู้จัดทำหรือผู้อนุมัติของใบนั้นเท่านั้นที่ทำได้\n- ไฟล์โอน: สร้างจากรายการจ่ายจริงของรอบ (ยอดสุทธิหลังหัก ณ ที่จ่าย/มัดจำ) แล้วล็อกไว้พร้อม sha256 รายการในไฟล์ที่ยังใช้งาน สร้างไฟล์ซ้ำไม่ได้ และถอย/ยกเลิกใบจ่ายชำระไม่ได้ จนกว่าจะยกเลิกไฟล์ (ระบุเหตุผล)\n- ดาวน์โหลดไฟล์ซ้ำ ระบบตรวจ hash ก่อน ถ้าเนื้อไฟล์ถูกแก้จะไม่ให้ดาวน์โหลด\n- บัญชีผู้ขาย: ทุกการเปลี่ยนบัญชีรับเงินถูกเก็บประวัติ ถ้านโยบายบังคับอนุมัติ ผู้อื่นต้องอนุมัติ ระหว่างรอ และช่วงพักโอนหลังอนุมัติ โอนให้ผู้ขายนั้นไม่ได้\n- ระงับการจ่าย: ระงับรายผู้ขายหรือรายใบตั้งหนี้พร้อมเหตุผล (เช่น ข้อพิพาท รอใบกำกับภาษี) ใช้กับใบขออนุมัติจ่ายและการจ่ายรายใบในธุรกรรมเจ้าหนี้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อเมนู ป้ายบอกว่าคุณเป็นผู้ปล่อยจ่ายหรือไม่ ปุ่มรีเฟรช\n2. การ์ดตัวเลข: รอปล่อยจ่าย ไฟล์โอนรอสร้าง เช็ครอพิมพ์ ไฟล์รอธนาคาร บัญชีผู้ขายรออนุมัติ ระงับการจ่าย กดเพื่อไปยังส่วนนั้น\n3. รอปล่อยจ่าย: ใบขออนุมัติจ่ายที่อนุมัติแล้ว ยอดสุทธิ ผู้จัดทำ/ผู้อนุมัติ ป้ายเหตุที่ปล่อยจ่ายไม่ได้ (ชี้เพื่อดูรายละเอียด) และปุ่มปล่อยจ่าย\n4. ไฟล์โอนรอสร้าง: รายการโอนของรอบที่ปล่อยจ่ายแล้วแต่ยังไม่อยู่ในไฟล์ ปุ่มสร้างไฟล์ (ใช้รูปแบบไฟล์ที่เลือกในใบขออนุมัติจ่าย)\n5. เช็ครอพิมพ์: เช็คจากเจ้าหนี้ที่ยังไม่เคยพิมพ์ และปุ่มไปหน้าพิมพ์เช็ค\n6. ไฟล์โอนที่สร้างแล้ว 90 วัน: สถานะ ล็อก/เคลียร์ครบ/ยกเลิกแล้ว จำนวนที่เคลียร์ ปุ่มดาวน์โหลดและยกเลิกไฟล์\n7. การเปลี่ยนบัญชีรับเงินของผู้ขาย: บัญชีเดิม/ใหม่ ผู้แก้ สถานะ ปุ่มอนุมัติ/ไม่อนุมัติ\n8. ระงับการจ่าย: ผู้ขายและใบที่ระงับอยู่ พร้อมปุ่มปลดระงับ และช่องค้นหาเพื่อระงับเพิ่ม",
+   "en": "Payment Release Center: the finance team's workspace after payment runs are approved, with every step before money leaves the bank account, plus the payment controls.\n\n- Release = send for payment: creates one payment per vendor. When the policy requires a separate releaser, only a releaser who did not prepare or approve the run can do it\n- Bank files: built from the run's actual payments (net after WHT/deposit), then locked with a sha256 hash. Payments in an active file cannot be put in another file, and their payment documents cannot be reversed or voided, until the file is cancelled (with a reason)\n- Downloading again checks the hash first; a file whose stored content was changed cannot be downloaded\n- Vendor bank accounts: every change is logged. When the policy requires approval, another user must approve; transfers to that vendor are blocked while pending and during the hold after approval\n- Payment holds: hold a vendor or a single bill with a reason (dispute, waiting for a tax invoice). Applies to payment runs and to single payments in AP Transaction\n\n## Screen parts\n1. Top bar: menu title, a badge showing whether you are a releaser, Refresh\n2. Summary tiles: awaiting release, files to create, cheques to print, files at the bank, bank changes pending, holds. Tap to jump\n3. Awaiting release: approved runs, net amount, prepared/approved by, a badge with the reason when release is blocked (hover for details), and Release\n4. Bank files to create: released transfers not yet in a file, with Create file (uses the file format chosen on the run)\n5. Cheques to print: AP cheques never printed, and a shortcut to cheque printing\n6. Bank files (90 days): status Locked / Cleared / Cancelled, cleared count, Download and Cancel\n7. Vendor bank account changes: old/new account, changed by, status, Approve / Reject\n8. Payment holds: held vendors and bills with Release, and a search box to hold more"
+  },
+  "fields": [
+   {
+    "th": "ปล่อยจ่าย",
+    "en": "Release",
+    "d": {
+     "th": "เลือกประเภทเอกสารจ่ายชำระ แล้วบันทึกร่างหรือบันทึกและ Post ระบบสร้างใบจ่ายชำระ 1 ใบต่อผู้ขาย เหมือนปุ่มส่งชำระในหน้าใบขออนุมัติจ่าย",
+     "en": "Pick the payment document type, then save as draft or save and post. Creates one payment per vendor, the same as Send for payment on the payment run."
+    }
+   },
+   {
+    "th": "ติดเงื่อนไข",
+    "en": "Blocked",
+    "d": {
+     "th": "มีผู้ขาย/ใบที่ระงับจ่าย บัญชีผู้ขายรออนุมัติหรืออยู่ในช่วงพัก (กรณีโอน) หรือยังไม่เลือกบัญชีธนาคารที่จ่าย ชี้ที่ป้ายเพื่อดูรายละเอียด",
+     "en": "A vendor or bill is on hold, a vendor bank change is pending or in its hold (for transfers), or no paying bank account is set. Hover the badge for details."
+    }
+   },
+   {
+    "th": "สร้างไฟล์",
+    "en": "Create file",
+    "d": {
+     "th": "สร้างไฟล์โอนจากรายการโอนของรอบที่ยังไม่อยู่ในไฟล์ ตรวจเลขบัญชีผู้รับให้ตรงกับบัญชีปัจจุบันของผู้ขาย แล้วดาวน์โหลดและล็อกไฟล์",
+     "en": "Builds the transfer file from the run's transfers not yet in a file, checks each payee account still matches the vendor's current account, then downloads and locks the file."
+    }
+   },
+   {
+    "th": "ยกเลิกไฟล์",
+    "en": "Cancel file",
+    "d": {
+     "th": "ใช้เมื่อธนาคารยังไม่ได้ดำเนินการ ต้องระบุเหตุผล หลังยกเลิก รายการกลับไปรอสร้างไฟล์ และถอยใบจ่ายได้ ไฟล์ที่เคลียร์รายการแล้วยกเลิกไม่ได้",
+     "en": "Use only when the bank has not processed the file; a reason is required. Its payments go back to waiting for a file and can be reversed. A file with cleared items cannot be cancelled."
+    }
+   },
+   {
+    "th": "อนุมัติ / ไม่อนุมัติ (บัญชีผู้ขาย)",
+    "en": "Approve / Reject (vendor bank)",
+    "d": {
+     "th": "ผู้แก้บัญชีอนุมัติเองไม่ได้ อนุมัติแล้วยังพักโอนตามจำนวนวันในนโยบาย ไม่อนุมัติต้องระบุเหตุผล และระบบคืนบัญชีเดิมให้ผู้ขาย",
+     "en": "The editor cannot approve their own change. After approval transfers stay on hold for the policy's days. Rejecting needs a reason and restores the old account."
+    }
+   },
+   {
+    "th": "ระงับ / ปลดระงับ",
+    "en": "Hold / Release hold",
+    "d": {
+     "th": "ระงับต้องระบุเหตุผล ใบที่ระงับจะแสดงป้ายในหน้าต่างเลือกใบตั้งหนี้และเลือกไม่ได้",
+     "en": "Holding needs a reason. Held items show a badge in the invoice picker and cannot be selected."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ปล่อยจ่ายรอบที่อนุมัติแล้ว\n1. ดูการ์ด \"รอปล่อยจ่าย\" ตรวจยอดสุทธิและป้ายติดเงื่อนไข\n2. กด \"ปล่อยจ่าย\" เลือกประเภทเอกสาร แล้วบันทึกและ Post\n3. ถ้าโอน ไปที่ \"ไฟล์โอนรอสร้าง\" กด \"สร้างไฟล์\" แล้วส่งไฟล์ให้ธนาคาร\n4. ถ้าจ่ายเช็ค กด \"ไปหน้าพิมพ์เช็ค\"\n5. เมื่อธนาคารตัดยอด กระทบยอดที่หน้ากระทบยอดเงินฝาก ไฟล์จะขึ้น \"เคลียร์ครบ\"\n\n## ธนาคารปฏิเสธไฟล์\n1. กด \"ยกเลิก\" ที่ไฟล์นั้น ใส่เหตุผล\n2. แก้ปัญหา (เช่น บัญชีผู้ขาย) แล้วสร้างไฟล์ใหม่จาก \"ไฟล์โอนรอสร้าง\"\n\n## ปัญหาที่พบบ่อย\n- \"เลขบัญชีผู้รับไม่ตรงกับบัญชีปัจจุบันของผู้ขาย\": บัญชีผู้ขายเปลี่ยนหลังเลือกเข้ารอบ ตรวจบัญชีผู้ขาย แล้วถอยใบจ่าย/ใบขออนุมัติจ่ายเพื่อเลือกใหม่\n- ปุ่มปล่อยจ่าย/สร้างไฟล์กดไม่ได้: นโยบายกำหนดผู้ปล่อยจ่ายแยก และคุณไม่อยู่ในรายชื่อ หรือเป็นผู้จัดทำ/ผู้อนุมัติของใบนั้น",
+   "en": "## Release an approved run\n1. Check \"Awaiting release\": net amount and any blocked badge\n2. Press \"Release\", pick the document type, then save and post\n3. For transfers, go to \"Bank files to create\", press \"Create file\" and send the file to the bank\n4. For cheques, press \"Open cheque printing\"\n5. When the bank debits the account, reconcile in Bank Reconciliation; the file then shows \"Cleared\"\n\n## The bank rejects a file\n1. Press \"Cancel\" on that file and enter a reason\n2. Fix the problem (e.g. a vendor account), then create a new file from \"Bank files to create\"\n\n## Common problems\n- \"Payee account does not match the vendor's current account\": the vendor account changed after the bill was picked. Check the vendor, then reverse the payment/run to pick again\n- Release or Create file is disabled: the policy requires a separate releaser and you are not listed, or you prepared/approved that run"
+  },
+  "related": [
+   "ApPaymentRunScreen",
+   "ApPaymentPolicyScreen",
+   "ApVendorScreen",
+   "CmBankFileExportScreen",
+   "CmCheckPrintScreen",
+   "CmBankReconcileScreen"
   ]
  }
 }

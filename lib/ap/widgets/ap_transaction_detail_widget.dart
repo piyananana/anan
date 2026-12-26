@@ -1299,6 +1299,10 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
         return isEnglish ? 'Included in an FX revaluation$ref' : 'อยู่ในการปรับมูลค่าอัตราแลกเปลี่ยน$ref';
       case 'CM_CLEARED':
         return isEnglish ? 'Bank item already cleared/reconciled$ref' : 'รายการรับ/จ่ายเงินผ่านธนาคารเคลียร์/กระทบยอดแล้ว$ref';
+      case 'BANK_FILE':
+        return isEnglish
+            ? 'The payment is in a bank transfer file$ref — cancel the file in Payment Release Center first'
+            : 'รายการจ่ายอยู่ในไฟล์โอนธนาคารที่สร้างแล้ว$ref ต้องยกเลิกไฟล์ที่ "ศูนย์ปล่อยจ่าย" ก่อน';
       default:
         return code;
     }

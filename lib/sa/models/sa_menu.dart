@@ -211,6 +211,7 @@ import '../../ap/screens/ap_vendor_balance_import_screen.dart';
 import '../../ap/screens/ap_vendor_running_screen.dart';
 import '../../ap/screens/ap_payment_run_running_screen.dart';
 import '../../ap/screens/ap_payment_policy_screen.dart';
+import '../../ap/screens/ap_payment_release_screen.dart';
 import '../../ap/screens/ap_reset_screen.dart';
 import '../../ap/screens/ap_vendor_report_screen.dart';
 import '../../ap/screens/ap_wht_report_screen.dart';
@@ -535,6 +536,7 @@ class Menu {
     'ApVendorRunningScreen': (context) => const ApVendorRunningScreen(),
     'ApPaymentRunRunningScreen': (context) => const ApPaymentRunRunningScreen(),
     'ApPaymentPolicyScreen': (context) => const ApPaymentPolicyScreen(), // นโยบายการจ่าย (เฟส 1 การจ่ายใหม่ 2026-12-25)
+    'ApPaymentReleaseScreen': (context) => const ApPaymentReleaseScreen(), // ศูนย์ปล่อยจ่าย (เฟส 3 การจ่ายใหม่ 2026-12-26)
     'ApVendorReportScreen': (context) => const ApVendorReportScreen(),
     'ApWhtReportScreen':   (context) => const ApWhtReportScreen(),
     'ArWhtReportScreen':   (context) => const ArWhtReportScreen(),

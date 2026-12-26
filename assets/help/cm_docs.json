@@ -319,8 +319,8 @@
  },
  "CmBankFileExportScreen": {
   "overview": {
-   "th": "สร้างไฟล์โอนเงินส่งธนาคารจากรายการจ่ายที่ Post แล้ว เลือกบัญชีที่จ่ายออก รูปแบบไฟล์ (เลือกของธนาคารเดียวกันให้อัตโนมัติ) ช่วงวันที่ และวิธีจ่าย\n- รายการที่ผู้รับไม่มีเลขบัญชีเลือกไม่ได้\n- รายการที่ส่งออกแล้วมีป้าย ส่งออกซ้ำได้หลังยืนยัน\n- แท็บเนื้อไฟล์แสดงข้อมูลก่อนดาวน์โหลด แท็บประวัติไฟล์ดาวน์โหลดไฟล์เดิมซ้ำได้\n\n## ส่วนประกอบของหน้าจอ\n1. เงื่อนไข: บัญชีที่จ่ายออก รูปแบบไฟล์ ช่วงวันที่จ่าย สถานะ (รอส่งออก/ส่งออกแล้ว)\n2. การ์ดตัวเลข: รอส่งออก, เลือกแล้ว, ไม่มีเลขบัญชีผู้รับ, ไฟล์ล่าสุด\n3. ตารางรายการจ่ายแบบโอน ติ๊กเลือก ตัวอย่างไฟล์ และปุ่มสร้างไฟล์",
-   "en": "Creates bank transfer files from posted payments. Choose the paying account, file format (the same bank's is picked automatically), date range and payment method.\n- Payments whose payee has no account number cannot be selected.\n- Exported payments are tagged; exporting again asks for confirmation.\n- The file content tab shows the data before download; the history tab re-downloads earlier files.\n\n## Parts of the screen\n1. Conditions: paying account, file format, payment date range, status (to export/exported)\n2. Summary cards: to export, selected, missing payee account number, latest file\n3. Table of transfer payments; tick, preview the file and create it"
+   "th": "สร้างไฟล์โอนเงินส่งธนาคารจากรายการจ่ายที่ Post แล้ว เลือกบัญชีที่จ่ายออก รูปแบบไฟล์ (เลือกของธนาคารเดียวกันให้อัตโนมัติ) ช่วงวันที่ และวิธีจ่าย\n- รายการที่ผู้รับไม่มีเลขบัญชีเลือกไม่ได้\n- ไฟล์ที่สร้างแล้วถูกล็อก: รายการในไฟล์ที่ยังใช้งานส่งออกซ้ำไม่ได้ และถอยใบจ่ายไม่ได้ ถ้าธนาคารยังไม่ได้ดำเนินการและต้องสร้างใหม่ ให้กด \"ยกเลิกไฟล์\" ที่แท็บประวัติ (ระบุเหตุผล)\n- ผู้ขายที่ระงับจ่าย หรือเปลี่ยนบัญชีแล้วรออนุมัติ/อยู่ในช่วงพัก สร้างไฟล์ไม่ได้\n- แท็บเนื้อไฟล์แสดงข้อมูลก่อนดาวน์โหลด แท็บประวัติไฟล์แสดงสถานะ ล็อก/ยกเลิกแล้ว และดาวน์โหลดไฟล์เดิมซ้ำได้\n- รอบการจ่ายของเจ้าหนี้สร้างไฟล์ได้ที่เมนู \"ศูนย์ปล่อยจ่าย\" ด้วย (กติกาเดียวกัน)\n\n## ส่วนประกอบของหน้าจอ\n1. เงื่อนไข: บัญชีที่จ่ายออก รูปแบบไฟล์ ช่วงวันที่จ่าย สถานะ (รอส่งออก/ส่งออกแล้ว)\n2. การ์ดตัวเลข: รอส่งออก, เลือกแล้ว, ไม่มีเลขบัญชีผู้รับ, ไฟล์ล่าสุด\n3. ตารางรายการจ่ายแบบโอน ติ๊กเลือก ตัวอย่างไฟล์ และปุ่มสร้างไฟล์",
+   "en": "Creates bank transfer files from posted payments. Choose the paying account, file format (the same bank's is picked automatically), date range and payment method.\n- Payments whose payee has no account number cannot be selected.\n- Created files are locked: payments in an active file cannot be exported again and their payment documents cannot be reversed. If the bank has not processed the file and it must be recreated, press \"Cancel file\" in the History tab (with a reason).\n- Vendors on hold, or whose bank change is pending or in its hold, cannot be put in a file.\n- The file content tab shows the data before download; the History tab shows Locked / Cancelled and re-downloads earlier files.\n- AP payment runs can also create files in Payment Release Center (same rules).\n\n## Parts of the screen\n1. Conditions: paying account, file format, payment date range, status (to export/exported)\n2. Summary cards: to export, selected, missing payee account number, latest file\n3. Table of transfer payments; tick, preview the file and create it"
   },
   "fields": [
    {
@@ -343,7 +343,8 @@
   "related": [
    "CmBankFileFormatScreen",
    "ApPaymentRunScreen",
-   "ApBulkPaymentScreen"
+   "ApBulkPaymentScreen",
+   "ApPaymentReleaseScreen"
   ],
   "steps": {
    "th": "## สร้างไฟล์โอนเงิน\n1. เลือกบัญชีที่จ่ายออก รูปแบบไฟล์ของธนาคารเดียวกัน และช่วงวันที่จ่าย\n2. ติ๊กรายการจ่ายที่จะโอน (รายการที่ไม่มีเลขบัญชีผู้รับต้องแก้ก่อน)\n3. ดูตัวอย่างไฟล์ แล้วกดสร้างไฟล์ ระบบดาวน์โหลดไฟล์และทำเครื่องหมายส่งออกแล้ว\n4. อัปโหลดไฟล์เข้าระบบธนาคาร\n\n## ปัญหาที่พบบ่อย\n- รายการติดป้ายไม่มีเลขบัญชีผู้รับ: เพิ่มบัญชีธนาคารรับเงินที่หน้าผู้ขาย\n- ธนาคารแจ้งไฟล์ผิดรูปแบบ: ตรวจคอลัมน์ที่หน้ารูปแบบไฟล์ธนาคาร",

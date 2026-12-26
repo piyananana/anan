@@ -61,7 +61,11 @@ class _State extends State<CmBankFileExportScreen> with AutomaticKeepAliveClient
 
   Future<dynamic> _call(String method, String path, {Map<String, String>? q, Map<String, dynamic>? body}) async {
     final uri = Uri.parse('${AppConfig.apiCm}/$path').replace(queryParameters: q);
-    final r = method == 'POST' ? await http.post(uri, headers: await _h(), body: json.encode(body)) : await http.get(uri, headers: await _h());
+    final r = method == 'POST'
+        ? await http.post(uri, headers: await _h(), body: json.encode(body))
+        : method == 'PUT'
+            ? await http.put(uri, headers: await _h(), body: json.encode(body))
+            : await http.get(uri, headers: await _h());
     final d = r.body.isEmpty ? null : json.decode(r.body);
     if (r.statusCode != 200) throw (d is Map ? d['error']?.toString() : null) ?? r.body;
     return d;
@@ -151,22 +155,12 @@ class _State extends State<CmBankFileExportScreen> with AutomaticKeepAliveClient
     final sel = _rows.where((r) => _selected.contains(r['id'])).toList();
     if (_fmtId == null) return _err(e ? 'Please select a file format' : 'กรุณาเลือกรูปแบบไฟล์');
     if (sel.isEmpty) return _err(e ? 'Please tick payments first' : 'กรุณาติ๊กเลือกรายการจ่ายก่อน');
+    // ไฟล์โอนถูกล็อก (เฟส 3 การจ่ายชำระใหม่): รายการที่อยู่ในไฟล์ที่ยังใช้งาน ส่งออกซ้ำไม่ได้ — ยกเลิกไฟล์เดิมที่แท็บประวัติก่อน
     final again = sel.where((r) => (r['export_count'] as int? ?? 0) > 0).toList();
     if (again.isNotEmpty) {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(e ? 'Export again?' : 'ส่งออกซ้ำ?'),
-          content: Text(e
-              ? '${again.length} payment(s) are already in an earlier file — the bank may transfer them twice.'
-              : 'มี ${again.length} รายการที่อยู่ในไฟล์ก่อนหน้าแล้ว ธนาคารอาจโอนซ้ำ'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(e ? 'Cancel' : 'ยกเลิก')),
-            FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.orange), onPressed: () => Navigator.pop(ctx, true), child: Text(e ? 'Export again' : 'ส่งออกซ้ำ')),
-          ],
-        ),
-      );
-      if (ok != true) return;
+      return _err(e
+          ? '${again.length} payment(s) are already in a bank file. Cancel that file in the History tab first if it must be recreated.'
+          : 'มี ${again.length} รายการอยู่ในไฟล์โอนที่สร้างแล้ว ถ้าต้องสร้างใหม่ ให้ยกเลิกไฟล์เดิมที่แท็บประวัติก่อน');
     }
     setState(() => _generating = true);
     try {
@@ -186,6 +180,40 @@ class _State extends State<CmBankFileExportScreen> with AutomaticKeepAliveClient
       _err('$ex');
     }
     if (mounted) setState(() => _generating = false);
+  }
+
+  // ยกเลิกไฟล์ (ปลดล็อก) — ใช้เมื่อธนาคารยังไม่ได้ดำเนินการ
+  Future<void> _cancelLog(Map<String, dynamic> l) async {
+    final e = _isEnglish;
+    final ctrl = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(e ? 'Cancel bank file' : 'ยกเลิกไฟล์โอน'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(e
+              ? 'Cancel ${l['file_name']} only when the bank has not processed it. Its payments can then be exported again.'
+              : 'ยกเลิก ${l['file_name']} เฉพาะเมื่อธนาคารยังไม่ได้ดำเนินการ รายการในไฟล์จะส่งออกใหม่ได้'),
+          const SizedBox(height: 8),
+          TextField(controller: ctrl, autofocus: true, decoration: InputDecoration(labelText: e ? 'Reason' : 'เหตุผล', border: const OutlineInputBorder())),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(e ? 'Back' : 'กลับ')),
+          FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              onPressed: () => ctrl.text.trim().isEmpty ? null : Navigator.pop(ctx, ctrl.text.trim()),
+              child: Text(e ? 'Cancel file' : 'ยกเลิกไฟล์')),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (reason == null) return;
+    try {
+      await _call('PUT', 'cm_bank_file_export/logs/${l['id']}/cancel', body: {'reason': reason});
+      await _generate();
+    } catch (ex) {
+      _err('$ex');
+    }
   }
 
   Future<void> _openLog(Map<String, dynamic> l, {bool download = false}) async {
@@ -334,7 +362,7 @@ class _State extends State<CmBankFileExportScreen> with AutomaticKeepAliveClient
       body = _logs.isEmpty
           ? Center(child: Text(e ? 'No files created for this account yet' : 'ยังไม่เคยสร้างไฟล์ของบัญชีนี้', style: const TextStyle(color: ImKit.ink2)))
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              _head([(e ? 'Created at' : 'วันเวลา', 3), (e ? 'Format' : 'รูปแบบ', 3), (e ? 'File' : 'ไฟล์', 4), (e ? 'Items' : 'รายการ', 1), (e ? 'Total' : 'ยอด', 2), (e ? 'By' : 'โดย', 2), ('', 3)]),
+              _head([(e ? 'Created at' : 'วันเวลา', 3), (e ? 'Format' : 'รูปแบบ', 3), (e ? 'File' : 'ไฟล์', 4), (e ? 'Items' : 'รายการ', 1), (e ? 'Total' : 'ยอด', 2), (e ? 'By' : 'โดย', 2), (e ? 'Status' : 'สถานะ', 2), ('', 4)]),
               const Divider(height: 1),
               Expanded(
                 child: ListView.separated(
@@ -353,10 +381,27 @@ class _State extends State<CmBankFileExportScreen> with AutomaticKeepAliveClient
                         Expanded(flex: 2, child: Text(arMoney.format(arNum(l['total_amount'])), style: ts)),
                         Expanded(flex: 2, child: Text('${l['created_by'] ?? ''}', style: ts)),
                         Expanded(
-                          flex: 3,
+                          flex: 2,
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: l['status'] == 'Cancelled'
+                                ? Tooltip(
+                                    message: '${l['cancel_reason'] ?? ''} (${l['cancelled_by'] ?? ''})',
+                                    child: ImKit.chip(e ? 'Cancelled' : 'ยกเลิกแล้ว', ImKit.redSoft, ImKit.red))
+                                : ImKit.chip(e ? 'Locked' : 'ล็อก', ImKit.blueSoft, ImKit.blue),
+                          ),
+                        ),
+                        Expanded(
+                          flex: 4,
                           child: Wrap(children: [
                             TextButton(onPressed: () => _openLog(l), child: Text(e ? 'View' : 'ดู', style: const TextStyle(fontSize: 12))),
-                            TextButton(onPressed: canExport ? () => _openLog(l, download: true) : null, child: Text(e ? 'Download' : 'ดาวน์โหลด', style: const TextStyle(fontSize: 12))),
+                            TextButton(
+                                onPressed: canExport && l['status'] != 'Cancelled' ? () => _openLog(l, download: true) : null,
+                                child: Text(e ? 'Download' : 'ดาวน์โหลด', style: const TextStyle(fontSize: 12))),
+                            if (l['status'] != 'Cancelled')
+                              TextButton(
+                                  onPressed: canExport ? () => _cancelLog(l) : null,
+                                  child: Text(e ? 'Cancel file' : 'ยกเลิกไฟล์', style: const TextStyle(fontSize: 12, color: Colors.red))),
                           ]),
                         ),
                       ]),

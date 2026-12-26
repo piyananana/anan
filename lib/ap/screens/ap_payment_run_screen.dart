@@ -4,7 +4,6 @@
 //   ตัวเลขสรุป (ยอดจ่าย จ่ายบางส่วน ไม่มีบัญชีธนาคาร เกินกำหนด), การ์ดการจ่าย, แท็บ รายการ (จัดกลุ่มผู้ขาย) / รายการบัญชี / การอนุมัติ / ประวัติ
 //   ตรรกะเดิมทั้งหมด: บันทึก ส่งอนุมัติ ถอย/ยกเลิก/ลบพร้อมเหตุผล ส่งชำระ (บันทึกร่าง/ผ่านรายการ) พิมพ์ RA สร้างไฟล์ธนาคาร
 //   ใบที่อยู่ในใบขออนุมัติจ่าย/ชุดจ่ายอื่นที่ยังไม่จ่ายเลือกไม่ได้ (backend กันซ้ำ — utils/apPayGuard.js)
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -33,7 +32,6 @@ import '../../sa/services/sa_company_service.dart';
 import '../../sa/services/sa_language_provider.dart';
 import '../../sa/utils/sa_app_l10n.dart';
 import '../../sa/utils/sa_menu_scope.dart';
-import '../../utils/file_download.dart';
 import '../../sa/widgets/sa_doc_approval_panel.dart';
 import '../../cd/services/cd_currency_service.dart';
 import '../../utils/dot_matrix_pdf.dart';
@@ -877,184 +875,10 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
         ]),
       );
 
-  // ── Bank file generation ──────────────────────────────────────────────────
-
-  String _fmtBankDate(DateTime d, String pattern) {
-    final y = d.year.toString();
-    final m = d.month.toString().padLeft(2, '0');
-    final dd = d.day.toString().padLeft(2, '0');
-    return pattern
-        .replaceAll('YYYY', y)
-        .replaceAll('MM', m)
-        .replaceAll('DD', dd);
-  }
-
-  String _fmtBankAmount(double v, int decimalPlaces, bool fixedWidth) {
-    if (decimalPlaces <= 0) return v.truncate().toString();
-    if (fixedWidth) {
-      // Remove decimal point: 1234.56 with 2 dp → "123456"
-      final factor = _pow10(decimalPlaces);
-      return (v * factor).round().toString();
-    }
-    return v.toStringAsFixed(decimalPlaces);
-  }
-
-  int _pow10(int n) {
-    int r = 1;
-    for (int i = 0; i < n; i++) { r *= 10; }
-    return r;
-  }
-
-  String _padField(String value, int length, String align, String padChar) {
-    final pad = padChar.isEmpty ? ' ' : padChar[0];
-    if (value.length >= length) return value.substring(0, length);
-    return align == 'R'
-        ? value.padLeft(length, pad)
-        : value.padRight(length, pad);
-  }
-
-  String _rawFieldValue(
-      CmBankFileFormatColumn col,
-      ApPaymentRunLine line,
-      ApPaymentRun run,
-      int seqNo,
-      String companyCode,
-      bool fixedWidth) {
-    switch (col.fieldCode) {
-      case 'payment_date':
-        return _fmtBankDate(run.runDate, col.dateFormat);
-      case 'amount':
-        return _fmtBankAmount(
-            line.paymentAmountLc, col.decimalPlaces, fixedWidth);
-      case 'currency':
-        return line.currencyCode;
-      case 'vendor_code':
-        return line.vendorCode;
-      case 'vendor_name':
-        return line.vendorNameTh;
-      case 'bank_code':
-        return line.bankName ?? '';
-      case 'bank_branch_code':
-        return line.bankBranchName ?? '';
-      case 'account_number':
-        return line.accountNumber ?? '';
-      case 'account_name':
-        return line.accountName ?? '';
-      case 'reference':
-        return line.invoiceNo;
-      case 'doc_number':
-        return run.runNumber ?? '';
-      case 'sequence':
-        return seqNo.toString();
-      case 'company_code':
-        return companyCode;
-      case 'branch_code':
-        return '';
-      case 'constant':
-        return col.constantValue ?? '';
-      default:
-        return '';
-    }
-  }
-
-  Future<void> _generateBankFile() async {
-    final isEnglish = _isEnglish;
-    final run = widget.run;
-    if (run == null || _bankFmtId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(isEnglish
-              ? 'Please select a bank file format before generating the file'
-              : 'กรุณาเลือกรูปแบบไฟล์ธนาคารก่อนสร้างไฟล์')));
-      return;
-    }
-    if (run.lines.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(isEnglish ? 'No payment lines' : 'ไม่มีรายการชำระเงิน')));
-      return;
-    }
-
-    setState(() => _saving = true);
-    try {
-      final fmt = await widget.fmtSvc.fetchRow(_bankFmtId!);
-      final company = await _companySvc.fetchCompany();
-      final companyCode = company?.taxIdNumber ?? '';
-      final fixedWidth = fmt.delimiter.isEmpty;
-
-      final lines = <String>[];
-
-      // Optional header line (column labels or blank)
-      if (fmt.hasHeader) {
-        if (fixedWidth) {
-          lines.add(fmt.columns
-              .map((c) => _padField(c.columnLabel, c.length, c.align, c.padChar))
-              .join());
-        } else {
-          lines.add(fmt.columns.map((c) => c.columnLabel).join(fmt.delimiter));
-        }
-      }
-
-      // Data rows
-      for (int i = 0; i < run.lines.length; i++) {
-        final line = run.lines[i];
-        if (fixedWidth) {
-          lines.add(fmt.columns.map((col) {
-            final raw = _rawFieldValue(col, line, run, i + 1, companyCode, true);
-            return _padField(raw, col.length, col.align, col.padChar);
-          }).join());
-        } else {
-          lines.add(fmt.columns.map((col) {
-            return _rawFieldValue(col, line, run, i + 1, companyCode, false);
-          }).join(fmt.delimiter));
-        }
-      }
-
-      // Optional footer line (total count + total amount)
-      if (fmt.hasFooter) {
-        final totalAmt = run.lines
-            .fold<double>(0, (s, l) => s + l.paymentAmountLc);
-        final footerAmtCol = fmt.columns.firstWhere(
-            (c) => c.fieldCode == 'amount',
-            orElse: () => CmBankFileFormatColumn(fieldCode: 'amount'));
-        final amtStr = _fmtBankAmount(
-            totalAmt, footerAmtCol.decimalPlaces, fixedWidth);
-        final countStr = run.lines.length.toString();
-        if (fixedWidth) {
-          final countLen = footerAmtCol.length ~/ 2;
-          final amtLen = footerAmtCol.length - countLen;
-          lines.add(
-              _padField(countStr, countLen, 'R', '0') +
-              _padField(amtStr, amtLen, 'R', '0'));
-        } else {
-          lines.add('$countStr${fmt.delimiter}$amtStr');
-        }
-      }
-
-      final content = lines.join('\r\n');
-      final bytes = utf8.encode(content);
-      final filename =
-          '${run.runNumber ?? 'payment_run'}.${fmt.fileExtension}';
-
-      if (!mounted) return;
-      await downloadFile(bytes, filename);
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(isEnglish
-                ? 'File $filename downloaded successfully'
-                : 'ดาวน์โหลดไฟล์ $filename สำเร็จ')));
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-                content: Text(
-                    isEnglish ? 'Failed to generate file: $e' : 'สร้างไฟล์ล้มเหลว: $e'),
-                backgroundColor: Colors.red));
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
+  // ── ไฟล์ธนาคาร: สร้างที่ "ศูนย์ปล่อยจ่าย" จากรายการจ่ายจริง (ยอดสุทธิต่อผู้ขาย) แล้วล็อกไฟล์ — เฟส 3 ──
+  // (เดิมสร้างในเบราว์เซอร์จากยอดใบตั้งหนี้ ไม่หัก ณ ที่จ่าย/มัดจำ ไม่ล็อก และไม่ตรวจระงับจ่าย)
+  void _openReleaseCenter() =>
+      ImKit.openMenu(context, 'ApPaymentReleaseScreen', 'ศูนย์ปล่อยจ่าย', 'Payment Release Center', _isEnglish);
 
   void _showRaPreview() {
     showDialog(
@@ -1464,13 +1288,15 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
         lock(actions.reverseBlock, status == 'Completed' ? (e ? 'Reverse payment' : 'ถอยการส่งชำระ') : (e ? 'Reverse to draft' : 'ถอยเป็นร่าง'), _reverse),
       if (status == 'Approved' && canDelete) lock(actions.voidBlock, e ? 'Void' : 'ยกเลิกเอกสาร', _void, fg: ImKit.red),
       if (['Approved', 'Completed'].contains(status) && hasLines) DocBarAction(e ? 'Print RA' : 'พิมพ์ใบขออนุมัติจ่าย', _saving ? null : _showRaPreview, fg: kInk),
-      if (['Approved', 'Completed'].contains(status) && hasLines && _bankFmtId != null)
-        DocBarAction(e ? 'Bank file' : 'สร้างไฟล์ธนาคาร', _saving ? null : _generateBankFile, fg: kInk),
+      if (status == 'Completed' && hasLines && _bankFmtId != null)
+        DocBarAction(e ? 'Bank file (Release Center)' : 'ไฟล์ธนาคาร (ศูนย์ปล่อยจ่าย)', _openReleaseCenter, fg: kInk),
       if (_isDraft)
         DocBarAction(e ? 'Save' : 'บันทึก', _saving || !(_canPickOrSave || widget.run != null || _lineRows.isNotEmpty) ? null : _save,
             fg: widget.run != null && status == 'Draft' ? kInk : const Color(0xFF0B3A2A), bg: widget.run != null && status == 'Draft' ? Colors.white : ImKit.gold, primary: widget.run == null),
       if (widget.run != null && status == 'Draft') DocBarAction(e ? 'Submit for approval' : 'ส่งอนุมัติ', _saving ? null : _submit, fg: const Color(0xFF0B3A2A), bg: ImKit.gold, primary: true),
-      if (status == 'Approved' && hasLines) DocBarAction(e ? 'Send for payment' : 'ส่งชำระ', _saving ? null : _sendForPayment, fg: const Color(0xFF0B3A2A), bg: ImKit.gold, primary: true),
+      if (status == 'Approved' && hasLines)
+        DocBarAction(e ? 'Send for payment' : 'ส่งชำระ', _saving || widget.run?.releaseBlock != null ? null : _sendForPayment,
+            fg: const Color(0xFF0B3A2A), bg: ImKit.gold, primary: true),
     ];
 
     // ตัวเลขสรุป
@@ -1521,6 +1347,10 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
         if (widget.run?.status == 'Void' && (widget.run?.voidReason ?? '').isNotEmpty) ...[
           const SizedBox(height: 8),
           kNote('${e ? 'Void reason' : 'เหตุผลการยกเลิก'}: ${widget.run!.voidReason}', color: ImKit.red),
+        ],
+        if (widget.run?.status == 'Approved' && widget.run?.releaseBlock != null) ...[
+          const SizedBox(height: 8),
+          kNote('${e ? 'You cannot send this run for payment' : 'ส่งชำระไม่ได้'}: ${widget.run!.releaseBlock}', color: ImKit.amber),
         ],
         const SizedBox(height: 12),
         kCard(
