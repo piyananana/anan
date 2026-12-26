@@ -58,4 +58,21 @@ class ApPaymentReleaseService {
 
   Future<void> setHold({required bool vendor, required int id, required bool hold, String? reason}) =>
       _send('PUT', '/ap_payment_release/hold/${vendor ? 'vendor' : 'invoice'}/$id', {'hold': hold, 'reason': reason});
+
+  // ── ผลการโอนจากธนาคาร (เฟส 4) ──────────────────────────────────────────
+  /// { file, lines, result_map }
+  Future<Map<String, dynamic>> fetchFileLines(int id) async => (await _get('/ap_payment_release/files/$id/lines')) as Map<String, dynamic>;
+
+  /// จับคู่แถวของไฟล์ผล (ยังไม่บันทึก) — rows: [{ref, account, amount, ok, note}] → { matches, lines }
+  Future<Map<String, dynamic>> matchResults(int id, List<Map<String, dynamic>> rows, {Map<String, dynamic>? mapping}) =>
+      _send('POST', '/ap_payment_release/files/$id/match', {'rows': rows, if (mapping != null) 'mapping': mapping});
+
+  /// items: [{line_id, status: Success|Failed, ref?, note?}]
+  Future<Map<String, dynamic>> saveResults(int id, String date, List<Map<String, dynamic>> items) =>
+      _send('POST', '/ap_payment_release/files/$id/results', {'date': date, 'items': items});
+
+  Future<void> clearLineResult(int lineId) => _send('PUT', '/ap_payment_release/file_lines/$lineId/clear_result');
+
+  Future<Map<String, dynamic>> returnLineToOpen(int lineId, String reason) =>
+      _send('POST', '/ap_payment_release/file_lines/$lineId/return_to_open', {'reason': reason});
 }

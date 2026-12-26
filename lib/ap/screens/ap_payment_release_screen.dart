@@ -11,9 +11,11 @@ import '../../sa/widgets/sa_doc_appbar_actions.dart';
 import '../../sa/widgets/sa_document_reverse_widgets.dart';
 import '../../utils/file_download.dart';
 import '../services/ap_payment_release_service.dart';
+import '../widgets/ap_bank_result_dialog.dart';
 
 /// ศูนย์ปล่อยจ่าย — เฟส 3 การจ่ายชำระใหม่ (2026-12-26)
 ///   รอปล่อยจ่าย / ไฟล์โอนรอสร้าง / เช็ครอพิมพ์ / ไฟล์โอนที่สร้างแล้ว (ล็อก + ยกเลิก) / บัญชีผู้ขายรออนุมัติ / ระงับการจ่าย
+///   เฟส 4: ผลการโอนของแต่ละไฟล์ (นำเข้าไฟล์ผลจากธนาคาร / บันทึกเอง) — widgets/ap_bank_result_dialog.dart
 class ApPaymentReleaseScreen extends StatefulWidget {
   const ApPaymentReleaseScreen({super.key});
 
@@ -182,6 +184,12 @@ class _ApPaymentReleaseScreenState extends State<ApPaymentReleaseScreen> with Im
       _snack(e ? 'File cancelled' : 'ยกเลิกไฟล์แล้ว');
       await _load();
     });
+  }
+
+  Future<void> _results(Map<String, dynamic> f) async {
+    final canFile = _policy['require_releaser'] != true || _policy['is_releaser'] == true;
+    final changed = await showBankResultDialog(context, fileId: f['id'] as int, isEnglish: _isEnglish, canEdit: _canEdit && canFile);
+    if (changed == true) await _load();
   }
 
   // ── บัญชีผู้ขาย ──────────────────────────────────────────────────────────
@@ -378,7 +386,9 @@ class _ApPaymentReleaseScreenState extends State<ApPaymentReleaseScreen> with Im
     final canFile = _policy['require_releaser'] != true || _policy['is_releaser'] == true;
     return kCard(
       title: e ? 'Bank files (last 90 days)' : 'ไฟล์โอนที่สร้างแล้ว (90 วัน)',
-      count: e ? 'active files are locked: their payments cannot be re-filed or reversed' : 'ไฟล์ที่ใช้งานอยู่ถูกล็อก รายการในไฟล์สร้างซ้ำหรือถอยใบจ่ายไม่ได้',
+      count: e
+          ? 'active files are locked: their payments cannot be re-filed or reversed · record the bank\'s transfer results with "Results"'
+          : 'ไฟล์ที่ใช้งานอยู่ถูกล็อก รายการในไฟล์สร้างซ้ำหรือถอยใบจ่ายไม่ได้ · บันทึกผลการโอนจากธนาคารที่ปุ่ม "ผลการโอน"',
       child: kTable(
         [
           KCol(e ? 'File' : 'ไฟล์', 4),
@@ -387,8 +397,9 @@ class _ApPaymentReleaseScreenState extends State<ApPaymentReleaseScreen> with Im
           KCol(e ? 'Rows' : 'รายการ', 1, num: true),
           KCol(e ? 'Amount' : 'ยอดเงิน', 3, num: true),
           KCol(e ? 'Cleared' : 'เคลียร์แล้ว', 2, num: true),
+          KCol(e ? 'Bank result' : 'ผลการโอน', 3),
           KCol(e ? 'Status' : 'สถานะ', 2),
-          const KCol('', 4),
+          const KCol('', 6),
         ],
         [
           for (final f in rows)
@@ -399,6 +410,18 @@ class _ApPaymentReleaseScreenState extends State<ApPaymentReleaseScreen> with Im
               kCell('${f['row_count'] ?? 0}', mono: true),
               kCell(_money.format(_n(f['total_amount'])), mono: true),
               kCell('${f['cleared_count'] ?? 0}/${f['row_count'] ?? 0}', mono: true),
+              (f['success_count'] ?? 0) == 0 && (f['failed_count'] ?? 0) == 0
+                  ? kCell('')
+                  : Wrap(spacing: 4, children: [
+                      if ((f['success_count'] ?? 0) > 0) ImKit.chip('${e ? 'OK' : 'สำเร็จ'} ${f['success_count']}', ImKit.okSoft, ImKit.ok),
+                      if ((f['failed_count'] ?? 0) > 0)
+                        Tooltip(
+                          message: (f['failed_open_count'] ?? 0) > 0
+                              ? (e ? '${f['failed_open_count']} failed row(s) still need action' : 'รายการไม่สำเร็จที่ยังไม่ได้จัดการ ${f['failed_open_count']} รายการ')
+                              : '',
+                          child: ImKit.chip('${e ? 'Failed' : 'ไม่สำเร็จ'} ${f['failed_count']}', ImKit.redSoft, ImKit.red),
+                        ),
+                    ]),
               f['status'] == 'Cancelled'
                   ? Tooltip(
                       message: '${f['cancel_reason'] ?? ''} (${f['cancelled_by'] ?? ''} ${_dt(f['cancelled_at'])})',
@@ -408,12 +431,13 @@ class _ApPaymentReleaseScreenState extends State<ApPaymentReleaseScreen> with Im
                       : ImKit.chip(e ? 'Locked' : 'ล็อก รอธนาคาร', ImKit.blueSoft, ImKit.blue)),
               Row(mainAxisSize: MainAxisSize.min, children: [
                 _btn(e ? 'Download' : 'ดาวน์โหลด', Icons.download, f['status'] == 'Active' ? () => _downloadFile(f) : null),
-                if (f['status'] == 'Active' && (f['cleared_count'] ?? 0) == 0)
+                if (f['status'] == 'Active') _btn(e ? 'Results' : 'ผลการโอน', Icons.fact_check_outlined, () => _results(f), color: ImKit.blue),
+                if (f['status'] == 'Active' && (f['cleared_count'] ?? 0) == 0 && (f['success_count'] ?? 0) == 0)
                   _btn(e ? 'Cancel' : 'ยกเลิก', Icons.block, canFile ? () => _cancelFile(f) : null, color: ImKit.red),
               ]),
             ],
         ],
-        minWidth: 1080,
+        minWidth: 1280,
         empty: e ? 'No bank files yet' : 'ยังไม่มีไฟล์โอน',
       ),
     );
@@ -579,6 +603,7 @@ class _ApPaymentReleaseScreenState extends State<ApPaymentReleaseScreen> with Im
     final runs = _list('runs');
     final ftc = _list('files_to_create');
     final files = _list('files').where((f) => f['status'] == 'Active' && (f['cleared_count'] ?? 0) < (f['row_count'] ?? 0)).toList();
+    final failedOpen = _list('files').fold<int>(0, (s, f) => s + ((f['failed_open_count'] as num?)?.toInt() ?? 0));
     final pend = _list('bank_changes').where((c) => c['status'] == 'Pending').length;
     return kKpis([
       ImKpi(e ? 'Awaiting release' : 'รอปล่อยจ่าย', _money.format(runs.fold(0.0, (s, r) => s + _n(r['net_amount_lc']))),
@@ -586,7 +611,9 @@ class _ApPaymentReleaseScreenState extends State<ApPaymentReleaseScreen> with Im
       ImKpi(e ? 'Files to create' : 'ไฟล์โอนรอสร้าง', '${ftc.length}',
           _money.format(ftc.fold(0.0, (s, f) => s + _n(f['total_amount']))), warn: ftc.isNotEmpty, onTap: () => kJumpTo(1)),
       ImKpi(e ? 'Cheques to print' : 'เช็ครอพิมพ์', '${_list('cheques').length}', e ? 'never printed' : 'ยังไม่เคยพิมพ์', onTap: () => kJumpTo(2)),
-      ImKpi(e ? 'Files at the bank' : 'ไฟล์รอธนาคาร', '${files.length}', e ? 'locked, not fully cleared' : 'ล็อกแล้ว ยังเคลียร์ไม่ครบ', onTap: () => kJumpTo(3)),
+      ImKpi(e ? 'Files at the bank' : 'ไฟล์รอธนาคาร', '${files.length}',
+          failedOpen > 0 ? (e ? '$failedOpen failed transfer(s) to handle' : 'โอนไม่สำเร็จรอจัดการ $failedOpen') : (e ? 'locked, not fully cleared' : 'ล็อกแล้ว ยังเคลียร์ไม่ครบ'),
+          warn: failedOpen > 0, onTap: () => kJumpTo(3)),
       ImKpi(e ? 'Bank changes pending' : 'บัญชีผู้ขายรออนุมัติ', '$pend', e ? 'transfers blocked' : 'โอนให้ผู้ขายนั้นไม่ได้', warn: pend > 0, onTap: () => kJumpTo(4)),
       ImKpi(e ? 'On hold' : 'ระงับการจ่าย', '${_list('hold_vendors').length + _list('hold_invoices').length}',
           e ? 'vendors + bills' : 'ผู้ขาย + ใบตั้งหนี้', onTap: () => kJumpTo(5)),

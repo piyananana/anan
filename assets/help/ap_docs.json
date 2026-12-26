@@ -1204,8 +1204,8 @@
  },
  "ApPaymentReleaseScreen": {
   "overview": {
-   "th": "ศูนย์ปล่อยจ่าย: ที่ทำงานของฝ่ายการเงินหลังใบขออนุมัติจ่ายได้รับอนุมัติ รวมทุกงานที่ต้องทำก่อนเงินออกจากบัญชี และงานควบคุมการจ่าย\n\n- ปล่อยจ่าย = ส่งชำระ: สร้างใบจ่ายชำระ 1 ใบต่อผู้ขาย ถ้านโยบายกำหนดให้มีผู้ปล่อยจ่ายแยก เฉพาะผู้ปล่อยจ่ายที่ไม่ใช่ผู้จัดทำหรือผู้อนุมัติของใบนั้นเท่านั้นที่ทำได้\n- ไฟล์โอน: สร้างจากรายการจ่ายจริงของรอบ (ยอดสุทธิหลังหัก ณ ที่จ่าย/มัดจำ) แล้วล็อกไว้พร้อม sha256 รายการในไฟล์ที่ยังใช้งาน สร้างไฟล์ซ้ำไม่ได้ และถอย/ยกเลิกใบจ่ายชำระไม่ได้ จนกว่าจะยกเลิกไฟล์ (ระบุเหตุผล)\n- ดาวน์โหลดไฟล์ซ้ำ ระบบตรวจ hash ก่อน ถ้าเนื้อไฟล์ถูกแก้จะไม่ให้ดาวน์โหลด\n- บัญชีผู้ขาย: ทุกการเปลี่ยนบัญชีรับเงินถูกเก็บประวัติ ถ้านโยบายบังคับอนุมัติ ผู้อื่นต้องอนุมัติ ระหว่างรอ และช่วงพักโอนหลังอนุมัติ โอนให้ผู้ขายนั้นไม่ได้\n- ระงับการจ่าย: ระงับรายผู้ขายหรือรายใบตั้งหนี้พร้อมเหตุผล (เช่น ข้อพิพาท รอใบกำกับภาษี) ใช้กับใบขออนุมัติจ่ายและการจ่ายรายใบในธุรกรรมเจ้าหนี้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อเมนู ป้ายบอกว่าคุณเป็นผู้ปล่อยจ่ายหรือไม่ ปุ่มรีเฟรช\n2. การ์ดตัวเลข: รอปล่อยจ่าย ไฟล์โอนรอสร้าง เช็ครอพิมพ์ ไฟล์รอธนาคาร บัญชีผู้ขายรออนุมัติ ระงับการจ่าย กดเพื่อไปยังส่วนนั้น\n3. รอปล่อยจ่าย: ใบขออนุมัติจ่ายที่อนุมัติแล้ว ยอดสุทธิ ผู้จัดทำ/ผู้อนุมัติ ป้ายเหตุที่ปล่อยจ่ายไม่ได้ (ชี้เพื่อดูรายละเอียด) และปุ่มปล่อยจ่าย\n4. ไฟล์โอนรอสร้าง: รายการโอนของรอบที่ปล่อยจ่ายแล้วแต่ยังไม่อยู่ในไฟล์ ปุ่มสร้างไฟล์ (ใช้รูปแบบไฟล์ที่เลือกในใบขออนุมัติจ่าย)\n5. เช็ครอพิมพ์: เช็คจากเจ้าหนี้ที่ยังไม่เคยพิมพ์ และปุ่มไปหน้าพิมพ์เช็ค\n6. ไฟล์โอนที่สร้างแล้ว 90 วัน: สถานะ ล็อก/เคลียร์ครบ/ยกเลิกแล้ว จำนวนที่เคลียร์ ปุ่มดาวน์โหลดและยกเลิกไฟล์\n7. การเปลี่ยนบัญชีรับเงินของผู้ขาย: บัญชีเดิม/ใหม่ ผู้แก้ สถานะ ปุ่มอนุมัติ/ไม่อนุมัติ\n8. ระงับการจ่าย: ผู้ขายและใบที่ระงับอยู่ พร้อมปุ่มปลดระงับ และช่องค้นหาเพื่อระงับเพิ่ม",
-   "en": "Payment Release Center: the finance team's workspace after payment runs are approved, with every step before money leaves the bank account, plus the payment controls.\n\n- Release = send for payment: creates one payment per vendor. When the policy requires a separate releaser, only a releaser who did not prepare or approve the run can do it\n- Bank files: built from the run's actual payments (net after WHT/deposit), then locked with a sha256 hash. Payments in an active file cannot be put in another file, and their payment documents cannot be reversed or voided, until the file is cancelled (with a reason)\n- Downloading again checks the hash first; a file whose stored content was changed cannot be downloaded\n- Vendor bank accounts: every change is logged. When the policy requires approval, another user must approve; transfers to that vendor are blocked while pending and during the hold after approval\n- Payment holds: hold a vendor or a single bill with a reason (dispute, waiting for a tax invoice). Applies to payment runs and to single payments in AP Transaction\n\n## Screen parts\n1. Top bar: menu title, a badge showing whether you are a releaser, Refresh\n2. Summary tiles: awaiting release, files to create, cheques to print, files at the bank, bank changes pending, holds. Tap to jump\n3. Awaiting release: approved runs, net amount, prepared/approved by, a badge with the reason when release is blocked (hover for details), and Release\n4. Bank files to create: released transfers not yet in a file, with Create file (uses the file format chosen on the run)\n5. Cheques to print: AP cheques never printed, and a shortcut to cheque printing\n6. Bank files (90 days): status Locked / Cleared / Cancelled, cleared count, Download and Cancel\n7. Vendor bank account changes: old/new account, changed by, status, Approve / Reject\n8. Payment holds: held vendors and bills with Release, and a search box to hold more"
+   "th": "ศูนย์ปล่อยจ่าย: ที่ทำงานของฝ่ายการเงินหลังใบขออนุมัติจ่ายได้รับอนุมัติ รวมทุกงานที่ต้องทำก่อนเงินออกจากบัญชี และงานควบคุมการจ่าย\n\n- ปล่อยจ่าย = ส่งชำระ: สร้างใบจ่ายชำระ 1 ใบต่อผู้ขาย ถ้านโยบายกำหนดให้มีผู้ปล่อยจ่ายแยก เฉพาะผู้ปล่อยจ่ายที่ไม่ใช่ผู้จัดทำหรือผู้อนุมัติของใบนั้นเท่านั้นที่ทำได้\n- ไฟล์โอน: สร้างจากรายการจ่ายจริงของรอบ (ยอดสุทธิหลังหัก ณ ที่จ่าย/มัดจำ) แล้วล็อกไว้พร้อม sha256 รายการในไฟล์ที่ยังใช้งาน สร้างไฟล์ซ้ำไม่ได้ และถอย/ยกเลิกใบจ่ายชำระไม่ได้ จนกว่าจะยกเลิกไฟล์ (ระบุเหตุผล)\n- ดาวน์โหลดไฟล์ซ้ำ ระบบตรวจ hash ก่อน ถ้าเนื้อไฟล์ถูกแก้จะไม่ให้ดาวน์โหลด\n- บัญชีผู้ขาย: ทุกการเปลี่ยนบัญชีรับเงินถูกเก็บประวัติ ถ้านโยบายบังคับอนุมัติ ผู้อื่นต้องอนุมัติ ระหว่างรอ และช่วงพักโอนหลังอนุมัติ โอนให้ผู้ขายนั้นไม่ได้\n- ผลการโอน: บันทึกผลจากธนาคารต่อไฟล์ นำเข้าไฟล์ผล (CSV/TXT/XLSX) หรือกดทีละรายการ รายการที่โอนสำเร็จระบบเคลียร์รายการจ่ายใน CM ให้ รายการที่ไม่สำเร็จจะถูกปลดล็อก สร้างไฟล์ใหม่ได้ หรือคืนเป็นรอจ่าย (ยกเลิกใบจ่ายชำระ ใบตั้งหนี้กลับไปรอจ่ายในรอบถัดไป)\n- ระงับการจ่าย: ระงับรายผู้ขายหรือรายใบตั้งหนี้พร้อมเหตุผล (เช่น ข้อพิพาท รอใบกำกับภาษี) ใช้กับใบขออนุมัติจ่ายและการจ่ายรายใบในธุรกรรมเจ้าหนี้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อเมนู ป้ายบอกว่าคุณเป็นผู้ปล่อยจ่ายหรือไม่ ปุ่มรีเฟรช\n2. การ์ดตัวเลข: รอปล่อยจ่าย ไฟล์โอนรอสร้าง เช็ครอพิมพ์ ไฟล์รอธนาคาร บัญชีผู้ขายรออนุมัติ ระงับการจ่าย กดเพื่อไปยังส่วนนั้น\n3. รอปล่อยจ่าย: ใบขออนุมัติจ่ายที่อนุมัติแล้ว ยอดสุทธิ ผู้จัดทำ/ผู้อนุมัติ ป้ายเหตุที่ปล่อยจ่ายไม่ได้ (ชี้เพื่อดูรายละเอียด) และปุ่มปล่อยจ่าย\n4. ไฟล์โอนรอสร้าง: รายการโอนของรอบที่ปล่อยจ่ายแล้วแต่ยังไม่อยู่ในไฟล์ ปุ่มสร้างไฟล์ (ใช้รูปแบบไฟล์ที่เลือกในใบขออนุมัติจ่าย)\n5. เช็ครอพิมพ์: เช็คจากเจ้าหนี้ที่ยังไม่เคยพิมพ์ และปุ่มไปหน้าพิมพ์เช็ค\n6. ไฟล์โอนที่สร้างแล้ว 90 วัน: สถานะ ล็อก/เคลียร์ครบ/ยกเลิกแล้ว จำนวนที่เคลียร์ ผลการโอน (สำเร็จ/ไม่สำเร็จ) ปุ่มดาวน์โหลด ผลการโอน และยกเลิกไฟล์\n7. การเปลี่ยนบัญชีรับเงินของผู้ขาย: บัญชีเดิม/ใหม่ ผู้แก้ สถานะ ปุ่มอนุมัติ/ไม่อนุมัติ\n8. ระงับการจ่าย: ผู้ขายและใบที่ระงับอยู่ พร้อมปุ่มปลดระงับ และช่องค้นหาเพื่อระงับเพิ่ม",
+   "en": "Payment Release Center: the finance team's workspace after payment runs are approved, with every step before money leaves the bank account, plus the payment controls.\n\n- Release = send for payment: creates one payment per vendor. When the policy requires a separate releaser, only a releaser who did not prepare or approve the run can do it\n- Bank files: built from the run's actual payments (net after WHT/deposit), then locked with a sha256 hash. Payments in an active file cannot be put in another file, and their payment documents cannot be reversed or voided, until the file is cancelled (with a reason)\n- Downloading again checks the hash first; a file whose stored content was changed cannot be downloaded\n- Vendor bank accounts: every change is logged. When the policy requires approval, another user must approve; transfers to that vendor are blocked while pending and during the hold after approval\n- Transfer results: record the bank's result per file, by importing its result file (CSV/TXT/XLSX) or row by row. Successful rows clear the CM payment; failed rows are unlocked so they can go in a new file, or be returned to unpaid (voids the payment so its bills come back for the next run)\n- Payment holds: hold a vendor or a single bill with a reason (dispute, waiting for a tax invoice). Applies to payment runs and to single payments in AP Transaction\n\n## Screen parts\n1. Top bar: menu title, a badge showing whether you are a releaser, Refresh\n2. Summary tiles: awaiting release, files to create, cheques to print, files at the bank, bank changes pending, holds. Tap to jump\n3. Awaiting release: approved runs, net amount, prepared/approved by, a badge with the reason when release is blocked (hover for details), and Release\n4. Bank files to create: released transfers not yet in a file, with Create file (uses the file format chosen on the run)\n5. Cheques to print: AP cheques never printed, and a shortcut to cheque printing\n6. Bank files (90 days): status Locked / Cleared / Cancelled, cleared count, transfer results (successful / failed), Download, Results and Cancel\n7. Vendor bank account changes: old/new account, changed by, status, Approve / Reject\n8. Payment holds: held vendors and bills with Release, and a search box to hold more"
   },
   "fields": [
    {
@@ -1255,11 +1255,35 @@
      "th": "ระงับต้องระบุเหตุผล ใบที่ระงับจะแสดงป้ายในหน้าต่างเลือกใบตั้งหนี้และเลือกไม่ได้",
      "en": "Holding needs a reason. Held items show a badge in the invoice picker and cannot be selected."
     }
+   },
+   {
+    "th": "ผลการโอน",
+    "en": "Results",
+    "d": {
+     "th": "เปิดรายการในไฟล์ พร้อมผลจากธนาคาร กดสำเร็จ/ไม่สำเร็จทีละรายการ หรือ \"ที่เหลือโอนสำเร็จทั้งหมด\" ระบุวันที่ผลการโอนก่อน (ใช้เป็นวันที่เคลียร์ใน CM)",
+     "en": "Opens the file's rows with the bank's results. Mark rows successful or failed one by one, or \"All remaining successful\". Set the result date first; it becomes the CM clearing date."
+    }
+   },
+   {
+    "th": "นำเข้าไฟล์ผลจากธนาคาร",
+    "en": "Import bank result file",
+    "d": {
+     "th": "เลือกไฟล์ผลที่ธนาคารส่งกลับ แล้วเลือกว่าคอลัมน์ไหนคือเลขที่อ้างอิง เลขบัญชีผู้รับ ยอดเงิน สถานะ และหมายเหตุ ระบบจำการตั้งค่าคอลัมน์ไว้ต่อรูปแบบไฟล์โอน จับคู่ด้วยเลขที่ใบจ่ายชำระก่อน แล้วจึงเลขบัญชีคู่กับยอดเงิน แถวที่จับคู่ไม่ได้ไม่ถูกบันทึก",
+     "en": "Pick the result file the bank sends back, then choose which columns hold the reference, payee account, amount, status and note. The column setup is remembered per bank file format. Rows match by payment number first, then by account plus amount; unmatched rows are not saved."
+    }
+   },
+   {
+    "th": "คืนเป็นรอจ่าย",
+    "en": "Return to unpaid",
+    "d": {
+     "th": "ใช้กับรายการที่โอนไม่สำเร็จ ระบบยกเลิกใบจ่ายชำระ (ระบุเหตุผล) ใบตั้งหนี้ได้ยอดคงค้างคืนและเลือกเข้าใบขออนุมัติจ่ายรอบถัดไปได้ ถ้าจะโอนซ้ำเข้าบัญชีเดิม ไม่ต้องคืน ให้สร้างไฟล์ใหม่จาก \"ไฟล์โอนรอสร้าง\"",
+     "en": "For a failed transfer: voids the payment (with a reason) so its bills get their balance back and can be picked into the next payment run. To retry the same account, skip this and create a new file from \"Bank files to create\"."
+    }
    }
   ],
   "steps": {
-   "th": "## ปล่อยจ่ายรอบที่อนุมัติแล้ว\n1. ดูการ์ด \"รอปล่อยจ่าย\" ตรวจยอดสุทธิและป้ายติดเงื่อนไข\n2. กด \"ปล่อยจ่าย\" เลือกประเภทเอกสาร แล้วบันทึกและ Post\n3. ถ้าโอน ไปที่ \"ไฟล์โอนรอสร้าง\" กด \"สร้างไฟล์\" แล้วส่งไฟล์ให้ธนาคาร\n4. ถ้าจ่ายเช็ค กด \"ไปหน้าพิมพ์เช็ค\"\n5. เมื่อธนาคารตัดยอด กระทบยอดที่หน้ากระทบยอดเงินฝาก ไฟล์จะขึ้น \"เคลียร์ครบ\"\n\n## ธนาคารปฏิเสธไฟล์\n1. กด \"ยกเลิก\" ที่ไฟล์นั้น ใส่เหตุผล\n2. แก้ปัญหา (เช่น บัญชีผู้ขาย) แล้วสร้างไฟล์ใหม่จาก \"ไฟล์โอนรอสร้าง\"\n\n## ปัญหาที่พบบ่อย\n- \"เลขบัญชีผู้รับไม่ตรงกับบัญชีปัจจุบันของผู้ขาย\": บัญชีผู้ขายเปลี่ยนหลังเลือกเข้ารอบ ตรวจบัญชีผู้ขาย แล้วถอยใบจ่าย/ใบขออนุมัติจ่ายเพื่อเลือกใหม่\n- ปุ่มปล่อยจ่าย/สร้างไฟล์กดไม่ได้: นโยบายกำหนดผู้ปล่อยจ่ายแยก และคุณไม่อยู่ในรายชื่อ หรือเป็นผู้จัดทำ/ผู้อนุมัติของใบนั้น",
-   "en": "## Release an approved run\n1. Check \"Awaiting release\": net amount and any blocked badge\n2. Press \"Release\", pick the document type, then save and post\n3. For transfers, go to \"Bank files to create\", press \"Create file\" and send the file to the bank\n4. For cheques, press \"Open cheque printing\"\n5. When the bank debits the account, reconcile in Bank Reconciliation; the file then shows \"Cleared\"\n\n## The bank rejects a file\n1. Press \"Cancel\" on that file and enter a reason\n2. Fix the problem (e.g. a vendor account), then create a new file from \"Bank files to create\"\n\n## Common problems\n- \"Payee account does not match the vendor's current account\": the vendor account changed after the bill was picked. Check the vendor, then reverse the payment/run to pick again\n- Release or Create file is disabled: the policy requires a separate releaser and you are not listed, or you prepared/approved that run"
+   "th": "## ปล่อยจ่ายรอบที่อนุมัติแล้ว\n1. ดูการ์ด \"รอปล่อยจ่าย\" ตรวจยอดสุทธิและป้ายติดเงื่อนไข\n2. กด \"ปล่อยจ่าย\" เลือกประเภทเอกสาร แล้วบันทึกและ Post\n3. ถ้าโอน ไปที่ \"ไฟล์โอนรอสร้าง\" กด \"สร้างไฟล์\" แล้วส่งไฟล์ให้ธนาคาร\n4. ถ้าจ่ายเช็ค กด \"ไปหน้าพิมพ์เช็ค\"\n5. เมื่อธนาคารตัดยอด กระทบยอดที่หน้ากระทบยอดเงินฝาก ไฟล์จะขึ้น \"เคลียร์ครบ\"\n\n## บันทึกผลการโอนจากธนาคาร\n1. ที่ไฟล์โอน กด \"ผลการโอน\" แล้วเลือกวันที่ผลการโอน\n2. กด \"นำเข้าไฟล์ผลจากธนาคาร\" เลือกคอลัมน์ แล้วกด \"จับคู่รายการ\" ตรวจผล แล้วกด \"บันทึกผลที่จับคู่ได้\" (หรือกดสำเร็จ/ไม่สำเร็จทีละรายการ)\n3. รายการสำเร็จถูกเคลียร์ใน CM แล้ว รายการไม่สำเร็จ เลือกสร้างไฟล์ใหม่ (ไปที่ \"ไฟล์โอนรอสร้าง\") หรือ \"คืนเป็นรอจ่าย\"\n4. ถ้าบันทึกผลผิด กด \"ล้างผล\" (รายการที่เคลียร์แล้ว ต้องยกเลิกการเคลียร์ใน CM ก่อน)\n\n## ธนาคารปฏิเสธไฟล์\n1. กด \"ยกเลิก\" ที่ไฟล์นั้น ใส่เหตุผล\n2. แก้ปัญหา (เช่น บัญชีผู้ขาย) แล้วสร้างไฟล์ใหม่จาก \"ไฟล์โอนรอสร้าง\"\n\n## ปัญหาที่พบบ่อย\n- ไฟล์ที่มีรายการโอนสำเร็จแล้ว ยกเลิกไฟล์ไม่ได้ (กันโอนซ้ำ)\n- \"เลขบัญชีผู้รับไม่ตรงกับบัญชีปัจจุบันของผู้ขาย\": บัญชีผู้ขายเปลี่ยนหลังเลือกเข้ารอบ ตรวจบัญชีผู้ขาย แล้วถอยใบจ่าย/ใบขออนุมัติจ่ายเพื่อเลือกใหม่\n- ปุ่มปล่อยจ่าย/สร้างไฟล์กดไม่ได้: นโยบายกำหนดผู้ปล่อยจ่ายแยก และคุณไม่อยู่ในรายชื่อ หรือเป็นผู้จัดทำ/ผู้อนุมัติของใบนั้น",
+   "en": "## Release an approved run\n1. Check \"Awaiting release\": net amount and any blocked badge\n2. Press \"Release\", pick the document type, then save and post\n3. For transfers, go to \"Bank files to create\", press \"Create file\" and send the file to the bank\n4. For cheques, press \"Open cheque printing\"\n5. When the bank debits the account, reconcile in Bank Reconciliation; the file then shows \"Cleared\"\n\n## Record the bank's transfer results\n1. On the bank file, press \"Results\" and set the result date\n2. Press \"Import bank result file\", pick the columns, press \"Match rows\", check, then \"Save matched results\" (or mark rows one by one)\n3. Successful rows are cleared in CM. For failed rows, either create a new file (in \"Bank files to create\") or \"Return to unpaid\"\n4. Recorded a result by mistake? Press \"Clear result\" (a row already cleared must be uncleared in CM first)\n\n## The bank rejects a file\n1. Press \"Cancel\" on that file and enter a reason\n2. Fix the problem (e.g. a vendor account), then create a new file from \"Bank files to create\"\n\n## Common problems\n- A file with any successful row cannot be cancelled (prevents paying twice)\n- \"Payee account does not match the vendor's current account\": the vendor account changed after the bill was picked. Check the vendor, then reverse the payment/run to pick again\n- Release or Create file is disabled: the policy requires a separate releaser and you are not listed, or you prepared/approved that run"
   },
   "related": [
    "ApPaymentRunScreen",
@@ -1267,6 +1291,132 @@
    "ApVendorScreen",
    "CmBankFileExportScreen",
    "CmCheckPrintScreen",
+   "CmBankReconcileScreen",
+   "ApPaymentScheduleScreen",
+   "ApCashPlanScreen"
+  ]
+ },
+ "ApPaymentScheduleScreen": {
+  "overview": {
+   "th": "ปฏิทินรอบการจ่าย: ตั้งรอบจ่ายประจำ เช่น ทุกวันศุกร์ หรือทุกวันที่ 10 และ 25 ของเดือน แล้วให้ระบบเสนอใบตั้งหนี้ที่ต้องจ่ายในแต่ละวันจ่าย\n\n- ข้อเสนอจ่ายรวมใบตั้งหนี้ที่ครบกำหนดไม่เกินวันจ่าย (บวกจำนวนวันล่วงหน้าที่ตั้งไว้) รวมใบที่เกินกำหนดแล้ว\n- ไม่รวมใบที่อยู่ในใบขออนุมัติจ่ายอื่นแล้ว ผู้ขาย/ใบที่ระงับจ่าย และกรณีโอน ผู้ขายที่ไม่มีบัญชีรับโอนหรือบัญชีรออนุมัติ (ดูเหตุผลได้ในส่วน \"ไม่ได้รวม\")\n- เทียบยอดที่เลือกกับยอดเงินในบัญชีที่จ่าย หักใบขออนุมัติจ่ายอื่นที่ยังไม่จ่ายจากบัญชีเดียวกัน ถ้าเงินไม่พอจะเตือน\n- สร้างใบขออนุมัติจ่ายเป็นร่าง พร้อมวันจ่าย วิธีจ่าย บัญชี และรูปแบบไฟล์/เช็คของรอบ จากนั้นใส่ภาษีหัก ณ ที่จ่ายและมัดจำ แล้วส่งอนุมัติตามปกติ\n- วันจ่ายหนึ่งวันของรอบหนึ่ง สร้างใบได้ใบเดียว\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อเมนู ปุ่มเพิ่มรอบการจ่าย ปุ่มรีเฟรช\n2. การ์ดตัวเลข: รอบที่ใช้งาน วันจ่ายถัดไป วันจ่ายใน 7 วันที่ยังไม่สร้างใบ ใบร่างจากรอบ\n3. รอบการจ่าย: ชื่อรอบ ความถี่ วิธีจ่าย/บัญชี ช่วงวันครบกำหนดที่รวม วันจ่ายถัดไป ปุ่มแก้ไข/ลบ\n4. วันจ่ายที่จะถึง: วันจ่ายของทุกรอบเรียงตามวัน ใบขออนุมัติจ่ายที่สร้างแล้วพร้อมสถานะ ปุ่มดูข้อเสนอจ่าย",
+   "en": "Payment Calendar: set up recurring pay dates, such as every Friday or the 10th and 25th of each month, and let the system propose the bills to pay on each date.\n\n- A proposal includes bills due up to the pay date (plus the schedule's days ahead), overdue bills included\n- It leaves out bills already in another payment run, vendors or bills on hold, and for transfers, vendors with no transfer account or a pending bank change (see the reasons under \"Not included\")\n- The selected total is compared with the pay-from account balance less other unpaid runs on that account; a shortfall is flagged\n- Creates a draft payment run with the schedule's pay date, method, bank account and file/cheque format. Then add withholding tax and deposits and submit for approval as usual\n- One run per schedule per pay date\n\n## Screen parts\n1. Top bar: menu title, Add schedule, Refresh\n2. Summary tiles: active schedules, next pay date, pay dates within 7 days without a run, draft runs from schedules\n3. Payment schedules: name, recurrence, method/account, due-date window, next pay date, Edit/Delete\n4. Upcoming pay dates: every schedule's dates in order, created runs with status, and Propose"
+  },
+  "fields": [
+   {
+    "th": "ความถี่",
+    "en": "Recurs",
+    "d": {
+     "th": "รายสัปดาห์: เลือกวันในสัปดาห์ได้หลายวัน รายเดือน: ใส่วันที่คั่นด้วยจุลภาค ใส่ 31 = วันสุดท้ายของเดือน",
+     "en": "Weekly: pick one or more weekdays. Monthly: enter days separated by commas; 31 means the last day of the month."
+    }
+   },
+   {
+    "th": "ถ้าตรงวันเสาร์-อาทิตย์",
+    "en": "When on a weekend",
+    "d": {
+     "th": "รายเดือนเท่านั้น: เลื่อนเป็นวันศุกร์ก่อนหน้า วันจันทร์ถัดไป หรือไม่เลื่อน",
+     "en": "Monthly only: move to the Friday before, the Monday after, or keep the date."
+    }
+   },
+   {
+    "th": "รวมใบที่ครบกำหนดหลังวันจ่ายไม่เกิน (วัน)",
+    "en": "Bills due up to N days after the pay date",
+    "d": {
+     "th": "0 = เฉพาะใบที่ครบกำหนดไม่เกินวันจ่าย เช่น จ่ายทุกศุกร์และใส่ 6 = รวมใบที่ครบกำหนดก่อนศุกร์ถัดไป",
+     "en": "0 = only bills due on or before the pay date. For a weekly Friday run, 6 covers bills due before the next Friday."
+    }
+   },
+   {
+    "th": "ประเภทการชำระ / จ่ายจากบัญชี",
+    "en": "Payment method / pay from",
+    "d": {
+     "th": "คัดลอกไปที่ใบขออนุมัติจ่ายที่สร้าง โอนและเช็คต้องระบุบัญชีที่จ่าย บัญชีนี้ใช้ตรวจยอดเงินในข้อเสนอจ่าย",
+     "en": "Copied to the created run. Transfers and cheques need a pay-from account; it is also used for the balance check in the proposal."
+    }
+   },
+   {
+    "th": "รูปแบบไฟล์โอน / รูปแบบพิมพ์เช็ค",
+    "en": "Bank file / cheque format",
+    "d": {
+     "th": "ใช้ตอนสร้างไฟล์โอนหรือพิมพ์เช็คที่ศูนย์ปล่อยจ่าย",
+     "en": "Used when creating the bank file or printing cheques in the Payment Release Center."
+    }
+   },
+   {
+    "th": "ไม่รวมผู้ขายที่ตั้งประเภทการชำระหลักเป็นแบบอื่น",
+    "en": "Skip vendors with another main method",
+    "d": {
+     "th": "เช่น รอบโอน จะไม่เสนอผู้ขายที่ตั้งให้รับเช็ค ผู้ขายที่ไม่ได้ตั้งประเภทการชำระหลักยังรวมอยู่",
+     "en": "For example, a transfer schedule does not propose vendors set to receive cheques. Vendors with no main method are still included."
+    }
+   },
+   {
+    "th": "ดูข้อเสนอจ่าย",
+    "en": "Propose",
+    "d": {
+     "th": "เปิดรายการใบที่เข้าเกณฑ์ จัดกลุ่มตามผู้ขาย ติ๊กออกได้ทั้งผู้ขายหรือรายใบ ป้าย \"มีมัดจำ\" = ผู้ขายมีเงินมัดจำคงเหลือ ให้หักในใบขออนุมัติจ่าย",
+     "en": "Opens the qualifying bills grouped by vendor; untick a vendor or single bills. \"Has deposit\" means the vendor has unused deposits to deduct in the run."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ตั้งรอบการจ่าย\n1. กด \"เพิ่มรอบการจ่าย\" ตั้งชื่อ เลือกความถี่และวัน\n2. ใส่จำนวนวันล่วงหน้า เลือกประเภทการชำระ บัญชีที่จ่าย และรูปแบบไฟล์โอนหรือเช็ค\n3. บันทึก วันจ่ายถัดไปจะขึ้นในส่วน \"วันจ่ายที่จะถึง\"\n\n## สร้างใบขออนุมัติจ่ายจากข้อเสนอ\n1. ที่วันจ่ายที่ต้องการ กด \"ดูข้อเสนอจ่าย\"\n2. ตรวจยอดเทียบเงินในบัญชี ติ๊กออกใบที่ยังไม่จ่าย\n3. กด \"สร้างใบขออนุมัติจ่าย (ร่าง)\" ระบบเปิดหน้าข้อมูลขออนุมัติจ่ายให้\n4. ใส่ภาษีหัก ณ ที่จ่าย/มัดจำต่อผู้ขาย แล้วส่งอนุมัติ\n\n## ปัญหาที่พบบ่อย\n- ใบที่คิดว่าควรมีไม่ขึ้น: เปิดส่วน \"ไม่ได้รวม\" ดูเหตุผล หรือตรวจวันครบกำหนดของใบ\n- ลบรอบไม่ได้: รอบนั้นมีใบขออนุมัติจ่ายอ้างอิงแล้ว ให้แก้ไขเป็นปิดใช้งาน",
+   "en": "## Set up a schedule\n1. Tap \"Add schedule\", name it, choose the recurrence and days\n2. Enter days ahead, the payment method, the pay-from account and the bank file or cheque format\n3. Save. The next pay dates appear under \"Upcoming pay dates\"\n\n## Create a payment run from a proposal\n1. On a pay date, tap \"Propose\"\n2. Check the total against the account balance and untick bills you will not pay\n3. Tap \"Create draft run\"; the payment run screen opens\n4. Add withholding tax and deposits per vendor, then submit for approval\n\n## Common issues\n- An expected bill is missing: open \"Not included\" for the reason, or check the bill's due date\n- Cannot delete a schedule: a payment run already uses it; edit it and turn Active off"
+  },
+  "related": [
+   "ApPaymentRunScreen",
+   "ApPaymentReleaseScreen",
+   "ApCashPlanScreen",
+   "ApPaymentPolicyScreen"
+  ]
+ },
+ "ApCashPlanScreen": {
+  "overview": {
+   "th": "แผนการจ่ายและเงินสด: ดูว่าแต่ละสัปดาห์ข้างหน้าต้องจ่ายเท่าไร คาดว่าจะรับเท่าไร และเงินในบัญชีจะพอหรือไม่\n\n- ยอดยกมา = ยอดตามบัญชีของบัญชีธนาคารที่เลือก ณ วันนี้ (หักเช็คและรายการโอนที่ยังรอเคลียร์แล้ว)\n- เงินออก: ใบขออนุมัติจ่ายที่ยังไม่จ่าย ตามวันจ่าย (ยอดสุทธิหลังหัก ณ ที่จ่าย/มัดจำ) และใบตั้งหนี้คงค้างที่ยังไม่อยู่ในใบใด ตามวันครบกำหนด\n- เงินเข้า: ใบแจ้งหนี้ลูกหนี้คงค้าง ตามวันครบกำหนด (ปิดได้)\n- ใบที่ระงับจ่ายแสดงแยก ไม่นับในยอดคงเหลือ\n- คอลัมน์ \"เกินกำหนด\" = ครบกำหนดก่อนวันนี้ สมมติว่าจ่าย/รับทันที ใบขออนุมัติจ่ายที่เลยวันจ่ายแล้วแต่ยังไม่จ่าย นับในสัปดาห์นี้\n\n## ส่วนประกอบของหน้าจอ\n1. แถบบน: ชื่อเมนู วันที่ของข้อมูล ปุ่มไปปฏิทินรอบการจ่าย ปุ่มรีเฟรช\n2. การ์ดตัวเลข: ยอดเงินในบัญชีวันนี้ ยอดที่ต้องจ่าย ยอดที่คาดว่าจะรับ ยอดคงเหลือต่ำสุดและสัปดาห์ที่เกิด\n3. แผนรายสัปดาห์: ยอดยกมา เงินเข้า เงินออก คงเหลือคาดการณ์ (ติดลบเป็นสีแดง) กดที่ตัวเลขเพื่อดูรายการเอกสาร\n4. ตั้งค่าแผน: จำนวนสัปดาห์ บัญชีที่นับ และรวมยอดลูกหนี้หรือไม่",
+   "en": "Payment & Cash Plan: see how much must be paid and is expected in each coming week, and whether the bank balance will cover it.\n\n- Opening = book balance of the selected bank accounts today (uncleared cheques and transfers already deducted)\n- Out: unpaid payment runs by pay date (net after WHT/deposit) and open bills not in any run by due date\n- In: open customer invoices by due date (can be turned off)\n- Bills on hold are shown separately and not counted\n- The \"Overdue\" column is everything due before today, assumed paid/received now; runs past their pay date but unpaid count in this week\n\n## Screen parts\n1. Top bar: menu title, data date, Payment calendar shortcut, Refresh\n2. Summary tiles: bank balance today, to pay, expected receipts, lowest projected balance and its week\n3. Weekly plan: opening, in, out, projected balance (red when negative). Tap an amount to see the documents\n4. Plan settings: number of weeks, accounts counted, and whether to include customer receipts"
+  },
+  "fields": [
+   {
+    "th": "บัญชีที่นับ",
+    "en": "Bank accounts",
+    "d": {
+     "th": "ค่าเริ่มต้นคือทุกบัญชีธนาคารที่ใช้งาน (ไม่รวมเงินสดย่อย) เลือกเฉพาะบัญชีที่ใช้จ่ายเจ้าหนี้ได้ ใบขออนุมัติจ่ายที่ระบุบัญชีอื่นจะไม่ถูกนับ",
+     "en": "Defaults to all active bank accounts (petty cash excluded). Narrow it to the accounts used for supplier payments; runs paying from other accounts are then left out."
+    }
+   },
+   {
+    "th": "ใบขออนุมัติจ่ายที่ยังไม่จ่าย",
+    "en": "Payment runs not paid yet",
+    "d": {
+     "th": "สถานะร่าง รออนุมัติ และอนุมัติแล้ว ใช้ยอดสุทธิ ตามวันจ่ายในใบ",
+     "en": "Draft, submitted and approved runs, at their net amount, on their pay date."
+    }
+   },
+   {
+    "th": "ใบตั้งหนี้ที่ยังไม่เข้ารอบ",
+    "en": "Bills not in a run",
+    "d": {
+     "th": "ใบตั้งหนี้คงค้างที่ยังไม่อยู่ในใบขออนุมัติจ่ายใด ตามวันครบกำหนด (ไม่มีวันครบกำหนด ใช้วันที่เอกสาร)",
+     "en": "Open bills not in any payment run, by due date (document date when there is none)."
+    }
+   },
+   {
+    "th": "คาดว่าจะรับจากลูกหนี้",
+    "en": "Expected from customers",
+    "d": {
+     "th": "ยอดคงค้างของใบแจ้งหนี้/ใบเพิ่มหนี้ลูกหนี้ตามวันครบกำหนด เป็นการประมาณ ลูกค้าอาจจ่ายช้ากว่ากำหนด",
+     "en": "Open customer invoice and debit note balances by due date. An estimate: customers may pay late."
+    }
+   }
+  ],
+  "steps": {
+   "th": "## ตรวจเงินพอจ่ายไหม\n1. เลือกบัญชีที่ใช้จ่ายเจ้าหนี้ และจำนวนสัปดาห์\n2. ดูแถว \"คงเหลือคาดการณ์\" สัปดาห์ที่ติดลบเป็นสีแดง\n3. กดที่ตัวเลขเงินออกของสัปดาห์นั้นเพื่อดูใบ แล้วตัดสินใจเลื่อนใบ เตรียมเงิน หรือระงับจ่าย\n\n## ปัญหาที่พบบ่อย\n- ยอดยกมาไม่ตรง statement: ยอดยกมาเป็นยอดตามบัญชี หักเช็คที่ยังไม่ขึ้นเงินแล้ว กระทบยอดที่หน้ากระทบยอดเงินฝาก\n- ยอดเงินออกสูงเกินจริง: ใบตั้งหนี้ที่ยังไม่เข้ารอบนับทุกใบตามวันครบกำหนด รวมใบที่อาจหักกลบหรือลดหนี้ภายหลัง",
+   "en": "## Check whether funds cover payments\n1. Pick the accounts used for supplier payments and the number of weeks\n2. Look at \"Projected balance\"; negative weeks are red\n3. Tap that week's outgoing amount to see the documents, then decide to postpone, arrange funds or hold\n\n## Common issues\n- Opening differs from the statement: it is the book balance with uncashed cheques already deducted; reconcile in Bank Reconciliation\n- Outgoing looks too high: every open bill not in a run counts on its due date, including ones that may later be netted or credited"
+  },
+  "related": [
+   "ApPaymentScheduleScreen",
+   "ApPaymentRunScreen",
+   "ApPaymentReleaseScreen",
    "CmBankReconcileScreen"
   ]
  }
