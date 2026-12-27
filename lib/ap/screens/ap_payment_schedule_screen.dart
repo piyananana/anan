@@ -523,6 +523,7 @@ class _ProposalDialogState extends State<_ProposalDialog> with ImMasterKit {
   bool _loading = true;
   bool _busy = false;
   bool _showExcluded = false;
+  bool _useCn = true; // หักใบลดหนี้อัตโนมัติ
   Map<String, dynamic> _p = const {};
   final Set<int> _picked = {};
 
@@ -568,7 +569,7 @@ class _ProposalDialogState extends State<_ProposalDialog> with ImMasterKit {
   Future<void> _create() async {
     setState(() => _busy = true);
     try {
-      final r = await widget.svc.createFromProposal(widget.schedule['id'] as int, widget.payDate, _picked.toList());
+      final r = await widget.svc.createFromProposal(widget.schedule['id'] as int, widget.payDate, _picked.toList(), useCreditNotes: _useCn);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${r['message'] ?? ''}'), duration: const Duration(seconds: 6)));
       Navigator.pop(context, true);
@@ -579,6 +580,22 @@ class _ProposalDialogState extends State<_ProposalDialog> with ImMasterKit {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  // หักใบลดหนี้ของผู้ขาย: ใบเก่าก่อน รวมไม่เกินยอดที่เลือกจ่าย (เหมือน backend creditNoteDeductions) → [(doc_no, amount)]
+  List<(String, double)> _cnFor(int vendorId, double gross) {
+    if (!_useCn) return const [];
+    final out = <(String, double)>[];
+    var room = gross;
+    for (final c in _list('credit_notes').where((c) => c['vendor_id'] == vendorId)) {
+      if (room <= 0.005) break;
+      final avail = _n(c['available_lc']);
+      final amt = ((avail < room ? avail : room) * 100).round() / 100;
+      if (amt <= 0) continue;
+      out.add(('${c['doc_no']}', amt));
+      room -= amt;
+    }
+    return out;
   }
 
   String _vName(Map<String, dynamic> r) =>
@@ -601,7 +618,7 @@ class _ProposalDialogState extends State<_ProposalDialog> with ImMasterKit {
           color: short ? ImKit.redSoft : const Color(0xFFF7F9FB), border: Border.all(color: short ? ImKit.red : ImKit.line), borderRadius: BorderRadius.circular(8)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Wrap(runSpacing: 6, children: [
-          cell(_e ? 'Selected to pay' : 'ยอดที่เลือกจ่าย', _money.format(selected), bold: true),
+          cell(_e ? 'Selected to pay (net)' : 'ยอดที่เลือกจ่าย (สุทธิ)', _money.format(selected), bold: true),
           if (b != null) ...[
             cell(_e ? 'Book balance today' : 'ยอดเงินในบัญชีวันนี้', _money.format(_n(b['balance']))),
             cell(_e ? 'Other unpaid runs' : 'ใบขออนุมัติจ่ายอื่นที่ยังไม่จ่าย', _money.format(_n(b['committed']))),
@@ -631,12 +648,19 @@ class _ProposalDialogState extends State<_ProposalDialog> with ImMasterKit {
     final items = _list('items');
     final excluded = _list('excluded');
     final existing = _p['existing'] as Map<String, dynamic>?;
-    final selected = items.where((i) => _picked.contains(i['txn_id'])).fold(0.0, (t, i) => t + _n(i['balance_amount_lc']));
+    final gross = items.where((i) => _picked.contains(i['txn_id'])).fold(0.0, (t, i) => t + _n(i['balance_amount_lc']));
     // จัดกลุ่มตามผู้ขาย
     final byVendor = <int, List<Map<String, dynamic>>>{};
     for (final i in items) {
       byVendor.putIfAbsent(i['vendor_id'] as int, () => []).add(i);
     }
+    var cnTotal = 0.0;
+    for (final g in byVendor.values) {
+      final vSum = g.where((i) => _picked.contains(i['txn_id'])).fold(0.0, (t, i) => t + _n(i['balance_amount_lc']));
+      cnTotal += _cnFor(g.first['vendor_id'] as int, vSum).fold(0.0, (t, c) => t + c.$2);
+    }
+    final selected = ((gross - cnTotal) * 100).round() / 100;
+    final hasCn = _list('credit_notes').isNotEmpty;
     final rows = <List<Widget>>[];
     final colors = <Color?>[];
     for (final g in byVendor.values) {
@@ -687,6 +711,17 @@ class _ProposalDialogState extends State<_ProposalDialog> with ImMasterKit {
         ]);
         colors.add(null);
       }
+      for (final c in _cnFor(g.first['vendor_id'] as int, vSum)) {
+        rows.add([
+          const SizedBox(),
+          Padding(padding: const EdgeInsets.only(left: 16), child: kCell('${e ? 'Less credit note' : 'หักใบลดหนี้'} ${c.$1}', color: ImKit.ok)),
+          kCell(''),
+          kCell(''),
+          kCell(''),
+          kCell('-${_money.format(c.$2)}', mono: true, color: ImKit.ok),
+        ]);
+        colors.add(null);
+      }
     }
 
     return AlertDialog(
@@ -713,6 +748,21 @@ class _ProposalDialogState extends State<_ProposalDialog> with ImMasterKit {
                     const SizedBox(height: 8),
                   ],
                   _bankBox(selected),
+                  if (hasCn)
+                    SwitchListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: _useCn,
+                      onChanged: existing != null ? null : (v) => setState(() => _useCn = v),
+                      title: Text(
+                          e
+                              ? 'Deduct open credit notes automatically (${_money.format(cnTotal)})'
+                              : 'หักใบลดหนี้ที่ค้างอยู่ให้อัตโนมัติ (${_money.format(cnTotal)})',
+                          style: const TextStyle(fontSize: 13)),
+                      subtitle: Text(
+                          e ? 'Oldest first, never more than the amount paid to that vendor' : 'หักใบเก่าก่อน ไม่เกินยอดที่จ่ายให้ผู้ขายรายนั้น',
+                          style: const TextStyle(fontSize: 12)),
+                    ),
                   const SizedBox(height: 10),
                   kTable(
                     [
@@ -762,8 +812,8 @@ class _ProposalDialogState extends State<_ProposalDialog> with ImMasterKit {
                   ],
                   const SizedBox(height: 8),
                   kNote(e
-                      ? 'The run is created as a draft. Add withholding tax and deposit deductions per vendor in the payment run, then submit it for approval.'
-                      : 'ระบบสร้างใบขออนุมัติจ่ายเป็นร่าง ให้ใส่ภาษีหัก ณ ที่จ่ายและหักมัดจำต่อผู้ขายในหน้าข้อมูลขออนุมัติจ่าย แล้วส่งอนุมัติตามปกติ'),
+                      ? 'The run is created as a draft. Add withholding tax and deposit deductions per vendor in the payment run (credit notes can be changed there too), then submit it for approval.'
+                      : 'ระบบสร้างใบขออนุมัติจ่ายเป็นร่าง ให้ใส่ภาษีหัก ณ ที่จ่ายและหักมัดจำต่อผู้ขายในหน้าข้อมูลขออนุมัติจ่าย (แก้ยอดหักใบลดหนี้ได้ที่นั่นด้วย) แล้วส่งอนุมัติตามปกติ'),
                 ]),
               ),
       ),

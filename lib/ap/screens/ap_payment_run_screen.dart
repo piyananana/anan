@@ -331,8 +331,9 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
   double _grossOf(int vendorId) => _lineRows.where((r) => r.source.vendorId == vendorId).fold(0.0, (s, r) => s + _amtOf(r));
   List<ApPaymentRunDeduction> _dedOf(int vendorId) => _deductions.where((d) => d.vendorId == vendorId).toList();
   double get _totalWht => _deductions.where((d) => d.isWht).fold(0.0, (s, d) => s + d.amountLc);
-  double get _totalAdvance => _deductions.where((d) => !d.isWht).fold(0.0, (s, d) => s + d.amountLc);
-  double get _netPayment => ((_totalPayment - _totalWht - _totalAdvance) * 100).round() / 100;
+  double get _totalAdvance => _deductions.where((d) => d.isAdvance).fold(0.0, (s, d) => s + d.amountLc);
+  double get _totalCn => _deductions.where((d) => d.isCn).fold(0.0, (s, d) => s + d.amountLc);
+  double get _netPayment => ((_totalPayment - _totalWht - _totalAdvance - _totalCn) * 100).round() / 100;
 
   // ประเภทการชำระที่จ่ายผ่านธนาคาร ต้องเลือกบัญชีธนาคารที่จ่าย (backend ตรวจตอนส่งอนุมัติ/ส่งชำระ)
   bool get _needsBank => const ['TRANSFER', 'CHECK', 'MOBILE_BANKING'].contains(_selectedPaymentMethod?.methodType.toUpperCase());
@@ -962,8 +963,8 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
             if (run.deductions.isNotEmpty)
               Text(
                 isEnglish
-                    ? 'Bills: ${_fmt.format(run.grossAmountLc)} · deductions (WHT / deposit): ${_fmt.format(run.grossAmountLc - run.totalAmountLc)}'
-                    : 'ยอดใบตั้งหนี้: ${_fmt.format(run.grossAmountLc)} · หัก ณ ที่จ่าย/มัดจำ: ${_fmt.format(run.grossAmountLc - run.totalAmountLc)}',
+                    ? 'Bills: ${_fmt.format(run.grossAmountLc)} · deductions (WHT / deposit / credit notes): ${_fmt.format(run.grossAmountLc - run.totalAmountLc)}'
+                    : 'ยอดใบตั้งหนี้: ${_fmt.format(run.grossAmountLc)} · หัก ณ ที่จ่าย/มัดจำ/ใบลดหนี้: ${_fmt.format(run.grossAmountLc - run.totalAmountLc)}',
                 style: const TextStyle(fontSize: 13),
               ),
             Text(
@@ -1169,7 +1170,9 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
       for (final d in ded) {
         final label = d.isWht
             ? '${e ? 'Less WHT' : 'หัก ณ ที่จ่าย'} ${d.whtType ?? ''} ${d.whtRate.toStringAsFixed(d.whtRate % 1 == 0 ? 0 : 2)}% (${e ? 'base' : 'ฐาน'} ${_fmt.format(d.baseAmountLc)})'
-            : '${e ? 'Less deposit' : 'หักเงินมัดจำ'} ${d.advanceDocNo ?? ''}';
+            : d.isCn
+                ? '${e ? 'Less credit note' : 'หักใบลดหนี้'} ${d.advanceDocNo ?? ''}'
+                : '${e ? 'Less deposit' : 'หักเงินมัดจำ'} ${d.advanceDocNo ?? ''}';
         rows.add([
           Padding(padding: const EdgeInsets.only(left: 20), child: kCell(label, color: ImKit.amber)),
           kCell(''),
@@ -1254,6 +1257,13 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
           kCell(''),
           kCell(_fmt.format(_totalAdvance), mono: true, bold: true),
         ],
+      if (_totalCn > 0)
+        [
+          kCell(e ? 'Vendor AP account (credit notes)' : 'บัญชีเจ้าหนี้ของผู้ขาย (ใบลดหนี้)', bold: true),
+          kCell(e ? 'Credit note deduction' : 'หักใบลดหนี้', color: ImKit.ink2),
+          kCell(''),
+          kCell(_fmt.format(_totalCn), mono: true, bold: true),
+        ],
     ];
     return kCard(
       title: e ? 'Journal' : 'รายการบัญชี',
@@ -1335,10 +1345,10 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
           ImKpi(
               e ? 'Net payment' : 'ยอดจ่ายสุทธิ',
               _fmt.format(_netPayment),
-              _totalWht + _totalAdvance > 0
+              _totalWht + _totalAdvance + _totalCn > 0
                   ? (e
-                      ? 'bills ${_fmt.format(_totalPayment)} · WHT ${_fmt.format(_totalWht)} · deposit ${_fmt.format(_totalAdvance)}'
-                      : 'ใบตั้งหนี้ ${_fmt.format(_totalPayment)} · หัก ณ ที่จ่าย ${_fmt.format(_totalWht)} · มัดจำ ${_fmt.format(_totalAdvance)}')
+                      ? 'bills ${_fmt.format(_totalPayment)} · WHT ${_fmt.format(_totalWht)} · deposit ${_fmt.format(_totalAdvance)}${_totalCn > 0 ? ' · CN ${_fmt.format(_totalCn)}' : ''}'
+                      : 'ใบตั้งหนี้ ${_fmt.format(_totalPayment)} · หัก ณ ที่จ่าย ${_fmt.format(_totalWht)} · มัดจำ ${_fmt.format(_totalAdvance)}${_totalCn > 0 ? ' · ใบลดหนี้ ${_fmt.format(_totalCn)}' : ''}')
                   : (e ? '$vendors vendors · ${_lineRows.length} bills' : '$vendors ผู้ขาย · ${_lineRows.length} ใบ')),
           ImKpi(e ? 'Partial payments' : 'จ่ายบางส่วน', '$partial', e ? 'less than the bill amount' : 'ยอดจ่ายน้อยกว่ายอดใบตั้งหนี้', warn: partial > 0),
           if (transfer) ImKpi(e ? 'No bank account' : 'ไม่มีบัญชีธนาคาร', '${noBank.length}', noBank.isEmpty ? (e ? 'all vendors can be paid by transfer' : 'โอนได้ทุกราย') : noBank.take(3).join(', '), warn: noBank.isNotEmpty),

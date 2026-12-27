@@ -161,6 +161,11 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
   List<ApOpenInvoice> _openAdvances = [];
   final Map<int, TextEditingController> _advanceCtrlMap = {};
 
+  // ใบลดหนี้ที่หัก (ใบจ่ายชำระ 80 — applyType 'cn')
+  List<_ApplyRow> _cnRows = [];
+  List<ApOpenInvoice> _openCns = [];
+  final Map<int, TextEditingController> _cnCtrlMap = {};
+
   // RA rows (for Payment 80 — apply via RA, stored as applyType='ra_invoice')
   List<_ApplyRow> _raRows = [];
 
@@ -265,6 +270,9 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
     for (final r in _detailRows) r.dispose();
     for (final c in _applyCtrlMap.values) c.dispose();
     for (final c in _advanceCtrlMap.values) c.dispose();
+    for (final c in _cnCtrlMap.values) {
+      c.dispose();
+    }
     for (final c in _advanceRefundCtrlMap.values) c.dispose();
     for (final r in _paymentRows) r.dispose();
     for (final r in _glEditRows) r.dispose();
@@ -441,6 +449,15 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
                   appliedToTotal: a.appliedAmountLc,
                   appliedAmountLc: _fcAmt(a),
                 )).toList();
+        _cnRows = data.applies
+            .where((a) => a.applyType == 'cn')
+            .map((a) => _ApplyRow(
+                  appliedToId: a.appliedToId,
+                  appliedToDocNo: a.appliedToDocNo ?? '',
+                  appliedToDocDate: a.appliedToDocDate,
+                  appliedToTotal: a.appliedAmountLc,
+                  appliedAmountLc: _fcAmt(a),
+                )).toList();
         _raRows = data.applies
             .where((a) => a.applyType == 'ra_invoice')
             .map((a) => _ApplyRow(
@@ -470,6 +487,7 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
       if (_hasApplySection && _selectedVendor?.id != null) {
         await _loadOpenInvoicesKeepApplied(_selectedVendor!.id!);
         await _loadOpenAdvancesKeepApplied(_selectedVendor!.id!);
+        if (_isPayment) await _loadOpenCnsKeepApplied(_selectedVendor!.id!);
       } else if (_isPurchaseInvoice && _selectedVendor?.id != null) {
         await _loadOpenAdvancesKeepApplied(_selectedVendor!.id!);
       }
@@ -507,6 +525,11 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
       for (final c in _applyCtrlMap.values) c.dispose(); _applyCtrlMap.clear();
       _advanceRows = []; _openAdvances = [];
       for (final c in _advanceCtrlMap.values) c.dispose(); _advanceCtrlMap.clear();
+      _cnRows = []; _openCns = [];
+      for (final c in _cnCtrlMap.values) {
+        c.dispose();
+      }
+      _cnCtrlMap.clear();
       _raRows = [];
       _advanceRefundRows = []; _openAdvancesForRefund = [];
       for (final c in _advanceRefundCtrlMap.values) c.dispose(); _advanceRefundCtrlMap.clear();
@@ -522,7 +545,7 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
     if (_isPayment) {
       subFc = _applyRows.fold(0.0, (s, a) => s + a.appliedAmountLc);
       final advance = _advanceRows.fold(0.0, (s, a) => s + a.appliedAmountLc);
-      subFc = subFc - advance;
+      subFc = subFc - advance - _cnTotal;
     } else if (_isRA) {
       subFc = _applyRows.fold(0.0, (s, a) => s + a.appliedAmountLc);
     } else if (_isAdvanceRefund) {
@@ -621,6 +644,31 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
   }
 
 
+  double get _cnTotal => _isPayment ? _cnRows.fold(0.0, (s, a) => s + a.appliedAmountLc) : 0;
+
+  Future<void> _loadOpenCns(int vendorId) async {
+    try {
+      final cns = await _service.fetchOpenCreditNotes(vendorId, transactionId: _transactionId);
+      for (final c in _cnCtrlMap.values) {
+        c.dispose();
+      }
+      _cnCtrlMap.clear();
+      if (mounted) setState(() { _openCns = cns; _cnRows = []; });
+    } catch (_) {}
+  }
+
+  Future<void> _loadOpenCnsKeepApplied(int vendorId) async {
+    try {
+      final cns = await _service.fetchOpenCreditNotes(vendorId, transactionId: _transactionId);
+      final openIds = cns.map((i) => i.id).toSet();
+      final missing = _cnRows.where((a) => !openIds.contains(a.appliedToId))
+          .map((a) => ApOpenInvoice(id: a.appliedToId, docNo: a.appliedToDocNo,
+              docDate: a.appliedToDocDate, totalAmountLc: a.appliedToTotal,
+              balanceAmountLc: a.appliedAmountLc)).toList();
+      if (mounted) setState(() => _openCns = [...cns, ...missing]);
+    } catch (_) {}
+  }
+
   Future<void> _loadOpenAdvancesForRefund(int vendorId) async {
     try {
       final adv = await _service.fetchOpenAdvances(vendorId);
@@ -692,6 +740,7 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
     if (_hasApplySection && vendor != null) {
       _loadOpenInvoices(vendor.id!);
       _loadOpenAdvances(vendor.id!);
+      if (_isPayment) _loadOpenCns(vendor.id!);
     } else if (_isPurchaseInvoice && vendor != null) {
       _loadOpenAdvances(vendor.id!);
     }
@@ -995,6 +1044,13 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
             appliedAmountLc: a.appliedAmountLc * lc,
             applyType: _isPurchaseInvoice ? 'inv_advance' : 'advance',
           )),
+      if (_isPayment)
+        ..._cnRows.map((a) => ApTransactionApply(
+              appliedToId: a.appliedToId, appliedToDocNo: a.appliedToDocNo,
+              appliedAmountFc: a.appliedAmountLc,
+              appliedAmountLc: a.appliedAmountLc * lc,
+              applyType: 'cn',
+            )),
       ..._raRows.map((a) => ApTransactionApply(
             appliedToId: a.appliedToId, appliedToDocNo: a.appliedToDocNo,
             appliedAmountFc: a.appliedAmountLc,
@@ -1093,6 +1149,12 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isEnglish
           ? 'Please enter the vendor tax invoice no. (this document has input VAT)'
           : 'กรุณาระบุเลขที่ใบกำกับภาษีของผู้ขาย (เอกสารมีภาษีซื้อ)')));
+      return;
+    }
+    if (_isPayment && _cnRows.isNotEmpty && _cnTotal > _applyRows.fold(0.0, (s, a) => s + a.appliedAmountLc) + 0.005) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isEnglish
+          ? 'Credit notes deducted exceed the invoices paid'
+          : 'ยอดหักใบลดหนี้เกินยอดชำระใบตั้งหนี้')));
       return;
     }
     if (_invAdvanceTotal > _totalAmountFc + 0.005) {
@@ -1424,6 +1486,8 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
                 // ใบจ่ายชำระ: หักเงินมัดจำตอนจ่าย (ใบตั้งหนี้หักในการ์ดสรุปยอด)
                 if (_isPayment) ...[
                   _buildAdvanceSection(),
+                  const SizedBox(height: 16),
+                  _buildCnSection(),
                   const SizedBox(height: 16),
                 ],
                 if (_hasAdvanceRefund) ...[
@@ -2501,6 +2565,72 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
     );
   }
 
+  // ── หักใบลดหนี้ (ใบจ่ายชำระ apply_type 'cn') ─────────────────────────────
+  Widget _buildCnSection() {
+    final isEnglish = _isEnglish;
+    final isFc = _selectedCurrency?.baseCurrencyFlag == false;
+    final sfx = isFc ? ' (${_selectedCurrency?.currencyCode ?? 'FC'})' : '';
+    final rows = <List<Widget>>[
+      for (final cn in _openCns)
+        () {
+          final existing = _cnRows.where((a) => a.appliedToId == cn.id).firstOrNull;
+          final ctrl = _cnCtrlMap.putIfAbsent(cn.id, () => TextEditingController(text: existing?.appliedAmountLc.toStringAsFixed(2) ?? ''));
+          final balance = _docAmt(cn, cn.balanceAmountLc);
+          return <Widget>[
+            Text(cn.docNo, style: const TextStyle(fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(cn.docDate != null ? _dateFmt.format(cn.docDate!) : '—', style: _numStyle),
+            cn.reservedLc > 0.005
+                ? Tooltip(
+                    message: isEnglish
+                        ? 'Reserved in an unpaid payment run; deducting here makes that run fail at release'
+                        : 'ถูกกันไว้ในใบขออนุมัติจ่ายที่ยังไม่จ่าย ถ้าหักที่นี่ ใบนั้นจะส่งชำระไม่ผ่าน',
+                    child: _chip('${isEnglish ? 'In run' : 'กันไว้'} ${_fmt.format(cn.reservedLc)}', const Color(0xFF8A4B00), const Color(0xFFFFF0D9)))
+                : (cn.taxInvoiceNo ?? cn.refNo ?? '').isEmpty
+                    ? docDash
+                    : Text(cn.taxInvoiceNo ?? cn.refNo ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(_fmt.format(_docAmt(cn, cn.totalAmountLc)), style: _numStyle),
+            Text(_fmt.format(balance), style: _numStyle.copyWith(color: Colors.green[800])),
+            _applyAmountCell(ctrl, existing?.appliedAmountLc, (amount) => _upsertApply(
+                _cnRows,
+                (a) => _ApplyRow(appliedToId: cn.id, appliedToDocNo: cn.docNo, appliedToDocDate: cn.docDate, appliedToTotal: balance, appliedAmountLc: a),
+                cn.id,
+                amount)),
+          ];
+        }(),
+    ];
+    return _card(
+      isEnglish ? 'Credit Note Deduction' : 'หักใบลดหนี้',
+      chips: [
+        if (_selectedVendor != null)
+          _chip(isEnglish ? '${_openCns.length} open · ${_cnRows.length} selected' : 'ค้าง ${_openCns.length} ใบ · เลือก ${_cnRows.length}',
+              const Color(0xFF1B5E20), const Color(0xFFE8F5E9)),
+      ],
+      [
+        if (_selectedVendor == null)
+          Text(isEnglish ? 'Please select a vendor first' : 'กรุณาเลือกเจ้าหนี้ก่อน', style: const TextStyle(color: Colors.grey))
+        else
+          _gridTable(
+            cols: [
+              (isEnglish ? 'Credit Note No.' : 'เลขที่ใบลดหนี้', 0, 1, false),
+              (isEnglish ? 'Date' : 'วันที่', 92, 1, false),
+              (isEnglish ? 'Vendor Ref.' : 'เลขที่อ้างอิง (ผู้ขาย)', 140, 2, false),
+              ('${isEnglish ? 'Amount' : 'ยอดลดหนี้'}$sfx', 112, 3, true),
+              ('${isEnglish ? 'Balance' : 'คงเหลือ'}$sfx', 112, 3, true),
+              ('${isEnglish ? 'Deduct' : 'หักครั้งนี้'}$sfx', 124, 3, true),
+            ],
+            groupTitle: (g) => g == 1 ? (isEnglish ? 'Credit note' : 'ใบลดหนี้') : g == 2 ? (isEnglish ? 'Reference' : 'อ้างอิง') : (isEnglish ? 'Amounts' : 'ยอด'),
+            rows: rows,
+            footer: [
+              _footerLabel(isEnglish ? 'Total deducted' : 'หักใบลดหนี้รวม'),
+              for (var i = 0; i < 4; i++) const SizedBox.shrink(),
+              _footerAmount(_cnTotal),
+            ],
+            empty: Text(isEnglish ? 'No open credit notes' : 'ไม่มีใบลดหนี้ค้าง', style: const TextStyle(color: Colors.grey)),
+          ),
+      ],
+    );
+  }
+
   // ── จับคู่ชำระหนี้ (ใบจ่ายชำระ) / เลือกใบตั้งหนี้ (ใบแจ้งชำระ) ─────────────────────
   Widget _buildApplySection() {
     final isEnglish = _isEnglish;
@@ -2999,6 +3129,7 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
       if (_isPayment) ...[
         _sumRow(isEnglish ? 'Invoices paid' : 'ยอดชำระใบตั้งหนี้', payTotal),
         if (payAdvance > 0) _sumRow(isEnglish ? 'Less: deposit deducted' : 'หัก เงินมัดจำ', -payAdvance, neg: true),
+        if (_cnTotal > 0) _sumRow(isEnglish ? 'Less: credit notes' : 'หัก ใบลดหนี้', -_cnTotal, neg: true),
       ],
       if (wht > 0) _sumRow(isEnglish ? 'Less: withholding tax' : 'หัก ภาษี ณ ที่จ่าย', -wht, neg: true),
       const SizedBox(height: 6),
@@ -3481,6 +3612,9 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
         for (final a in _applyRows) {
           lines.add(_GlLine(notSetupApLabel, apDesc, '$payDesc ${a.appliedToDocNo}', a.appliedAmountLc * lc, 0, isFcDoc ? a.appliedAmountLc : 0, 0));
         }
+        for (final a in _cnRows) {
+          lines.add(_GlLine(notSetupApLabel, apDesc, '${isEnglish ? 'Credit note' : 'หักใบลดหนี้'} ${a.appliedToDocNo}', 0, a.appliedAmountLc * lc, 0, isFcDoc ? a.appliedAmountLc : 0));
+        }
         if (lines.isNotEmpty) {
           lines.add(_GlLine(notSetupCashLabel, cashBankLabel, payTransactionDesc, 0, _totalAmountFc * lc, 0, isFcDoc ? _totalAmountFc : 0));
         }
@@ -3692,6 +3826,14 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
         final name = acc == apAccountId ? apName : acctName(acc, apName);
         lines.add(_GlLine(code, name.isEmpty ? 'AP Account' : name, '$payDesc ${a.appliedToDocNo}', a.appliedAmountLc * lc, 0, isFcDoc ? a.appliedAmountLc : 0, 0));
       }
+      // หักใบลดหนี้: Cr บัญชีเจ้าหนี้ที่ใบลดหนี้ลงไว้ (เหมือน backend)
+      final cnAccount = <int, int?>{for (final cn in _openCns) cn.id: cn.apAccountId};
+      for (final a in _cnRows) {
+        final acc = cnAccount[a.appliedToId] ?? apAccountId;
+        final code = acc == apAccountId ? apCode : acctCode(acc, '—');
+        final name = acc == apAccountId ? apName : acctName(acc, apName);
+        lines.add(_GlLine(code, name.isEmpty ? 'AP Account' : name, '${isEnglish ? 'Credit note' : 'หักใบลดหนี้'} ${a.appliedToDocNo}', 0, a.appliedAmountLc * lc, 0, isFcDoc ? a.appliedAmountLc : 0));
+      }
       if (totalWht > 0) {
         lines.add(_GlLine(setup.whtPayableAccountCode ?? '—', acctName(setup.whtPayableAccountId, setup.whtPayableAccountName ?? 'WHT Payable'), isEnglish ? 'Withholding Tax' : 'ภาษีหัก ณ ที่จ่าย', 0, totalWht * lc, 0, isFcDoc ? totalWht : 0));
       }
@@ -3720,6 +3862,20 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
         deferredVatLc += inv.deferredVatAmountLc * ratio;
         deferredVatFc += inv.deferredVatAmountFc * ratio;
       }
+      // ใบลดหนี้ที่หัก: กลับรายการ VAT รอตัดของใบลดหนี้ตามสัดส่วน (ลดยอดที่รับรู้)
+      for (final a in _cnRows) {
+        final cn = _openCns.where((i) => i.id == a.appliedToId).firstOrNull;
+        if (cn == null || cn.totalAmountFc == 0 || cn.deferredVatAmountLc == 0) continue;
+        final ratio = a.appliedAmountLc / cn.totalAmountFc;
+        deferredVatLc -= cn.deferredVatAmountLc * ratio;
+        deferredVatFc -= cn.deferredVatAmountFc * ratio;
+      }
+      if (deferredVatLc < -0.005) {
+        lines.add(_GlLine(setup.vatPendingInputAccountCode ?? '—', acctName(setup.vatPendingInputAccountId, setup.vatPendingInputAccountName ?? 'Deferred VAT'),
+            isEnglish ? 'Credit note deferred VAT' : 'VAT รอตัดของใบลดหนี้', -deferredVatLc, 0, isFcDoc ? -deferredVatFc : 0, 0));
+        lines.add(_GlLine(setup.vatInputAccountCode ?? '—', acctName(setup.vatInputAccountId, setup.vatInputAccountName ?? 'VAT Input'),
+            isEnglish ? 'Credit note deferred VAT' : 'VAT รอตัดของใบลดหนี้', 0, -deferredVatLc, 0, isFcDoc ? -deferredVatFc : 0));
+      }
       if (deferredVatLc > 0.005) {
         lines.add(_GlLine(setup.vatInputAccountCode ?? '—', acctName(setup.vatInputAccountId, setup.vatInputAccountName ?? 'VAT Input'),
             isEnglish ? 'Recognize Deferred VAT' : 'รับรู้ VAT รอตัดบัญชี', deferredVatLc, 0, isFcDoc ? deferredVatFc : 0, 0));
@@ -3727,7 +3883,7 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
             isEnglish ? 'Deferred VAT Recognized' : 'VAT รอตัดบัญชีที่รับรู้', 0, deferredVatLc, 0, isFcDoc ? deferredVatFc : 0));
       }
       if (_paymentRows.isEmpty) {
-        final netCash = _applyRows.fold(0.0, (s, a) => s + a.appliedAmountLc) - totalAdv - totalWht;
+        final netCash = _applyRows.fold(0.0, (s, a) => s + a.appliedAmountLc) - totalAdv - _cnTotal - totalWht;
         if (netCash > 0.005) lines.add(_GlLine(setup.cashAccountCode ?? '—', acctName(setup.cashAccountId, setup.cashAccountName ?? cashFallback), payTransactionDesc, 0, netCash * lc, 0, isFcDoc ? netCash : 0));
       } else {
         for (final p in _paymentRows) {

@@ -210,10 +210,12 @@ class _ApCashPlanScreenState extends State<ApCashPlanScreen> with ImMasterKit {
           if (_includeAr) line(e ? '+ Expected from customers' : '+ คาดว่าจะรับจากลูกหนี้', 'ar_in', kind: 'AR', color: ImKit.ok),
           line(e ? '- Payment runs not paid yet' : '- ใบขออนุมัติจ่ายที่ยังไม่จ่าย', 'run_out', kind: 'RUN', neg: true),
           line(e ? '- Bills not in a run' : '- ใบตั้งหนี้ที่ยังไม่เข้ารอบ', 'ap_out', kind: 'AP', neg: true),
+          // ใบลดหนี้เจ้าหนี้ที่ยังไม่ถูกหัก — จะหักในการจ่ายครั้งถัดไป จึงลดเงินออก (backend ส่ง cn เป็นยอดติดลบ)
+          line(e ? '+ Vendor credit notes to deduct' : '+ ใบลดหนี้เจ้าหนี้ที่จะหักได้', 'cn', kind: 'CN', neg: true, color: ImKit.ok),
           line(e ? 'Projected balance' : 'คงเหลือคาดการณ์', 'closing', bold: true),
           line(e ? 'On hold (not counted)' : 'ระงับจ่าย (ไม่นับ)', 'held', kind: 'HOLD', color: ImKit.ink3),
         ],
-        rowColors: [null, if (_includeAr) null, null, null, const Color(0xFFF4F7FA), null],
+        rowColors: [null, if (_includeAr) null, null, null, null, const Color(0xFFF4F7FA), null],
         minWidth: 300 + buckets.length * 110.0,
       ),
     );
@@ -268,7 +270,7 @@ class _ApCashPlanScreenState extends State<ApCashPlanScreen> with ImMasterKit {
   Widget _kpis(bool e) {
     final buckets = _list('buckets');
     if (buckets.isEmpty) return kKpis(const [], loading: _loading);
-    final out = buckets.fold(0.0, (t, b) => t + _n(b['run_out']) + _n(b['ap_out']));
+    final out = buckets.fold(0.0, (t, b) => t + _n(b['run_out']) + _n(b['ap_out']) + _n(b['cn'])); // cn ติดลบ = หักใบลดหนี้
     final inn = buckets.fold(0.0, (t, b) => t + _n(b['ar_in']));
     var low = buckets.first;
     for (final b in buckets) {
@@ -279,7 +281,7 @@ class _ApCashPlanScreenState extends State<ApCashPlanScreen> with ImMasterKit {
       ImKpi(e ? 'Bank balance today' : 'ยอดเงินในบัญชีวันนี้', _money.format(_n(_data['opening'])),
           e ? '${_accountIds.isEmpty ? 'all' : _accountIds.length} account(s)' : '${_accountIds.isEmpty ? 'ทุก' : _accountIds.length} บัญชี'),
       ImKpi(e ? 'To pay ($_weeks wks + overdue)' : 'ต้องจ่าย ($_weeks สัปดาห์ + เกินกำหนด)', _money.format(out),
-          e ? 'runs + bills not in a run' : 'ใบขออนุมัติจ่าย + ใบตั้งหนี้'),
+          e ? 'runs + bills not in a run - credit notes' : 'ใบขออนุมัติจ่าย + ใบตั้งหนี้ - ใบลดหนี้'),
       if (_includeAr) ImKpi(e ? 'Expected receipts' : 'คาดว่าจะรับ', _money.format(inn), e ? 'open customer invoices' : 'ใบแจ้งหนี้ลูกหนี้คงค้าง'),
       ImKpi(e ? 'Lowest projected balance' : 'ยอดคงเหลือต่ำสุด', _money.format(lowV), _bucketLabel(low), warn: lowV < 0),
     ], loading: _loading);

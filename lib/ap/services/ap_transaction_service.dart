@@ -110,6 +110,22 @@ class ApTransactionService {
   }
 
   // transactionId = เอกสารที่เปิดอยู่ — รวมใบมัดจำที่เอกสารนั้นหักไว้แล้ว
+  // ใบลดหนี้ ('30') ที่ยังหักได้ — หักในใบจ่ายชำระ (apply_type 'cn'); transactionId = ใบจ่ายที่เปิดอยู่ (บวกยอดที่ใบนั้นหักไว้กลับ)
+  Future<List<ApOpenInvoice>> fetchOpenCreditNotes(int vendorId, {int transactionId = 0}) async {
+    final headers = await authService.getAuthHeader();
+    final uri = Uri.parse('$baseUrl/ap_transaction/open_credit_notes')
+        .replace(queryParameters: {'vendor_id': vendorId.toString(), if (transactionId > 0) 'transaction_id': transactionId.toString()});
+    final response = await http.get(uri, headers: headers);
+    if (response.statusCode == 200) {
+      return (json.decode(response.body) as List).map((e) => ApOpenInvoice.fromJson(e)).toList();
+    } else if (response.statusCode == 401) {
+      authService.logout();
+      throw Exception('Unauthorized.');
+    } else {
+      throw Exception('โหลดใบลดหนี้ล้มเหลว: ${response.statusCode}');
+    }
+  }
+
   Future<List<ApOpenInvoice>> fetchOpenAdvances(int vendorId, {int transactionId = 0}) async {
     final headers = await authService.getAuthHeader();
     final uri = Uri.parse('$baseUrl/ap_transaction/open_advances')

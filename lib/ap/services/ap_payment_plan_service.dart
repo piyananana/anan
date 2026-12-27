@@ -54,6 +54,8 @@ class ApPaymentPlanService {
       (await _get('/ap_payment_plan/proposal', {'schedule_id': '$scheduleId', 'pay_date': payDate})) as Map<String, dynamic>;
 
   /// สร้างใบขออนุมัติจ่ายฉบับร่างจากข้อเสนอ → { id, run_number, message }
-  Future<Map<String, dynamic>> createFromProposal(int scheduleId, String payDate, List<int> txnIds) =>
-      _send('POST', '/ap_payment_plan/proposal', {'schedule_id': scheduleId, 'pay_date': payDate, 'txn_ids': txnIds});
+  /// useCreditNotes: หักใบลดหนี้ที่ยังหักได้ของผู้ขายให้อัตโนมัติ (ใบเก่าก่อน ไม่เกินยอดจ่ายของผู้ขาย)
+  Future<Map<String, dynamic>> createFromProposal(int scheduleId, String payDate, List<int> txnIds, {bool useCreditNotes = true}) =>
+      _send('POST', '/ap_payment_plan/proposal',
+          {'schedule_id': scheduleId, 'pay_date': payDate, 'txn_ids': txnIds, 'use_credit_notes': useCreditNotes});
 }

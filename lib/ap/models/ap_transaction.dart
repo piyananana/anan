@@ -440,7 +440,7 @@ class ApTransactionApply {
   final DateTime? appliedToDocDate;
   final double appliedAmountLc;
   final double appliedAmountFc;
-  final String applyType; // 'invoice', 'advance', 'ra_invoice'
+  final String applyType; // 'invoice', 'advance', 'ra_invoice', 'cn' (หักใบลดหนี้ในใบจ่ายชำระ)
 
   ApTransactionApply({
     this.id, this.transactionId,
@@ -728,6 +728,7 @@ class ApOpenInvoice {
   final String? refPoDocNo; // ใบสั่งซื้อที่อ้างอิง (ใบมัดจำ / ใบตั้งหนี้ / GRN ที่สร้างใบตั้งหนี้)
   final String? taxInvoiceNo; // เลขที่ใบกำกับภาษีของผู้ขาย
   final String? refNo;
+  final double reservedLc; // ใบลดหนี้: ยอดที่ใบขออนุมัติจ่ายที่ยังไม่จ่ายกันไว้
 
   ApOpenInvoice({
     required this.id, required this.docNo,
@@ -738,7 +739,7 @@ class ApOpenInvoice {
     this.currencyCode = 'THB', this.exchangeRate = 1,
     this.docCode, this.sysDocType, this.apAccountId,
     this.invAdvanceAmountFc = 0,
-    this.refPoDocNo, this.taxInvoiceNo, this.refNo,
+    this.refPoDocNo, this.taxInvoiceNo, this.refNo, this.reservedLc = 0,
   });
 
   factory ApOpenInvoice.fromJson(Map<String, dynamic> json) {
@@ -764,6 +765,7 @@ class ApOpenInvoice {
       refPoDocNo: json['ref_po_doc_no'] as String?,
       taxInvoiceNo: json['tax_invoice_no'] as String?,
       refNo: json['ref_no'] as String?,
+      reservedLc: toDouble(json['reserved_lc']),
     );
   }
 }

@@ -4,7 +4,7 @@ import 'package:intl/intl.dart';
 import '../models/ap_payment_run.dart';
 import '../services/ap_payment_run_service.dart';
 
-/// หน้าต่างการหักของผู้ขายหนึ่งรายในใบขออนุมัติจ่าย: ภาษีหัก ณ ที่จ่าย (หลายแถวได้) + หักเงินมัดจำจ่าย
+/// หน้าต่างการหักของผู้ขายหนึ่งรายในใบขออนุมัติจ่าย: ภาษีหัก ณ ที่จ่าย (หลายแถวได้) + หักเงินมัดจำจ่าย + หักใบลดหนี้
 /// คืนรายการหักชุดใหม่ของผู้ขายรายนี้ (null = ยกเลิก) — เฟส 2 การจ่ายชำระใหม่ 2026-12-25
 class ApPaymentRunDeductionDialog extends StatefulWidget {
   final ApPaymentRunService svc;
@@ -52,6 +52,8 @@ class _ApPaymentRunDeductionDialogState extends State<ApPaymentRunDeductionDialo
   List<ApRunAdvance> _advances = [];
   final List<_WhtRow> _whts = [];
   final Map<int, TextEditingController> _advCtrls = {};
+  List<ApRunAdvance> _cns = [];
+  final Map<int, TextEditingController> _cnCtrls = {};
 
   bool get e => widget.isEnglish;
 
@@ -69,6 +71,9 @@ class _ApPaymentRunDeductionDialogState extends State<ApPaymentRunDeductionDialo
     for (final c in _advCtrls.values) {
       c.dispose();
     }
+    for (final c in _cnCtrls.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -81,6 +86,7 @@ class _ApPaymentRunDeductionDialogState extends State<ApPaymentRunDeductionDialo
       final o = await widget.svc.fetchDeductionOptions(widget.vendorId, runId: widget.runId);
       _types = o.whtTypes;
       _advances = o.advances;
+      _cns = o.creditNotes;
       for (final d in widget.current.where((d) => d.isWht)) {
         final w = _WhtRow()
           ..type = _types.where((t) => t.id == d.whtTypeId).firstOrNull
@@ -91,8 +97,12 @@ class _ApPaymentRunDeductionDialogState extends State<ApPaymentRunDeductionDialo
         _whts.add(w);
       }
       for (final a in _advances) {
-        final cur = widget.current.where((d) => !d.isWht && d.advanceId == a.id).fold(0.0, (s, d) => s + d.amountLc);
+        final cur = widget.current.where((d) => d.isAdvance && d.advanceId == a.id).fold(0.0, (s, d) => s + d.amountLc);
         _advCtrls[a.id] = TextEditingController(text: _txt(cur));
+      }
+      for (final c in _cns) {
+        final cur = widget.current.where((d) => d.isCn && d.advanceId == c.id).fold(0.0, (s, d) => s + d.amountLc);
+        _cnCtrls[c.id] = TextEditingController(text: _txt(cur));
       }
     } catch (err) {
       _error = '$err';
@@ -114,12 +124,18 @@ class _ApPaymentRunDeductionDialogState extends State<ApPaymentRunDeductionDialo
 
   double get _whtTotal => _whts.fold(0.0, (s, w) => s + _r2(_num(w.amount)));
   double get _advTotal => _advCtrls.values.fold(0.0, (s, c) => s + _r2(_num(c)));
-  double get _net => _r2(widget.grossAmount - _whtTotal - _advTotal);
+  double get _cnTotal => _cnCtrls.values.fold(0.0, (s, c) => s + _r2(_num(c)));
+  double get _net => _r2(widget.grossAmount - _whtTotal - _advTotal - _cnTotal);
 
   String? get _problem {
     for (final a in _advances) {
       if (_num(_advCtrls[a.id]!) > a.availableLc + 0.005) {
         return e ? '${a.docNo}: at most ${_fmt.format(a.availableLc)} can be deducted' : '${a.docNo} หักได้ไม่เกิน ${_fmt.format(a.availableLc)}';
+      }
+    }
+    for (final c in _cns) {
+      if (_num(_cnCtrls[c.id]!) > c.availableLc + 0.005) {
+        return e ? '${c.docNo}: at most ${_fmt.format(c.availableLc)} can be deducted' : '${c.docNo} หักได้ไม่เกิน ${_fmt.format(c.availableLc)}';
       }
     }
     for (final w in _whts) {
@@ -146,6 +162,9 @@ class _ApPaymentRunDeductionDialogState extends State<ApPaymentRunDeductionDialo
       for (final a in _advances)
         if (_num(_advCtrls[a.id]!) > 0)
           ApPaymentRunDeduction(vendorId: widget.vendorId, kind: 'ADVANCE', advanceId: a.id, advanceDocNo: a.docNo, amountLc: _r2(_num(_advCtrls[a.id]!))),
+      for (final c in _cns)
+        if (_num(_cnCtrls[c.id]!) > 0)
+          ApPaymentRunDeduction(vendorId: widget.vendorId, kind: 'CN', advanceId: c.id, advanceDocNo: c.docNo, amountLc: _r2(_num(_cnCtrls[c.id]!))),
     ];
     Navigator.pop(context, out);
   }
@@ -270,10 +289,39 @@ class _ApPaymentRunDeductionDialogState extends State<ApPaymentRunDeductionDialo
                             ),
                           ]),
                         ),
+                      _section(e ? 'Credit note deduction' : 'หักใบลดหนี้', null),
+                      if (_cns.isEmpty)
+                        Text(e ? 'This vendor has no open credit note' : 'ผู้ขายรายนี้ไม่มีใบลดหนี้คงเหลือ',
+                            style: const TextStyle(fontSize: 12.5, color: Colors.black54)),
+                      for (final c in _cns)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Row(children: [
+                            Expanded(
+                              flex: 6,
+                              child: Text(
+                                  '${c.docNo}  ${c.docDate == null ? '' : _dFmt.format(c.docDate!)}'
+                                  '${(c.refPoDocNo ?? '').isEmpty ? '' : '  ${e ? 'Ref' : 'อ้างอิง'} ${c.refPoDocNo}'}\n'
+                                  '${e ? 'Available' : 'หักได้'} ${_fmt.format(c.availableLc)}',
+                                  style: const TextStyle(fontSize: 13)),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(flex: 3, child: _numField(_cnCtrls[c.id]!, e ? 'Deduct' : 'ยอดหัก')),
+                            TextButton(
+                              onPressed: () => setState(() {
+                                final room = _r2(_net + _num(_cnCtrls[c.id]!));
+                                final v = room < c.availableLc ? room : c.availableLc;
+                                _cnCtrls[c.id]!.text = v > 0 ? v.toStringAsFixed(2) : '';
+                              }),
+                              child: Text(e ? 'Max' : 'หักเต็ม'),
+                            ),
+                          ]),
+                        ),
                       const Divider(height: 24),
                       _totalRow(e ? 'Amount to pay (bills)' : 'ยอดจ่ายใบตั้งหนี้', widget.grossAmount),
                       _totalRow(e ? 'Less withholding tax' : 'หัก ภาษี ณ ที่จ่าย', -_whtTotal),
                       _totalRow(e ? 'Less deposit' : 'หัก เงินมัดจำ', -_advTotal),
+                      _totalRow(e ? 'Less credit notes' : 'หัก ใบลดหนี้', -_cnTotal),
                       _totalRow(e ? 'Net payment' : 'ยอดจ่ายสุทธิ', _net, bold: true, color: _net < 0 ? Colors.red : null),
                       if (problem != null) ...[
                         const SizedBox(height: 8),

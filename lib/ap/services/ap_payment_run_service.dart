@@ -164,7 +164,7 @@ class ApPaymentRunService {
   }
 
   /// ประเภทภาษีหัก ณ ที่จ่าย + ใบมัดจำที่ยังหักได้ของผู้ขาย (runId = ฉบับที่กำลังแก้ — มัดจำที่ฉบับนี้กันไว้นับว่าหักได้)
-  Future<({List<ApRunWhtType> whtTypes, List<ApRunAdvance> advances})> fetchDeductionOptions(int vendorId, {int? runId}) async {
+  Future<({List<ApRunWhtType> whtTypes, List<ApRunAdvance> advances, List<ApRunAdvance> creditNotes})> fetchDeductionOptions(int vendorId, {int? runId}) async {
     final headers = await _auth.getAuthHeader();
     final uri = Uri.parse('$_base/ap_payment_run/deduction_options')
         .replace(queryParameters: {'vendor_id': '$vendorId', if (runId != null) 'run_id': '$runId'});
@@ -174,6 +174,11 @@ class ApPaymentRunService {
     return (
       whtTypes: [for (final x in (j['wht_types'] as List? ?? const [])) ApRunWhtType.fromJson(x as Map<String, dynamic>)],
       advances: [for (final x in (j['advances'] as List? ?? const [])) ApRunAdvance.fromJson(x as Map<String, dynamic>)],
+      // ใบลดหนี้ที่ยังหักได้ (refPoDocNo = เลขที่อ้างอิงของผู้ขาย)
+      creditNotes: [
+        for (final x in (j['credit_notes'] as List? ?? const []))
+          ApRunAdvance.fromJson({...(x as Map<String, dynamic>), 'ref_po_doc_no': x['ref_no']})
+      ],
     );
   }
 

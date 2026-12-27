@@ -220,7 +220,7 @@ class ApPaymentRunLine {
 class ApPaymentRunDeduction {
   final int vendorId;
 
-  /// 'WHT' หรือ 'ADVANCE'
+  /// 'WHT' / 'ADVANCE' / 'CN' (หักใบลดหนี้ — advanceId/advanceDocNo = ใบลดหนี้)
   final String kind;
   final int? whtTypeId;
   final String? whtType;
@@ -245,6 +245,8 @@ class ApPaymentRunDeduction {
   });
 
   bool get isWht => kind == 'WHT';
+  bool get isAdvance => kind == 'ADVANCE';
+  bool get isCn => kind == 'CN';
 
   factory ApPaymentRunDeduction.fromJson(Map<String, dynamic> j) => ApPaymentRunDeduction(
         vendorId: j['vendor_id'] as int,
