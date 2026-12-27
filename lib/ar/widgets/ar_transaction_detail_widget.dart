@@ -4675,8 +4675,10 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
         ?? setup.arAccountName
         ?? (isEnglish ? 'AR Account' : 'บัญชีลูกหนี้'));
 
-    // Resolve payment GL account: per-type setup → CM (p.glAccountId) → cash default
+    // Resolve payment GL account: วิธีชำระ (p.glAccountId) → บัญชีตามชนิดการชำระของประเภทเอกสาร → เงินสด (เหมือน backend)
     String paymentAcctCode(_PaymentRow p) {
+      // บัญชีของวิธีชำระ (เก็บในแถวชำระ) มาก่อน เหมือน backend resolvePaymentGlAccount — บัญชีของประเภทเอกสารเป็นค่าสำรอง
+      if (p.glAccountId != null && _accounts.any((a) => a.id == p.glAccountId)) return acctCode(p.glAccountId, null);
       final type = p.paymentMethodType;
       int? setupId;
       String? setupCode;
@@ -4699,6 +4701,8 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
     }
 
     String paymentAcctName(_PaymentRow p) {
+      // บัญชีของวิธีชำระ (เก็บในแถวชำระ) มาก่อน เหมือน backend resolvePaymentGlAccount — บัญชีของประเภทเอกสารเป็นค่าสำรอง
+      if (p.glAccountId != null && _accounts.any((a) => a.id == p.glAccountId)) return acctName(p.glAccountId, null);
       final type = p.paymentMethodType;
       int? setupId;
       String? setupName;

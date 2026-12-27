@@ -72,6 +72,32 @@ class GlJSection {
   const GlJSection(this.lines, {this.th, this.en});
 }
 
+// ── หมายเหตุใบมัดจำ / คืนมัดจำ / รับ-จ่ายชำระ (AR / AP) ─────────────────────
+// หลักการ (user 2026-12-27): ระบบเดิมแยกประเภทเอกสารตามวิธีชำระ (เช่น PCH เงินสด / PCQ เช็ค) เพราะเลือกวิธีชำระไม่ได้
+// ANAN เลือกวิธีชำระในเอกสาร → บัญชีเงินมาจากวิธีชำระ / บัญชีธนาคาร (resolvePaymentGlAccount) และบัญชีมัดจำมาจากใบมัดจำ
+// ช่องเงินสด / เช็ค / โอน / มัดจำของประเภทเอกสาร จึงเป็นค่าสำรองเท่านั้น
+const kCashAcctFbTh = 'บัญชี GL ของวิธีชำระ / บัญชีธนาคาร (ใช้ก่อนบัญชีนี้ — ช่องนี้เป็นค่าสำรอง)';
+const kCashAcctFbEn = 'Payment method / bank account GL account (checked first — this is a fallback)';
+const kDepositAcctFbTh = 'ใช้บัญชีที่ใบมัดจำลงไว้ — ช่องนี้เป็นค่าสำรอง ใช้เมื่อใบมัดจำไม่ได้เก็บบัญชีไว้';
+const kDepositAcctFbEn = 'Uses the account the deposit was posted to — a fallback, used only when the deposit has none';
+
+/// ข้อความแถบหมายเหตุของประเภทเอกสาร '60' / '65' / '80' — pay: true = AP (จ่าย), false = AR (รับ)
+String cashDocBanner(String sdt, bool e, {required bool pay}) {
+  final nl = String.fromCharCode(10);
+  return [
+    e
+        ? '${pay ? 'Payment' : 'Receipt'} account per payment line: payment method GL account → bank account GL account (CM) → the per-method account below → Cash / Bank.'
+        : 'บัญชี${pay ? 'จ่าย' : 'รับ'}เงินแต่ละบรรทัด: บัญชี GL ของวิธีชำระ → บัญชี GL ของบัญชีธนาคาร (CM) → บัญชีตามวิธีชำระด้านล่าง → เงินสด / ธนาคาร',
+    e
+        ? 'No need for a separate document type per payment method (e.g. one for cash, one for cheques) — use one type and choose the payment method on the document. The Cash / Bank, Cheque, Transfer and other per-method accounts here are fallbacks, used only when the payment method and bank account have no GL account.'
+        : 'ไม่ต้องแยกประเภทเอกสารตามวิธีชำระ (เช่น แยกประเภทเงินสด / เช็ค แบบระบบเดิม) — ใช้ประเภทเดียวแล้วเลือกวิธีชำระในเอกสาร ช่องเงินสด / ธนาคาร เช็ค โอนเงิน และบัญชีตามวิธีชำระอื่น ๆ ในหน้านี้เป็นค่าสำรอง ใช้เฉพาะเมื่อวิธีชำระและบัญชีธนาคารไม่ได้กำหนดบัญชี GL',
+    if (sdt != '60')
+      e
+          ? 'Deposits are always cleared from the account each deposit was posted to. The advance account here is a fallback, used only when a deposit has no account stored.'
+          : 'การหัก / ${pay ? 'รับคืน' : 'คืน'}มัดจำ ล้างบัญชีที่ใบมัดจำแต่ละใบลงไว้เสมอ ช่องเงินมัดจำในหน้านี้เป็นค่าสำรอง ใช้เฉพาะเมื่อใบมัดจำไม่ได้เก็บบัญชีไว้',
+  ].join('$nl$nl');
+}
+
 class GlSetupSpec {
   final String module; // AR / AP / CM / MO
   final String? guideModule; // ปุ่มคู่มือประเภทระบบ (null = ไม่แสดง)

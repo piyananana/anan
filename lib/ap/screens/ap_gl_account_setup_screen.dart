@@ -7,7 +7,7 @@ import '../../sa/widgets/sa_gl_setup_kit.dart';
 
 bool _exp(String s) => ['10', '30', '50'].contains(s); // ตั้งหนี้/ลดหนี้/เพิ่มหนี้ (ลดหนี้กลับทิศ)
 bool _cash(String s) => ['60', '65', '80'].contains(s); // จ่ายมัดจำ / รับคืนมัดจำ / จ่ายชำระ
-bool _payMethod(String s) => ['60', '80'].contains(s); // รับคืนมัดจำใช้บัญชี Cash/Bank บัญชีเดียว
+bool _payMethod(String s) => _cash(s); // จ่ายมัดจำ / รับคืนมัดจำ / จ่ายชำระ — ทุกใบเลือกวิธีชำระได้ (บัญชีตามวิธีชำระ)
 
 const _payLvTh = 'วิธีชำระ · บัญชีธนาคาร (CM)';
 const _payLvEn = 'Payment method · bank account (CM)';
@@ -25,11 +25,9 @@ final apGlSetupSpec = GlSetupSpec(
   noGl: (s) => ['70', '35', '55'].contains(s),
   groupOf: (s) => _cash(s) ? 'CASH' : 'BILL',
   groups: const [('BILL', 'ตั้งหนี้ / ลดหนี้ / เพิ่มหนี้', 'Invoices / notes'), ('CASH', 'มัดจำ / จ่ายชำระ', 'Deposits / payments')],
-  banner: (s, e) => _payMethod(s)
-      ? (e
-          ? 'Payment account per payment line: payment method GL account → bank account GL account (CM) → the per-method account below → Cash / Bank.'
-          : 'บัญชีจ่ายเงินแต่ละบรรทัด: บัญชี GL ของวิธีชำระ → บัญชี GL ของบัญชีธนาคาร (CM) → บัญชีตามวิธีชำระด้านล่าง → เงินสด / ธนาคาร')
-      : null,
+  // หลักการ (user 2026-12-27): ระบบเดิมแยกประเภทเอกสารตามวิธีชำระ (PCH เงินสด / PCQ เช็ค) — ANAN เลือกวิธีชำระในเอกสารได้
+  // บัญชีเงินจึงมาจากวิธีชำระ / บัญชีธนาคาร และบัญชีมัดจำมาจากใบมัดจำ ช่องในหน้านี้เป็นค่าสำรอง
+  banner: (s, e) => _cash(s) ? cashDocBanner(s, e, pay: true) : null,
   accounts: [
     GlAcct('ap_account_id', 'เจ้าหนี้การค้า', 'Accounts payable',
         show: (s) => _exp(s) || s == '80',
@@ -53,14 +51,13 @@ final apGlSetupSpec = GlSetupSpec(
         show: _exp, fbTh: 'ลงค่าใช้จ่ายสุทธิหลังหักส่วนลด', fbEn: 'Expense is posted net of discount'),
     GlAcct('advance_account_id', 'เงินมัดจำจ่าย', 'Advance paid',
         show: _cash,
-        requiredFor: (s) => ['60', '65'].contains(s),
-        optTh: 'ใช้บัญชีที่ใบมัดจำลงไว้ — ต้องตั้งเมื่อใบมัดจำไม่ได้เก็บบัญชีไว้',
-        optEn: 'Uses the account the deposit was posted to — needed only when the deposit has none'),
-    GlAcct('cash_account_id', 'เงินสด / ธนาคาร', 'Cash / bank',
+        requiredFor: (s) => s == '60', // ใบหัก / รับคืนมัดจำใช้บัญชีของใบมัดจำ ช่องนี้เป็นค่าสำรอง
+        optTh: kDepositAcctFbTh,
+        optEn: kDepositAcctFbEn),
+    const GlAcct('cash_account_id', 'เงินสด / ธนาคาร', 'Cash / bank',
         show: _cash,
-        requiredFor: (s) => s == '65',
-        fbTh: 'บัญชี GL ของวิธีชำระ / บัญชีธนาคาร (ใช้ก่อนบัญชีนี้)',
-        fbEn: 'Payment method / bank account GL account (checked first)',
+        fbTh: kCashAcctFbTh,
+        fbEn: kCashAcctFbEn,
         levelsTh: _payLvTh,
         levelsEn: _payLvEn),
     _pay('check_account_id', 'เช็ค', 'Cheque'),
@@ -105,8 +102,8 @@ final apGlSetupSpec = GlSetupSpec(
       ],
     '65' => const [
         GlJSection([
-          GlJ('Dr', 'cash_account_id'),
-          GlJ('  Cr', 'advance_account_id'),
+          GlJ('Dr', 'cash_account_id', 'หรือบัญชีตามวิธีชำระ', 'or the per-method account'),
+          GlJ('  Cr', 'advance_account_id', 'บัญชีของใบมัดจำ', "the deposit's account"),
           GlJ('  Cr', 'vat_input_account_id', 'กลับรายการ VAT มัดจำ', 'reverse the deposit VAT'),
         ]),
       ],
@@ -115,7 +112,7 @@ final apGlSetupSpec = GlSetupSpec(
           GlJ('Dr', 'ap_account_id', 'บัญชีที่ใบตั้งหนี้ลงไว้', 'the account each invoice was posted to'),
           GlJ('Dr', 'fx_loss_account_id', 'ขาดทุน FX', 'FX loss'),
           GlJ('  Cr', 'cash_account_id', 'หรือบัญชีตามวิธีชำระ', 'or the per-method account'),
-          GlJ('  Cr', 'advance_account_id', 'ตัดมัดจำ', 'deposit applied'),
+          GlJ('  Cr', 'advance_account_id', 'ตัดมัดจำ — บัญชีของใบมัดจำ', "deposit applied — the deposit's account"),
           GlJ('  Cr', 'wht_payable_account_id', 'ถ้าหักภาษี ณ ที่จ่าย', 'if tax is withheld'),
           GlJ('  Cr', 'fx_gain_account_id', 'กำไร FX', 'FX gain'),
         ]),

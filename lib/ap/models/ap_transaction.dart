@@ -729,6 +729,7 @@ class ApOpenInvoice {
   final String? taxInvoiceNo; // เลขที่ใบกำกับภาษีของผู้ขาย
   final String? refNo;
   final double reservedLc; // ใบลดหนี้: ยอดที่ใบขออนุมัติจ่ายที่ยังไม่จ่ายกันไว้
+  final int? advanceAccountId; // ใบมัดจำ: บัญชีเงินมัดจำจ่ายที่ใบมัดจำลงไว้ (ใบที่หัก/รับคืนล้างบัญชีนี้)
 
   ApOpenInvoice({
     required this.id, required this.docNo,
@@ -740,6 +741,7 @@ class ApOpenInvoice {
     this.docCode, this.sysDocType, this.apAccountId,
     this.invAdvanceAmountFc = 0,
     this.refPoDocNo, this.taxInvoiceNo, this.refNo, this.reservedLc = 0,
+    this.advanceAccountId,
   });
 
   factory ApOpenInvoice.fromJson(Map<String, dynamic> json) {
@@ -766,6 +768,7 @@ class ApOpenInvoice {
       taxInvoiceNo: json['tax_invoice_no'] as String?,
       refNo: json['ref_no'] as String?,
       reservedLc: toDouble(json['reserved_lc']),
+      advanceAccountId: json['advance_account_id'] as int?,
     );
   }
 }

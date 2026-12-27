@@ -679,7 +679,8 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
 
   Future<void> _loadOpenAdvancesForRefundKeepApplied(int vendorId) async {
     try {
-      final adv = await _service.fetchOpenAdvances(vendorId);
+      // ส่งเลขเอกสารนี้ไปด้วย: ใบมัดจำที่ใบนี้รับคืนจนหมดยังอยู่ในรายการ (พร้อมบัญชีมัดจำของใบมัดจำ)
+      final adv = await _service.fetchOpenAdvances(vendorId, transactionId: _transactionId);
       final openIds = adv.map((i) => i.id).toSet();
       final missing = _advanceRefundRows.where((a) => !openIds.contains(a.appliedToId))
           .map((a) => ApOpenInvoice(id: a.appliedToId, docNo: a.appliedToDocNo,
@@ -3648,6 +3649,8 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
         ?? apDesc);
 
     String payAcctCode(_PaymentRow p) {
+      // บัญชีของวิธีชำระ (เก็บในแถวชำระ) มาก่อน เหมือน backend resolvePaymentGlAccount — บัญชีของประเภทเอกสารเป็นค่าสำรอง
+      if (p.glAccountId != null && _accounts.any((a) => a.id == p.glAccountId)) return acctCode(p.glAccountId, null);
       int? sid; String? sCode;
       switch (p.paymentMethodType) {
         case 'CHECK':    sid = setup.checkAccountId;    sCode = setup.checkAccountCode; break;
@@ -3659,6 +3662,8 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
       return acctCode(p.glAccountId, setup.cashAccountCode ?? '—');
     }
     String payAcctName(_PaymentRow p) {
+      // บัญชีของวิธีชำระ (เก็บในแถวชำระ) มาก่อน เหมือน backend resolvePaymentGlAccount — บัญชีของประเภทเอกสารเป็นค่าสำรอง
+      if (p.glAccountId != null && _accounts.any((a) => a.id == p.glAccountId)) return acctName(p.glAccountId, null);
       int? sid; String? sName;
       switch (p.paymentMethodType) {
         case 'CHECK':    sid = setup.checkAccountId;    sName = setup.checkAccountName; break;
@@ -3803,8 +3808,28 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
     else if (sysType == apDocTypeAdvanceRefund) {
       final refundVat = _advanceRefundVatTotals();
       final advanceNetFc = _totalAmountFc - refundVat.vatFc - refundVat.pendFc;
-      lines.add(_GlLine(setup.cashAccountCode ?? '—', acctName(setup.cashAccountId, setup.cashAccountName ?? cashFallback), receiveAdvanceRefundDesc, _totalAmountFc * lc, 0, isFcDoc ? _totalAmountFc : 0, 0));
-      lines.add(_GlLine(setup.advanceAccountCode ?? '—', acctName(setup.advanceAccountId, setup.advanceAccountName ?? advanceLabel), refundAdvanceDesc, 0, advanceNetFc * lc, 0, isFcDoc ? advanceNetFc : 0));
+      // Dr ตามช่องทางรับเงินจริง (เหมือน backend) — ไม่มีช่องทางจึงใช้บัญชีเงินสดของประเภทเอกสาร
+      final refundPays = _paymentRows.where((p) => (double.tryParse(p.amountCtrl.text) ?? 0) > 0).toList();
+      if (refundPays.isEmpty) {
+        lines.add(_GlLine(setup.cashAccountCode ?? '—', acctName(setup.cashAccountId, setup.cashAccountName ?? cashFallback), receiveAdvanceRefundDesc, _totalAmountFc * lc, 0, isFcDoc ? _totalAmountFc : 0, 0));
+      } else {
+        for (final p in refundPays) {
+          final amt = double.tryParse(p.amountCtrl.text) ?? 0;
+          lines.add(_GlLine(payAcctCode(p), payAcctName(p).isEmpty ? cashFallback : payAcctName(p), p.paymentMethodName ?? receiveAdvanceRefundDesc, amt * lc, 0, isFcDoc ? amt : 0, 0));
+        }
+      }
+      // ล้างบัญชีมัดจำที่ใบมัดจำแต่ละใบลงไว้ (แบ่งตามยอดที่รับคืน) เหมือน backend — ไม่มีจึงใช้ของประเภทเอกสารนี้
+      final refundSum = _advanceRefundRows.fold(0.0, (s, a) => s + a.appliedAmountLc);
+      final byAcc = <int?, double>{};
+      for (final a in _advanceRefundRows) {
+        final acc = _depositAdvanceAccountId(a.appliedToId) ?? setup.advanceAccountId;
+        byAcc[acc] = (byAcc[acc] ?? 0) + (refundSum == 0 ? 0 : advanceNetFc * a.appliedAmountLc / refundSum);
+      }
+      if (byAcc.isEmpty) byAcc[setup.advanceAccountId] = advanceNetFc;
+      byAcc.forEach((acc, amt) => lines.add(_GlLine(
+          acc == setup.advanceAccountId ? (setup.advanceAccountCode ?? '—') : acctCode(acc, '—'),
+          acc == setup.advanceAccountId ? acctName(acc, setup.advanceAccountName ?? advanceLabel) : acctName(acc, advanceLabel),
+          refundAdvanceDesc, 0, amt * lc, 0, isFcDoc ? amt : 0)));
       if (refundVat.vatFc > 0) {
         final vatCode = setup.vatInputAccountCode ?? notSetupVatLabel;
         final vatName = acctName(setup.vatInputAccountId, setup.vatInputAccountName ?? 'VAT Input');
@@ -3840,12 +3865,17 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
       if (totalAdv > 0) {
         // ส่วนก่อน VAT ล้างเงินมัดจำจ่าย ส่วน VAT ของมัดจำกลับรายการภาษีซื้อ (เหมือน backend)
         double advVat = 0, advPend = 0;
+        final advByAcc = <int?, double>{}; // บัญชีมัดจำที่ใบมัดจำแต่ละใบลงไว้ (เหมือน backend)
         for (final a in _advanceRows) {
           final s = _depositSplit(a.appliedToId, a.appliedAmountLc);
           advVat += s.vat; advPend += s.pend;
+          final acc = _depositAdvanceAccountId(a.appliedToId) ?? setup.advanceAccountId;
+          advByAcc[acc] = (advByAcc[acc] ?? 0) + s.net;
         }
-        final advNet = totalAdv - advVat - advPend;
-        lines.add(_GlLine(setup.advanceAccountCode ?? '—', acctName(setup.advanceAccountId, setup.advanceAccountName ?? advanceLabel), isEnglish ? 'Advance Deducted' : 'หักมัดจำ', 0, advNet * lc, 0, isFcDoc ? advNet : 0));
+        advByAcc.forEach((acc, advNet) => lines.add(_GlLine(
+            acc == setup.advanceAccountId ? (setup.advanceAccountCode ?? '—') : acctCode(acc, '—'),
+            acc == setup.advanceAccountId ? acctName(acc, setup.advanceAccountName ?? advanceLabel) : acctName(acc, advanceLabel),
+            isEnglish ? 'Advance Deducted' : 'หักมัดจำ', 0, advNet * lc, 0, isFcDoc ? advNet : 0)));
         if (advVat > 0.005) {
           lines.add(_GlLine(setup.vatInputAccountCode ?? '—', acctName(setup.vatInputAccountId, setup.vatInputAccountName ?? 'VAT Input'), isEnglish ? 'Deposit VAT' : 'ภาษีซื้อของมัดจำ', 0, advVat * lc, 0, isFcDoc ? advVat : 0));
         }
@@ -3905,6 +3935,11 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
     return (net: amount - vat - pend, vat: vat, pend: pend);
   }
 
+  // บัญชีเงินมัดจำที่ใบมัดจำลงไว้ (จาก open_advances) — null = ไม่ทราบ ใช้ของประเภทเอกสารนี้
+  int? _depositAdvanceAccountId(int depositId) =>
+      (_openAdvances.where((d) => d.id == depositId).firstOrNull ??
+          _openAdvancesForRefund.where((d) => d.id == depositId).firstOrNull)?.advanceAccountId;
+
   // บัญชีภาษีซื้อรอตัดที่ใบมัดจำลงไว้ (ตั้งที่ประเภทเอกสารจ่ายมัดจำ — ไม่ใช่ประเภทเอกสารนี้)
   String get _depositPendingVatLabel =>
       _isEnglish ? 'Deferred VAT (per deposit document type)' : 'VAT รอตัด (ตามประเภทเอกสารจ่ายมัดจำ)';
@@ -3917,7 +3952,9 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
       final split = _depositSplit(a.appliedToId, a.appliedAmountLc);
       final vatPart = split.vat;
       final netPart = split.net;
-      lines.add(_GlLine(advCode, advName, '$depLabel ${a.appliedToDocNo}', 0, netPart * lc, 0, isFcDoc ? netPart : 0));
+      // บัญชีมัดจำของใบมัดจำ (เหมือน backend buildInvAdvanceGl) — ไม่มีจึงใช้ของประเภทเอกสารนี้
+      final depAcc = _accounts.where((x) => x.id == _depositAdvanceAccountId(a.appliedToId)).firstOrNull;
+      lines.add(_GlLine(depAcc?.accountCode ?? advCode, depAcc != null ? _acctLabel(depAcc) : advName, '$depLabel ${a.appliedToDocNo}', 0, netPart * lc, 0, isFcDoc ? netPart : 0));
       if (vatPart > 0) {
         lines.add(_GlLine(vatCode, vatName, '$depLabel ${a.appliedToDocNo}', 0, vatPart * lc, 0, isFcDoc ? vatPart : 0));
       }

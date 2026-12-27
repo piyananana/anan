@@ -150,7 +150,9 @@ class _ApTransactionScreenState extends State<ApTransactionScreen>
               children: [
                 ApTransactionListWidget(
                   onEditPressed: (id) => _openDetailTab(id: id),
-                  onViewPressed: (id) => _openDetailTab(id: id, viewOnly: true),
+                  // ไม่บังคับ viewOnly กับเอกสารที่ไม่ใช่ร่าง (แบบ IM) — ช่องข้อมูลล็อกด้วย _isReadOnly ตามสถานะอยู่แล้ว
+                  // viewOnly:true จะซ่อนปุ่มถอยเป็นร่างของเอกสารที่ Post แล้ว (สิทธิ์แก้ไขยังคุมด้วย !canEdit)
+                  onViewPressed: (id) => _openDetailTab(id: id),
                   shouldRefresh: _shouldRefreshList,
                   onRefreshComplete: () => setState(() => _shouldRefreshList = false),
                   enableEditButton: canEdit,
