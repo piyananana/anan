@@ -135,7 +135,8 @@ class _ArApNettingScreenState extends State<ArApNettingScreen> with ImMasterKit 
     kScrollTop();
     try {
       final d = (await _get('ar_ap_netting/docs/$id')) as _Row;
-      if (mounted && _selId == id) setState(() => _d = d);
+      // รออนุมัติ: เปิดแท็บการอนุมัติให้เห็นคิวผู้อนุมัติทันที
+      if (mounted && _selId == id) setState(() { _d = d; if (d['status'] == 'Submitted') _tab = 1; });
     } catch (e) {
       _snack('$e', err: true);
     }
@@ -869,6 +870,16 @@ class _ArApNettingScreenState extends State<ArApNettingScreen> with ImMasterKit 
       // หนังสือยืนยันการหักกลบ (แบบฟอร์ม NETTING_CONFIRM) — ส่งให้คู่ค้าลงนามได้ตั้งแต่ร่าง
       if (status != 'Void' && status != 'Deleted')
         DocBarAction(e ? 'Print confirmation' : 'พิมพ์หนังสือยืนยัน', _busy ? null : () => showImQuickPrintDialog(context, module: 'NET', recordId: _selId!), fg: kInk),
+      // อนุมัติจากแถบปุ่ม (เหมือนหน้าเอกสารอื่น) — เฉพาะผู้มีสิทธิ์อนุมัติเมนูและถึงคิวตัวเอง
+      if (status == 'Submitted' && (menu?.canApprove ?? true) &&
+          isMyApprovalTurn(DocApprovalStep.listFromJson(d['approvals']), Provider.of<AuthService>(context, listen: false).currentUser?.id, d['approval_mode']))
+        DocBarAction(e ? 'Approve' : 'อนุมัติ', _busy
+            ? null
+            : () async {
+                if (await _confirm(e ? 'Approve netting' : 'อนุมัติการหักกลบ', e ? 'Approve ${d['doc_no']}?' : 'อนุมัติ ${d['doc_no']}?')) {
+                  await _run(() => _write('PUT', 'ar_ap_netting/docs/$_selId/approve', {'remarks': null}), e ? 'Approved' : 'อนุมัติแล้ว');
+                }
+              }, fg: Colors.white, bg: Colors.green.shade600, primary: true),
       if (status == 'Approved' && (menu?.canCreate ?? true)) DocBarAction(e ? 'Post' : 'โพสต์', _busy ? null : _post, fg: const Color(0xFF0B3A2A), bg: ImKit.gold, primary: true),
     ];
     final posted = status == 'Posted' || status == 'Void';
