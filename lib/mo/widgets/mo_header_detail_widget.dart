@@ -38,6 +38,7 @@ import '../../cd/models/cd_branch.dart';
 import '../../cd/services/cd_branch_service.dart';
 import '../../cd/widgets/cd_user_branch_picker.dart';
 import '../../sa/widgets/sa_doc_appbar_actions.dart';
+import '../../im/widgets/im_print_form_runner.dart';
 import '../../sa/widgets/sa_doc_list_kit.dart';
 
 final _qtyEdit = NumberFormat('0.######');
@@ -960,6 +961,10 @@ class _MoHeaderDetailWidgetState extends State<MoHeaderDetailWidget> implements 
     }
     if (['Released', 'InProgress', 'Completed'].contains(_status) && _id != null && canApprove && !widget.viewOnly) {
       a.add(DocBarAction.primary(en ? 'Cancel MO' : 'ยกเลิกใบสั่งผลิต', guard(_actions.voidBlock, _cancelMo), DocBarColors.voidBg, tooltip: _actions.voidBlock?.text(en)));
+    }
+    // พิมพ์ใบสั่งผลิต (แบบฟอร์มพิมพ์ MO_WORK_ORDER, key "MO:id" ใช้ภายใน) — ร่าง/รออนุมัติพิมพ์ได้แบบลายน้ำ "ร่าง" ไม่นับครั้ง (2026-12-28)
+    if (_id != null && const ['Draft', 'Submitted', 'Released', 'InProgress', 'Completed', 'Closed'].contains(_status)) {
+      a.insert(0, DocBarAction.secondary(en ? 'Print' : 'พิมพ์', busy ? null : () => showImQuickPrintDialog(context, module: 'MO', recordId: _id!), DocBarColors.save));
     }
     return a;
   }

@@ -318,6 +318,7 @@ class Menu {
     'PoPrintPurchaseRequisitionScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'PURCHASE_REQUISITION'), // ใบขอซื้อ PO 05 (user 2026-12-24, พิมพ์ร่างได้)
     'SoPrintQuotationScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'SALES_QUOTATION'), // ใบเสนอราคา SO 05 (user 2026-12-24, พิมพ์ร่างได้)
     'SoPrintSalesOrderScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'SALES_ORDER'), // ใบสั่งขาย SO 10 ใช้ภายใน (user 2026-12-24, พิมพ์ร่างได้)
+    'MoPrintWorkOrderScreen': (context) => const ImPrintFormPrintScreen(dataSource: 'MO_WORK_ORDER'), // ใบสั่งผลิต MO 10 ใช้ภายใน (user 2026-12-28, พิมพ์ร่างได้)
     'UserDocumentScreen': (context) => const UserDocumentScreen(),
     'UserMenuScreen': (context) => const UserMenuScreen(),
     'UserScreen': (context) => const UserScreen(),
