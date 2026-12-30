@@ -30,6 +30,7 @@ import '../../sa/widgets/sa_document_reverse_widgets.dart';
 import '../../sa/models/sa_doc_approval.dart';
 import '../../sa/widgets/sa_doc_approval_panel.dart';
 import '../../sa/utils/sa_menu_scope.dart';
+import '../../im/widgets/im_print_set_dialog.dart';
 import '../../ap/models/ap_vendor.dart';
 import '../../ap/services/ap_vendor_service.dart';
 import '../../ar/models/ar_customer.dart';
@@ -1789,6 +1790,10 @@ class _CmTransactionDetailWidgetState extends State<CmTransactionDetailWidget> i
   // ── ปุ่มของเอกสาร (แสดงบน AppBar ของหน้าจอ แทนแถบปุ่มเดิม) — ปุ่ม "กลับ" ตัดออก (ใช้ลูกศรย้อนกลับ) ──
   List<DocBarAction> _barActions(bool en) {
     final a = <DocBarAction>[];
+    // ชุดพิมพ์ (user 2026-12-30): ใบสำคัญ + 50 ทวิ + หนังสือแจ้งการโอน, เช็คไปหน้าพิมพ์เช็ค
+    if (_transactionId != 0 && (MenuScope.of(context)?.canPrint ?? true)) {
+      a.add(DocBarAction.secondary(en ? 'Print' : 'พิมพ์', () => showImPrintSetDialog(context, module: 'CM', recordId: _transactionId), DocBarColors.save));
+    }
     if (_isReadOnlyView) return a;
     final isDraft = _status == 'Draft';
     final isPosted = _status == 'Posted';

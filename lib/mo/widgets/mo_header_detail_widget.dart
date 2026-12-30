@@ -963,7 +963,7 @@ class _MoHeaderDetailWidgetState extends State<MoHeaderDetailWidget> implements 
       a.add(DocBarAction.primary(en ? 'Cancel MO' : 'ยกเลิกใบสั่งผลิต', guard(_actions.voidBlock, _cancelMo), DocBarColors.voidBg, tooltip: _actions.voidBlock?.text(en)));
     }
     // พิมพ์ใบสั่งผลิต (แบบฟอร์มพิมพ์ MO_WORK_ORDER, key "MO:id" ใช้ภายใน) — ร่าง/รออนุมัติพิมพ์ได้แบบลายน้ำ "ร่าง" ไม่นับครั้ง (2026-12-28)
-    if (_id != null && const ['Draft', 'Submitted', 'Released', 'InProgress', 'Completed', 'Closed'].contains(_status)) {
+    if (_id != null && (MenuScope.of(context)?.canPrint ?? true)) {
       a.insert(0, DocBarAction.secondary(en ? 'Print' : 'พิมพ์', busy ? null : () => showImQuickPrintDialog(context, module: 'MO', recordId: _id!), DocBarColors.save));
     }
     return a;

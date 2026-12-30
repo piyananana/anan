@@ -938,7 +938,7 @@ class _QuoteTransactionDetailWidgetState extends State<QuoteTransactionDetailWid
       a.add(DocBarAction.primary(en ? 'Void' : 'ยกเลิก', guard(_actions.voidBlock, _voidDoc), DocBarColors.voidBg, tooltip: _actions.voidBlock?.text(en)));
     }
     // พิมพ์ใบเสนอราคา (แบบฟอร์มพิมพ์ SALES_QUOTATION, key "QT:id") — ร่าง/รออนุมัติพิมพ์ได้แบบลายน้ำ "ร่าง" ไม่นับครั้ง
-    if (_id != null && const ['Draft', 'Submitted', 'Approved', 'PartiallyConverted', 'FullyConverted', 'Closed'].contains(_status)) {
+    if (_id != null && (MenuScope.of(context)?.canPrint ?? true)) {
       a.insert(0, DocBarAction.secondary(en ? 'Print' : 'พิมพ์', busy ? null : () => showImQuickPrintDialog(context, module: 'QT', recordId: _id!), DocBarColors.save));
     }
     return a;

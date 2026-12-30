@@ -971,7 +971,7 @@ class _PoTransactionDetailWidgetState extends State<PoTransactionDetailWidget> i
     }
     // พิมพ์ใบสั่งซื้อ (แบบฟอร์มพิมพ์ PURCHASE_ORDER) — ร่าง/รออนุมัติพิมพ์ได้แบบลายน้ำ "ร่าง" ไม่นับครั้ง
     // ฟอร์มเริ่มต้น/สิทธิ์เมนูพิมพ์ใบสั่งซื้อ ตรวจที่ backend (GET /print_form_source/for_doc?module=PO)
-    if (_id != null && const ['Draft', 'Submitted', 'Approved', 'PartiallyReceived', 'FullyReceived', 'Closed'].contains(_status)) {
+    if (_id != null && (MenuScope.of(context)?.canPrint ?? true)) {
       a.insert(0, DocBarAction.secondary(en ? 'Print' : 'พิมพ์', busy ? null : () => showImQuickPrintDialog(context, module: 'PO', recordId: _id!), DocBarColors.save));
     }
     return a;

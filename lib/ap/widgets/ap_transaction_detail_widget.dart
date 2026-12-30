@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../sa/services/sa_language_provider.dart';
 import '../../sa/utils/sa_menu_scope.dart';
+import '../../im/widgets/im_print_set_dialog.dart';
 import '../../cd/models/cd_branch.dart';
 import '../../cd/services/cd_branch_service.dart';
 import '../models/ap_transaction.dart';
@@ -1548,6 +1549,10 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
     if (isPosted && widget.canDelete) {
       final msg = _voidBlockMessage(en);
       a.add(DocBarAction.primary(en ? 'Void' : 'ยกเลิก (Void)', msg == null ? _void : null, DocBarColors.voidBg, tooltip: msg));
+    }
+    // ชุดพิมพ์ (user 2026-12-30): ใบสำคัญ + 50 ทวิ + หนังสือแจ้งการโอน + เอกสารต้นทาง IM — ร่างดูตัวอย่างพร้อมลายน้ำ
+    if (_transactionId != 0 && (MenuScope.of(context)?.canPrint ?? true)) {
+      a.insert(0, DocBarAction.secondary(en ? 'Print' : 'พิมพ์', () => showImPrintSetDialog(context, module: 'AP', recordId: _transactionId), DocBarColors.save));
     }
     return a;
   }

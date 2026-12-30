@@ -6,6 +6,8 @@ import 'package:anan/gl/services/gl_account_service.dart';
 import 'package:anan/sa/services/sa_auth_service.dart';
 import 'package:flutter/material.dart';
 import '../../sa/utils/sa_menu_theme.dart';
+import '../../sa/utils/sa_menu_scope.dart';
+import '../../im/widgets/im_print_set_dialog.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../sa/utils/sa_app_l10n.dart';
@@ -1448,6 +1450,10 @@ class _GlEntryDetailWidgetState extends State<GlEntryDetailWidget> implements Do
   // ── ปุ่มของเอกสาร (แสดงบน AppBar ของหน้าจอ แทนแถบปุ่มเดิม) — ปุ่ม "กลับ" ตัดออก (ใช้ลูกศรย้อนกลับ) ──
   List<DocBarAction> _barActions(bool en) {
     final a = <DocBarAction>[];
+    // ชุดพิมพ์ (user 2026-12-30): ใบสำคัญ GL — ร่าง/ถอย ดูตัวอย่างพร้อมลายน้ำ
+    if (widget.entryId != null && (MenuScope.of(context)?.canPrint ?? true)) {
+      a.add(DocBarAction.secondary(en ? 'Print' : 'พิมพ์', () => showImPrintSetDialog(context, module: 'GL', recordId: widget.entryId!), DocBarColors.save));
+    }
     if (!_isReadOnly && _header.status == 'Draft') {
       a.add(DocBarAction.secondary(en ? 'Draft' : 'ดราฟท์', () => _save('Draft'), DocBarColors.save));
       a.add(DocBarAction.primary(en ? 'Post' : 'โพสต์', () => _save('Post'), DocBarColors.post));

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../sa/utils/sa_menu_scope.dart';
 import '../../sa/utils/sa_menu_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -6310,15 +6311,13 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
     }
     // พิมพ์ด่วน (IM ส่วนที่ 5): เอกสารที่โพสต์แล้ว/รอตั้งหนี้ + ร่างของเอกสารภายใน (ลายน้ำ "ร่าง")
     // แหล่งข้อมูล/ฟอร์มเริ่มต้น/สิทธิ์เมนูพิมพ์ ตรวจที่ backend (GET /print_form_source/for_doc)
-    final printable = _status == 'Posted' || _status == 'Received' || _status == 'Delivered' ||
-        ((_status == 'Draft' || _status == 'Pending') && _id != null && _kInternalPrintTypes.contains(_selectedSysDocType));
-    if (_id != null && printable) {
+    // ชุดพิมพ์ (user 2026-12-30): ทุกสถานะที่บันทึกแล้ว — ร่าง/ยกเลิก ดูตัวอย่างพร้อมลายน้ำ, สิทธิ์ = can_print ของเมนู
+    if (_id != null && (MenuScope.of(context)?.canPrint ?? true)) {
       a.insert(0, DocBarAction.secondary(en ? 'Print' : 'พิมพ์', busy ? null : () => showImQuickPrintDialog(context, recordId: _id!), DocBarColors.save));
     }
     return a;
   }
 
-  static const _kInternalPrintTypes = {'60', '70', '80', '90', '95'};
 
   @override
   Widget buildAppBarActions(BuildContext context, bool en) =>

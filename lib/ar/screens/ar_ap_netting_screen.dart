@@ -868,8 +868,8 @@ class _ArApNettingScreenState extends State<ArApNettingScreen> with ImMasterKit 
                 }
               }, fg: Colors.white, bg: kInk, primary: true),
       // หนังสือยืนยันการหักกลบ (แบบฟอร์ม NETTING_CONFIRM) — ส่งให้คู่ค้าลงนามได้ตั้งแต่ร่าง
-      if (status != 'Void' && status != 'Deleted')
-        DocBarAction(e ? 'Print confirmation' : 'พิมพ์หนังสือยืนยัน', _busy ? null : () => showImQuickPrintDialog(context, module: 'NET', recordId: _selId!), fg: kInk),
+      if ((MenuScope.of(context)?.canPrint ?? true))
+        DocBarAction(e ? 'Print' : 'พิมพ์', _busy ? null : () => showImQuickPrintDialog(context, module: 'NET', recordId: _selId!), fg: kInk),
       // อนุมัติจากแถบปุ่ม (เหมือนหน้าเอกสารอื่น) — เฉพาะผู้มีสิทธิ์อนุมัติเมนูและถึงคิวตัวเอง
       if (status == 'Submitted' && (menu?.canApprove ?? true) &&
           isMyApprovalTurn(DocApprovalStep.listFromJson(d['approvals']), Provider.of<AuthService>(context, listen: false).currentUser?.id, d['approval_mode']))

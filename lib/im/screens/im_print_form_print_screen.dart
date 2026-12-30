@@ -283,14 +283,22 @@ class _ImPrintFormPrintScreenState extends State<ImPrintFormPrintScreen> with Im
   Future<void> _print() async {
     if (!_canPrint()) return;
     final f = _form!;
-    final rows = _selectedRows;
+    // ร่าง/รออนุมัติ ดูตัวอย่างได้อย่างเดียว ไม่รวมในการพิมพ์จริง (D3 2026-12-30)
+    final rows = _selectedRows.where((r) => !r.isDraft).toList();
+    if (rows.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(t('เอกสารร่าง/รออนุมัติดูตัวอย่างได้อย่างเดียว พิมพ์จริงได้หลังอนุมัติหรือโพสต์',
+              'Drafts / pending documents are preview only; print after approval or posting')),
+          backgroundColor: Colors.red));
+      return;
+    }
     final c = await confirmPrintForm(
       context,
       form: f,
       docCount: rows.length,
       copyNos: _copies,
       reprintDocNos: rows.where((r) => r.printCount > 0 && !r.isDraft).map((r) => r.docNo).toList(),
-      draftCount: rows.where((r) => r.isDraft).length,
+      draftCount: _selectedRows.where((r) => r.isDraft).length,
     );
     if (c == null || !mounted) return;
     setState(() => _busy = true);
@@ -421,7 +429,7 @@ class _ImPrintFormPrintScreenState extends State<ImPrintFormPrintScreen> with Im
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   controlAffinity: ListTileControlAffinity.leading,
-                  title: Text(t('รวมเอกสารร่าง/รออนุมัติ (พิมพ์ลายน้ำ "ร่าง" ไม่นับครั้ง)', 'Include drafts / pending (DRAFT watermark, not counted)'),
+                  title: Text(t('รวมเอกสารร่าง/รออนุมัติ (ดูตัวอย่างได้อย่างเดียว)', 'Include drafts / pending (preview only)'),
                       style: const TextStyle(fontSize: 12.5)),
                   value: _includeDraft,
                   onChanged: (v) => setState(() => _includeDraft = v == true),
@@ -601,7 +609,7 @@ class _ImPrintFormPrintScreenState extends State<ImPrintFormPrintScreen> with Im
               ImKpi(t('ยังไม่เคยพิมพ์', 'Never printed'), '$nNew', t('กดเพื่อกรอง', 'Tap to filter'), onTap: () => setState(() => _filter = 'new')),
               ImKpi(t('พิมพ์ซ้ำในที่เลือก', 'Reprints selected'), '$reprints', t('ต้องใส่เหตุผลเมื่อพิมพ์ซ้ำ', 'Reason required'), warn: reprints > 0),
               if (drafts > 0)
-                ImKpi(t('ร่างในที่เลือก', 'Drafts selected'), '$drafts', t('ลายน้ำ "ร่าง" ไม่นับครั้ง', 'Watermark, not counted'))
+                ImKpi(t('ร่างในที่เลือก', 'Drafts selected'), '$drafts', t('ดูตัวอย่างได้ ไม่รวมในการพิมพ์', 'Preview only, not printed'))
               else
                 ImKpi(t('สำเนาที่พิมพ์', 'Copies'), '$copies',
                     f == null ? '' : (f.isPreprinted ? t('ฟอร์มพิมพ์ทับ', 'Pre-printed') : _copies.map((n) => f.copies[n - 1].name(_isEnglish)).join(', '))),

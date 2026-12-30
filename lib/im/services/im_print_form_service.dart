@@ -70,6 +70,32 @@ class ImPrintFormService {
     return PrintDocInfo.fromJson(jsonDecode(r.body));
   }
 
+  // ชุดพิมพ์จากหน้าธุรกรรม: ฟอร์มของเอกสาร + เอกสารที่ส่งต่อ (สิทธิ์/สถานะ/ฟอร์ม ตรวจที่ backend)
+  Future<PrintSet> fetchPrintSet(String module, int recordId) async {
+    final uri = Uri.parse('$_base/print_form_source/print_set').replace(queryParameters: {'module': module, 'record_id': '$recordId'});
+    final r = await http.get(uri, headers: await _auth.getAuthHeader());
+    if (r.statusCode != 200) throw Exception(_msg(r));
+    return PrintSet.fromJson(jsonDecode(r.body));
+  }
+
+  // items = [{source, key, copies}] — log = true บันทึกประวัติทุกรายการใน transaction เดียว / false = ดูตัวอย่าง
+  Future<PrintSetData> fetchPrintSetData(String module, int recordId, List<Map<String, dynamic>> items,
+      {bool log = false, String? reason}) async {
+    final r = await http.post(
+      Uri.parse('$_base/print_form_source/print_set/data'),
+      headers: await _auth.getAuthHeader(),
+      body: jsonEncode({'module': module, 'record_id': recordId, 'items': items, 'log': log, 'reason': reason}),
+    );
+    if (r.statusCode == 400) {
+      try {
+        final j = jsonDecode(r.body);
+        if (j['code'] == 'REPRINT_REASON') throw PrintReprintReasonRequired(((j['doc_nos'] as List?) ?? []).map((e) => '$e').toList());
+      } on FormatException catch (_) {}
+    }
+    if (r.statusCode != 200) throw Exception(_msg(r));
+    return PrintSetData.fromJson(jsonDecode(r.body));
+  }
+
   Future<List<PrintLogEntry>> fetchPrintLog(String module, int recordId) async {
     final uri = Uri.parse('$_base/print_form_log').replace(queryParameters: {'module': module, 'record_id': '$recordId'});
     final r = await http.get(uri, headers: await _auth.getAuthHeader());

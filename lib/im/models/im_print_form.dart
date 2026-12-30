@@ -641,3 +641,165 @@ class PrintDocType {
         nameEn: j['doc_name_eng'] ?? '',
       );
 }
+
+// ── ชุดพิมพ์จากหน้าธุรกรรม (user 2026-12-30) ──────────────────────────────────────
+// GET /print_form_source/print_set — ฟอร์มของเอกสารเอง + เอกสารที่ส่งต่อ/ต้นทาง
+class PrintSetItem {
+  final String key;
+  final String source;
+  final String group; // self / linked / origin
+  final bool checked; // ค่าเริ่มต้นติ๊ก
+  final String titleTh, titleEn;
+  final String docNo;
+  final String ownerModule;
+  final String status;
+  final String mode; // print = พิมพ์จริง / preview = ดูตัวอย่างอย่างเดียว / none = พิมพ์ไม่ได้
+  final bool allowed;
+  final String reason; // NO_PRINT_RIGHT / NO_DOC_TYPE
+  final String watermark; // ร่าง / รออนุมัติ / ยกเลิก
+  final int? formId;
+  final String formCode, formNameTh, formNameEn;
+  final int printCount;
+  final DateTime? lastPrintedAt;
+  final String lastPrintedBy;
+
+  const PrintSetItem({
+    required this.key,
+    required this.source,
+    required this.group,
+    required this.checked,
+    required this.titleTh,
+    required this.titleEn,
+    required this.docNo,
+    required this.ownerModule,
+    required this.status,
+    required this.mode,
+    required this.allowed,
+    required this.reason,
+    required this.watermark,
+    required this.formId,
+    required this.formCode,
+    required this.formNameTh,
+    required this.formNameEn,
+    required this.printCount,
+    required this.lastPrintedAt,
+    required this.lastPrintedBy,
+  });
+
+  String id() => '$source|$key';
+  String title(bool en) => en ? titleEn : titleTh;
+  String formName(bool en) => en ? formNameEn : formNameTh;
+  bool get usable => allowed && formId != null && mode != 'none';
+  bool get printable => usable && mode == 'print';
+
+  factory PrintSetItem.fromJson(Map<String, dynamic> j) {
+    final f = j['form'] as Map<String, dynamic>?;
+    return PrintSetItem(
+      key: j['key'] ?? '',
+      source: j['source'] ?? '',
+      group: j['group'] ?? 'self',
+      checked: j['checked'] == true,
+      titleTh: j['title_th'] ?? '',
+      titleEn: j['title_en'] ?? j['title_th'] ?? '',
+      docNo: j['doc_no']?.toString() ?? '',
+      ownerModule: j['owner_module'] ?? '',
+      status: j['status']?.toString() ?? '',
+      mode: j['mode'] ?? 'none',
+      allowed: j['allowed'] == true,
+      reason: j['reason']?.toString() ?? '',
+      watermark: j['watermark']?.toString() ?? '',
+      formId: (f?['id'] as num?)?.toInt(),
+      formCode: f?['code']?.toString() ?? '',
+      formNameTh: f?['name_th']?.toString() ?? '',
+      formNameEn: f?['name_en']?.toString() ?? f?['name_th']?.toString() ?? '',
+      printCount: (j['print_count'] as num?)?.toInt() ?? 0,
+      lastPrintedAt: j['last_printed_at'] == null ? null : DateTime.tryParse(j['last_printed_at'].toString())?.toLocal(),
+      lastPrintedBy: j['last_printed_by']?.toString() ?? '',
+    );
+  }
+}
+
+/// เช็คของเอกสาร (พิมพ์ที่หน้าพิมพ์เช็ค)
+class PrintSetInfo {
+  final String kind;
+  final String checkNo;
+  final String checkDate;
+  final double amount;
+  final String menu;
+  const PrintSetInfo({required this.kind, required this.checkNo, required this.checkDate, required this.amount, required this.menu});
+  factory PrintSetInfo.fromJson(Map<String, dynamic> j) => PrintSetInfo(
+        kind: j['kind'] ?? '',
+        checkNo: j['check_no']?.toString() ?? '',
+        checkDate: j['check_date']?.toString() ?? '',
+        amount: (j['amount'] as num?)?.toDouble() ?? 0,
+        menu: j['menu']?.toString() ?? '',
+      );
+}
+
+/// เอกสารต่อเนื่อง/อ้างอิง (ไม่พิมพ์ในชุด — D9)
+class PrintSetLink {
+  final String module;
+  final int recordId;
+  final String docNo;
+  final String status;
+  final List<String> menus;
+  const PrintSetLink({required this.module, required this.recordId, required this.docNo, required this.status, required this.menus});
+  factory PrintSetLink.fromJson(Map<String, dynamic> j) => PrintSetLink(
+        module: j['module'] ?? '',
+        recordId: (j['record_id'] as num?)?.toInt() ?? 0,
+        docNo: j['doc_no']?.toString() ?? '',
+        status: j['status']?.toString() ?? '',
+        menus: ((j['menus'] as List?) ?? []).map((e) => '$e').toList(),
+      );
+}
+
+class PrintSet {
+  final String module;
+  final int recordId;
+  final String docNo;
+  final String status;
+  final String docNameTh, docNameEn;
+  final List<PrintSetItem> items;
+  final List<PrintSetInfo> infos;
+  final List<PrintSetLink> links;
+  const PrintSet({
+    required this.module,
+    required this.recordId,
+    required this.docNo,
+    required this.status,
+    required this.docNameTh,
+    required this.docNameEn,
+    required this.items,
+    required this.infos,
+    required this.links,
+  });
+  factory PrintSet.fromJson(Map<String, dynamic> j) {
+    final o = Map<String, dynamic>.from(j['origin'] ?? {});
+    return PrintSet(
+      module: o['module'] ?? '',
+      recordId: (o['record_id'] as num?)?.toInt() ?? 0,
+      docNo: o['doc_no']?.toString() ?? '',
+      status: o['status']?.toString() ?? '',
+      docNameTh: o['doc_name_th']?.toString() ?? '',
+      docNameEn: o['doc_name_en']?.toString() ?? '',
+      items: ((j['items'] as List?) ?? []).map((e) => PrintSetItem.fromJson(Map<String, dynamic>.from(e))).toList(),
+      infos: ((j['infos'] as List?) ?? []).map((e) => PrintSetInfo.fromJson(Map<String, dynamic>.from(e))).toList(),
+      links: ((j['links'] as List?) ?? []).map((e) => PrintSetLink.fromJson(Map<String, dynamic>.from(e))).toList(),
+    );
+  }
+}
+
+/// ข้อมูลพิมพ์ของชุด: ต่อรายการ (source|key) = ข้อมูล 1 เอกสาร
+class PrintSetData {
+  final Map<String, dynamic> company;
+  final Map<String, PrintDoc> docs;
+  const PrintSetData({required this.company, required this.docs});
+  factory PrintSetData.fromJson(Map<String, dynamic> j) => PrintSetData(
+        company: Map<String, dynamic>.from(j['company'] ?? {}),
+        docs: {
+          for (final e in ((j['items'] as List?) ?? []).cast<Map>())
+            '${e['source']}|${e['key']}': PrintDoc.fromJson(Map<String, dynamic>.from(e['doc'] ?? {})),
+        },
+      );
+  PrintData dataFor(String id) => PrintData(company: company, docs: [if (docs[id] != null) docs[id]!]);
+}

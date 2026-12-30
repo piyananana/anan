@@ -16,6 +16,7 @@ import '../models/im_print_form.dart';
 import '../services/im_print_form_service.dart';
 import '../utils/im_print_form_pdf.dart';
 import 'im_master_kit.dart';
+import 'im_print_set_dialog.dart';
 
 /// ขนาดแผ่นที่ส่งเข้าเครื่องพิมพ์ (2 ใบต่อแผ่น = สูง 2 เท่าของหน้าฟอร์ม)
 PdfPageFormat printFormPageFormat(PrintForm f) => PdfPageFormat(f.sheetWidth * PdfPageFormat.mm, f.sheetHeight * PdfPageFormat.mm);
@@ -102,8 +103,8 @@ Future<PrintConfirmResult?> confirmPrintForm(
             if (draftCount > 0)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(t('$draftCount เอกสารเป็นร่าง — พิมพ์ลายน้ำ "ร่าง" และไม่นับครั้งการพิมพ์',
-                    '$draftCount documents are drafts — printed with a "DRAFT" watermark and not counted'),
+                child: Text(t('$draftCount เอกสารเป็นร่าง/รออนุมัติ — ไม่รวมในการพิมพ์ (ดูตัวอย่างได้อย่างเดียว)',
+                    '$draftCount documents are drafts / pending — not printed (preview only)'),
                     style: const TextStyle(color: ImKit.amber)),
               ),
             if (needReason) ...[
@@ -184,215 +185,6 @@ Future<bool> runPrintForm(
   return true;
 }
 
-/// ปุ่ม "พิมพ์" ในหน้าเอกสาร: กล่องพิมพ์ด่วน — แหล่งข้อมูลตามประเภทเอกสาร, ฟอร์มเริ่มต้นของประเภทเอกสาร,
-/// ใช้สิทธิ์เมนูพิมพ์ของแหล่งข้อมูลนั้น (ไม่มีสิทธิ์ = แจ้งเตือน)
-Future<void> showImQuickPrintDialog(BuildContext context, {String module = 'IM', required int recordId}) async {
-  final isEnglish = context.read<LanguageProvider>().isEnglish;
-  String t(String th, String en) => isEnglish ? en : th;
-  final messenger = ScaffoldMessenger.of(context);
-  void snack(String m, {bool error = true}) =>
-      messenger.showSnackBar(SnackBar(content: Text(m), backgroundColor: error ? Colors.red : Colors.green));
-  final svc = ImPrintFormService();
-  PrintDocInfo info;
-  PrintDataSource? source;
-  try {
-    info = await svc.fetchForDoc(module, recordId);
-    if (info.source != null && info.allowed) {
-      source = (await svc.fetchSources()).where((s) => s.key == info.source).firstOrNull;
-    }
-  } catch (e) {
-    snack('$e');
-    return;
-  }
-  if (!context.mounted) return;
-  if (!info.allowed || source == null) {
-    snack(switch (info.reason) {
-      'NO_SOURCE' => t('ประเภทเอกสารนี้ยังไม่มีแบบฟอร์มพิมพ์', 'This document type has no print form'),
-      'NO_MENU' => t('ไม่มีสิทธิ์เมนูพิมพ์ "${info.sourceName(false)}"', 'No permission for the print menu "${info.sourceName(true)}"'),
-      'NO_DOC_TYPE' => t('ไม่มีสิทธิ์ประเภทเอกสารนี้', 'No permission for this document type'),
-      _ => t('พิมพ์ไม่ได้', 'Cannot print'),
-    });
-    return;
-  }
-  if (!info.printable) {
-    snack(t('เอกสารสถานะ ${info.status} ยังพิมพ์ไม่ได้ (ต้องโพสต์แล้ว)', 'A ${info.status} document cannot be printed yet (must be posted)'));
-    return;
-  }
-  if (info.forms.isEmpty && info.formNote.isNotEmpty) {
-    snack(t('${info.formNote} — สร้างที่หน้าจอออกแบบฟอร์ม', 'No form fits this document (e.g. tax invoice vs. non-VAT) — create one in the form designer'));
-    return;
-  }
-  if (info.forms.isEmpty) {
-    snack(t('ยังไม่มีแบบฟอร์มของ "${info.sourceName(false)}" — สร้างที่หน้าจอออกแบบฟอร์ม', 'No form for "${info.sourceName(true)}" yet — create one in the form designer'));
-    return;
-  }
-  await showDialog(
-    context: context,
-    builder: (_) => _QuickPrintDialog(info: info, source: source!),
-  );
-}
-
-class _QuickPrintDialog extends StatefulWidget {
-  final PrintDocInfo info;
-  final PrintDataSource source;
-  const _QuickPrintDialog({required this.info, required this.source});
-
-  @override
-  State<_QuickPrintDialog> createState() => _QuickPrintDialogState();
-}
-
-class _QuickPrintDialogState extends State<_QuickPrintDialog> {
-  final _svc = ImPrintFormService();
-  PrintForm? _form;
-  int? _formId;
-  final Set<int> _copyNos = {};
-  bool _busy = false;
-  late int _printCount = widget.info.printCount;
-
-  bool get _en => context.read<LanguageProvider>().isEnglish;
-  String t(String th, String en) => _en ? en : th;
-
-  @override
-  void initState() {
-    super.initState();
-    _formId = widget.info.defaultFormId ?? widget.info.forms.first.id;
-    _load();
-  }
-
-  Future<void> _load() async {
-    final id = _formId;
-    if (id == null) return;
-    setState(() => _busy = true);
-    try {
-      final f = await _svc.fetchForm(id);
-      if (!mounted) return;
-      setState(() {
-        _form = f;
-        _copyNos
-          ..clear()
-          ..addAll([for (var i = 1; i <= f.copies.length; i++) i]);
-      });
-    } catch (e) {
-      _err('$e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  void _err(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m), backgroundColor: Colors.red));
-
-  List<int> get _copies => _copyNos.toList()..sort();
-
-  Future<void> _preview() async {
-    final f = _form;
-    if (f == null) return;
-    setState(() => _busy = true);
-    try {
-      final data = await _svc.fetchPrintData(widget.source.key, [widget.info.key], formId: f.id);
-      final user = await printFormUserName();
-      if (!mounted) return;
-      showPrintFormPdf(context, t('ดูตัวอย่าง ${widget.info.docNo} — ยังไม่นับเป็นการพิมพ์', 'Preview ${widget.info.docNo} — not counted as printed'), f,
-          (_) => PrintFormPdf.build(form: f, source: widget.source, data: data, printedBy: user, copyNos: f.isPreprinted ? null : _copies),
-          allowPrinting: false);
-    } catch (e) {
-      _err('$e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _print() async {
-    final f = _form;
-    if (f == null) return;
-    if (!f.isPreprinted && _copyNos.isEmpty) {
-      _err(t('กรุณาเลือกสำเนาที่จะพิมพ์', 'Please select copies to print'));
-      return;
-    }
-    final draft = widget.info.isDraft;
-    final c = await confirmPrintForm(context, form: f, docCount: 1, copyNos: _copies,
-        reprintDocNos: !draft && _printCount > 0 ? [widget.info.docNo] : const [], draftCount: draft ? 1 : 0);
-    if (c == null || !mounted) return;
-    setState(() => _busy = true);
-    try {
-      final ok = await runPrintForm(context, source: widget.source, form: f, keys: [widget.info.key], copyNos: _copies, confirm: c);
-      if (ok && mounted) {
-        if (!draft) _printCount++;
-        Navigator.pop(context);
-      }
-    } catch (e) {
-      _err('$e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isEnglish = context.watch<LanguageProvider>().isEnglish;
-    final f = _form;
-    final info = widget.info;
-    Widget label(String s) => Padding(
-          padding: const EdgeInsets.only(top: 12, bottom: 4),
-          child: Text(s, style: const TextStyle(fontSize: 12, color: ImKit.ink2)),
-        );
-    return AlertDialog(
-      title: Text(t('พิมพ์ ${info.docNo}', 'Print ${info.docNo}')),
-      content: SizedBox(
-        width: 460,
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(info.sourceName(isEnglish), style: const TextStyle(fontWeight: FontWeight.w600)),
-          label(t('แบบฟอร์ม', 'Form')),
-          DropdownButtonFormField<int>(
-            value: _formId,
-            isExpanded: true,
-            decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true),
-            items: [
-              for (final x in info.forms)
-                DropdownMenuItem(
-                  value: x.id,
-                  child: Text('${x.code}  ${x.name(isEnglish)}${x.id == info.defaultFormId ? t('  (เริ่มต้น)', '  (default)') : ''}',
-                      overflow: TextOverflow.ellipsis),
-                ),
-            ],
-            onChanged: _busy
-                ? null
-                : (v) {
-                    _formId = v;
-                    _load();
-                  },
-          ),
-          if (f != null && !f.isPreprinted) ...[
-            label(t('สำเนา', 'Copies')),
-            Wrap(spacing: 6, runSpacing: 4, children: [
-              for (var i = 1; i <= f.copies.length; i++)
-                FilterChip(
-                  label: Text(f.copies[i - 1].name(isEnglish)),
-                  selected: _copyNos.contains(i),
-                  onSelected: (v) => setState(() => v ? _copyNos.add(i) : _copyNos.remove(i)),
-                ),
-            ]),
-          ],
-          label(t('ครั้งนี้', 'This print')),
-          Text(
-            info.isDraft
-                ? t('เอกสารร่าง — พิมพ์ลายน้ำ "ร่าง" ไม่นับครั้ง', 'Draft — printed with a "DRAFT" watermark, not counted')
-                : _printCount == 0
-                    ? t('ครั้งแรก', 'First print')
-                    : t('พิมพ์ซ้ำครั้งที่ $_printCount — ต้องใส่เหตุผล', 'Reprint #$_printCount — reason required'),
-            style: TextStyle(color: info.isDraft || _printCount > 0 ? ImKit.amber : ImKit.ok, fontWeight: FontWeight.w600),
-          ),
-        ]),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(t('ปิด', 'Close'))),
-        OutlinedButton.icon(onPressed: _busy || f == null ? null : _preview, icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-            label: Text(t('ดูตัวอย่าง', 'Preview'))),
-        ElevatedButton.icon(
-          onPressed: _busy || f == null ? null : _print,
-          icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.print, size: 18),
-          label: Text(t('พิมพ์', 'Print')),
-        ),
-      ],
-    );
-  }
-}
+/// ปุ่ม "พิมพ์" ในหน้าเอกสาร = ชุดพิมพ์ (ฟอร์มของเอกสาร + เอกสารที่ส่งต่อ) — user 2026-12-30 (im_print_set_dialog.dart)
+Future<void> showImQuickPrintDialog(BuildContext context, {String module = 'IM', required int recordId}) =>
+    showImPrintSetDialog(context, module: module, recordId: recordId);

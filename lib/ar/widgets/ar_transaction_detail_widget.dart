@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import '../../sa/utils/sa_menu_scope.dart';
 import '../../sa/utils/sa_menu_theme.dart';
 import '../../utils/vat_calc.dart';
 import 'package:flutter/services.dart';
@@ -4010,7 +4011,8 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
       a.add(DocBarAction.primary(en ? 'Void' : 'ยกเลิก (Void)', msg == null ? _void : null, DocBarColors.voidBg, tooltip: msg));
     }
     // ใบรับเงินมัดจำที่โพสต์แล้ว: พิมพ์ (ระบบเลือกฟอร์มมี/ไม่มี VAT ตามเอกสาร)
-    if (isPosted && _isAdvanceReceipt && _transactionId != 0) {
+    // ชุดพิมพ์ (user 2026-12-30): ทุกประเภทเอกสาร AR ที่บันทึกแล้ว — ร่าง/ยกเลิก ดูตัวอย่างพร้อมลายน้ำ
+    if (_transactionId != 0 && (MenuScope.of(context)?.canPrint ?? true)) {
       a.insert(0, DocBarAction.secondary(en ? 'Print' : 'พิมพ์', () => showImQuickPrintDialog(context, module: 'AR', recordId: _transactionId), DocBarColors.save));
     }
     return a;

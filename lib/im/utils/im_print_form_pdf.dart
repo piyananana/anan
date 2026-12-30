@@ -284,6 +284,30 @@ class PrintFormPdf {
   }) async {
     await _loadFonts();
     final pdf = pw.Document(theme: pw.ThemeData.withFont(base: _regular!, bold: _bold!));
+    _addForm(pdf, form: form, source: source, data: data, printedBy: printedBy, copyNos: copyNos, showBackground: showBackground, guide: guide);
+    return pdf.save();
+  }
+
+  /// หลายฟอร์มในไฟล์เดียว (ชุดพิมพ์จากหน้าธุรกรรม — งานพิมพ์ 1 งานต่อขนาดกระดาษ) ตามลำดับ jobs
+  static Future<Uint8List> buildMany(List<PrintFormJob> jobs, {required String printedBy}) async {
+    await _loadFonts();
+    final pdf = pw.Document(theme: pw.ThemeData.withFont(base: _regular!, bold: _bold!));
+    for (final j in jobs) {
+      _addForm(pdf, form: j.form, source: j.source, data: j.data, printedBy: printedBy, copyNos: j.form.isPreprinted ? null : j.copyNos);
+    }
+    return pdf.save();
+  }
+
+  static void _addForm(
+    pw.Document pdf, {
+    required PrintForm form,
+    required PrintDataSource source,
+    required PrintData data,
+    required String printedBy,
+    List<int>? copyNos,
+    bool showBackground = false,
+    bool guide = false,
+  }) {
     final pageFormat = PdfPageFormat(form.paperWidth * PdfPageFormat.mm, form.paperHeight * PdfPageFormat.mm, marginAll: 0);
     final now = DateTime.now();
 
@@ -333,7 +357,7 @@ class PrintFormPdf {
             if (guide) children.add(_guideBox(form, e));
           }
           // เอกสารร่าง (header.is_draft) — ลายน้ำ "ร่าง" ทุกหน้า ไม่นับเป็นการพิมพ์
-          if (doc.header['is_draft'] == true) children.add(_draftWatermark(pageFormat));
+          if (doc.header['is_draft'] == true) children.add(_draftWatermark(pageFormat, doc.header['draft_label']?.toString() ?? ''));
           slots.add(pw.SizedBox(
             width: pageFormat.width,
             height: pageFormat.height,
@@ -362,19 +386,19 @@ class PrintFormPdf {
     if (slots.isEmpty) {
       pdf.addPage(pw.Page(pageFormat: sheetFormat, build: (_) => pw.SizedBox()));
     }
-    return pdf.save();
   }
 
   static const double _mm = PdfPageFormat.mm;
 
   // ลายน้ำเอกสารร่าง: ข้อความใหญ่ เอียง สีเทาจาง กลางหน้า (THSarabun มีอักษรไทยครบ)
-  static pw.Widget _draftWatermark(PdfPageFormat f) => pw.Positioned.fill(
+  // label = ร่าง / รออนุมัติ / ยกเลิก (backend draft_label) — ว่าง = ร่าง
+  static pw.Widget _draftWatermark(PdfPageFormat f, String label) => pw.Positioned.fill(
         child: pw.Center(
           child: pw.Transform.rotateBox(
             angle: 0.5,
             child: pw.Column(mainAxisSize: pw.MainAxisSize.min, children: [
-              pw.Text('ร่าง', style: pw.TextStyle(fontSize: f.width / 4, color: const PdfColor.fromInt(0x33C62828), fontWeight: pw.FontWeight.bold)),
-              pw.Text('DRAFT - NOT A FINAL DOCUMENT', style: pw.TextStyle(fontSize: f.width / 22, color: const PdfColor.fromInt(0x44C62828))),
+              pw.Text(label.isEmpty ? 'ร่าง' : label, style: pw.TextStyle(fontSize: f.width / (label.length > 4 ? 7 : 4), color: const PdfColor.fromInt(0x33C62828), fontWeight: pw.FontWeight.bold)),
+              pw.Text(label == 'ยกเลิก' ? 'VOID - NOT A VALID DOCUMENT' : label == 'รออนุมัติ' ? 'PENDING APPROVAL - NOT A FINAL DOCUMENT' : 'DRAFT - NOT A FINAL DOCUMENT', style: pw.TextStyle(fontSize: f.width / 22, color: const PdfColor.fromInt(0x44C62828))),
             ]),
           ),
         ),
@@ -582,4 +606,14 @@ class PrintFormPdf {
       ),
     );
   }
+}
+
+
+/// งานหนึ่งรายการในชุดพิมพ์: ฟอร์ม + ข้อมูล + สำเนาที่เลือก
+class PrintFormJob {
+  final PrintForm form;
+  final PrintDataSource source;
+  final PrintData data;
+  final List<int>? copyNos;
+  const PrintFormJob({required this.form, required this.source, required this.data, this.copyNos});
 }
