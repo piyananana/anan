@@ -41,6 +41,7 @@ import '../../cd/models/cd_doc_salesperson.dart';
 import '../../cd/widgets/cd_salesperson_split_editor.dart';
 import '../../config/app_config.dart';
 import '../../im/widgets/im_print_form_runner.dart';
+import '../../im/widgets/im_print_set_dialog.dart';
 import '../../sa/models/sa_credit_approval.dart';
 import '../../sa/services/sa_credit_approval_service.dart';
 import '../../sa/widgets/sa_credit_limit_panel.dart';
@@ -1614,6 +1615,8 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
               ? (_isEnglish ? 'Saved and posted successfully' : 'บันทึกและ Post เรียบร้อย')
               : (_isEnglish ? 'Draft saved successfully' : 'บันทึก Draft เรียบร้อย'))),
         );
+        if (action == 'Post') await autoOpenPrintSetAfterPost(context, module: 'AR', recordId: _lastSavedId); // D6
+        if (!mounted) return;
         widget.onSaveSuccess();
       }
     } catch (e) {

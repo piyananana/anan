@@ -9,6 +9,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../im/widgets/im_print_set_dialog.dart';
 import '../../im/widgets/im_master_kit.dart';
 import '../../sa/models/sa_module_document.dart';
 import '../../sa/services/sa_language_provider.dart';
@@ -234,6 +235,7 @@ class _MoReceiptScreenState extends State<MoReceiptScreen> with ImMasterKit, MoS
         ],
       }));
       _snack(e ? 'Received ${r['doc_no']}' : 'รับสินค้าผลิตแล้ว ${r['doc_no']}');
+      if (mounted) await autoOpenPrintSetAfterPost(context, module: 'IM', recordId: (r['id'] as num?)?.toInt()); // D6
       await _loadDetail(d['id'] as int);
       await sfLoad();
     } catch (err) {

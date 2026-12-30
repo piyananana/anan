@@ -18,6 +18,8 @@ import '../../sa/models/sa_module_document.dart';
 import '../../sa/services/sa_auth_service.dart';
 import '../../sa/utils/sa_menu_theme.dart';
 import '../../sa/widgets/sa_doc_appbar_actions.dart';
+import '../../sa/utils/sa_menu_scope.dart';
+import '../../im/widgets/im_print_set_dialog.dart';
 import '../models/mo_header.dart';
 import 'mo_report_kit.dart';
 
@@ -278,6 +280,8 @@ mixin MoShopFloorDetail<T extends StatefulWidget> on ImMasterKit<T> {
   Widget sfHistoryCard(List<Map<String, dynamic>> history, {required Set<String> kinds, required String title}) {
     final e = kitEnglish;
     final rows = history.where((h) => kinds.contains('${h['sys_doc_type']}')).toList();
+    // ชุดพิมพ์ (user 2026-12-30): ไอคอนพิมพ์ท้ายเลขที่ ตามสิทธิ์พิมพ์ของเมนู
+    final canPrint = MenuScope.of(context)?.canPrint ?? true;
     return kCard(
       title: title,
       count: e ? '${rows.length} document(s) · click the number to open' : '${rows.length} ใบ · กดเลขที่เพื่อเปิดเอกสาร',
@@ -297,7 +301,17 @@ mixin MoShopFloorDetail<T extends StatefulWidget> on ImMasterKit<T> {
           for (final h in rows)
             [
               kCell(scDmy(h['doc_date'])),
-              sfLink('${h['doc_no']}', () => showImDocViewForMo(context, id: h['id'] as int, docNo: '${h['doc_no']}', isEnglish: e)),
+              Row(children: [
+                Flexible(child: sfLink('${h['doc_no']}', () => showImDocViewForMo(context, id: h['id'] as int, docNo: '${h['doc_no']}', isEnglish: e))),
+                if (canPrint)
+                  IconButton(
+                    tooltip: e ? 'Print' : 'พิมพ์',
+                    visualDensity: VisualDensity.compact,
+                    iconSize: 16,
+                    icon: const Icon(Icons.print_outlined),
+                    onPressed: () => showImPrintSetDialog(context, module: 'IM', recordId: h['id'] as int),
+                  ),
+              ]),
               kCell('${h['sys_doc_type']}' == '90' ? (e ? 'Issue ${h['doc_code']}' : 'เบิก ${h['doc_code']}') : (e ? 'Receipt ${h['doc_code']}' : 'รับ ${h['doc_code']}')),
               kCell(scMoney(h['value_lc']), mono: true),
               kCell('${h['lots'] ?? ''}'),

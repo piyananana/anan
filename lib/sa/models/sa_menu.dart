@@ -12,6 +12,7 @@ import '../screens/sa_login_branding_screen.dart';
 import '../screens/sa_doc_number_branch_setup_screen.dart';
 import '../screens/sa_doc_number_reset_screen.dart';
 import '../screens/sa_module_approver_screen.dart';
+import '../screens/sa_print_set_setting_screen.dart';
 import '../screens/sa_user_document_screen.dart';
 import '../screens/sa_user_menu_screen.dart';
 import '../screens/sa_user_screen.dart';
@@ -294,6 +295,7 @@ class Menu {
     'DocNumberBranchSetupScreen': (context) => const DocNumberBranchSetupScreen(),
     'DocNumberResetScreen': (context) => const DocNumberResetScreen(),
     'SaModuleApproverScreen': (context) => const SaModuleApproverScreen(),
+    'SaPrintSetSettingScreen': (context) => const SaPrintSetSettingScreen(), // ตั้งค่าชุดพิมพ์ (2026-12-30)
     // แบบฟอร์มพิมพ์กลาง — หน้าจอพิมพ์ลงทะเบียนแยกต่อแหล่งข้อมูล (utils/printDataSources.js ฝั่ง backend)
     'ImPrintFormDesignerScreen': (context) => const ImPrintFormDesignerScreen(),
     // สร้างฟอร์มแยกตามโมดูล — หน้าจอเดียวกัน เห็นเฉพาะฟอร์ม/แหล่งข้อมูลของโมดูล (user 2026-12-10)

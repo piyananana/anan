@@ -1113,6 +1113,8 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(isEnglish ? 'Saved and posted successfully' : 'บันทึกและ Post เรียบร้อย'),
           ));
+          await autoOpenPrintSetAfterPost(context, module: 'AP', recordId: _transactionId == 0 ? null : _transactionId); // D6
+          if (!mounted) return;
           widget.onSaveSuccess();
         }
       } catch (e) {
@@ -1192,13 +1194,14 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
     final p = _savePayload();
     final header = p.header, details = p.details, applies = p.applies, payments = p.payments, whts = p.whts;
 
+    int? postedId; // เอกสารใหม่ที่บันทึกพร้อมโพสต์ (เปิดชุดพิมพ์อัตโนมัติ D6)
     setState(() => _isLoading = true);
     try {
       if (_transactionId == 0) {
-        await _service.createTransaction(
+        postedId = (await _service.createTransaction(
           header: header, details: details, applies: applies,
           payments: payments, whts: whts, action: action,
-        );
+        )).header.id;
       } else {
         await _service.updateTransaction(
           id: _transactionId, header: header, details: details, applies: applies,
@@ -1217,7 +1220,9 @@ class _ApTransactionDetailWidgetState extends State<ApTransactionDetailWidget> i
               ? (isEnglish ? 'Saved and posted successfully' : 'บันทึกและ Post เรียบร้อย')
               : (isEnglish ? 'Draft saved successfully' : 'บันทึก Draft เรียบร้อย')),
         ));
-        widget.onSaveSuccess();
+        if (action == 'Post') await autoOpenPrintSetAfterPost(context, module: 'AP', recordId: _transactionId == 0 ? postedId : _transactionId); // D6
+          if (!mounted) return;
+          widget.onSaveSuccess();
       }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(

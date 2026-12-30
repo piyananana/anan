@@ -379,6 +379,9 @@ class _GlEntryDetailWidgetState extends State<GlEntryDetailWidget> implements Do
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(isEnglish ? 'Saved successfully' : 'บันทึกสำเร็จ')));
+        final glId = widget.entryId ?? (_header.id == 0 ? null : _header.id);
+        if (action == 'Posted' || action == 'Post') await autoOpenPrintSetAfterPost(context, module: 'GL', recordId: glId); // D6
+        if (!mounted) return;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) widget.onSaveSuccess();
         });

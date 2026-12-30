@@ -63,6 +63,7 @@ import '../../cd/services/cd_wht_type_service.dart';
 import 'im_cash_sale_panel.dart';
 import '../../sa/widgets/sa_doc_appbar_actions.dart';
 import 'im_print_form_runner.dart';
+import 'im_print_set_dialog.dart';
 import '../../so/widgets/so_return_reason.dart';
 import '../../po/widgets/po_inspection.dart';
 import '../models/im_uom.dart';
@@ -2784,6 +2785,8 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
       if (mounted && notify) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(isEnglish ? 'Saved successfully' : 'บันทึกสำเร็จ')));
+        if (action == 'Post') await autoOpenPrintSetAfterPost(context, module: 'IM', recordId: _id); // D6
+        if (!mounted) return;
         widget.onSaveSuccess();
       }
     } catch (e) {
@@ -2945,6 +2948,8 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
           vendorInvoiceDate: _invoiceDate, priceIncludesVat: _priceIncludesVat);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isEnglish ? 'Posted successfully' : 'Post สำเร็จ')));
+        await autoOpenPrintSetAfterPost(context, module: 'IM', recordId: _id); // D6
+        if (!mounted) return;
         widget.onSaveSuccess();
       }
     } catch (e) {
@@ -3022,6 +3027,8 @@ class _ImTransactionDetailWidgetState extends State<ImTransactionDetailWidget> i
           lineFooterText: _lineFooterCtrl.text.trimRight());
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isEnglish ? 'Posted successfully' : 'Post สำเร็จ')));
+        await autoOpenPrintSetAfterPost(context, module: 'IM', recordId: _id); // D6
+        if (!mounted) return;
         widget.onSaveSuccess();
       }
     } catch (e) {

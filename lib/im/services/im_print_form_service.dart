@@ -78,6 +78,38 @@ class ImPrintFormService {
     return PrintSet.fromJson(jsonDecode(r.body));
   }
 
+  /// ประเภทเอกสารของเอกสารนี้ตั้งให้เปิดกล่องพิมพ์อัตโนมัติหลังโพสต์หรือไม่ (D6) — ผิดพลาด = false
+  Future<bool> fetchPrintSetAuto(String module, int recordId) async {
+    try {
+      final uri = Uri.parse('$_base/print_form_source/print_set/auto').replace(queryParameters: {'module': module, 'record_id': '$recordId'});
+      final r = await http.get(uri, headers: await _auth.getAuthHeader());
+      return r.statusCode == 200 && jsonDecode(r.body)['auto_open'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// หน้าตั้งค่าชุดพิมพ์: ทุกประเภทเอกสาร + รายการที่อาจอยู่ในชุด + ค่าที่ตั้งไว้ → (rows, canEdit)
+  Future<(List<PrintSetDocSetting>, bool)> fetchPrintSetSettings() async {
+    final r = await http.get(Uri.parse('$_base/print_form_source/print_set/settings'), headers: await _auth.getAuthHeader());
+    if (r.statusCode != 200) throw Exception(_msg(r));
+    final j = jsonDecode(r.body);
+    return (
+      ((j['rows'] as List?) ?? []).map((e) => PrintSetDocSetting.fromJson(Map<String, dynamic>.from(e))).toList(),
+      j['can_edit'] == true,
+    );
+  }
+
+  /// ผู้ดูแลระบบบันทึกตั้งค่าชุดพิมพ์ของประเภทเอกสาร — ticks ว่าง + autoOpen false = กลับไปใช้ค่าระบบ
+  Future<void> savePrintSetSetting(String module, int docId, {required bool autoOpen, required Map<String, bool> ticks}) async {
+    final r = await http.put(
+      Uri.parse('$_base/print_form_source/print_set/settings'),
+      headers: await _auth.getAuthHeader(),
+      body: jsonEncode({'module': module, 'doc_id': docId, 'auto_open': autoOpen, 'ticks': ticks}),
+    );
+    if (r.statusCode != 200) throw Exception(_msg(r));
+  }
+
   // items = [{source, key, copies}] — log = true บันทึกประวัติทุกรายการใน transaction เดียว / false = ดูตัวอย่าง
   Future<PrintSetData> fetchPrintSetData(String module, int recordId, List<Map<String, dynamic>> items,
       {bool log = false, String? reason}) async {

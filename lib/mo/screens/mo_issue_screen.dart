@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../im/widgets/im_print_set_dialog.dart';
 import '../../im/widgets/im_master_kit.dart';
 import '../../sa/models/sa_module_document.dart';
 import '../../sa/services/sa_language_provider.dart';
@@ -205,6 +206,7 @@ class _MoIssueScreenState extends State<MoIssueScreen> with ImMasterKit, MoShopF
         ],
       }));
       _snack(e ? 'Issued ${r['doc_no']}' : 'เบิกวัตถุดิบแล้ว ${r['doc_no']}');
+      if (mounted) await autoOpenPrintSetAfterPost(context, module: 'IM', recordId: (r['id'] as num?)?.toInt()); // D6
       await _loadDetail(d['id'] as int);
       await sfLoad();
     } catch (err) {

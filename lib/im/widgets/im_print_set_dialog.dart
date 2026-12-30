@@ -47,6 +47,14 @@ Future<void> showImPrintSetDialog(BuildContext context, {required String module,
   );
 }
 
+/// หลังโพสต์: เปิดชุดพิมพ์อัตโนมัติถ้าประเภทเอกสารตั้งไว้ (D6 ค่าเริ่มต้นปิด) และผู้ใช้มีสิทธิ์พิมพ์เมนูนี้
+Future<void> autoOpenPrintSetAfterPost(BuildContext context, {required String module, required int? recordId}) async {
+  if (recordId == null || !(MenuScope.of(context)?.canPrint ?? true)) return;
+  if (!await ImPrintFormService().fetchPrintSetAuto(module, recordId)) return;
+  if (!context.mounted) return;
+  await showImPrintSetDialog(context, module: module, recordId: recordId);
+}
+
 class _PrintSetDialog extends StatefulWidget {
   final PrintSet set;
   final Map<String, PrintDataSource> sources;

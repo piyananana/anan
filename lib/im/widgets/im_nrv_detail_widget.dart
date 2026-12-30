@@ -19,6 +19,7 @@ import '../../sa/models/sa_document_reverse_log.dart';
 import '../../sa/models/sa_module_document.dart';
 import '../../sa/services/sa_language_provider.dart';
 import '../../sa/utils/sa_menu_scope.dart';
+import 'im_print_set_dialog.dart';
 import '../../sa/utils/sa_menu_theme.dart';
 import '../../sa/widgets/sa_doc_appbar_actions.dart';
 import '../../sa/widgets/sa_doc_approval_panel.dart';
@@ -576,6 +577,7 @@ class _State extends State<ImNrvDetailWidget> implements DocAppBarActionsHost {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e ? 'Posted' : 'โพสต์สำเร็จ')));
       await _load();
+      if (mounted) await autoOpenPrintSetAfterPost(context, module: 'NRV', recordId: _id); // D6
     } catch (ex) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$ex'.replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
     } finally {
@@ -649,6 +651,10 @@ class _State extends State<ImNrvDetailWidget> implements DocAppBarActionsHost {
     VoidCallback? guard(DocBlock? b, VoidCallback f) => b != null || busy ? null : f;
     final editable = _status == 'Draft' && !widget.viewOnly;
     final a = <DocBarAction>[];
+    // ชุดพิมพ์ (user 2026-12-30): ใบสำคัญ GL ของเอกสาร — มีหลังโพสต์เท่านั้น
+    if (_id != null && (_status == 'Posted' || _status == 'Void') && (perm?.canPrint ?? true)) {
+      a.add(DocBarAction.secondary(en ? 'Print' : 'พิมพ์', () => showImPrintSetDialog(context, module: 'NRV', recordId: _id!), DocBarColors.save));
+    }
     if (editable && _id != null && widget.canDelete) {
       a.add(DocBarAction.secondary(en ? 'Delete' : 'ลบ', guard(_deleteBlock, _deleteDoc), DocBarColors.delete, tooltip: _deleteBlock?.text(en)));
     }

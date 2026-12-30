@@ -41,6 +41,7 @@ const Map<String, List<String>> printFieldGroupLabels = {
   'company': ['บริษัท/สาขา', 'Company/Branch'],
   'customer': ['ลูกค้า', 'Customer'],
   'vendor': ['ผู้ขาย', 'Vendor'],
+  'party': ['ผู้จ่ายเงิน', 'Payer'],
   'cndn': ['ลดหนี้/เพิ่มหนี้ (มูลค่าเดิม/ที่ถูกต้อง/ผลต่าง)', 'Credit/debit note (original/correct/difference)'],
   'document': ['เอกสาร', 'Document'],
   'total': ['ยอดรวม', 'Totals'],
@@ -802,4 +803,63 @@ class PrintSetData {
         },
       );
   PrintData dataFor(String id) => PrintData(company: company, docs: [if (docs[id] != null) docs[id]!]);
+}
+
+/// หน้าตั้งค่าชุดพิมพ์: รายการที่อาจอยู่ในชุดของประเภทเอกสาร (key = "<group>:<source>", checked = ค่าระบบ)
+class PrintSetCandidate {
+  final String key, group, source, nameTh, nameEn;
+  final bool checked;
+  final String? formCode, formNameTh, formNameEn;
+  const PrintSetCandidate({required this.key, required this.group, required this.source, required this.nameTh, required this.nameEn,
+      required this.checked, this.formCode, this.formNameTh, this.formNameEn});
+  factory PrintSetCandidate.fromJson(Map<String, dynamic> j) => PrintSetCandidate(
+        key: j['key']?.toString() ?? '',
+        group: j['group']?.toString() ?? '',
+        source: j['source']?.toString() ?? '',
+        nameTh: j['name_th']?.toString() ?? '',
+        nameEn: j['name_en']?.toString() ?? '',
+        checked: j['checked'] == true,
+        formCode: j['form_code']?.toString(),
+        formNameTh: j['form_name_th']?.toString(),
+        formNameEn: j['form_name_en']?.toString(),
+      );
+  String name(bool en) => en && nameEn.isNotEmpty ? nameEn : nameTh;
+}
+
+/// หน้าตั้งค่าชุดพิมพ์: 1 แถว = 1 ประเภทเอกสารของต้นทาง (module) — NET = doc_id 0
+class PrintSetDocSetting {
+  final String module, moduleNameTh, moduleNameEn, sysDocType, docCode, docNameTh, docNameEn;
+  final int docId;
+  final bool isActive;
+  final List<PrintSetCandidate> items;
+  bool autoOpen;
+  Map<String, bool> ticks;
+  String? updatedBy;
+  DateTime? updatedAt;
+  PrintSetDocSetting({required this.module, required this.moduleNameTh, required this.moduleNameEn, required this.sysDocType,
+      required this.docCode, required this.docNameTh, required this.docNameEn, required this.docId, required this.isActive,
+      required this.items, required this.autoOpen, required this.ticks, this.updatedBy, this.updatedAt});
+  factory PrintSetDocSetting.fromJson(Map<String, dynamic> j) => PrintSetDocSetting(
+        module: j['module']?.toString() ?? '',
+        moduleNameTh: j['module_name_th']?.toString() ?? '',
+        moduleNameEn: j['module_name_en']?.toString() ?? '',
+        sysDocType: j['sys_doc_type']?.toString() ?? '',
+        docCode: j['doc_code']?.toString() ?? '',
+        docNameTh: j['doc_name_th']?.toString() ?? '',
+        docNameEn: j['doc_name_en']?.toString() ?? '',
+        docId: (j['doc_id'] as num?)?.toInt() ?? 0,
+        isActive: j['is_active'] != false,
+        items: ((j['items'] as List?) ?? []).map((e) => PrintSetCandidate.fromJson(Map<String, dynamic>.from(e))).toList(),
+        autoOpen: j['auto_open'] == true,
+        ticks: {for (final e in Map<String, dynamic>.from(j['ticks'] ?? {}).entries) if (e.value is bool) e.key: e.value as bool},
+        updatedBy: j['updated_by']?.toString(),
+        updatedAt: j['updated_at'] == null ? null : DateTime.tryParse(j['updated_at'].toString())?.toLocal(),
+      );
+  String moduleName(bool en) => en ? moduleNameEn : moduleNameTh;
+  String docName(bool en) => en && docNameEn.isNotEmpty ? docNameEn : docNameTh;
+  /// ค่าที่ใช้จริงของรายการ (ตั้งไว้ > ค่าระบบ)
+  bool effective(PrintSetCandidate c) => ticks[c.key] ?? c.checked;
+  /// ติ๊กที่ต่างจากค่าระบบ (เฉพาะรายการที่ยังอยู่ในชุด)
+  int get customCount => items.where((c) => ticks.containsKey(c.key) && ticks[c.key] != c.checked).length;
+  bool get isCustom => autoOpen || customCount > 0;
 }

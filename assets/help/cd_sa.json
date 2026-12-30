@@ -2200,5 +2200,49 @@
    "PasswordPolicyScreen",
    "SaUserAuditLogScreen"
   ]
+ },
+ "SaPrintSetSettingScreen": {
+  "overview": {
+   "th": "ตั้งค่าชุดพิมพ์ของแต่ละประเภทเอกสาร ใช้กับกล่องพิมพ์ที่เปิดจากปุ่ม \"พิมพ์\" ในหน้าเอกสาร ตั้งได้ทันทีโดยไม่ต้องรอให้มีเอกสาร\n\n## ส่วนประกอบของหน้าจอ\n1. แผงรายการซ้าย: ประเภทเอกสารทุกประเภทที่เปิดชุดพิมพ์ได้ จัดกลุ่มตามต้นทาง (สินค้าคงคลัง ลูกหนี้ เจ้าหนี้ เงินสด/ธนาคาร บัญชีแยกประเภท ใบสั่งซื้อ ใบขอซื้อ ใบเสนอราคา ใบสั่งขาย ใบสั่งผลิต เอกสารต้นทุน หักกลบลบหนี้) · ค้นหา ปุ่มกรองต้นทาง และ \"ตั้งค่าแล้ว\" · การ์ดแสดงรายการที่ติ๊กไว้ก่อน ป้าย \"เปิดอัตโนมัติ\" และ \"ติ๊ก N\" (จำนวนรายการที่ต่างจากค่าระบบ)\n2. แถบหัวด้านขวา: รหัสและชื่อประเภทเอกสาร ปุ่ม ปิด แก้ไข (เฉพาะผู้ดูแลระบบ)\n3. การ์ดตัวเลข: เปิดอัตโนมัติหลังโพสต์ รายการในชุด ต่างจากค่าระบบ แก้ไขล่าสุด\n4. ส่วน หลังโพสต์: สวิตช์เปิดกล่องพิมพ์อัตโนมัติหลังโพสต์\n5. ส่วน ค่าติ๊กเริ่มต้น: ตารางรายการที่อาจอยู่ในชุด (กลุ่ม รายการ แบบฟอร์มที่ผูก ค่าระบบ ค่าที่ใช้) ปุ่ม \"กลับไปใช้ค่าระบบ\" ตอนแก้ไข\n6. ส่วน ใช้กับ (ตอนแก้ไข): บันทึกให้ประเภทเอกสารอื่นที่ประเภทระบบเดียวกันด้วย\n\n## ข้อควรรู้\n- ค่าระบบ: ฟอร์มของเอกสารและเอกสารพ่วง (หนังสือรับรองหัก ณ ที่จ่าย หนังสือแจ้งการโอน หนังสือยืนยันหักกลบ) ติ๊กไว้ก่อน ใบสำคัญ GL ที่เป็นรายการพ่วงและเอกสารต้นทางไม่ติ๊ก\n- รายการจะแสดงในกล่องพิมพ์เฉพาะเมื่อเอกสารมีจริง ผู้ใช้ยังติ๊กเพิ่ม/เอาออกเองได้\n- เปิดอัตโนมัติใช้กับเอกสารที่มีขั้นโพสต์ (สินค้าคงคลัง ลูกหนี้ เจ้าหนี้ เงินสด บัญชีแยกประเภท เอกสารต้นทุน เบิก/รับผลิต) ใบขอซื้อ ใบสั่งซื้อ ใบเสนอราคา ใบสั่งขาย ใบสั่งผลิต จบที่อนุมัติจึงไม่เปิดอัตโนมัติ\n- กล่องเปิดอัตโนมัติเฉพาะผู้ใช้ที่มีสิทธิ์พิมพ์ของเมนูเอกสาร\n- แบบฟอร์มที่ผูกกับประเภทเอกสารตั้งที่หน้าออกแบบฟอร์มของแต่ละโมดูล หน้านี้แสดงอย่างเดียว",
+   "en": "Print set settings for each document type, used by the print box opened from the \"Print\" button on document screens. You can set them up right away, without waiting for a document.\n\n## Parts of the screen\n1. Left list: every document type that has a print set, grouped by module (inventory, AR, AP, cash/bank, GL, PO, PR, quotation, SO, production order, cost documents, netting) · search, module filter and \"Customised\" filter · each card shows the items ticked by default and \"Auto open\" and \"Ticks N\" badges (items changed from the system default)\n2. Right header: document type code and name, Close and Edit (administrators only)\n3. Number cards: auto open after post, items in the set, changed from system, last changed\n4. After posting: switch to open the print box automatically after posting\n5. Default ticks: table of the items that can be in the set (group, item, assigned form, system default, in use); \"Back to system default\" while editing\n6. Apply to (while editing): also save to other document types with the same system type\n\n## Good to know\n- System default: the document's own form and attached documents (WHT certificate, remittance advice, netting confirmation) are ticked; GL vouchers listed as attachments and source documents are not\n- An item only appears in the print box when the document has it; users can still tick or untick items\n- Auto open applies to documents that are posted (inventory, AR, AP, cash, GL, cost documents, production issue/receipt); PR, PO, quotation, SO and production orders end at approval, so the box never opens automatically\n- The box only opens for users with the print right on the document menu\n- Forms assigned to document types are set in each module's print form designer; this screen only shows them"
+  },
+  "fields": [
+   {
+    "th": "เปิดกล่องพิมพ์อัตโนมัติหลังโพสต์",
+    "en": "Open the print box automatically after posting",
+    "d": {
+     "th": "เปิด = โพสต์เอกสารประเภทนี้แล้วกล่องพิมพ์เปิดทันที ปิด = ผู้ใช้กดปุ่ม \"พิมพ์\" เอง",
+     "en": "On = the print box opens right after posting a document of this type. Off = users press \"Print\" themselves."
+    }
+   },
+   {
+    "th": "ค่าที่ใช้",
+    "en": "In use",
+    "alt": [
+     "ค่าติ๊กเริ่มต้น",
+     "Default ticks"
+    ],
+    "d": {
+     "th": "ติ๊ก = รายการนี้ติ๊กไว้ก่อนเมื่อเปิดกล่องพิมพ์ ไอคอนดินสอ = ต่างจากค่าระบบ",
+     "en": "Ticked = the item is ticked when the print box opens. Pencil icon = changed from the system default."
+    }
+   },
+   {
+    "th": "ใช้กับประเภทเอกสารอื่นด้วย",
+    "en": "Apply to other document types",
+    "d": {
+     "th": "บันทึกค่าเดียวกันให้ประเภทเอกสารอื่นของต้นทางเดียวกันที่ประเภทระบบเดียวกัน",
+     "en": "Saves the same settings to the module's other document types with the same system type."
+    }
+   }
+  ],
+  "steps": {
+   "th": "1. เลือกประเภทเอกสารทางซ้าย\n2. กด แก้ไข\n3. เปิด/ปิด \"เปิดกล่องพิมพ์อัตโนมัติหลังโพสต์\"\n4. ติ๊ก/เอาติ๊กออกในคอลัมน์ \"ค่าที่ใช้\" หรือกด \"กลับไปใช้ค่าระบบ\"\n5. ถ้าต้องการ ติ๊ก \"บันทึกให้อีก N ประเภท...\"\n6. กด บันทึก",
+   "en": "1. Select a document type on the left\n2. Press Edit\n3. Turn \"Open the print box automatically after posting\" on or off\n4. Tick or untick items in the \"In use\" column, or press \"Back to system default\"\n5. If needed, tick \"Also save to N other type(s)...\"\n6. Press Save"
+  },
+  "related": [
+   "ImPrintFormDesignerScreen",
+   "SaModuleApproverScreen"
+  ]
  }
 }
