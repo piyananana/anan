@@ -501,12 +501,22 @@ mixin ImMasterKit<T extends StatefulWidget> on State<T> {
 
   /// หน้ารายละเอียดทั้งหน้า: แถบหัว + ลิงก์ข้ามส่วน + เนื้อหาเลื่อนหน้าเดียว
   /// sections = (id, ชื่อลิงก์, เนื้อหา) — id คงที่ต่อส่วน, top = เนื้อหาเหนือส่วนแรก (ตัวเลขสรุป)
-  Widget kPage({required Widget header, required List<(int, String, Widget)> sections, Widget? top}) {
+  /// pinned = ส่วนบนที่อยู่กับที่ไม่เลื่อนตาม (สูงสุดครึ่งจอ — เกินเลื่อนในตัวเอง) / top = ส่วนบนที่เลื่อนไปกับเนื้อหา
+  Widget kPage({required Widget header, required List<(int, String, Widget)> sections, Widget? top, Widget? pinned}) {
     _kPresent = sections.map((s) => s.$1).toList();
     if (!_kPresent.contains(kActiveSec) && _kPresent.isNotEmpty) kActiveSec = _kPresent.first;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       header,
       if (sections.length > 1) ...[_kAnchors([for (final s in sections) (s.$1, s.$2)]), const Divider(height: 1, color: ImKit.line)],
+      if (pinned != null)
+        // ไม่ใช้ Flexible (พื้นที่ที่ส่วนบนไม่ใช้จะไม่ถูกแบ่งคืนให้เนื้อหา) — จำกัดสูงสุดครึ่งหนึ่งของหน้าจอแทน
+        ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.5),
+          child: Container(
+            decoration: const BoxDecoration(color: ImKit.pageBg, border: Border(bottom: BorderSide(color: ImKit.line))),
+            child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(14, 14, 14, 10), child: pinned),
+          ),
+        ),
       Expanded(
         child: ColoredBox(
           color: ImKit.pageBg,

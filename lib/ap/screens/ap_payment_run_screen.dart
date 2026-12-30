@@ -12,6 +12,7 @@ import 'package:pdf/widgets.dart' as pw;
 import '../../widgets/zoomable_pdf_preview.dart';
 
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/ap_payment_run.dart';
 import '../models/ap_vendor.dart';
 import '../services/ap_payment_run_service.dart';
@@ -279,6 +280,10 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
   @override
   bool get kitReadOnly => _readOnly;
   int _tab = 0;
+  // การ์ดการจ่าย ย่อ/ขยาย แบบการ์ดตัวเลขสรุป — จำต่อเครื่อง (user 2026-12-30)
+  static const _payFoldKey = 'pay_card_fold_ApPaymentRunScreen';
+  static bool? _payFoldMem;
+  bool _payFolded = _payFoldMem ?? false;
   final _descCtrl = TextEditingController();
   DateTime _runDate = DateTime.now();
   DateTime? _paymentDate;
@@ -312,6 +317,13 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
   @override
   void initState() {
     super.initState();
+    if (_payFoldMem == null) {
+      SharedPreferences.getInstance().then((p) {
+        final v = p.getBool(_payFoldKey);
+        _payFoldMem = v ?? false;
+        if (v != null && mounted && v != _payFolded) setState(() => _payFolded = v);
+      }).catchError((_) {});
+    }
     _init();
     _loadFormats();
     _loadCheckPrintConfigs();
@@ -1340,7 +1352,8 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
         acts: acts,
         busy: _saving,
       ),
-      top: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // ตัวเลขสรุป + การ์ดการจ่าย + ปุ่มแท็บ อยู่กับที่เมื่อเลื่อนรายการ (user 2026-12-30)
+      pinned: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         kKpis([
           ImKpi(
               e ? 'Net payment' : 'ยอดจ่ายสุทธิ',
@@ -1365,7 +1378,31 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
         const SizedBox(height: 12),
         kCard(
           title: e ? 'Payment' : 'การจ่าย',
-          count: _readOnly ? (e ? 'Read-only — not a draft' : 'อ่านอย่างเดียว — ไม่ใช่ร่าง') : null,
+          count: _payFolded
+              ? [
+                  '${e ? 'pay' : 'จ่าย'} ${_fmtDate(_paymentDate ?? _runDate)}',
+                  if (_selectedPaymentMethod != null) _selectedPaymentMethod!.displayName,
+                  if (_bankAccounts.any((b) => b.id == _bankAccountId)) _bankAccounts.firstWhere((b) => b.id == _bankAccountId).label(e),
+                  if (_readOnly) (e ? 'read-only' : 'อ่านอย่างเดียว'),
+                ].join(' · ')
+              : (_readOnly ? (e ? 'Read-only — not a draft' : 'อ่านอย่างเดียว — ไม่ใช่ร่าง') : null),
+          collapsed: _payFolded,
+          trailing: SizedBox(
+            width: 26,
+            child: IconButton(
+              icon: Icon(_payFolded ? Icons.expand_more : Icons.expand_less, size: 18, color: ImKit.ink2),
+              tooltip: _payFolded ? (e ? 'Expand payment' : 'ขยายการ์ดการจ่าย') : (e ? 'Collapse payment' : 'ย่อการ์ดการจ่าย'),
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 26, height: 26),
+              onPressed: () {
+                final v = !_payFolded;
+                setState(() => _payFolded = v);
+                _payFoldMem = v;
+                SharedPreferences.getInstance().then((p) => p.setBool(_payFoldKey, v)).catchError((_) => false);
+              },
+            ),
+          ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             kRow([
               dateField(e ? 'Process date' : 'วันที่ทำจ่าย', _runDate, (d) {
@@ -1413,9 +1450,6 @@ class _DetailPanelState extends State<_DetailPanel> with ImMasterKit {
                 ],
                 onChanged: (_readOnly || _selectedPaymentMethod?.methodType != 'CHECK') ? null : (v) => setState(() => _checkPrintConfigId = v),
               ),
-            ]),
-            const SizedBox(height: 8),
-            kRow([
               DropdownButtonFormField<int?>(
                 value: _bankAccounts.any((b) => b.id == _bankAccountId) ? _bankAccountId : null,
                 isExpanded: true,
