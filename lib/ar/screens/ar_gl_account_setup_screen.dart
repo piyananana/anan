@@ -8,6 +8,7 @@ import '../../sa/widgets/sa_gl_setup_kit.dart';
 bool _rev(String s) => ['10', '30', '35', '50', '55'].contains(s); // ตั้งหนี้/เพิ่มหนี้/ลดหนี้ (ลดหนี้กลับทิศ)
 bool _cash(String s) => ['60', '65', '80'].contains(s); // มัดจำ / คืนมัดจำ / รับชำระ
 bool _payMethod(String s) => _cash(s); // มัดจำ / คืนมัดจำ / รับชำระ — ทุกใบเลือกวิธีชำระได้ (บัญชีตามวิธีชำระ)
+bool _isReceiptType(String s) => s == '80'; // รับชำระ
 
 const _payFbTh = 'บัญชีเงินสด / ธนาคารด้านบน';
 const _payFbEn = 'The Cash / Bank account above';
@@ -74,10 +75,20 @@ final arGlSetupSpec = GlSetupSpec(
     _pay('bill_of_exchange_account_id', 'ตั๋วแลกเงิน', 'Bill of exchange'),
     GlAcct('wht_account_id', 'ภาษีถูกหัก ณ ที่จ่าย', 'Withholding tax deducted',
         show: (s) => s == '80', optTh: 'ต้องตั้งเมื่อลูกค้าหักภาษี ณ ที่จ่าย', optEn: 'Needed only when the customer withholds tax'),
+    GlAcct('receipt_fee_account_id', 'ค่าธรรมเนียม/ส่วนขาดรับชำระ', 'Receipt fee / short payment',
+        show: (s) => s == '80',
+        optTh: 'ต้องตั้งเมื่อยอมรับเงินโอนขาด (ค่าธรรมเนียมโอน) — ตั้งวงเงินด้านล่างด้วย',
+        optEn: 'Needed only to accept short transfers (bank fees) — also set the limit below'),
     GlAcct('fx_gain_account_id', 'กำไรจากอัตราแลกเปลี่ยน', 'FX gain',
         show: (s) => ['10', '80'].contains(s), optTh: 'ต้องตั้งเมื่ออัตราแลกเปลี่ยนต่างกัน', optEn: 'Needed only when exchange rates differ'),
     GlAcct('fx_loss_account_id', 'ขาดทุนจากอัตราแลกเปลี่ยน', 'FX loss',
         show: (s) => ['10', '80'].contains(s), optTh: 'ต้องตั้งเมื่ออัตราแลกเปลี่ยนต่างกัน', optEn: 'Needed only when exchange rates differ'),
+  ],
+  numbers: const [
+    GlNum('receipt_fee_limit', 'วงเงินค่าธรรมเนียม/ส่วนขาดต่อใบ (บาท)', 'Fee / short-payment limit per receipt (THB)',
+        show: _isReceiptType,
+        hintTh: 'ใบรับชำระบันทึกยอดที่ลูกค้าโอนขาดเป็นค่าธรรมเนียมได้ไม่เกินยอดนี้ — 0 = ไม่อนุญาต',
+        hintEn: 'A receipt can book a short payment as a fee up to this amount — 0 = not allowed'),
   ],
   journal: (s) => switch (s) {
     '10' || '30' || '35' => [
@@ -122,8 +133,9 @@ final arGlSetupSpec = GlSetupSpec(
           GlJ('Dr', 'cash_account_id', 'หรือบัญชีตามวิธีชำระ', 'or the per-method account'),
           GlJ('Dr', 'advance_account_id', 'ตัดมัดจำ — บัญชีของใบมัดจำ', "deposit applied — the deposit's account"),
           GlJ('Dr', 'wht_account_id', 'ถ้าลูกค้าหักภาษี', 'if tax is withheld'),
+          GlJ('Dr', 'receipt_fee_account_id', 'ถ้าลูกค้าโอนขาด (ค่าธรรมเนียม)', 'if the customer paid short (fee)'),
           GlJ('Dr', 'fx_loss_account_id', 'ขาดทุน FX', 'FX loss'),
-          GlJ('  Cr', 'ar_account_id', 'บัญชีที่ใบแจ้งหนี้ลงไว้', 'the account each invoice was posted to'),
+          GlJ('  Cr', 'ar_account_id', 'บัญชีที่ใบแจ้งหนี้ลงไว้ / รับเกินเป็นเครดิตลูกค้า', 'the account each invoice was posted to / overpayment as customer credit'),
           GlJ('  Cr', 'fx_gain_account_id', 'กำไร FX', 'FX gain'),
         ]),
         GlJSection([

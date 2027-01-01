@@ -71,6 +71,9 @@ class ArTransactionHeader {
   // ส่วนลดท้ายบิลของเอกสารขาย: % ของยอดหลังส่วนลดรายการ แล้วตามด้วยส่วนลดเงินสด — ปันส่วนเข้าแต่ละรายการ
   final double billDiscountPercent;
   final double cashDiscountAmount;
+  // ใบรับชำระ: ค่าธรรมเนียม/ส่วนขาดที่ยอมรับ และยอดรับเกินที่เก็บเป็นเครดิตของลูกค้า (สกุลเงินเอกสาร — user 2026-12-30)
+  final double feeAmountFc;
+  final double excessAmountFc;
   final int? refSoId; // ใบมัดจำ: ใบสั่งขายที่อ้างอิง
   final String? refSoDocNo;
   final int periodId;
@@ -151,6 +154,8 @@ class ArTransactionHeader {
     this.priceIncludesVat = false,
     this.billDiscountPercent = 0,
     this.cashDiscountAmount = 0,
+    this.feeAmountFc = 0,
+    this.excessAmountFc = 0,
     this.refSoId,
     this.refSoDocNo,
     this.periodId = 0,
@@ -224,6 +229,8 @@ class ArTransactionHeader {
       priceIncludesVat: j['price_includes_vat'] == true,
       billDiscountPercent: _toDouble(j['bill_discount_percent']) ?? 0,
       cashDiscountAmount: _toDouble(j['cash_discount_amount']) ?? 0,
+      feeAmountFc: _toDouble(j['fee_amount_fc']) ?? 0,
+      excessAmountFc: _toDouble(j['excess_amount_fc']) ?? 0,
       refSoId: j['ref_so_id'] as int?,
       refSoDocNo: j['ref_so_doc_no'] as String?,
       periodId: j['period_id'] as int? ?? 0,
@@ -297,6 +304,8 @@ class ArTransactionHeader {
         'price_includes_vat': priceIncludesVat,
         'bill_discount_percent': billDiscountPercent,
         'cash_discount_amount': cashDiscountAmount,
+        'fee_amount_fc': feeAmountFc,
+        'excess_amount_fc': excessAmountFc,
         'ref_so_id': refSoId,
         'period_id': periodId,
         'customer_id': customerId,
@@ -524,6 +533,7 @@ class ArTransactionWht {
   final double  baseAmountLc;   // ฐานภาษี (LC)
   final double  whtAmountLc;    // จำนวนภาษีที่ถูกหัก (LC)
   final String? certificateNo;  // เลขที่หนังสือรับรองการหักภาษี ณ ที่จ่ายที่ลูกค้าออกให้
+  final DateTime? certificateDate; // วันที่ในหนังสือรับรอง (แก้ได้หลังโพสต์)
   final String? description;
 
   const ArTransactionWht({
@@ -538,6 +548,7 @@ class ArTransactionWht {
     this.baseAmountLc = 0,
     this.whtAmountLc = 0,
     this.certificateNo,
+    this.certificateDate,
     this.description,
   });
 
@@ -554,6 +565,7 @@ class ArTransactionWht {
       baseAmountLc: _toDouble(j['base_amount_lc']) ?? 0,
       whtAmountLc:  _toDouble(j['wht_amount_lc']) ?? 0,
       certificateNo: j['certificate_no'] as String?,
+      certificateDate: parseLocalDateNullable(j['certificate_date']),
       description:  j['description'] as String?,
     );
   }
@@ -570,6 +582,7 @@ class ArTransactionWht {
     'base_amount_lc': baseAmountLc,
     'wht_amount_lc':  whtAmountLc,
     'certificate_no': certificateNo,
+    'certificate_date': certificateDate != null ? formatLocalDate(certificateDate!) : null,
     'description':    description,
   };
 
@@ -590,6 +603,7 @@ class ArTransactionWht {
       baseAmountLc: baseAmountLc ?? this.baseAmountLc,
       whtAmountLc:  whtAmountLc ?? this.whtAmountLc,
       certificateNo: certificateNo ?? this.certificateNo,
+      certificateDate: certificateDate,
       description:  description ?? this.description,
     );
   }

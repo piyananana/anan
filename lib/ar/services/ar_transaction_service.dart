@@ -240,6 +240,23 @@ class ArTransactionService {
     throw Exception(err['error'] ?? 'Failed to reverse transaction');
   }
 
+  // เลขที่/วันที่หนังสือรับรอง 50 ทวิ ของใบรับชำระ — แก้ได้หลังโพสต์ (rows: [{id, certificate_no, certificate_date}])
+  Future<void> updateWhtCertificates(int id, List<Map<String, dynamic>> rows) async {
+    final authHeaders = await authService.getAuthHeader();
+    final response = await http.put(
+      Uri.parse('$baseUrl/ar_transaction/$id/wht_cert'),
+      headers: authHeaders,
+      body: jsonEncode({'rows': rows}),
+    );
+    if (response.statusCode == 200) return;
+    if (response.statusCode == 401) {
+      authService.logout();
+      throw Exception('Unauthorized');
+    }
+    final err = jsonDecode(response.body);
+    throw Exception(err['error'] ?? 'Failed to update certificates');
+  }
+
   // Fetch open advance receipts for a customer (for advance deduction in Receipt)
   Future<List<ArTransactionHeader>> fetchOpenAdvances(int customerId) async {
     final headers = await authService.getAuthHeader();

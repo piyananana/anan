@@ -57,6 +57,15 @@ class GlAcct {
   String label(String sdt, bool e) => labelOf?.call(sdt, e) ?? (e ? en : th);
 }
 
+/// ช่องตัวเลขของประเภทเอกสาร (เช่น วงเงินค่าธรรมเนียมรับชำระ — user 2026-12-30) แสดงใต้ตารางรหัสบัญชี
+class GlNum {
+  final String key; // คอลัมน์ เช่น 'receipt_fee_limit'
+  final String th, en;
+  final bool Function(String sdt) show;
+  final String? hintTh, hintEn;
+  const GlNum(this.key, this.th, this.en, {required this.show, this.hintTh, this.hintEn});
+}
+
 /// บรรทัดตัวอย่างการลงบัญชี: key = บัญชีในหน้านี้ / ไม่มี key = ข้อความ
 class GlJ {
   final String drCr;
@@ -103,6 +112,7 @@ class GlSetupSpec {
   final String? guideModule; // ปุ่มคู่มือประเภทระบบ (null = ไม่แสดง)
   final String baseUrl;
   final List<GlAcct> accounts;
+  final List<GlNum> numbers;
   final bool Function(String sdt) noGl;
   final bool Function(String sdt)? showGlDoc; // ค่าปกติ = !noGl
   final String Function(String sdt) groupOf;
@@ -118,6 +128,7 @@ class GlSetupSpec {
     this.guideModule,
     required this.baseUrl,
     required this.accounts,
+    this.numbers = const [],
     required this.noGl,
     this.showGlDoc,
     required this.groupOf,
@@ -483,6 +494,7 @@ class _GlSetupFormState extends State<_GlSetupForm> with ImMasterKit {
   Map<String, dynamic>? _summary;
   int _summarySeq = 0;
   final Map<String, _Val> _v = {}; // account keys + 'gl_doc_id'
+  final Map<String, TextEditingController> _n = {}; // ช่องตัวเลข (spec.numbers)
 
   @override
   bool get kitEnglish => _isEnglish;
@@ -525,9 +537,21 @@ class _GlSetupFormState extends State<_GlSetupForm> with ImMasterKit {
     for (final k in [...spec.accounts.map((a) => a.key), 'gl_doc_id']) {
       _v[k] = (id: _int(r[k]), code: r[_sib(k, '_code')] as String?, name: r[_sib(k, '_name')] as String?);
     }
+    for (final g in spec.numbers) {
+      final v = num.tryParse('${r[g.key] ?? ''}') ?? 0;
+      (_n[g.key] ??= TextEditingController()).text = v == 0 ? '' : v.toStringAsFixed(2);
+    }
   }
 
-  String _fp() => [for (final k in _v.keys) _v[k]!.id].join('|');
+  @override
+  void dispose() {
+    for (final c in _n.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  String _fp() => [for (final k in _v.keys) _v[k]!.id, for (final c in _n.values) c.text.trim()].join('|');
   bool get isDirty => _editing && _fp() != _snapshot;
 
   Future<void> _loadSummary() async {
@@ -634,6 +658,7 @@ class _GlSetupFormState extends State<_GlSetupForm> with ImMasterKit {
       final body = <String, dynamic>{
         for (final a in spec.accounts) a.key: a.show(_sdt) ? _v[a.key]!.id : null,
         'gl_doc_id': spec.glDocShown(_sdt) ? _v['gl_doc_id']!.id : null,
+        for (final g in spec.numbers) g.key: g.show(_sdt) ? (double.tryParse(_n[g.key]!.text.replaceAll(',', '')) ?? 0) : 0,
       };
       final ok = await widget.onSave(_docCode, body);
       if (ok && mounted) {
@@ -696,6 +721,20 @@ class _GlSetupFormState extends State<_GlSetupForm> with ImMasterKit {
           const Icon(Icons.info_outline, size: 16, color: ImKit.blue),
           const SizedBox(width: 8),
           Expanded(child: Text(text, style: const TextStyle(fontSize: 12.5, color: ImKit.blue))),
+        ]),
+      );
+
+  Widget _buildNumbersCard(bool e) => kCard(
+        title: e ? 'Limits' : 'วงเงิน',
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final g in spec.numbers.where((g) => g.show(_sdt))) ...[
+            Row(children: [
+              SizedBox(width: 320, child: kTxt(e ? g.en : g.th, _n[g.key]!, numeric: true)),
+              const SizedBox(width: 12),
+              if ((e ? g.hintEn : g.hintTh) != null) Expanded(child: kNote((e ? g.hintEn : g.hintTh)!)),
+            ]),
+            const SizedBox(height: 8),
+          ],
         ]),
       );
 
@@ -933,6 +972,7 @@ class _GlSetupFormState extends State<_GlSetupForm> with ImMasterKit {
       sections: [
         (0, e ? 'Document links' : 'การเชื่อมเอกสาร', _buildLinkCard(e)),
         if (!_noGl) (1, e ? 'Account codes' : 'รหัสบัญชี', _buildAccountsCard(e)),
+        if (!_noGl && spec.numbers.any((g) => g.show(_sdt))) (3, e ? 'Limits' : 'วงเงิน', _buildNumbersCard(e)),
         if (journal != null) (2, e ? 'Journal preview' : 'ตัวอย่างการลงบัญชี', journal),
       ],
     );

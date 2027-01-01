@@ -28,6 +28,9 @@ class ArGlAccountSetup {
   final int?    mobileBankingAccountId;   final String? mobileBankingAccountCode;   final String? mobileBankingAccountName;
   final int?    billOfExchangeAccountId;  final String? billOfExchangeAccountCode;  final String? billOfExchangeAccountName;
   final int?    whtAccountId;       final String? whtAccountCode;       final String? whtAccountName;
+  // ค่าธรรมเนียม/ส่วนขาดรับชำระ + วงเงินต่อใบ (บาท) — user 2026-12-30
+  final int?    receiptFeeAccountId; final String? receiptFeeAccountCode; final String? receiptFeeAccountName;
+  final double  receiptFeeLimit;
   final int?    fxGainAccountId;    final String? fxGainAccountCode;    final String? fxGainAccountName;
   final int?    fxLossAccountId;    final String? fxLossAccountCode;    final String? fxLossAccountName;
 
@@ -62,6 +65,7 @@ class ArGlAccountSetup {
     this.mobileBankingAccountId,  this.mobileBankingAccountCode,  this.mobileBankingAccountName,
     this.billOfExchangeAccountId, this.billOfExchangeAccountCode, this.billOfExchangeAccountName,
     this.whtAccountId,       this.whtAccountCode,       this.whtAccountName,
+    this.receiptFeeAccountId, this.receiptFeeAccountCode, this.receiptFeeAccountName, this.receiptFeeLimit = 0,
     this.fxGainAccountId,    this.fxGainAccountCode,    this.fxGainAccountName,
     this.fxLossAccountId,    this.fxLossAccountCode,    this.fxLossAccountName,
     this.vatPendingOutputAccountId, this.vatPendingOutputAccountCode, this.vatPendingOutputAccountName,
@@ -93,6 +97,8 @@ class ArGlAccountSetup {
       mobileBankingAccountId:  j['mobile_banking_account_id'] as int?,  mobileBankingAccountCode:  j['mobile_banking_account_code'] as String?,  mobileBankingAccountName:  j['mobile_banking_account_name'] as String?,
       billOfExchangeAccountId: j['bill_of_exchange_account_id'] as int?, billOfExchangeAccountCode: j['bill_of_exchange_account_code'] as String?, billOfExchangeAccountName: j['bill_of_exchange_account_name'] as String?,
       whtAccountId:        j['wht_account_id'] as int?,       whtAccountCode:       j['wht_account_code'] as String?,       whtAccountName:       j['wht_account_name'] as String?,
+      receiptFeeAccountId: j['receipt_fee_account_id'] as int?, receiptFeeAccountCode: j['receipt_fee_account_code'] as String?, receiptFeeAccountName: j['receipt_fee_account_name'] as String?,
+      receiptFeeLimit: num.tryParse('${j['receipt_fee_limit'] ?? 0}')?.toDouble() ?? 0,
       fxGainAccountId:     j['fx_gain_account_id'] as int?,   fxGainAccountCode:    j['fx_gain_account_code'] as String?,   fxGainAccountName:    j['fx_gain_account_name'] as String?,
       fxLossAccountId:     j['fx_loss_account_id'] as int?,   fxLossAccountCode:    j['fx_loss_account_code'] as String?,   fxLossAccountName:    j['fx_loss_account_name'] as String?,
       vatPendingOutputAccountId:   j['vat_pending_output_account_id'] as int?,   vatPendingOutputAccountCode: j['vat_pending_output_account_code'] as String?,   vatPendingOutputAccountName: j['vat_pending_output_account_name'] as String?,
@@ -119,6 +125,8 @@ class ArGlAccountSetup {
     'mobile_banking_account_id':  mobileBankingAccountId,
     'bill_of_exchange_account_id': billOfExchangeAccountId,
     'wht_account_id':        whtAccountId,
+    'receipt_fee_account_id': receiptFeeAccountId,
+    'receipt_fee_limit':      receiptFeeLimit,
     'fx_gain_account_id':              fxGainAccountId,
     'fx_loss_account_id':              fxLossAccountId,
     'vat_pending_output_account_id':   vatPendingOutputAccountId,

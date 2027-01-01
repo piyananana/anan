@@ -25,7 +25,7 @@ import '../../cd/models/cd_vat_rate.dart';
 import '../../cd/services/cd_vat_rate_service.dart';
 import '../models/ar_gl_account_setup.dart';
 import '../services/ar_gl_account_setup_service.dart';
-import '../../utils/date_utils.dart' show parseLocalDateNullable;
+import '../../utils/date_utils.dart' show parseLocalDateNullable, formatLocalDate;
 import '../../cm/models/cm_payment_method.dart';
 import '../../cd/models/cd_wht_type.dart';
 import '../../cd/services/cd_wht_type_service.dart';
@@ -170,6 +170,8 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
 
   // Apply rows (for Receipt/CN)
   List<_ApplyRow> _applyRows = [];
+  // ยอดตัดชำระที่บันทึกไว้ในร่างนี้ (server หักออกจากยอดคงค้างแล้ว) — ใช้คำนวณ "รับเต็มยอด" (C10)
+  Map<int, double> _savedApplied = {};
   List<ArTransactionHeader> _openInvoices = [];
   final Map<int, TextEditingController> _applyCtrlMap = {};
 
@@ -195,6 +197,13 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
   List<_WhtRow> _whtRows = [];
   List<CdWhtType> _whtTypes = [];
   double get _totalWht => _whtRows.fold(0.0, (s, w) => s + (double.tryParse(w.whtCtrl.text) ?? 0));
+
+  // ใบรับชำระ: ค่าธรรมเนียม/ส่วนขาดที่ยอมรับ และยอดรับเกินที่เก็บเป็นเครดิตลูกค้า (สกุลเงินเอกสาร — user 2026-12-30)
+  final _feeCtrl = TextEditingController();
+  final _excessCtrl = TextEditingController();
+  double get _feeFc => _isReceipt ? (double.tryParse(_feeCtrl.text.replaceAll(',', '')) ?? 0) : 0;
+  double get _excessFc => _isReceipt ? (double.tryParse(_excessCtrl.text.replaceAll(',', '')) ?? 0) : 0;
+  bool _savingCert = false;
 
   // ข้อมูลวางบิลของแต่ละ invoice (invoice_id → {bc_doc_no, billing_date, billed_amount})
   // โหลดเฉพาะเมื่อ Receipt + requiresBilling
@@ -267,6 +276,8 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
     _descCtrl.dispose();
     _billDiscPctCtrl.dispose();
     _cashDiscCtrl.dispose();
+    _feeCtrl.dispose();
+    _excessCtrl.dispose();
     for (final r in _detailRows) r.dispose();
     for (final c in _applyCtrlMap.values) c.dispose();
     for (final c in _advanceCtrlMap.values) c.dispose();
@@ -375,6 +386,8 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
         _priceIncludesVat = h.priceIncludesVat;
         _billDiscPctCtrl.text = h.billDiscountPercent != 0 ? _fmtInput(h.billDiscountPercent) : '';
         _cashDiscCtrl.text = h.cashDiscountAmount != 0 ? _fmtInput(h.cashDiscountAmount) : '';
+        _feeCtrl.text = h.feeAmountFc != 0 ? h.feeAmountFc.toStringAsFixed(2) : '';
+        _excessCtrl.text = h.excessAmountFc != 0 ? h.excessAmountFc.toStringAsFixed(2) : '';
         _refSoId = h.refSoId;
         _refSoDocNo = h.refSoDocNo;
         _poDate = h.customerPoDate;
@@ -458,6 +471,7 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
                   appliedAmountLc: _fcAmt(a),
                 ))
             .toList();
+        _savedApplied = h.status == 'Draft' ? {for (final a in _applyRows) a.appliedToId: a.appliedAmountLc} : {};
         _cnRows = data.applies
             .where((a) => isBc ? a.applyType == 'bc_cn' : a.applyType == 'cn')
             .map((a) => _ApplyRow(
@@ -570,6 +584,7 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
       _detailRows = [];
 
       _applyRows = [];
+      _savedApplied = {};
       _openInvoices = [];
       for (final c in _applyCtrlMap.values) c.dispose();
       _applyCtrlMap.clear();
@@ -593,6 +608,8 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
       _paymentRows = [];
       for (final r in _whtRows) r.dispose();
       _whtRows = [];
+      _feeCtrl.clear();
+      _excessCtrl.clear();
 
       for (final r in _glEditRows) r.dispose();
       _glEditRows = [];
@@ -1298,7 +1315,8 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
       final applied    = _applyRows.fold(0.0, (s, a) => s + a.appliedAmountLc);
       final advanced   = _advanceRows.fold(0.0, (s, a) => s + a.appliedAmountLc);
       final cnDeducted = _cnRows.fold(0.0, (s, a) => s + a.appliedAmountLc);
-      subFc = applied - advanced - cnDeducted - (_isReceipt ? _totalWht : 0);
+      // ใบรับชำระ: − ค่าธรรมเนียม/ส่วนขาด + ยอดรับเกิน (เงินที่รับจริง)
+      subFc = applied - advanced - cnDeducted - (_isReceipt ? _totalWht + _feeFc - _excessFc : 0);
     } else if (_isCreditNoteWithBill || _isDebitNoteWithBill) {
       // CN-55 / DN-35: total = sum of apply rows (no detail lines)
       subFc = _applyRows.fold(0.0, (s, a) => s + a.appliedAmountLc);
@@ -1330,6 +1348,31 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
 
   // Post: ตรวจวงเงินก่อน — เกินและยังไม่ได้รับอนุมัติ ให้เลือกบันทึกร่างแล้วขออนุมัติ
   Future<void> _onPost() async {
+    // ใบรับชำระ: วิธีรับชำระต้องรวมเท่ายอดที่ต้องรับ (B5) — แจ้งชัดก่อนส่ง แทน "เดบิตไม่เท่าเครดิต" จาก server
+    if (_isReceipt) {
+      final e = _isEnglish;
+      final paid = _paymentRows.fold(0.0, (s, r) => s + (double.tryParse(r.amountCtrl.text) ?? 0));
+      final diff = _totalAmountFc - paid;
+      String? msg;
+      if (_totalAmountFc > 0.005 && _paymentRows.isEmpty) {
+        msg = e ? 'Add a payment method (amount to receive ${_fmt.format(_totalAmountFc)})' : 'ยังไม่ได้ระบุวิธีรับชำระ (ยอดที่ต้องรับ ${_fmt.format(_totalAmountFc)})';
+      } else if (_paymentRows.isNotEmpty && diff.abs() > 0.005) {
+        msg = e
+            ? 'Payment methods total ${_fmt.format(paid)} but ${_fmt.format(_totalAmountFc)} is due (${diff > 0 ? 'short' : 'over'} ${_fmt.format(diff.abs())}). Fix the amounts, or use the button under the payment card to book it as a fee / customer credit.'
+            : 'ยอดวิธีรับชำระ ${_fmt.format(paid)} ไม่เท่ากับยอดที่ต้องรับ ${_fmt.format(_totalAmountFc)} (${diff > 0 ? 'ขาด' : 'เกิน'} ${_fmt.format(diff.abs())}) — แก้ยอด หรือกดปุ่มใต้การ์ดวิธีรับชำระเพื่อบันทึกเป็นค่าธรรมเนียม/เครดิตลูกค้า';
+      } else if (_feeFc > 0.005) {
+        final limit = _docSetup?.receiptFeeLimit ?? 0;
+        if (_docSetup?.receiptFeeAccountId == null) {
+          msg = e ? 'No fee / short-payment account is set for this receipt type (AR GL setup)' : 'ยังไม่ได้ตั้งบัญชีค่าธรรมเนียม/ส่วนขาดรับชำระ ของประเภทเอกสารนี้ (หน้าตั้งค่ารหัสบัญชี AR)';
+        } else if (_feeFc * _exchangeRate > limit + 0.005) {
+          msg = e ? 'Fee / short payment ${_fmt.format(_feeFc * _exchangeRate)} is over the limit ${_fmt.format(limit)}' : 'ค่าธรรมเนียม/ส่วนขาด ${_fmt.format(_feeFc * _exchangeRate)} เกินวงเงิน ${_fmt.format(limit)} บาท';
+        }
+      }
+      if (msg != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), backgroundColor: Colors.red, duration: const Duration(seconds: 6)));
+        return;
+      }
+    }
     // ใบเสร็จที่หักมัดจำ แต่ใบแจ้งหนี้ที่รับชำระหักมัดจำไปแล้วตอนตั้งหนี้ — เตือนก่อนหักซ้ำ
     if (_isReceipt && _advanceRows.isNotEmpty) {
       final already = _openInvoices.where((inv) => inv.invAdvanceAmountFc > 0 && _applyRows.any((a) => a.appliedToId == inv.id)).toList();
@@ -1416,6 +1459,8 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
       priceIncludesVat: _priceIncludesVat,
       billDiscountPercent: _salesDiscountMode ? _billDiscPct : 0,
       cashDiscountAmount: _salesDiscountMode ? _cashDisc : 0,
+      feeAmountFc: _feeFc,
+      excessAmountFc: _excessFc,
       refSoId: _isAdvanceReceipt ? _refSoId : null,
       description: _descCtrl.text.isEmpty ? null : _descCtrl.text,
       status: _status,
@@ -1539,6 +1584,7 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
         baseAmountLc: (double.tryParse(r.baseCtrl.text) ?? 0) * lc,
         whtAmountLc: (double.tryParse(r.whtCtrl.text) ?? 0) * lc,
         certificateNo: r.certCtrl.text.trim().isEmpty ? null : r.certCtrl.text.trim(),
+        certificateDate: r.certDate,
         description: r.descCtrl.text.trim().isEmpty ? null : r.descCtrl.text.trim(),
       );
     }).toList();
@@ -3038,7 +3084,7 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
       });
 
   // ช่องยอดจับคู่ (ชำระ / หักมัดจำ / หักลดหนี้) — กรอกยอด >0 = เลือกเอกสารนั้น, ว่าง/0 = ไม่เลือก
-  Widget _applyAmountCell(TextEditingController ctrl, double? existing, void Function(double amount) onAmount) => _isReadOnly
+  Widget _applyAmountCell(TextEditingController ctrl, double? existing, void Function(double amount) onAmount, {double? full}) => _isReadOnly
       ? _cBox(existing == null || existing == 0 ? '' : _fmt.format(existing), bold: true)
       : TextFormField(
           controller: ctrl,
@@ -3046,9 +3092,116 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
           style: _numStyle.copyWith(fontWeight: FontWeight.w600),
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-          decoration: _cDec(fill: (existing ?? 0) > 0 ? _hAuto : Colors.white),
+          decoration: _cDec(fill: (existing ?? 0) > 0 ? _hAuto : Colors.white).copyWith(
+            // ปุ่ม "เต็มยอด" (C10)
+            prefixIcon: full == null || full <= 0.005
+                ? null
+                : Tooltip(
+                    message: _isEnglish ? 'Full balance ${_fmt.format(full)}' : 'รับเต็มยอด ${_fmt.format(full)}',
+                    child: InkWell(
+                      onTap: () {
+                        ctrl.text = full.toStringAsFixed(2);
+                        onAmount(full);
+                      },
+                      child: Icon(Icons.done_all, size: 15, color: ScreenTheme.of(context).bar),
+                    ),
+                  ),
+            prefixIconConstraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+          ),
           onChanged: (v) => onAmount(double.tryParse(v) ?? 0),
         );
+
+  // ── รับชำระ: เต็มยอด / เลือกทั้งหมด / กระจายยอดตามวันครบกำหนด (C10) ──
+  // ยอดคงค้างของใบแจ้งหนี้ (สกุลเงินเอกสาร) รวมยอดที่ร่างนี้จองไว้แล้ว
+  double _invRemaining(ArTransactionHeader inv) {
+    final isFc = _selectedCurrency?.baseCurrencyFlag == false;
+    final bal = isFc && inv.exchangeRate > 0 ? inv.balanceAmountLc / inv.exchangeRate : inv.balanceAmountLc;
+    return ((bal + (_savedApplied[inv.id] ?? 0)) * 100).roundToDouble() / 100;
+  }
+
+  void _setInvoiceApply(ArTransactionHeader inv, double amount) {
+    final isFc = _selectedCurrency?.baseCurrencyFlag == false;
+    final ctrl = _applyCtrlMap.putIfAbsent(inv.id, () => TextEditingController());
+    ctrl.text = amount > 0 ? amount.toStringAsFixed(2) : '';
+    _upsertApply(
+        _applyRows,
+        (a) => _ApplyRow(
+            appliedToId: inv.id,
+            appliedToDocNo: inv.docNo,
+            appliedToDocDate: inv.docDate,
+            appliedToTotal: isFc ? inv.totalAmountFc : inv.totalAmountLc,
+            appliedAmountLc: a),
+        inv.id,
+        amount);
+  }
+
+  List<ArTransactionHeader> get _payableInvoices =>
+      _openInvoices.where((inv) => _isInvoiceDateValid(inv.docDate) && _invRemaining(inv) > 0.005).toList()
+        ..sort((a, b) {
+          final da = a.dueDate ?? a.docDate, db = b.dueDate ?? b.docDate;
+          final c = da.compareTo(db);
+          return c != 0 ? c : a.docNo.compareTo(b.docNo);
+        });
+
+  void _payAllInvoices() {
+    for (final inv in _payableInvoices) {
+      _setInvoiceApply(inv, _invRemaining(inv));
+    }
+  }
+
+  Future<void> _allocateReceived() async {
+    final e = _isEnglish;
+    final paid = _paymentRows.fold(0.0, (s, r) => s + (double.tryParse(r.amountCtrl.text) ?? 0));
+    final deductions = _advanceRows.fold(0.0, (s, a) => s + a.appliedAmountLc) + _cnRows.fold(0.0, (s, a) => s + a.appliedAmountLc);
+    // ยอดตัดหนี้ = เงินที่รับ + ภาษีถูกหัก + ค่าธรรมเนียม − รับเกิน + มัดจำ/ลดหนี้ที่หัก
+    final suggest = paid > 0 ? paid + _totalWht + _feeFc - _excessFc + deductions : 0.0;
+    final ctrl = TextEditingController(text: suggest > 0 ? suggest.toStringAsFixed(2) : '');
+    final amount = await showDialog<double>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(e ? 'Allocate amount to invoices' : 'กระจายยอดให้ใบแจ้งหนี้'),
+        content: SizedBox(
+          width: 420,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            TextField(
+              controller: ctrl,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+              decoration: InputDecoration(labelText: e ? 'Amount to settle' : 'ยอดที่ต้องการตัดหนี้', border: const OutlineInputBorder()),
+            ),
+            const SizedBox(height: 8),
+            Text(
+                e
+                    ? 'Fills invoices from the earliest due date until the amount runs out; the last one may be partial. Other amounts in this table are cleared. Default = payments + WHT + fee − overpaid + deposit/credit deducted.'
+                    : 'ใส่ยอดให้ใบที่ครบกำหนดก่อนจนหมดยอด ใบสุดท้ายอาจชำระบางส่วน ยอดเดิมในตารางจะถูกล้าง — ค่าเริ่มต้น = ยอดวิธีรับชำระ + ภาษีถูกหัก + ค่าธรรมเนียม − รับเกิน + มัดจำ/ลดหนี้ที่หัก',
+                style: const TextStyle(fontSize: 12, color: _ink2)),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(e ? 'Cancel' : 'ยกเลิก')),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, double.tryParse(ctrl.text.replaceAll(',', ''))), child: Text(e ? 'Allocate' : 'กระจายยอด')),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (amount == null || amount <= 0 || !mounted) return;
+    var left = amount;
+    for (final inv in _openInvoices) {
+      if (_applyRows.any((a) => a.appliedToId == inv.id)) _setInvoiceApply(inv, 0);
+    }
+    for (final inv in _payableInvoices) {
+      if (left <= 0.005) break;
+      final rem = _invRemaining(inv);
+      final take = left < rem ? left : rem;
+      _setInvoiceApply(inv, (take * 100).roundToDouble() / 100);
+      left -= take;
+    }
+    if (left > 0.005 && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(e ? '${_fmt.format(left)} is left over — more than all open invoices' : 'เหลือ ${_fmt.format(left)} ที่เกินยอดค้างทุกใบ — บันทึกเป็นรับเกินได้ที่การ์ดวิธีรับชำระ')));
+    }
+  }
 
   // บวก/แก้/ลบแถวจับคู่ตามยอดที่กรอก
   void _upsertApply(List<_ApplyRow> rows, _ApplyRow Function(double) make, int id, double amount) {
@@ -3236,7 +3389,7 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
                 appliedToTotal: isFcDoc ? inv.totalAmountFc : inv.totalAmountLc,
                 appliedAmountLc: a),
             inv.id,
-            amount)),
+            amount), full: _isReceipt ? _invRemaining(inv) : null),
       ]);
     }
     final footer = <Widget>[
@@ -3247,6 +3400,13 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
 
     final applyCard = _card(
       title,
+      actions: [
+        if (_isReceipt && !_isReadOnly && _selectedCustomer != null && list.isNotEmpty) ...[
+          _addButton(isEnglish ? 'Pay all' : 'รับเต็มทุกใบ', _payAllInvoices),
+          const SizedBox(width: 6),
+          _addButton(isEnglish ? 'Allocate amount...' : 'กระจายยอด...', _allocateReceived),
+        ],
+      ],
       chips: [
         if (_selectedCustomer != null)
           _chip(isEnglish ? '${list.length} open · ${_applyRows.length} selected' : 'ค้าง ${list.length} ใบ · เลือก ${_applyRows.length}',
@@ -3271,7 +3431,8 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
     if (showCnCard) {
       final cnList = _openCreditNotes.where((cn) => _isInvoiceDateValid(cn.docDate)).toList();
       cnCard = _card(
-        isEnglish ? 'Credit Note Deduction' : 'หักใบลดหนี้',
+        // ใบรับชำระที่รับเกินไว้ (เครดิตลูกค้า C9) แสดงในการ์ดนี้ด้วย
+        _isReceipt ? (isEnglish ? 'Credit Note / Customer Credit Deduction' : 'หักใบลดหนี้ / เครดิตรับเกิน') : (isEnglish ? 'Credit Note Deduction' : 'หักใบลดหนี้'),
         chips: [
           _chip(isEnglish ? '${cnList.length} open · ${_cnRows.length} selected' : 'ค้าง ${cnList.length} ใบ · เลือก ${_cnRows.length}',
               const Color(0xFFB71C1C), const Color(0xFFFDECEA)),
@@ -3279,7 +3440,7 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
         [
           _gridTable(
             cols: [
-              (isEnglish ? 'CN No.' : 'เลขที่ลดหนี้', 0, 1, false),
+              (isEnglish ? 'Doc No.' : 'เลขที่', 0, 1, false),
               (isEnglish ? 'Date' : 'วันที่', 92, 1, false),
               ('${isEnglish ? 'CN Amount' : 'ยอดลดหนี้'}$sfx', 120, 3, true),
               ('${isEnglish ? 'Balance' : 'คงเหลือ'}$sfx', 120, 3, true),
@@ -3404,9 +3565,74 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
   }
 
   // ภาษีที่ลูกค้าหัก ณ ที่จ่าย — ฐานภาษีเริ่มต้นจากยอดก่อน VAT ไม่ได้ (ใบรับชำระไม่มีรายการ) จึงให้กรอกเอง
+  // ฐานภาษีหัก ณ ที่จ่ายที่เสนอ (C11): ยอดก่อน VAT ตามสัดส่วนยอดที่ชำระของแต่ละใบแจ้งหนี้ (สกุลเงินเอกสาร)
+  double _suggestWhtBase() {
+    var base = 0.0;
+    for (final a in _applyRows) {
+      final inv = _openInvoices.where((i) => i.id == a.appliedToId).firstOrNull;
+      if (inv == null) continue;
+      final total = inv.totalAmountFc != 0 ? inv.totalAmountFc : inv.totalAmountLc;
+      final before = inv.totalAmountFc != 0 ? inv.beforeVatFc : inv.beforeVatLc;
+      if (total == 0 || before == 0) continue; // ไม่รู้ยอดก่อน VAT — ไม่เดา
+      base += a.appliedAmountLc * before / total;
+    }
+    return (base * 100).roundToDouble() / 100;
+  }
+
+  void _applySuggestedWhtBase() {
+    final base = _suggestWhtBase();
+    if (base <= 0) return;
+    setState(() {
+      if (_whtRows.isEmpty) _whtRows.add(_WhtRow());
+      final w = _whtRows.first;
+      final others = _whtRows.skip(1).fold(0.0, (s, r) => s + (double.tryParse(r.baseCtrl.text) ?? 0));
+      final b = (base - others) < 0 ? 0.0 : base - others;
+      w.baseCtrl.text = b.toStringAsFixed(2);
+      w.whtCtrl.text = (b * (w.selectedWhtType?.whtRate ?? 0) / 100).toStringAsFixed(2);
+    });
+    _recalcTotals();
+  }
+
+  // ใบรับชำระที่โพสต์แล้ว: บันทึกเลขที่/วันที่หนังสือรับรอง 50 ทวิ ที่ได้รับภายหลัง (B7) — ไม่ถอยเอกสาร ไม่กระทบรายการบัญชี
+  Future<void> _saveWhtCerts() async {
+    final e = _isEnglish;
+    setState(() => _savingCert = true);
+    try {
+      await _service.updateWhtCertificates(_transactionId, [
+        for (final w in _whtRows)
+          if (w.id != 0)
+            {'id': w.id, 'certificate_no': w.certCtrl.text.trim(), 'certificate_date': w.certDate == null ? null : formatLocalDate(w.certDate!)},
+      ]);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(e ? 'Certificate details saved' : 'บันทึกเลขที่หนังสือรับรองแล้ว'), backgroundColor: Colors.green));
+      }
+    } catch (ex) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$ex'), backgroundColor: Colors.red));
+    } finally {
+      if (mounted) setState(() => _savingCert = false);
+    }
+  }
+
   Widget _buildWhtSection() {
     final isEnglish = _isEnglish;
     final currency = _selectedCurrency?.currencyCode ?? CurrencyService.baseCode;
+    // โพสต์แล้ว: แก้ได้เฉพาะเลขที่/วันที่หนังสือรับรอง
+    final certEditPosted = _isReadOnly && _status == 'Posted' && _transactionId != 0;
+    final certEditable = !_isReadOnly || certEditPosted;
+    Widget certDateCell(_WhtRow w) => InkWell(
+          onTap: !certEditable
+              ? null
+              : () async {
+                  final d = await showDatePicker(
+                      context: context, initialDate: w.certDate ?? _docDate, firstDate: DateTime(2000), lastDate: DateTime(2100));
+                  if (d != null) setState(() => w.certDate = d);
+                },
+          child: InputDecorator(
+            decoration: _cDec(fill: certEditable ? Colors.white : _hRo),
+            child: Text(w.certDate == null ? '' : _dateFmt.format(w.certDate!), style: _numStyle),
+          ),
+        );
     final rows = <List<Widget>>[];
     for (var i = 0; i < _whtRows.length; i++) {
       final w = _whtRows[i];
@@ -3447,7 +3673,10 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
           _recalcTotals();
         }),
         _cellField(w.whtCtrl, allow: r'[0-9.]', bold: true, onChanged: (_) => _recalcTotals()),
-        _cellField(w.certCtrl, numeric: false),
+        certEditPosted
+            ? TextFormField(controller: w.certCtrl, style: _numStyle, decoration: _cDec(fill: Colors.white))
+            : _cellField(w.certCtrl, numeric: false),
+        certDateCell(w),
         _cellField(w.descCtrl, numeric: false),
         if (!_isReadOnly)
           IconButton(
@@ -3471,7 +3700,19 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
       chips: [
         _chip(isEnglish ? '${_whtRows.length} lines' : '${_whtRows.length} รายการ', const Color(0xFF1E4F8F), _hAuto),
       ],
-      actions: [if (!_isReadOnly) _addButton(isEnglish ? 'Add WHT' : 'เพิ่มรายการ', () => setState(() => _whtRows.add(_WhtRow())))],
+      actions: [
+        if (!_isReadOnly && _applyRows.isNotEmpty)
+          _addButton(isEnglish ? 'Base from invoices' : 'ฐานภาษีจากใบแจ้งหนี้', _applySuggestedWhtBase),
+        if (!_isReadOnly)
+          _addButton(isEnglish ? 'Add WHT' : 'เพิ่มรายการ', () {
+            final first = _whtRows.isEmpty;
+            setState(() => _whtRows.add(_WhtRow()));
+            if (first) _applySuggestedWhtBase(); // แถวแรก: เสนอฐานภาษีจากใบแจ้งหนี้ที่เลือก (แก้ได้)
+          }),
+        if (certEditPosted && _whtRows.any((w) => w.id != 0))
+          _addButton(_savingCert ? (isEnglish ? 'Saving...' : 'กำลังบันทึก...') : (isEnglish ? 'Save certificate no.' : 'บันทึกเลขที่หนังสือรับรอง'),
+              _savingCert ? null : _saveWhtCerts),
+      ],
       [
         _gridTable(
           cols: [
@@ -3480,6 +3721,7 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
             ('${isEnglish ? 'Tax base' : 'ฐานภาษี'} ($currency)', 130, 3, true),
             ('${isEnglish ? 'WHT' : 'ภาษีที่หัก'} ($currency)', 130, 3, true),
             (isEnglish ? 'Certificate No.' : 'เลขที่หนังสือรับรอง', 160, 4, false),
+            (isEnglish ? 'Certificate date' : 'วันที่หนังสือรับรอง', 120, 4, false),
             (isEnglish ? 'Description' : 'คำอธิบาย', 0, 4, false),
             if (!_isReadOnly) ('', 36, 0, false),
           ],
@@ -3490,6 +3732,7 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
             const SizedBox.shrink(),
             const SizedBox.shrink(),
             _footerAmount(_totalWht),
+            const SizedBox.shrink(),
             const SizedBox.shrink(),
             const SizedBox.shrink(),
             if (!_isReadOnly) const SizedBox.shrink(),
@@ -3692,8 +3935,27 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
           child: SizedBox(
             width: 380,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (_isReceipt) ...[
+                _sumInput(isEnglish ? 'Fee / short payment' : 'ค่าธรรมเนียม/ส่วนขาด', _feeCtrl,
+                    tip: isEnglish ? 'Accepted short transfer (bank fee) — posted to the fee account, within the limit set for this document type'
+                        : 'ยอดที่ลูกค้าโอนขาด (ค่าธรรมเนียมโอน) ลงบัญชีค่าธรรมเนียม ไม่เกินวงเงินที่ตั้งไว้ของประเภทเอกสาร'),
+                _sumInput(isEnglish ? 'Overpaid (customer credit)' : 'รับเกิน (เครดิตลูกค้า)', _excessCtrl,
+                    tip: isEnglish ? 'Kept as a credit for this customer — deduct it on a later receipt (credit note card)'
+                        : 'เก็บเป็นเครดิตของลูกค้า — ใช้หักในใบรับชำระครั้งต่อไป (การ์ดหักใบลดหนี้/เครดิต)'),
+              ],
               _sumRow('${isEnglish ? 'Expected' : 'ยอดที่ต้องรับ'} ($currency)', cashExpected),
               _sumRow('${isEnglish ? 'Total Paid' : 'รวมรับชำระ'} ($currency)', totalPayments),
+              if (_isReceipt && !_isReadOnly && !ok && _paymentRows.isNotEmpty)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    icon: Icon(diff > 0 ? Icons.receipt_long_outlined : Icons.savings_outlined, size: 16),
+                    label: Text(diff > 0
+                        ? (isEnglish ? 'Book short ${_fmt.format(diff)} as fee' : 'บันทึกส่วนขาด ${_fmt.format(diff)} เป็นค่าธรรมเนียม')
+                        : (isEnglish ? 'Keep extra ${_fmt.format(-diff)} as customer credit' : 'เก็บส่วนเกิน ${_fmt.format(-diff)} เป็นเครดิตลูกค้า')),
+                    onPressed: () => _settleDifference(diff),
+                  ),
+                ),
               const SizedBox(height: 6),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -3715,6 +3977,49 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
       ],
     );
   }
+
+  // ส่วนต่างวิธีรับชำระ (diff = ยอดที่ต้องรับ − รวมรับ): ขาด → ค่าธรรมเนียม (ลดยอดรับเกินก่อน), เกิน → เครดิตลูกค้า (ลดค่าธรรมเนียมก่อน)
+  void _settleDifference(double diff) {
+    String f(double v) => v <= 0.005 ? '' : v.toStringAsFixed(2);
+    setState(() {
+      if (diff > 0) {
+        final useExcess = diff < _excessFc ? diff : _excessFc;
+        _excessCtrl.text = f(_excessFc - useExcess);
+        _feeCtrl.text = f(_feeFc + diff - useExcess);
+      } else {
+        final over = -diff;
+        final useFee = over < _feeFc ? over : _feeFc;
+        _feeCtrl.text = f(_feeFc - useFee);
+        _excessCtrl.text = f(_excessFc + over - useFee);
+      }
+    });
+    _recalcTotals();
+  }
+
+  Widget _sumInput(String label, TextEditingController c, {String? tip}) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+        child: Row(children: [
+          Expanded(
+            child: Tooltip(
+              message: tip ?? '',
+              child: Text(label, style: const TextStyle(fontSize: 13, color: _ink2)),
+            ),
+          ),
+          SizedBox(
+            width: 140,
+            child: TextFormField(
+              controller: c,
+              readOnly: _isReadOnly,
+              textAlign: TextAlign.right,
+              style: _numStyle,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+              decoration: _cDec(fill: _isReadOnly ? _hRo : Colors.white, hint: '0.00'),
+              onChanged: (_) => _recalcTotals(),
+            ),
+          ),
+        ]),
+      );
 
   // แถววิธีชำระ: กลุ่มย่อย (แถบสีตามประเภท) — แถวแรก วิธีชำระ/จำนวนเงิน/วันที่/หมายเหตุ, แถวสอง ช่องตามประเภท
   Widget _buildPaymentRowCard(int index, _PaymentRow r) {
@@ -4959,6 +5264,16 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
         ));
       }
 
+      // DR: ค่าธรรมเนียม/ส่วนขาดรับชำระ (C8)
+      final feeFc = _feeFc;
+      if (feeFc > 0.005) {
+        lines.add(_GlLine(
+          setup.receiptFeeAccountCode ?? (isEnglish ? '!Fee account not configured' : '!ยังไม่ตั้งบัญชีค่าธรรมเนียม'),
+          acctName(setup.receiptFeeAccountId, setup.receiptFeeAccountName ?? (isEnglish ? 'Receipt fee' : 'ค่าธรรมเนียมรับชำระ')),
+          isEnglish ? 'Fee / short payment' : 'ค่าธรรมเนียม/ส่วนขาด', feeFc * lc, 0, isFcReceipt ? feeFc : 0, 0,
+        ));
+      }
+
       // CR: ลูกหนี้การค้า — FC = applied FC, LC = at invoice rate
       // ล้างเข้าบัญชีลูกหนี้ที่ใบแจ้งหนี้/ใบลดหนี้แต่ละใบลงไว้ (เหมือน backend) ไม่มีใบอ้างอิงใช้บัญชีของใบรับชำระ
       final docArAccount = <int, int?>{
@@ -4980,8 +5295,10 @@ class _ArTransactionDetailWidgetState extends State<ArTransactionDetailWidget> i
           final lcAmt = isFcReceipt ? a.appliedAmountLc * (invRateMap[a.appliedToId] ?? lc) : a.appliedAmountLc * lc;
           addAr(docArAccount[a.appliedToId] ?? arAccountId, -lcAmt, isFcReceipt ? -a.appliedAmountLc : 0);
         }
+        // ยอดรับเกิน → เครดิตลูกค้าในบัญชีลูกหนี้ของใบนี้ (C9)
+        if (_excessFc > 0.005) addAr(arAccountId, _excessFc * lc, isFcReceipt ? _excessFc : 0);
       } else {
-        addAr(arAccountId, totalCashLc + whtFc * lc, 0);
+        addAr(arAccountId, totalCashLc + whtFc * lc + feeFc * lc, 0);
       }
       arCredit.forEach((acc, v) {
         if (v[0].abs() <= 0.005) return;
@@ -5146,12 +5463,14 @@ class _ApplyRow {
 // ---- Helper: payment row state ----
 class _WhtRow {
   CdWhtType? selectedWhtType;
+  int id; // แถวที่บันทึกแล้ว (แก้เลขที่หนังสือรับรองหลังโพสต์)
+  DateTime? certDate; // วันที่ในหนังสือรับรอง
   final TextEditingController baseCtrl;
   final TextEditingController whtCtrl;
   final TextEditingController certCtrl;
   final TextEditingController descCtrl;
 
-  _WhtRow({this.selectedWhtType, double base = 0, double wht = 0, String? cert, String? desc})
+  _WhtRow({this.selectedWhtType, double base = 0, double wht = 0, String? cert, String? desc, this.id = 0, this.certDate})
       : baseCtrl = TextEditingController(text: base > 0 ? base.toStringAsFixed(2) : ''),
         whtCtrl  = TextEditingController(text: wht > 0 ? wht.toStringAsFixed(2) : ''),
         certCtrl = TextEditingController(text: cert ?? ''),
@@ -5160,7 +5479,7 @@ class _WhtRow {
   // เก็บเป็นบาท — แสดงเป็นสกุลเงินเอกสาร (÷ อัตราแลกเปลี่ยนของใบ)
   static _WhtRow fromModel(ArTransactionWht w, List<CdWhtType> types, double rate) => _WhtRow(
         selectedWhtType: w.whtTypeId == null ? null : types.cast<CdWhtType?>().firstWhere((t) => t!.id == w.whtTypeId, orElse: () => null),
-        base: w.baseAmountLc / rate, wht: w.whtAmountLc / rate, cert: w.certificateNo, desc: w.description,
+        base: w.baseAmountLc / rate, wht: w.whtAmountLc / rate, cert: w.certificateNo, desc: w.description, id: w.id, certDate: w.certificateDate,
       );
 
   void dispose() {
