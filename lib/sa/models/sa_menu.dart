@@ -106,6 +106,7 @@ import '../../im/screens/im_location_screen.dart';
 import '../../im/screens/im_print_form_designer_screen.dart';
 import '../../im/screens/im_print_form_print_screen.dart';
 import '../../im/screens/im_location_import_screen.dart';
+import '../../im/screens/im_master_import_screen.dart';
 import '../../im/screens/im_item_category_screen.dart';
 import '../../im/screens/im_item_running_screen.dart';
 import '../../im/screens/im_uom_screen.dart';
@@ -436,6 +437,9 @@ class Menu {
     'ImWarehouseScreen': (context) => ImWarehouseScreen(onFieldsChanged: () {}),
     'ImLocationScreen': (context) => ImLocationScreen(onFieldsChanged: () {}),
     'ImLocationImportScreen': (context) => ImLocationImportScreen(onFieldsChanged: () {}),
+    // นำเข้าหมวดสินค้า / หน่วยนับ + อัตราแปลงมาตรฐาน (2027-01-02) — หน้าจอเดียว สองเมนู
+    'ImItemCategoryImportScreen': (context) => const ImMasterImportScreen(kind: 'item_category'),
+    'ImUomImportScreen': (context) => const ImMasterImportScreen(kind: 'uom'),
     'MoBomScreen': (context) => MoBomScreen(onFieldsChanged: () {}),
     'MoWorkCenterScreen': (context) => MoWorkCenterScreen(onFieldsChanged: () {}),
     'MoGlAccountSetupScreen': (context) => const MoGlAccountSetupScreen(),

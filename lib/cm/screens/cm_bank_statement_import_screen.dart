@@ -648,6 +648,22 @@ class _State extends State<CmBankStatementImportScreen> with AutomaticKeepAliveC
               ? 'Opening ${arMoney.format(arNum(s['opening_balance']))} ${match ? 'matches' : 'does not match'} the closing balance of the previous statement (${arDate(s['prev_statement_date_to'])}: ${arMoney.format(arNum(prev))})'
               : 'ยอดยกมา ${arMoney.format(arNum(s['opening_balance']))} ${match ? 'ตรงกับ' : 'ไม่ตรงกับ'}ยอดปิดของ Statement ก่อนหน้า (${arDate(s['prev_statement_date_to'])}: ${arMoney.format(arNum(prev))})'));
     }
+    // Statement ฉบับแรกของบัญชี: เทียบกับยอดยกมาธนาคาร (2027-01-02)
+    final cmOpen = s['cm_opening_balance'];
+    if (prev == null && cmOpen != null) {
+      final match = s['opening_matches_cm'] == true;
+      out.add(_note(match ? Icons.check_circle_outline : Icons.warning_amber, match ? ImKit.ok : ImKit.amber, match ? ImKit.okSoft : ImKit.goldSoft,
+          e
+              ? 'Opening ${arMoney.format(arNum(s['opening_balance']))} ${match ? 'matches' : 'does not match'} the bank opening balance (${arDate(s['cm_opening_as_of'])}: ${arMoney.format(arNum(cmOpen))})'
+              : 'ยอดยกมา ${arMoney.format(arNum(s['opening_balance']))} ${match ? 'ตรงกับ' : 'ไม่ตรงกับ'}ยอดยกมาธนาคาร (${arDate(s['cm_opening_as_of'])}: ${arMoney.format(arNum(cmOpen))})'));
+      final before = (s['lines_before_cm_opening'] as num?)?.toInt() ?? 0;
+      if (before > 0) {
+        out.add(_note(Icons.warning_amber, ImKit.amber, ImKit.goldSoft,
+            e
+                ? '$before line(s) are dated on or before the opening balance date (${arDate(s['cm_opening_as_of'])}) — they are already in the opening balance and will not be matched'
+                : 'มี $before รายการลงวันที่ก่อนหรือตรงกับวันที่ยอดยกมาธนาคาร (${arDate(s['cm_opening_as_of'])}) — รวมอยู่ในยอดยกมาแล้ว และจะไม่ถูกกระทบยอด'));
+      }
+    }
     final ov = (s['overlaps'] as List? ?? const []);
     if (ov.isNotEmpty) {
       final txt = ov.map((o) => '${arDate((o as Map)['statement_date_from'])} - ${arDate(o['statement_date_to'])}').join(', ');

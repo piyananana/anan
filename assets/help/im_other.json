@@ -1108,5 +1108,35 @@
     }
    }
   ]
+ },
+ "ImItemCategoryImportScreen": {
+  "overview": {
+   "th": "นำเข้าหมวดสินค้าจาก Excel (หัวกลุ่ม HEADER และหมวด CATEGORY ที่ใช้กับสินค้า) พร้อมรหัสบัญชี โหมดบัญชีสินค้า และการรันรหัสสินค้าตามหมวด ควรนำเข้าก่อนนำเข้าสินค้า หมวดที่มีอยู่แล้วระบบข้าม และใช้เป็นหมวดแม่ของแถวใหม่ได้\n\n## ส่วนประกอบของหน้าจอ\n1. แผงซ้าย: คอลัมน์ในเทมเพลต หมวดที่มีในระบบ และบัญชีที่ลงรายการได้ พร้อมปุ่มดาวน์โหลดเทมเพลต\n2. แถบ 4 ขั้น: เลือกไฟล์ → ตรวจ → พร้อมนำเข้า → เสร็จ\n3. การ์ดตัวเลข: แถวในไฟล์ พร้อมนำเข้า ข้อมูลผิด มีอยู่แล้ว\n4. แท็บ: ข้อมูลผิด (ส่งออก Excel ได้) / พร้อมนำเข้า / มีอยู่แล้ว\n\n## กติกา\n- หมวดแม่ต้องเป็นชนิด HEADER อยู่ในไฟล์เดียวกันหรือมีในระบบแล้ว\n- รหัสบัญชีตั้งได้เฉพาะหมวดชนิด CATEGORY และต้องเป็นบัญชีที่ลงรายการได้\n- นำเข้าได้เมื่อทุกแถวถูกต้อง หมวดที่มีอยู่แล้วไม่ถูกแก้",
+   "en": "Imports item categories from Excel (HEADER group headings and CATEGORY rows used on items) with GL accounts, inventory accounting mode and item-code numbering per category. Import them before items. Existing categories are skipped and can be used as parents of new rows.\n\n## Parts of the screen\n1. Left panel: template columns, categories in the system and posting accounts, with the template download button\n2. 4-step bar: choose file → check → ready → done\n3. Number cards: rows in file, ready, invalid, already exist\n4. Tabs: invalid (export to Excel) / ready / already exist\n\n## Rules\n- A parent must be a HEADER in the same file or already in the system\n- Accounts can be set on CATEGORY rows only and must be posting accounts\n- Import is available when every row is valid; existing categories are not changed"
+  },
+  "steps": {
+   "th": "1. ดาวน์โหลดเทมเพลต กรอกหมวด\n2. เลือกไฟล์ แล้วกดตรวจสอบ\n3. แก้แถวที่ผิดในไฟล์ แล้วตรวจใหม่\n4. กดนำเข้า แล้วยืนยัน",
+   "en": "1. Download the template and fill in the categories\n2. Choose the file and press Validate\n3. Fix invalid rows in the file and validate again\n4. Press Import and confirm"
+  },
+  "related": [
+   "ImItemCategoryScreen",
+   "ImItemImportScreen",
+   "ImUomImportScreen"
+  ]
+ },
+ "ImUomImportScreen": {
+  "overview": {
+   "th": "นำเข้าหน่วยนับ (ประเภทหน่วยและทศนิยม) และอัตราแปลงมาตรฐานระหว่างหน่วยจาก Excel ไฟล์เดียว 2 sheet ควรนำเข้าก่อนนำเข้าสินค้า หน่วยและคู่หน่วยที่มีอยู่แล้วระบบข้าม\n\n## ส่วนประกอบของหน้าจอ\n1. แผงซ้าย: คอลัมน์ของทั้ง 2 sheet หน่วยที่มีในระบบ และอัตราแปลงที่มีอยู่ พร้อมปุ่มดาวน์โหลดเทมเพลต\n2. แถบ 4 ขั้น และการ์ดตัวเลข (หน่วย · อัตราแปลง)\n3. แท็บ: ข้อมูลผิด / พร้อมนำเข้า (แยกตาราง หน่วยนับ และอัตราแปลง) / มีอยู่แล้ว\n\n## กติกา\n- ประเภทหน่วย: COUNT / WEIGHT / LENGTH / VOLUME / AREA / TIME ทศนิยม 0-6\n- อัตราแปลงอ้างหน่วยในไฟล์เดียวกันหรือที่มีในระบบ ทั้งสองหน่วยต้องเป็นประเภทเดียวกัน อัตราต้องมากกว่า 0",
+   "en": "Imports units of measure (type and decimals) and standard conversions between units from one Excel file with 2 sheets. Import them before items. Existing units and unit pairs are skipped.\n\n## Parts of the screen\n1. Left panel: columns of both sheets, units in the system and existing conversions, with the template download button\n2. 4-step bar and number cards (units · conversions)\n3. Tabs: invalid / ready (separate tables for units and conversions) / already exist\n\n## Rules\n- Unit type: COUNT / WEIGHT / LENGTH / VOLUME / AREA / TIME, decimals 0-6\n- Conversions may use units in the same file or in the system; both units must be the same type and the factor must be more than 0"
+  },
+  "steps": {
+   "th": "1. ดาวน์โหลดเทมเพลต กรอกหน่วย และอัตราแปลง (ถ้ามี)\n2. เลือกไฟล์ แล้วกดตรวจสอบ\n3. แก้แถวที่ผิด แล้วตรวจใหม่\n4. กดนำเข้า แล้วยืนยัน",
+   "en": "1. Download the template, fill in units and conversions (if any)\n2. Choose the file and press Validate\n3. Fix invalid rows and validate again\n4. Press Import and confirm"
+  },
+  "related": [
+   "ImUomScreen",
+   "ImItemImportScreen",
+   "ImItemCategoryImportScreen"
+  ]
  }
 }
